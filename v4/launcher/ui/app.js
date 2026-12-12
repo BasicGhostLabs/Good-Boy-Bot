@@ -966,18 +966,7 @@
     setTimeout(again, every);
   }
   /** Arcade and Fishing, as in version 3: the games module's settings, split into the two pages. */
-  function gamesPage(title, sub, fishing) {
-    return withServer(title, sub, async (guild) => {
-      const r = await call('settings', { guild, module: 'games' });
-      const mine = r.settings.filter((d) => /fish/i.test(`${d.key} ${d.label}`) === fishing);
-      const more = h('button', { class: 'btn quiet', type: 'button', onclick: () => { S.open = 'games'; go('servers'); } }, 'Everything else');
-      return [h('div', { class: 'card' }, h('p', { class: 'muted' }, fishing ? 'Fishing: /fish in Discord. Places, fish to collect, levels, challenges.' : 'Blackjack, slots, coin flip and the other arcade games: /arcade posts the panel.'),
-        mine.length ? h('div', { class: 'settings' }, mine.map((d) => settingRow(guild, 'games', d, r))) : h('p', { class: 'muted' }, 'Nothing to set here.')),
-        h('div', { class: 'card row' }, h('div', { class: 'text' }, h('strong', {}, 'Who can play, where it works, and history'), h('p', { class: 'muted small' }, 'These are on the Games module page.')), more)];
-    });
-  }
-  const pageArcade = () => gamesPage('Arcade', 'Games and their limits', false);
-  const pageFishing = () => gamesPage('Fishing', 'Places, fish and challenges', true);
+  // Arcade and Fishing had pages of their own that only repeated a few Games settings; those live on the Games module page.
   function pageActivity() {
     S.actKind = S.actKind || 'all';
     return withServer('Logs', 'What the bot has just seen', async (guild) => {
@@ -2655,17 +2644,16 @@
   }
 
   // the same names and order as the Good Boy version 3 dashboard, so nobody has to learn a new map
-  const PAGES = { home: ['Home', pageHome, ''], servers: ['Modules', pageServers, ''], panels: ['Panels', pagePanels, ''], tickets: ['Tickets', pageTickets, ''], server: ['Members', pageServer, ''], inactive: ['Quiet members', pageInactive, ''], leavers: ['Who left', pageLeavers, ''], cases: ['Moderation', pageCases, ''], automod: ['AutoMod', pageAutomod, ''], economy: ['Economy', pageEconomy, ''], shop: ['Shop', pageShop, ''], rolemenus: ['Role menus', pageRoleMenus, ''], setup: ['Server setup', pageSetup, ''], images: ['Images', pageImages, ''], lists: ['Lists', pageLists, ''], commands: ['Commands', pageCommands, ''], permissions: ['Permissions', pagePermissions, ''], arcade: ['Arcade', pageArcade, 'Fun'], fishing: ['Fishing', pageFishing, 'Fun'], music: ['Music', pageMusic, 'Fun'], checkup: ['Check-up', pageCheckup, 'Bot'], switch: ['From version 3', pageSwitch, 'Bot'], activity: ['Logs', pageActivity, 'Bot'], updates: ['Updates', pageUpdates, 'Bot'], whatsnew: ["What's new", pageWhatsNew, 'Bot'], bot: ['Settings', pageBot, 'Bot'], help: ['Help', pageHelp, 'Bot'],
+  const PAGES = { home: ['Home', pageHome, ''], servers: ['Modules', pageServers, ''], panels: ['Panels', pagePanels, ''], tickets: ['Tickets', pageTickets, ''], server: ['Members', pageServer, ''], inactive: ['Quiet members', pageInactive, ''], leavers: ['Who left', pageLeavers, ''], cases: ['Moderation', pageCases, ''], automod: ['AutoMod', pageAutomod, ''], economy: ['Economy', pageEconomy, ''], shop: ['Shop', pageShop, ''], rolemenus: ['Role menus', pageRoleMenus, ''], setup: ['Server setup', pageSetup, ''], images: ['Images', pageImages, ''], lists: ['Lists', pageLists, ''], commands: ['Commands', pageCommands, ''], permissions: ['Permissions', pagePermissions, ''], music: ['Music', pageMusic, ''], checkup: ['Check-up', pageCheckup, 'Bot'], switch: ['From version 3', pageSwitch, 'Bot'], activity: ['Logs', pageActivity, 'Bot'], updates: ['Updates', pageUpdates, 'Bot'], whatsnew: ["What's new", pageWhatsNew, 'Bot'], bot: ['Settings', pageBot, 'Bot'], help: ['Help', pageHelp, 'Bot'],
     access: ['Access', () => window.GBAccess.page(accessKit()), 'Bot'], support: ['Support', () => window.GBAccess.supportPage(accessKit()), 'Bot'] };
   // what the Access and Support pages (access.js) use from here
   const accessKit = () => ({ h, call, toast, busy, bot: (what) => window.GBApp.bot(what) });
   // The menu on the left, in sections that fold away so it never gets long. The section you are in stays open.
   const SECTIONS = [
     ['', ['home', 'servers']],
-    ['People', ['server', 'tickets', 'rolemenus', 'images']],
+    ['People', ['server', 'tickets', 'music', 'rolemenus', 'images']],
     ['Safety', ['cases', 'automod', 'permissions']],
     ['Money', ['economy', 'shop']],
-    ['Fun', ['arcade', 'fishing', 'music']],
     ['Tools', ['setup', 'panels', 'lists', 'commands']],
     ['Bot', ['support', 'checkup', 'switch', 'activity', 'updates', 'whatsnew', 'access', 'bot', 'help']],
   ];

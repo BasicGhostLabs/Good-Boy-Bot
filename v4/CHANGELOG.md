@@ -14,6 +14,8 @@
 
 **109 server layouts.** Server setup now offers 35 kinds of server (Minecraft, shooter squads, MMO guilds, streamers, artists, study groups, small businesses and more), each in three sizes, next to the four classic layouts. Search or filter by group, pick a size, and see exactly what it adds before building.
 
+**Fewer repeated pages.** The Arcade and Fishing pages only repeated a few Games settings, so they are gone from the menu. Those settings are on the Games module page, and the arcade panel is on the Panels page. Music now sits under People.
+
 ## 4.1.8
 
 **Sign in to the phone and web dashboard once.** Opening the dashboard now takes you straight to Discord's sign-in page, and after you approve you land back where you were. You no longer press Sign in twice. A sign-in that takes longer than 15 minutes, or that was started before Good Boy restarted, starts again by itself instead of showing an error.
