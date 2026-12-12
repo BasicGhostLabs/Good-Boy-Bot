@@ -1,6 +1,6 @@
 // Basic Ghost Labs - Good Boy. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
 // Good Boy's own items in the right-click menu (the menu itself is ctxmenu.js): open a page from the sidebar, go to the
-// main pages, start or stop the bot, and change the look and colours. It only uses what app.js hands over in window.GBApp.
+// main pages, start or stop the bot, and change the look and colors. It only uses what app.js hands over in window.GBApp.
 'use strict';
 (function () {
   const A = () => window.GBApp;
@@ -33,9 +33,9 @@
       }
       // the look: these change the menu too, so it always matches
       out.push('-', { heading: 'Look' });
-      const pixel = app.look() === 'pixel';
-      out.push({ label: pixel ? 'Classic look' : 'Pixel look', icon: 'image', run: () => app.setLook(pixel ? 'classic' : 'pixel') });
-      if (app.local() && !pixel) out.push({ label: app.dark() ? 'Light colors' : 'Dark colors', icon: app.dark() ? 'sun' : 'moon', run: () => app.setTheme(app.dark() ? 'light' : 'dark') });
+      const look = app.look();
+      for (const [id, name] of app.looks()) out.push({ label: id === 'goodboy' ? 'Good Boy theme' : `${name} look`, icon: 'image', checked: look === id, run: () => app.setLook(id) });
+      if (app.local() && look === 'classic') out.push({ label: app.dark() ? 'Light colors' : 'Dark colors', icon: app.dark() ? 'sun' : 'moon', run: () => app.setTheme(app.dark() ? 'light' : 'dark') });
       if (app.paid()) {
         if (app.local()) out.push({ label: 'My own colors', icon: 'palette', checked: app.coloursOn(), run: () => app.setColours(!app.coloursOn()) });
         if (app.local()) out.push({ label: 'Change my colors…', icon: 'palette', run: () => app.colours() });

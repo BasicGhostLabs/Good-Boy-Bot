@@ -1,5 +1,18 @@
 # Good Boy changes
 
+## 4.1.8
+
+**Sign in to the phone and web dashboard once.** Opening the dashboard now takes you straight to Discord's sign-in page, and after you approve you land back where you were. You no longer press Sign in twice. A sign-in that takes longer than 15 minutes, or that was started before Good Boy restarted, starts again by itself instead of showing an error.
+
+**Fixed "Discord refused the sign-in (invalid_client)".** Good Boy now asks Discord for the bot's real application ID instead of guessing it from the bot's user ID, which differs on older bots. The client secret is checked with Discord when you save it, and a wrong one is refused with a clear message. Settings, Phone and web, has a new sign-in check that lists anything that would stop the sign-in, including the exact redirect address to add in the Discord Developer Portal.
+
+**The Good Boy look.** The app and the dashboard have a new default look that matches the website: deep indigo, yellow buttons and blue highlights, with a short paw-print entrance when the app opens and between pages. It covers every menu, dropdown, box, toggle, popup and the right-click menu. Pixel and Classic are still in Settings, Appearance, and Animations can be set to Less.
+
+**A question mark next to every setting.** Every setting in the app and on the dashboard has a ? that explains what it does.
+
+**Friendlier boxes to type in.** Text boxes show how many characters are left, long ones grow as you type, Enter saves and Escape puts the old text back. Message boxes have buttons for placeholders such as {user} and {server}. Number boxes say what is wrong before saving instead of saving a bad value.
+
+**Professional update posts.** Bot news posts in Discord no longer use emojis, for staff and for members. A version with nothing new for members is only posted to the staff channel.
 ## 4.1.7
 <!-- members -->
 music sounds a lot better now 🐾 no more choppy or laggy songs when the app is minimized or you're gaming, and YouTube songs play in full quality again
@@ -12,9 +25,6 @@ music sounds a lot better now 🐾 no more choppy or laggy songs when the app is
 **yt-dlp keeps itself up to date.** The copy of yt-dlp Good Boy downloads now updates itself once a day, so YouTube changes stop breaking songs.
 
 ## 4.1.6
-<!-- members -->
-quick fix 🐾 the app works again (pages were showing "color is not defined"), and servers the bot was removed from, or that were deleted, leave the server list
-<!-- /members -->
 
 **The app works again.** After 4.1.5, Home, Members, Moderation, Tickets, Economy and other pages with charts showed "color is not defined" instead of the page. Fixed. Supporters' own colors and the right-click **Change my colors** entry work again too.
 

@@ -125,6 +125,22 @@
     btn.disabled = true; btn.textContent = 'Working…';
     try { return await work(); } catch (e) { toast(e.message, true); return undefined; } finally { btn.disabled = false; btn.textContent = label; }
   }
+  // ---- the look: the Good Boy theme (default), the pixel look or the classic look; and how much moves. Kept on this device.
+  const LOOKS = [['goodboy', 'Good Boy'], ['pixel', 'Pixel'], ['classic', 'Classic']];
+  const lookNow = () => document.documentElement.dataset.look || 'goodboy';
+  const motionNow = () => (document.documentElement.dataset.motion === 'less' ? 'less' : 'full');
+  function setLook(v) {
+    if (!LOOKS.some(([id]) => id === v)) return;
+    try { localStorage.setItem('gb-look', v); } catch { /* not kept */ }
+    document.documentElement.dataset.look = v;
+    S.enter = true;
+    draw();
+  }
+  function setMotion(v) {
+    try { localStorage.setItem('gb-motion', v); } catch { /* not kept */ }
+    if (v === 'less') document.documentElement.dataset.motion = 'less'; else delete document.documentElement.dataset.motion;
+    draw();
+  }
   function theme() {
     const t = S.o ? S.o.prefs.theme : 'system';
     const dark = t === 'dark' || (t === 'system' && !matchMedia('(prefers-color-scheme: light)').matches);
@@ -1519,6 +1535,90 @@
     return { items, tooLong };
   }
   /** A list as chips with a box: Enter adds what is typed, a pasted list is split up, a chip's × takes it out. */
+  // ---- the ? beside a setting: press it (or tab to it and press Enter) to read what the setting does. One open at a time;
+  // a click anywhere else, Escape, or moving away closes it.
+  let openTip = null;
+  function closeTip() { if (!openTip) return; openTip.btn.setAttribute('aria-expanded', 'false'); openTip.pop.remove(); openTip = null; }
+  document.addEventListener('click', (e) => { if (openTip && !e.target.closest('.qhelp, .qpop')) closeTip(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openTip) { const b = openTip.btn; closeTip(); b.focus(); } });
+  document.addEventListener('scroll', () => closeTip(), true);
+  function helpTip(text, about) {
+    if (!text) return null;
+    const btn = h('button', { class: 'qhelp', type: 'button', 'aria-label': about ? `What is "${about}"?` : 'What is this?', 'aria-expanded': 'false' }, '?');
+    btn.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (openTip && openTip.btn === btn) return closeTip();
+      closeTip();
+      const pop = h('div', { class: 'qpop', role: 'tooltip' }, about ? h('b', {}, about) : null, h('p', {}, text));
+      document.body.append(pop);
+      // under the ?, kept inside the window; above it when there is no room below
+      const r = btn.getBoundingClientRect(), w = Math.min(320, innerWidth - 24);
+      pop.style.width = `${w}px`;
+      pop.style.left = `${Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2))}px`;
+      const below = r.bottom + 8, ph = pop.offsetHeight;
+      pop.style.top = `${below + ph > innerHeight - 8 && r.top - ph - 8 > 8 ? r.top - ph - 8 : below}px`;
+      btn.setAttribute('aria-expanded', 'true');
+      openTip = { btn, pop };
+    });
+    return btn;
+  }
+  /** The app's own settings get a ? too: by the id of what they label. */
+  const APP_HELP = {
+    autostart: 'When you open this app, the bot starts and goes online by itself. Off: press Start on Home when you want it online.',
+    dismiss: 'Some replies only the member can see (their balance, forms, game windows). They are removed after this long without anyone pressing anything, so they do not pile up.',
+    webon: 'Runs a copy of this dashboard that you and your staff can open on a phone or another computer, signing in with Discord.',
+    webaddr: 'The public https link that leads to this computer, for example from Tailscale Funnel or Cloudflare Tunnel. Discord sends people back to this link after they sign in, so it must match a Redirect on your bot\'s OAuth2 page (this link followed by /auth/callback).',
+    webport: 'The port on this computer the web dashboard listens on. Point your tunnel at it. Leave it as it is unless another program uses it.',
+    weball: 'Lets other devices on your network reach the dashboard directly. Only needed on a web host or server; with a tunnel, leave it off.',
+  };
+  function addHelps() {
+    for (const [id, text] of Object.entries(APP_HELP)) {
+      const label = document.querySelector(`.page label[for="${id}"]`);
+      if (label && !label.querySelector('.qhelp')) label.append(helpTip(text, label.textContent.trim()));
+    }
+  }
+  /** What kind of answer a setting takes, for settings without their own words. */
+  function kindHelp(d) {
+    if (d.kind === 'toggle') return 'Switch it on or off. It saves by itself.';
+    if (d.kind === 'number') return `A number from ${d.min.toLocaleString()} to ${d.max.toLocaleString()}. It saves when you leave the box.`;
+    if (d.kind === 'channel' || d.kind === 'category' || d.kind === 'role') return `Pick a ${d.kind} from the list. Pick "No ${d.kind} chosen" to clear it.`;
+    if (d.kind === 'list') return 'Type an entry and press Enter to add it. Press the x on an entry to remove it.';
+    if (d.kind === 'colour') return 'Pick a color, or type a code like #ff7a59.';
+    if (d.kind === 'select') return 'Pick one from the list. It saves by itself.';
+    return 'Type it in. It saves when you leave the box or press Enter.';
+  }
+  /** The {words} a message setting can hold, read from its label, as buttons that put them where the cursor is. */
+  function tokenButtons(label, box) {
+    const words = [...new Set(String(label).match(/\{[a-z]+\}/gi) || [])];
+    if (!words.length) return null;
+    return h('div', { class: 'tokens', role: 'group', 'aria-label': 'Add a placeholder' }, h('span', { class: 'muted small' }, 'Add:'), words.map((w) => h('button', { class: 'token', type: 'button', title: `Put ${w} where the cursor is`, onclick: () => {
+      const at = box.selectionStart ?? box.value.length, end = box.selectionEnd ?? at;
+      box.value = box.value.slice(0, at) + w + box.value.slice(end);
+      box.focus(); box.setSelectionRange(at + w.length, at + w.length);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    } }, w)));
+  }
+  /** A typing box that is easy to use: a count of the letters left, grows with what is typed (long ones), Enter saves (one-line
+   *  ones), Escape puts back what was saved. `save` gets the text. */
+  function typeBox({ id, value, max, long, placeholder, save, label }) {
+    const box = long
+      ? h('textarea', { id, rows: 2, maxlength: max || null, placeholder: placeholder || null, spellcheck: 'true' })
+      : h('input', { type: 'text', id, maxlength: max || null, placeholder: placeholder || null, autocomplete: 'off' });
+    box.value = value ?? '';
+    let kept = box.value;
+    const count = max ? h('span', { class: 'count', 'aria-live': 'off' }) : null;
+    const fit = () => { if (long) { box.style.height = 'auto'; box.style.height = `${Math.min(320, box.scrollHeight + 4)}px`; } if (count) { const left = max - box.value.length; count.textContent = `${box.value.length.toLocaleString()} / ${max.toLocaleString()}`; count.classList.toggle('near', left < Math.max(10, max * 0.1)); } };
+    box.addEventListener('input', fit);
+    box.addEventListener('change', () => { if (box.value !== kept) { kept = box.value; save(box.value, box); } });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && box.value !== kept) { e.stopPropagation(); box.value = kept; fit(); }
+      else if (e.key === 'Enter' && !long) { e.preventDefault(); box.blur(); }
+    });
+    requestAnimationFrame(fit);
+    const extras = [tokenButtons(label, box), count].filter(Boolean);
+    return { box, extra: extras.length ? h('div', { class: 'typebar' }, extras) : null, set: (v) => { box.value = kept = v ?? ''; fit(); } };
+  }
+
   function chipList({ values, onChange, spaces, max, clean, placeholder, id }) {
     let list = [...(values || [])];
     const wrap = h('div', { class: 'chiplist' });
@@ -1560,10 +1660,16 @@
     let input, setInput = () => {};
     if (d.kind === 'toggle') {
       input = h('input', { type: 'checkbox', class: 'toggle', role: 'switch', id, checked: !!d.value, onchange: (e) => save(e.target.checked) });
-      return h('div', { class: 'setting inline' }, h('label', { for: id }, d.label), note, input);
+      return h('div', { class: 'setting inline' }, h('label', { for: id }, d.label, helpTip(window.GBHelp?.[`${module}.${d.key}`] || kindHelp(d), d.label)), note, input);
     }
+    let extra = null, bad = null;
     if (d.kind === 'number') {
-      input = h('input', { type: 'number', id, min: d.min, max: d.max, value: d.value ?? '', inputmode: 'numeric', onchange: (e) => save(e.target.value, e.target) });
+      // a number outside what the setting takes is said right there, and not sent
+      bad = h('span', { class: 'hint bad', hidden: true });
+      input = h('input', { type: 'number', id, min: d.min, max: d.max, value: d.value ?? '', inputmode: 'numeric', step: 1,
+        oninput: (e) => { const v = e.target.value; const off = v !== '' && (Number(v) < d.min || Number(v) > d.max || !Number.isInteger(Number(v))); bad.hidden = !off; bad.textContent = off ? `Use a whole number from ${d.min.toLocaleString()} to ${d.max.toLocaleString()}.` : ''; e.target.toggleAttribute('aria-invalid', off); },
+        onchange: (e) => { if (!e.target.hasAttribute('aria-invalid') && e.target.value !== '') save(e.target.value, e.target); },
+        onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
     } else if (d.kind === 'channel' || d.kind === 'category' || d.kind === 'role') {
       const all = d.kind === 'role' ? lists.roles : lists.channels.filter((c) => c.kind === (d.kind === 'category' ? 'category' : 'text'));
       if (all.length) {
@@ -1589,11 +1695,13 @@
         clean: d.key === 'allowedDomains' ? (x) => x.toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').replace(/[/?#].*$/, '') : undefined,
         onChange: (list) => save(list) });
     } else {
-      input = h('input', { type: 'text', id, maxlength: d.max, value: d.value ?? '', onchange: (e) => save(e.target.value, e.target) });
+      // messages and other long text get a box that grows, a letter count and buttons for their {placeholders}
+      const t = typeBox({ id, value: d.value, max: d.max, long: (d.max || 0) > 120, label: d.label, save: (v, el) => save(v, el) });
+      input = t.box; extra = t.extra;
     }
-    setInput = (v) => { if (input.setValues) return input.setValues(v); const box = input.matches('input,select') ? input : input.querySelector('.colourcode'); box.value = Array.isArray(v) ? v.join(', ') : v ?? ''; if (box.classList.contains('colourcode') && /^#[0-9a-f]{6}$/i.test(box.value)) input.querySelector('.colourwheel').value = box.value; };
+    setInput = (v) => { if (input.setValues) return input.setValues(v); const box = input.matches('input,select,textarea') ? input : input.querySelector('.colourcode'); box.value = Array.isArray(v) ? v.join(', ') : v ?? ''; if (box.classList.contains('colourcode') && /^#[0-9a-f]{6}$/i.test(box.value)) input.querySelector('.colourwheel').value = box.value; };
     const hint = d.kind === 'number' ? `${d.min.toLocaleString()} to ${d.max.toLocaleString()}` : input.dataset.hint || null;
-    return h('div', { class: 'setting field' }, h('div', { class: 'row tight' }, h('label', { for: id }, d.label), note), input, hint ? h('span', { class: 'hint' }, hint) : null);
+    return h('div', { class: 'setting field' }, h('div', { class: 'row tight' }, h('label', { for: id }, d.label, helpTip(window.GBHelp?.[`${module}.${d.key}`] || kindHelp(d), d.label)), note), input, extra, bad, hint ? h('span', { class: 'hint' }, hint) : null);
   }
 
   /** A module's settings. With headings, each group folds away so a long list stays short; the first is open. */
@@ -2170,6 +2278,28 @@
         h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, async () => { try { await call('licence_refresh'); await refresh(); draw(); toast('Checked for a new key and for cancelled licences.'); } catch (err) { toast(err.message, true); } }) }, 'Check now')));
   }
 
+  /** Can people sign in? Checked with Discord when Settings opens (and on demand), so a wrong client secret or a missing
+   *  redirect shows up here, with what to do, instead of as an error on someone's phone. */
+  function signinBox(p) {
+    const box = h('div', { class: 'signin-check', 'aria-live': 'polite' });
+    const paint = (r) => {
+      if (!r) { box.replaceChildren(h('p', { class: 'msg' }, 'Checking sign-in with Discord…')); return; }
+      const again = h('button', { class: 'btn quiet small', type: 'button', onclick: () => { S.signin = null; run(); } }, 'Check again');
+      if (r.failed) { box.replaceChildren(h('p', { class: 'msg' }, 'Sign-in could not be checked right now.'), again); return; }
+      if (r.ok) { box.replaceChildren(h('p', { class: 'msg good' }, `Sign in with Discord is set up. Discord sends people back to ${r.redirect}.`), again); return; }
+      box.replaceChildren(h('div', { class: 'msg bad' }, h('b', {}, r.unsure && !r.problems.length ? 'Discord could not be asked right now.' : 'People cannot sign in yet:'),
+        h('ul', { class: 'howto' }, r.problems.map((x) => h('li', {}, x.text)))), again);
+    };
+    const run = async () => {
+      paint(null);
+      try { S.signin = { at: Date.now(), r: await call('signin_check') }; } catch { S.signin = { at: Date.now(), r: { failed: true } }; }
+      if (box.isConnected) paint(S.signin.r);
+    };
+    if (!p.web_on) return null;
+    if (S.signin && Date.now() - S.signin.at < 120000) paint(S.signin.r); else run();
+    return box;
+  }
+
   function webCard() {
     const o = S.o, w = o.web_status || {}, p = o.prefs;
     const save = async (patch, msg) => { try { await call('prefs_set', { patch }); await refresh(); draw(); if (msg) toast(msg); } catch (e) { toast(e.message, true); } };
@@ -2184,6 +2314,7 @@
         h('div', {}, h('label', { for: 'weball' }, 'Listen to the whole network (turn on for a web host)'), h('input', { type: 'checkbox', class: 'toggle', role: 'switch', id: 'weball', checked: p.web_all ? true : null, onchange: (e) => save({ web_all: e.target.checked }) })),
         h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.currentTarget, async () => { await save({ web_address: addr.value, web_port: Number(port.value) }, 'Saved.'); }) }, 'Save'))),
       w.on ? (w.error ? h('p', { class: 'msg bad' }, w.error) : h('p', { class: w.running ? 'msg good' : 'msg' }, w.running ? `Running at ${p.web_address} (port ${w.port}).` : 'Starting…')) : h('p', { class: 'muted small' }, 'Switched off.'),
+      signinBox(p),
       h('details', { class: 'small' }, h('summary', {}, 'How to set it up'),
         h('ol', { class: 'howto' },
           h('li', {}, 'Make a public https link that leads to this computer\'s port (above). With Tailscale Funnel: run  tailscale funnel ' + (p.web_port || 47890) + '  and use the address it prints.'),
@@ -2206,7 +2337,7 @@
         forgetAsk: 'This stops the bot. Your data stays.' }),
       secretCard({ title: 'Client secret', kind: 'client secret', saved: o.secret_saved, add: 'Add client secret', replace: 'Replace client secret', placeholder: 'Paste the client secret here', steps: 'secret',
         about: 'Used for signing in with Discord on the phone and web dashboard. The bot runs without it.',
-        onSave: async (secret) => { await call('secret_save', { secret }); toast('The client secret was saved.'); },
+        onSave: async (secret) => { await call('secret_save', { secret }); S.signin = null; toast('The client secret was saved.'); },
         onForget: async () => { await call('secret_forget'); toast('The client secret was removed.'); },
         forgetAsk: 'Remove the saved client secret?' }),
       musicBotsCard(),
@@ -2219,8 +2350,9 @@
           h('div', { class: 'setting' }, h('label', { for: 'dismiss' }, 'Private messages go away'), h('select', { id: 'dismiss', onchange: async (e) => { try { await call('prefs_set', { patch: { private_dismiss_seconds: Number(e.target.value) } }); await refresh(); toast('Saved'); } catch (err) { toast(err.message, true); } } },
             [[0, 'Never (they stay until Discord clears them)'], [60, 'After 1 minute of nobody touching them'], [120, 'After 2 minutes'], [180, 'After 3 minutes'], [300, 'After 5 minutes (the default)'], [600, 'After 10 minutes']].map(([v, l]) => h('option', { value: v, selected: Number(o.prefs.private_dismiss_seconds ?? 180) === v }, l))),
             h('p', { class: 'muted small' }, 'Replies only the member can see (balance, forms, lists, game windows) are taken down after this long without anyone pressing anything on them. Pressing a button starts the wait again, and game windows have a Close button. Exports and transcripts stay.')),
-          h('div', {}, h('span', {}, 'Look'), h('div', { class: 'segs', role: 'group', 'aria-label': 'Look' }, ...[['pixel', 'Pixel'], ['classic', 'Classic']].map(([v, l]) => h('button', { class: 'seg', type: 'button', 'aria-pressed': String((document.documentElement.dataset.look || 'pixel') === v), onclick: () => { try { localStorage.setItem('gb-look', v); } catch { /* not kept */ } document.documentElement.dataset.look = v; draw(); } }, l)))),
-          h('div', {}, h('span', {}, 'Colors (classic look)'), h('div', { class: 'segs', role: 'group', 'aria-label': 'Colors' }, seg('system', 'Match Windows'), seg('dark', 'Dark'), seg('light', 'Light'))))),
+          h('div', {}, h('span', { class: 'lbl' }, 'Look', helpTip('How the app and the phone and web dashboard look on this device. Good Boy is the theme from our website; Pixel is the retro game look; Classic is the plain look with light and dark colors.', 'Look')), h('div', { class: 'segs', role: 'group', 'aria-label': 'Look' }, ...LOOKS.map(([v, l]) => h('button', { class: 'seg', type: 'button', 'aria-pressed': String(lookNow() === v), onclick: () => setLook(v) }, l)))),
+          h('div', {}, h('span', { class: 'lbl' }, 'Animations', helpTip('On: pages slide in, buttons bounce and paw prints trot across when you change page. Less: everything stays still. Your system\'s "reduce motion" choice is always followed.', 'Animations')), h('div', { class: 'segs', role: 'group', 'aria-label': 'Animations' }, ...[['full', 'On'], ['less', 'Less']].map(([v, l]) => h('button', { class: 'seg', type: 'button', 'aria-pressed': String(motionNow() === v), onclick: () => setMotion(v) }, l)))),
+          lookNow() === 'classic' && h('div', {}, h('span', { class: 'lbl' }, 'Colors (classic look)', helpTip('Match Windows follows your Windows light or dark setting. Dark and Light stay as picked.', 'Colors')), h('div', { class: 'segs', role: 'group', 'aria-label': 'Colors' }, seg('system', 'Match Windows'), seg('dark', 'Dark'), seg('light', 'Light'))))),
       coloursCard(),
       h('div', { class: 'card' }, h('h2', {}, 'Your data'), h('p', { class: 'muted small path' }, o.data_folder),
         h('div', { class: 'btns' }, h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, () => call('open', { what: 'data' })) }, 'Open folder'),
@@ -2377,7 +2509,14 @@
     if (rest.length) out.push(...rest.map(button));
     return out;
   }
-  function go(page) { S.page = page; draw(); document.querySelector('.main')?.scrollTo(0, 0); }
+  function go(page) {
+    if (page !== S.page) S.enter = true;
+    S.page = page;
+    // the web app opens where you left it, also after signing in again
+    if (window.GB.web) { try { localStorage.setItem('gb-web-page', page); } catch { /* not kept */ } }
+    draw();
+    document.querySelector('.main')?.scrollTo(0, 0);
+  }
   // What the right-click menu (menu.js) may do: move between pages, start and stop the bot, and change the look.
   window.GBApp = {
     go: (page) => { if (S.o && S.o.prefs.setup_done && visiblePages().includes(page)) go(page); },
@@ -2387,9 +2526,10 @@
     bot: async (what) => { try { await call(`bot_${what}`); toast(what === 'stop' ? 'Stopping the bot.' : what === 'start' ? 'Starting the bot.' : 'Restarting the bot.'); await refresh(); draw(); } catch (e) { toast(e.message, true); } },
     reload: async () => { try { await refresh(); draw(); toast('Up to date.'); } catch (e) { toast(e.message, true); } },
     dark: () => document.documentElement.dataset.theme !== 'light',
-    look: () => document.documentElement.dataset.look || 'pixel',
+    look: lookNow,
+    looks: () => LOOKS,
     setTheme: async (t) => { try { await call('prefs_set', { patch: { theme: t } }); await refresh(); draw(); } catch (e) { toast(e.message, true); } },
-    setLook: (v) => { try { localStorage.setItem('gb-look', v); } catch { /* not kept */ } document.documentElement.dataset.look = v; draw(); },
+    setLook,
     paid, coloursOn: () => !!(S.o && S.o.prefs.colours && S.o.prefs.colours.on && paid()),
     setColours: (on) => setColours({ on }, on ? 'Your colors are on.' : 'Back to the regular colors.'),
     colours: () => { go('bot'); setTimeout(() => document.getElementById('own-colours')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); },
@@ -2411,11 +2551,21 @@
     const gone = ['bot', 'switch', ...(S.o.web && S.o.web.owner ? [] : ['checkup'])];
     return all.filter((id) => !gone.includes(id));
   }
+  // Signing in happens once: opening the dashboard goes straight to Discord (which comes right back for someone who said yes
+  // before), and the session then lasts. The button only shows if that just failed, so a problem never loops.
+  const SIGNIN_TRY = 'gb-signin-try';
   function signinScreen() {
+    clearTimeout(S.timer);
+    let recent = false;
+    try { recent = Date.now() - Number(sessionStorage.getItem(SIGNIN_TRY) || 0) < 60000; } catch { recent = true; }
     app.replaceChildren(h('div', { class: 'wizard' }, h('div', { class: 'card signin' },
       h('img', { class: 'hello pup-logo', src: 'mascot.png', alt: '', width: 72, height: 72 }),
-      h('h1', {}, 'Good Boy'), h('p', { class: 'muted' }, 'Sign in with Discord to manage your server. Only the person who runs the bot, people with Manage Server and people the owner lets in can come in.'),
-      h('a', { class: 'btn', href: '/auth/login' }, 'Sign in with Discord'))));
+      h('h1', {}, 'Good Boy'), h('p', { class: 'muted' }, recent ? 'Sign in with Discord to manage your server. Only the person who runs the bot, people with Manage Server and people the owner lets in can come in.' : 'Taking you to Discord to sign in…'),
+      h('a', { class: 'btn', href: '/auth/login', onclick: () => { try { sessionStorage.setItem(SIGNIN_TRY, String(Date.now())); } catch { /* fine */ } } }, 'Sign in with Discord'))));
+    if (!recent) {
+      try { sessionStorage.setItem(SIGNIN_TRY, String(Date.now())); } catch { /* fine */ }
+      location.replace('/auth/login');
+    }
   }
   function draw() {
     if (!S.o.prefs.setup_done) return wizard();
@@ -2425,12 +2575,24 @@
     // every scrolling panel keeps its place when the page is rebuilt (the page, the sidebar, the music library and list)
     const SCROLLS = ['.main', '.side', '.gbm-main', '.gbm-lib-list'];
     const kept = SCROLLS.map((q) => [q, document.querySelector(q)?.scrollTop || 0]);
-    app.replaceChildren(h('div', { class: 'shell' },
+    const enter = !!S.enter; S.enter = false;
+    app.replaceChildren(h('div', { class: enter ? 'shell moved' : 'shell' },
       h('nav', { class: 'side', 'aria-label': 'Pages' }, h('div', { class: 'brand' }, h('img', { src: 'wordmark.png', alt: 'Good Boy', width: 200, height: 58, class: 'brand-wm' }), h('img', { src: 'mascot.png', alt: '', width: 40, height: 40, class: 'pup-logo' }), h('span', {}, 'Good Boy')),
         navMenu(pages),
         h('span', { class: 'grow' }), h('div', { class: 'pup-corner' }, h('div', { class: 'pup-bubble', role: 'status' }), h('div', { class: 'dog' }, h('img', { src: 'mascot.png', alt: '' })), h('span', {}, 'On duty')), h('div', { class: 'state' }, h('span', { class: `dot ${dot}` }), h('span', {}, line)),
         window.GB.web ? h('button', { class: 'nav signout', type: 'button', title: `Signed in as ${S.o.web ? S.o.web.name : ''}`, onclick: async () => { try { await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'x-gb': '1' } }); } catch { /* leave anyway */ } location.reload(); } }, 'Sign out') : null),
-      h('main', { class: 'main' }, h('div', { class: 'page' }, PAGES[S.page][1]()))));
+      h('main', { class: 'main' }, h('div', { class: enter ? 'page enter' : 'page' }, PAGES[S.page][1]()))));
+    addHelps();
+    if (enter) {
+      // tiles and numbers come in one after another
+      document.querySelectorAll('.page .tiles, .page .stats').forEach((g) => [...g.children].forEach((c, i) => c.style.setProperty('--i', String(Math.min(i, 12)))));
+      window.GBMotion && window.GBMotion.page();
+      // on a phone the menu is a row along the bottom: bring the page you are on into view in it
+      if (matchMedia('(max-width: 760px)').matches) document.querySelector('.side .nav[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+      // after it has come in, parts the page swaps in later just appear (a list refreshing never replays it)
+      clearTimeout(S.enterTimer);
+      S.enterTimer = setTimeout(() => { document.querySelector('.page.enter')?.classList.remove('enter'); document.querySelector('.shell.moved')?.classList.remove('moved'); }, 1100);
+    }
     for (const [q, top] of kept) { const el = document.querySelector(q); if (el && top) el.scrollTop = top; }
     // the music panels are built a moment after the page, so they get their place back once they exist
     if (kept.some(([q, t]) => q.startsWith('.gbm') && t)) requestAnimationFrame(() => { for (const [q, top] of kept) { const el = document.querySelector(q); if (el && top && !el.scrollTop) el.scrollTop = top; } });
@@ -2439,7 +2601,7 @@
   // something changed and nobody is typing in it.
   async function tick() {
     const before = JSON.stringify(S.o.live);
-    try { await refresh(); } catch { /* try again next time */ }
+    try { await refresh(); } catch (e) { if (e.signin && window.GB.web) return signinScreen(); /* otherwise try again next time */ }
     const changed = JSON.stringify(S.o.live) !== before;
     const typing = document.activeElement?.matches('input:not([type=checkbox]),select,textarea');
     // the music player keeps itself up to date, and rebuilding it would reset the list under the listener's finger
@@ -2465,6 +2627,9 @@
       app.replaceChildren(h('div', { class: 'wizard' }, h('div', { class: 'card' }, h('h1', {}, 'Good Boy could not open'), h('p', { class: 'msg bad' }, e.message))));
       return;
     }
+    if (window.GB.web) {
+      try { sessionStorage.removeItem(SIGNIN_TRY); const last = localStorage.getItem('gb-web-page'); if (last && PAGES[last]) S.page = last; } catch { /* fine */ }
+    }
     boot.step(`Loading ${plural(S.o.modules.length, 'module', 'modules')}`, 0.5);
     draw();
     // a bot that starts with the app: wait for it to come online (but never more than a few seconds)
@@ -2480,6 +2645,7 @@
     } else {
       boot.step(S.o.prefs.setup_done ? 'Ready' : 'Let\'s get you set up', 1);
     }
+    S.enter = true;
     draw();
     await boot.finish(S.o.live.phase !== 'problem');
     S.timer = setTimeout(tick, 1000);

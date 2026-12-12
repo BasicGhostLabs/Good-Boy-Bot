@@ -105,8 +105,12 @@ async fn token_forget(desk: Held<'_>) -> Result<(), String> {
     desk.token_forget().await
 }
 #[tauri::command]
-fn secret_save(desk: Held, secret: String) -> Result<(), String> {
-    desk.secret_save(&secret)
+async fn secret_save(desk: Held<'_>, secret: String) -> Result<(), String> {
+    desk.secret_save(&secret).await
+}
+#[tauri::command]
+async fn signin_check(desk: Held<'_>) -> Result<Value, String> {
+    Ok(desk.signin_check().await)
 }
 #[tauri::command]
 fn secret_forget(desk: Held) -> Result<(), String> {
@@ -452,7 +456,7 @@ fn main() {
         }))
         .manage(desk)
         .invoke_handler(tauri::generate_handler![
-            overview, update_status, update_check, update_install, whatsnew, announce_restart, brand_status, brand_keep, brand_custom, prefs_set, licence_set, licence_refresh, setup_data, pulse, panel, panel_action, permissions, permission_set, role_menus, role_menu_delete, health, v3_status, v3_folder_set, v3_recopy, v3_check, token_test, token_save, token_forget, helpers_list, helper_add, helper_remove, secret_save, secret_forget, bot_start, bot_stop, bot_restart, servers, module_set, settings, setting_set, off_channels_set, ticket_view, ticket_transcript, commands_view, directory, command_run, images_view, commands_guide, setup_view, setup_run, eclipse_view, gallery_view, gallery_add, gallery_rename, gallery_remove, gallery_use, gallery_stop, greeting_preview, greeting_image_set, greeting_image_clear, critters_view, critter_save, critter_remove, dashboard, cases, tickets, music_api, inactive_scan, inactive_view, inactive_kick, inactive_keep, economy, treasury_add, treasury_give, members_lookup, members_search, leavers, leaver_forget, ticket_action, shop, shop_save, shop_remove, boards, staff_action, activity, economy_reset, post_panel, panel_preview, backup_now, open
+            overview, update_status, update_check, update_install, whatsnew, announce_restart, brand_status, brand_keep, brand_custom, prefs_set, licence_set, licence_refresh, setup_data, pulse, panel, panel_action, permissions, permission_set, role_menus, role_menu_delete, health, v3_status, v3_folder_set, v3_recopy, v3_check, token_test, token_save, token_forget, helpers_list, helper_add, helper_remove, secret_save, secret_forget, signin_check, bot_start, bot_stop, bot_restart, servers, module_set, settings, setting_set, off_channels_set, ticket_view, ticket_transcript, commands_view, directory, command_run, images_view, commands_guide, setup_view, setup_run, eclipse_view, gallery_view, gallery_add, gallery_rename, gallery_remove, gallery_use, gallery_stop, greeting_preview, greeting_image_set, greeting_image_clear, critters_view, critter_save, critter_remove, dashboard, cases, tickets, music_api, inactive_scan, inactive_view, inactive_kick, inactive_keep, economy, treasury_add, treasury_give, members_lookup, members_search, leavers, leaver_forget, ticket_action, shop, shop_save, shop_remove, boards, staff_action, activity, economy_reset, post_panel, panel_preview, backup_now, open
         ])
         .setup(move |_app| {
             let prefs = at_start.prefs();

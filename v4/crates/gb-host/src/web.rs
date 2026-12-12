@@ -55,6 +55,18 @@ fn random_token() -> String {
     getrandom::getrandom(&mut b).expect("the computer has no source of randomness");
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
+/// The key that signs sign-in states: made once, then read from the data folder (only this program's user can read it).
+fn signin_key(data: &std::path::Path) -> Vec<u8> {
+    let file = data.join("web-signin.key");
+    if let Ok(k) = std::fs::read(&file) { if k.len() == 32 { return k; } }
+    let mut k = vec![0u8; 32];
+    let _ = getrandom::getrandom(&mut k);
+    let _ = std::fs::create_dir_all(data);
+    let _ = std::fs::write(&file, &k);
+    #[cfg(unix)]
+    { use std::os::unix::fs::PermissionsExt as _; let _ = std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)); }
+    k
+}
 fn digest(token: &str) -> String {
     use sha2::{Digest, Sha256};
     Sha256::digest(token.as_bytes()).iter().map(|x| format!("{x:02x}")).collect()
@@ -64,7 +76,12 @@ fn digest(token: &str) -> String {
 pub struct Web {
     pub desk: Arc<Desk>,
     sessions: Mutex<HashMap<String, Session>>,
-    states: Mutex<HashMap<String, i64>>,
+    /// Signs the sign-in "state" (see signin.rs). Kept in the data folder, so a sign-in survives a restart.
+    key: Vec<u8>,
+    /// The bot's application id, once Discord has said it.
+    app_id: Mutex<Option<String>>,
+    /// Where Discord's API is (a pretend one in tests).
+    pub api: String,
     file: PathBuf,
     /// The public address people reach this at, such as https://dash.example.com (used for the Discord sign-in).
     pub address: String,
@@ -83,7 +100,8 @@ impl Web {
         let loaded: HashMap<String, Session> = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         let now = now_ms();
         let sessions = loaded.into_iter().filter(|(_, s)| s.expires > now).collect();
-        Arc::new(Web { desk, sessions: Mutex::new(sessions), states: Mutex::new(HashMap::new()), file, address: address.trim_end_matches('/').to_string(), http: reqwest::Client::builder().timeout(std::time::Duration::from_secs(15)).build().unwrap_or_default(), access })
+        let key = signin_key(&desk.folders.data);
+        Arc::new(Web { desk, sessions: Mutex::new(sessions), key, app_id: Mutex::new(None), api: crate::signin::API.to_string(), file, address: address.trim_end_matches('/').to_string(), http: reqwest::Client::builder().timeout(std::time::Duration::from_secs(15)).build().unwrap_or_default(), access })
     }
     fn save(&self, all: &HashMap<String, Session>) {
         if let Some(dir) = self.file.parent() { let _ = std::fs::create_dir_all(dir); }
@@ -136,7 +154,7 @@ impl Web {
 
 // ---- what may be asked, by whom
 /// Things only the person who runs the bot may do, and never from the web: they handle secrets or the computer itself.
-const DESKTOP_ONLY: &[&str] = &["update_install", "setup_data", "token_test", "token_save", "token_forget", "helpers_list", "helper_add", "helper_remove", "secret_save", "secret_forget", "v3_status", "v3_folder_set", "v3_recopy", "v3_check", "backup_now", "open", "prefs_set", "licence_set", "licence_refresh", "brand_status", "brand_keep", "brand_custom"];
+const DESKTOP_ONLY: &[&str] = &["update_install", "setup_data", "token_test", "token_save", "token_forget", "helpers_list", "helper_add", "helper_remove", "secret_save", "secret_forget", "signin_check", "v3_status", "v3_folder_set", "v3_recopy", "v3_check", "backup_now", "open", "prefs_set", "licence_set", "licence_refresh", "brand_status", "brand_keep", "brand_custom"];
 /// Things only the owner may do (over the web): start and stop the bot, and see how it is doing.
 const OWNER_ONLY: &[&str] = &["bot_start", "bot_stop", "bot_restart", "announce_restart", "health"];
 /// All that Basic Ghost Labs support may ask for on a hosted bot: how it is doing, start, stop, restart and updates.
@@ -346,20 +364,25 @@ fn cookie(value: &str, max_age: i64, address: &str) -> String {
     format!("{COOKIE}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}{}", if address.starts_with("https://") { "; Secure" } else { "" })
 }
 
-/// The first step of signing in: off to Discord.
-async fn login(State(web): State<Shared>) -> Response {
-    let Some(id) = web.bot_id().await else { return (StatusCode::SERVICE_UNAVAILABLE, "The bot has no token yet, so sign-in is not set up. Finish setup in the Good Boy app.").into_response() };
-    if secrets::read(Secret::ClientSecret).is_none() { return (StatusCode::SERVICE_UNAVAILABLE, "Sign-in needs the client secret. Add it in the Good Boy app (Settings).").into_response(); }
-    let state = random_token();
-    {
-        let mut s = web.states.lock().unwrap_or_else(|p| p.into_inner());
-        let now = now_ms();
-        s.retain(|_, t| now - *t < 10 * 60_000);
-        s.insert(state.clone(), now);
-    }
-    let redirect = format!("{}/auth/callback", web.address);
+/// A page about signing in (a problem, or what to do next), in the Good Boy look. `again`: show a Sign in again button.
+fn notice(code: StatusCode, title: &str, text: &str, again: bool) -> Response {
+    let esc = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
+    let button = if again { "<a class=\"btn\" href=\"/auth/login\">Sign in again</a>" } else { "" };
+    let html = format!("<!doctype html><html lang=\"en\" data-look=\"goodboy\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"><meta name=\"theme-color\" content=\"#13102e\"><title>Good Boy</title><link rel=\"stylesheet\" href=\"/ui.css\"><link rel=\"stylesheet\" href=\"/goodboy.css\"></head><body><div id=\"app\"><div class=\"wizard\"><div class=\"card signin\"><img src=\"/mascot.png\" alt=\"\" width=\"88\" height=\"88\" class=\"pup-logo\"><h1>{}</h1><p class=\"muted\">{}</p><div class=\"btns\">{button}<a class=\"btn quiet\" href=\"/\">Back to the dashboard</a></div></div></div></div></body></html>", esc(title), esc(text));
+    secure((code, [(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], html).into_response())
+}
+
+/// The first step of signing in: off to Discord. Someone already signed in goes straight to the dashboard.
+async fn login(State(web): State<Shared>, headers: HeaderMap) -> Response {
+    if web.who(&headers).is_some() { return Redirect::to("/").into_response(); }
+    let Some(id) = web.app_id().await else { return notice(StatusCode::SERVICE_UNAVAILABLE, "Sign-in is not ready", "The bot has no working token yet, so sign-in is not set up. Finish setup in the Good Boy app.", false) };
+    if secrets::read(Secret::ClientSecret).is_none() { return notice(StatusCode::SERVICE_UNAVAILABLE, "Sign-in is not ready", "Sign-in needs the client secret. The person who runs the bot adds it in the Good Boy app (Settings, Client secret).", false); }
+    let state = crate::signin::make_state(&web.key, now_ms(), &random_token());
+    let redirect = crate::signin::redirect_for(&web.address);
     let url = format!("https://discord.com/oauth2/authorize?client_id={id}&response_type=code&scope=identify%20guilds&prompt=none&state={state}&redirect_uri={}", urlencode(&redirect));
-    Redirect::to(&url).into_response()
+    let mut r = Redirect::to(&url).into_response();
+    r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    r
 }
 
 #[derive(Deserialize)]
@@ -392,50 +415,75 @@ fn urlencode(s: &str) -> String {
 #[derive(Deserialize)]
 struct Callback { code: Option<String>, state: Option<String>, error: Option<String> }
 
-async fn callback(State(web): State<Shared>, Query(q): Query<Callback>) -> Response {
-    let back = |text: &str| (StatusCode::BAD_REQUEST, format!("{text} Go back and press Sign in again.")).into_response();
-    if q.error.is_some() { return back("Discord did not let you sign in."); }
-    let (Some(code), Some(state)) = (q.code, q.state) else { return back("The sign-in was not finished.") };
-    let fresh = { let mut s = web.states.lock().unwrap_or_else(|p| p.into_inner()); s.remove(&state).is_some_and(|t| now_ms() - t < 10 * 60_000) };
-    if !fresh { return back("That sign-in took too long or was not started here.") }
-    let Some(id) = web.bot_id().await else { return back("The bot has no token yet.") };
-    let Some(secret) = secrets::read(Secret::ClientSecret) else { return back("Sign-in is not set up (no client secret).") };
-    let redirect = format!("{}/auth/callback", web.address);
-    let got: Result<Value, String> = async {
-        let r = web.http.post("https://discord.com/api/v10/oauth2/token").form(&[("client_id", id.as_str()), ("client_secret", secret.as_str()), ("grant_type", "authorization_code"), ("code", code.as_str()), ("redirect_uri", redirect.as_str())]).send().await.map_err(|_| "Discord could not be reached.".to_string())?;
+async fn callback(State(web): State<Shared>, Query(q): Query<Callback>, headers: HeaderMap) -> Response {
+    let again = |text: &str| notice(StatusCode::BAD_REQUEST, "That sign-in did not finish", text, true);
+    // signed in already (a second tab, or the back button): nothing to do
+    if web.who(&headers).is_some() { return Redirect::to("/").into_response(); }
+    if let Some(e) = q.error.as_deref() {
+        return if e == "access_denied" { again("Sign-in was cancelled on Discord. Press Sign in again and choose Authorize.") } else { again("Discord did not let you sign in.") };
+    }
+    let (Some(code), Some(state)) = (q.code, q.state) else { return again("The sign-in was not finished.") };
+    match crate::signin::check_state(&web.key, &state, now_ms()) {
+        Ok(()) => {}
+        // it took too long: start again by itself instead of asking for another press
+        Err(crate::signin::StateError::Expired) => return Redirect::to("/auth/login").into_response(),
+        Err(crate::signin::StateError::Forged) => return again("That sign-in was not started here."),
+    }
+    let Some(id) = web.app_id().await else { return again("The bot has no working token right now.") };
+    let Some(secret) = secrets::read(Secret::ClientSecret) else { return notice(StatusCode::SERVICE_UNAVAILABLE, "Sign-in is not ready", "Sign-in is not set up (no client secret).", false) };
+    let redirect = crate::signin::redirect_for(&web.address);
+    let got: Result<Value, (String, bool)> = async {
+        let r = web.http.post(format!("{}/oauth2/token", web.api)).basic_auth(&id, Some(secret.trim())).form(&[("grant_type", "authorization_code"), ("code", code.as_str()), ("redirect_uri", redirect.as_str())]).send().await.map_err(|_| ("Discord could not be reached. Try again in a moment.".to_string(), false))?;
         let status = r.status();
         if !status.is_success() {
             let detail = r.json::<Value>().await.ok();
             let error = detail.as_ref().and_then(|v| v["error"].as_str()).unwrap_or("unknown_error");
-            let description = detail.as_ref().and_then(|v| v["error_description"].as_str()).unwrap_or("No details were returned.");
-            return Err(format!("Discord refused the sign-in ({status}: {error}). {description}"));
+            return Err((match error {
+                "invalid_client" => "SETUP".to_string(),
+                "invalid_grant" => "Discord says that sign-in was already used or ran out. Press Sign in again.".to_string(),
+                _ => format!("Discord refused the sign-in ({}). Press Sign in again.", status.as_u16()),
+            }, error == "invalid_client"));
         }
-        r.json().await.map_err(|_| "Discord's answer was not understood.".to_string())
+        r.json().await.map_err(|_| ("Discord's answer was not understood.".to_string(), false))
     }.await;
-    let token = match got { Ok(v) => v["access_token"].as_str().map(str::to_string), Err(e) => return back(&e) };
-    let Some(token) = token else { return back("Discord did not give a sign-in.") };
-    let get = |path: &str| { let http = web.http.clone(); let token = token.clone(); let path = path.to_string(); async move { http.get(format!("https://discord.com/api/v10{path}")).bearer_auth(token).send().await.ok()?.json::<Value>().await.ok() } };
-    let (Some(user), Some(guilds)) = (get("/users/@me").await, get("/users/@me/guilds").await) else { return back("Discord did not say who you are.") };
+    let token = match got {
+        Ok(v) => v["access_token"].as_str().map(str::to_string),
+        Err((_, true)) => {
+            // the id may be stale (another bot token was saved): ask Discord again next time
+            *web.app_id.lock().unwrap_or_else(|p| p.into_inner()) = None;
+            return notice(StatusCode::SERVICE_UNAVAILABLE, "Sign-in is not set up right", "Discord did not accept this bot's client secret, so nobody can sign in yet. If you run this bot: open the Good Boy app, go to Settings, and replace the client secret with a fresh one from the Discord Developer Portal (your bot, then OAuth2, then Reset Secret). Settings > Phone and web shows when it is right. If you do not run this bot, let the person who does know.", true);
+        }
+        Err((e, false)) => return again(&e),
+    };
+    let Some(token) = token else { return again("Discord did not give a sign-in.") };
+    let get = |path: &str| { let http = web.http.clone(); let token = token.clone(); let url = format!("{}{path}", web.api); async move { http.get(url).bearer_auth(token).send().await.ok()?.json::<Value>().await.ok() } };
+    let (Some(user), Some(guilds)) = (get("/users/@me").await, get("/users/@me/guilds").await) else { return again("Discord did not say who you are.") };
     // people who manage a server, and (in servers they do not manage) the staff the tickets module knows
     let base = web.session_for(&user, &guilds);
     let (uid, uname) = (user["id"].as_str().unwrap_or("").to_string(), user["global_name"].as_str().or_else(|| user["username"].as_str()).unwrap_or("someone").to_string());
     let managed: Vec<String> = base.as_ref().map(|s| s.guilds.clone()).unwrap_or_default();
     let staff = if base.as_ref().is_some_and(|s| s.owner) || uid.is_empty() { Vec::new() } else { web.staff_guilds(&uid, &guilds, &managed).await };
     let Some(mut session) = base.or_else(|| (!staff.is_empty()).then(|| Session { user: uid, name: uname, owner: false, guilds: Vec::new(), staff: Vec::new(), expires: 0, role: String::new() })) else {
-        return (StatusCode::FORBIDDEN, "This dashboard is for the person who runs the bot, for people with Manage Server in a server the bot is in, and for the ticket staff of those servers. That is not you.").into_response()
+        return notice(StatusCode::FORBIDDEN, "This dashboard is not for you", "It is for the person who runs the bot, for people with Manage Server in a server the bot is in, and for the ticket staff of those servers. Ask the bot's owner if you should be let in.", false)
     };
     session.staff = staff;
     web.access.note(&session.user, &session.name, session.role_name(), "sign_in", None, true, "");
     let value = web.sign_in(session);
     let mut r = Redirect::to("/").into_response();
     r.headers_mut().insert(header::SET_COOKIE, cookie(&value, SESSION_DAYS * 86_400, &web.address).parse().unwrap_or(HeaderValue::from_static("")));
+    r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     r
 }
 
 impl Web {
-    /// The bot's own id (its application id), from Discord, using the saved token.
-    async fn bot_id(&self) -> Option<String> {
-        self.desk.token_test(None).await.ok().and_then(|v| v["id"].as_str().map(str::to_string)).filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+    /// The bot's application id, which sign-in needs. Asked of Discord with the saved token (older bots have an application
+    /// id that differs from the bot user's id, and using the wrong one makes Discord answer "invalid_client"). Kept once known.
+    async fn app_id(&self) -> Option<String> {
+        if let Some(id) = self.app_id.lock().unwrap_or_else(|p| p.into_inner()).clone() { return Some(id); }
+        let token = self.desk.saved_token()?;
+        let id = crate::signin::app_info(&self.api, &token).await.ok()?.id;
+        *self.app_id.lock().unwrap_or_else(|p| p.into_inner()) = Some(id.clone());
+        Some(id)
     }
     /// Works out what a Discord user may do here, from who they are and the servers they manage. None: nothing.
     pub fn session_for(&self, user: &Value, guilds: &Value) -> Option<Session> {
@@ -489,6 +537,9 @@ const FILES: &[(&str, &str, &[u8])] = &[
     ("/menu.js", "text/javascript; charset=utf-8", include_bytes!("../../../launcher/ui/menu.js")),
     ("/access.js", "text/javascript; charset=utf-8", include_bytes!("../../../launcher/ui/access.js")),
     ("/access.css", "text/css; charset=utf-8", include_bytes!("../../../launcher/ui/access.css")),
+    ("/goodboy.css", "text/css; charset=utf-8", include_bytes!("../../../launcher/ui/goodboy.css")),
+    ("/goodboy.js", "text/javascript; charset=utf-8", include_bytes!("../../../launcher/ui/goodboy.js")),
+    ("/help.js", "text/javascript; charset=utf-8", include_bytes!("../../../launcher/ui/help.js")),
     ("/fonts/Figtree-400.ttf", "font/ttf", include_bytes!("../../../launcher/ui/fonts/Figtree-400.ttf")),
     ("/fonts/Figtree-500.ttf", "font/ttf", include_bytes!("../../../launcher/ui/fonts/Figtree-500.ttf")),
     ("/fonts/Figtree-600.ttf", "font/ttf", include_bytes!("../../../launcher/ui/fonts/Figtree-600.ttf")),
@@ -640,6 +691,43 @@ mod tests {
         assert_eq!(ask(&app, "GET", "/etc/passwd", None, None, false).await.0, StatusCode::NOT_FOUND);
         // the sign-in needs the bot's token and client secret; without them it says so instead of going to Discord
         assert_eq!(ask(&app, "GET", "/auth/login", None, None, false).await.0, StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[tokio::test]
+    async fn a_sign_in_finishes_after_a_restart_starts_over_by_itself_when_late_and_skips_people_already_in() {
+        let tmp = tempfile::tempdir().unwrap();
+        let w = web(tmp.path());
+        let app = router(w.clone());
+        // the key that signs sign-ins is kept, so a program that restarted still knows its own sign-ins
+        let again = web(tmp.path());
+        assert_eq!(w.key, again.key);
+        assert_eq!(w.key.len(), 32);
+        let fresh = crate::signin::make_state(&again.key, now_ms(), "n");
+        assert_eq!(crate::signin::check_state(&w.key, &fresh, now_ms()), Ok(()));
+        // a sign-in that took too long goes back to Discord by itself: no second press, no error page
+        let late = crate::signin::make_state(&w.key, now_ms() - crate::signin::STATE_MS - 60_000, "n");
+        let (code, _, h) = ask(&app, "GET", &format!("/auth/callback?code=c&state={late}"), None, None, false).await;
+        assert_eq!(code, StatusCode::SEE_OTHER);
+        assert_eq!(h.get(header::LOCATION).unwrap(), "/auth/login");
+        // one this program never started is refused, on a page with a way to try again
+        let (code, body, h) = ask(&app, "GET", "/auth/callback?code=c&state=1.2.abcdef", None, None, false).await;
+        assert_eq!(code, StatusCode::BAD_REQUEST);
+        let page = body.as_str().unwrap();
+        assert!(page.contains("/auth/login") && page.contains("goodboy.css"), "{page}");
+        assert!(h.get(header::CONTENT_SECURITY_POLICY).is_some());
+        // cancelled on Discord: said plainly
+        let (_, body, _) = ask(&app, "GET", "/auth/callback?error=access_denied", None, None, false).await;
+        assert!(body.as_str().unwrap().contains("cancelled"));
+        // someone already signed in who opens the sign-in (or comes back to it) goes straight to the dashboard
+        let token = w.sign_in(session(true, &[]));
+        let (code, _, h) = ask(&app, "GET", "/auth/login", Some(&token), None, false).await;
+        assert_eq!((code, h.get(header::LOCATION).unwrap().to_str().unwrap()), (StatusCode::SEE_OTHER, "/"));
+        let (code, _, _) = ask(&app, "GET", &format!("/auth/callback?code=c&state={late}"), Some(&token), None, false).await;
+        assert_eq!(code, StatusCode::SEE_OTHER);
+        // what someone types never ends up as HTML on the page
+        let r = notice(StatusCode::BAD_REQUEST, "<b>x</b>", "a \"quote\" & <script>", false);
+        let text = String::from_utf8(r.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap();
+        assert!(!text.contains("<script>") && text.contains("&lt;script&gt;") && !text.contains("<b>x</b>"));
     }
 
     #[test]

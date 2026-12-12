@@ -445,6 +445,8 @@ impl Desk {
         Ok(bot)
     }
 
+    /// The saved bot token (for the web app's sign-in, which needs the bot's application id).
+    pub fn saved_token(&self) -> Option<String> { self.token() }
     fn token(&self) -> Option<String> {
         self.session_token.lock().unwrap_or_else(|p| p.into_inner()).clone().or_else(|| secrets::read(Secret::BotToken)).or_else(|| std::env::var("DISCORD_TOKEN").ok().filter(|t| !t.trim().is_empty()))
     }
@@ -694,15 +696,33 @@ impl Desk {
         *self.session_token.lock().unwrap_or_else(|p| p.into_inner()) = None;
         secrets::forget(Secret::BotToken)
     }
-    pub fn secret_save(&self, secret: &str) -> Result<(), String> {
+    /// Saves the client secret, after asking Discord that it belongs to this bot's application (when Discord can be asked):
+    /// a secret that does not match would only show up later as a failed sign-in on someone's phone.
+    pub async fn secret_save(&self, secret: &str) -> Result<(), String> {
         let secret = secret.trim();
+        self.secret_shape(secret)?;
+        if let Some(token) = self.token() {
+            if let Ok(app) = crate::signin::app_info(crate::signin::API, &token).await {
+                if crate::signin::secret_matches(crate::signin::API, &app.id, secret).await == Some(false) {
+                    return Err("Discord does not accept that client secret for this bot. Copy it from this bot's OAuth2 page (press Reset Secret for a new one) and paste it again.".into());
+                }
+            }
+        }
+        secrets::write(Secret::ClientSecret, secret)
+    }
+    /// Everything that stops people signing in to the phone and web dashboard, checked with Discord.
+    pub async fn signin_check(&self) -> Value {
+        let p = self.prefs();
+        crate::signin::check(crate::signin::API, self.token(), secrets::read(Secret::ClientSecret), &p.web_address).await
+    }
+    fn secret_shape(&self, secret: &str) -> Result<(), String> {
         if secrets::looks_like_a_token(secret) {
             return Err("That is a bot token, not a client secret. The client secret is on the OAuth2 page of your application.".into());
         }
         if !secrets::looks_like_a_client_secret(secret) {
             return Err("That does not look like a client secret. Copy it again from the OAuth2 page (press Reset Secret to get a new one).".into());
         }
-        secrets::write(Secret::ClientSecret, secret)
+        Ok(())
     }
     pub fn secret_forget(&self) -> Result<(), String> {
         secrets::forget(Secret::ClientSecret)
@@ -1732,8 +1752,8 @@ mod tests {
         let secret = "abcdefghijklmnopqrstuvwxyz_12345";
         assert!(d.token_save(secret).await.unwrap_err().contains("client secret"));
         assert!(d.token_save("hello").await.unwrap_err().contains("three parts"));
-        assert!(d.secret_save(token).unwrap_err().contains("bot token"));
-        assert!(d.secret_save("nope").is_err());
+        assert!(d.secret_shape(token).unwrap_err().contains("bot token"));
+        assert!(d.secret_shape("nope").is_err());
         assert!(d.start().is_err() || std::env::var("DISCORD_TOKEN").is_ok(), "no token, no start");
         let shown = d.overview().to_string();
         assert!(!shown.contains(token) && !shown.contains(secret));

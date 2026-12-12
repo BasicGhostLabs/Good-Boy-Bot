@@ -17,8 +17,9 @@
     const close = () => {
       if (closed) return;
       closed = true;
-      el.classList.add('done');
-      setTimeout(() => el.remove(), 450);
+      // the Good Boy theme breaks the start-up screen into pixels with paw prints; the other looks fade it out
+      if (window.GBMotion && window.GBMotion.dissolve(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#13102e')) el.remove();
+      else { el.classList.add('done'); setTimeout(() => el.remove(), 450); }
       if (wait) wait();
     };
     el.addEventListener('click', close);
