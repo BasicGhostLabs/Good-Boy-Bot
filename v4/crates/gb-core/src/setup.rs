@@ -152,6 +152,7 @@ pub struct Kind {
     pub role: (&'static str, u32),
     pub modules: &'static [&'static str],
 }
+#[allow(clippy::too_many_arguments)]
 const fn k(id: &'static str, name: &'static str, group: &'static str, about: &'static str, cat: &'static str, chans: &'static [(&'static str, &'static str)], voice: &'static [&'static str], role: (&'static str, u32), modules: &'static [&'static str]) -> Kind {
     Kind { id, name, group, about, cat, chans, voice, role, modules }
 }
