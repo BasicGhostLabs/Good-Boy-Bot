@@ -1,5 +1,16 @@
 # Good Boy changes
 
+## 4.1.7
+<!-- members -->
+music sounds a lot better now 🐾 no more choppy or laggy songs when the app is minimized or you're gaming, and YouTube songs play in full quality again
+<!-- /members -->
+
+**Music no longer breaks up.** Windows slows a program down when its window is minimized, sitting in the tray or behind a game, and that made songs choppy and laggy. Good Boy now asks Windows to keep its timing exact while it plays music.
+
+**Full-quality YouTube sound.** YouTube now needs a small JavaScript program before it hands out its best audio, so songs were coming from its low-quality copies. Good Boy uses Deno, Node or Bun if your computer has one, and otherwise downloads Deno once (about 45 MB) into its tools folder. It also asks for the same kind of audio Discord uses, so nothing has to be converted on the way.
+
+**yt-dlp keeps itself up to date.** The copy of yt-dlp Good Boy downloads now updates itself once a day, so YouTube changes stop breaking songs.
+
 ## 4.1.6
 <!-- members -->
 quick fix 🐾 the app works again (pages were showing "color is not defined"), and servers the bot was removed from, or that were deleted, leave the server list
