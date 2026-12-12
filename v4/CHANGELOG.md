@@ -7,7 +7,7 @@ servers can now move from a shared Good Boy to a bot of their own with one code,
 
 **Move a server to its own bot.** An admin runs `/server move` on the shared Good Boy and gets a one-time code. They add their own Good Boy (hosting, or the app on their PC) and run `/server move` there with the code. Everything comes across: settings, features, levels, coins, warnings, tickets, backups and the rest, for that server only. The data is locked with the code before it leaves, so the website that passes it along can't read it, and the code works once, for an hour. Ticket panels are posted again from the new bot, and the admin is told which other buttons to post again. Once the new bot has the data, the old one deletes its copy and leaves the server.
 
-**A shorter dashboard menu.** The Arcade and Fishing pages are gone from the dashboard (the games still work in Discord), and Music now sits under People.
+**A shorter dashboard menu.** The Arcade and Fishing pages only repeated a few Games settings, so they are gone from the menu; Music now sits under People.
 
 **Newest Good Boy art on any bot.** Settings, How your bot looks, now has **Use the newest Good Boy picture and banner**. It puts the current Good Boy profile picture, banner and app icon on the bot, and works on licensed bots with their own look too (their name and description stay). Bots without a licence still get new art by themselves after an update.
 
