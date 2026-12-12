@@ -1,6 +1,6 @@
 # Good Boy changes
 
-## 4.1.8
+## 4.1.10
 <!-- members -->
 the newest Good Boy picture and banner are one button away, even if your bot has its own look
 <!-- /members -->
