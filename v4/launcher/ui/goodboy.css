@@ -409,3 +409,17 @@
   :root[data-look="goodboy"] *,:root[data-look="goodboy"] *::before,:root[data-look="goodboy"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important}
 }
 :root[data-look="goodboy"][data-motion="less"] *,:root[data-look="goodboy"][data-motion="less"] *::before,:root[data-look="goodboy"][data-motion="less"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important}
+/* module badges wear a little sticker plate */
+:root[data-look="goodboy"] .ticon{background:var(--navy);color:#f4f1ff;box-shadow:0 3px 0 rgba(0,0,0,.35),inset 0 0 0 2px color-mix(in srgb,var(--ti) 45%,transparent)}
+:root[data-look="goodboy"] .tile:hover .gbi-fill{animation:gbi-pop var(--mid) var(--ease-pop)}
+@keyframes gbi-pop{50%{transform:scale(1.12)}}
+:root[data-look="goodboy"] .gbi-fill{transform-origin:center;transform-box:fill-box}
+/* details panel */
+:root[data-look="goodboy"] .drawer{background:var(--bg);border-left:3px solid var(--navy);box-shadow:-8px 0 0 var(--navy)}
+:root[data-look="goodboy"] .drawer-head{background:var(--bg)}
+:root[data-look="goodboy"] .drawer-big b{font-family:var(--display);color:var(--accent);text-shadow:3px 3px 0 var(--navy)}
+:root[data-look="goodboy"] .pressable:hover{transform:translateY(-2px)}
+:root[data-look="goodboy"][data-motion="less"] .pressable:hover{transform:none}
+:root[data-look="goodboy"] .panel-pick{background:var(--panel);border:2px solid var(--navy);box-shadow:0 4px 0 var(--navy)}
+:root[data-look="goodboy"] .panel-pick[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 4px 0 var(--navy),0 0 0 2px var(--accent)}
+:root[data-look="goodboy"] .kind{background:var(--raised);border:2px solid var(--navy)}

@@ -826,6 +826,15 @@ impl Desk {
         let actions = bot.panel_from_dashboard(guild, module, channel, title, text, pin, now)?;
         self.runner.act(guild, actions)
     }
+    /// The ticket buttons for the Panels page's editor.
+    pub fn ticket_kinds(&self, guild: &str) -> Result<Value, String> { Ok(self.bot()?.ticket_kinds(guild)) }
+    /// One change from the ticket button editor. Panels already in Discord are redrawn when the bot is running.
+    pub fn ticket_kinds_change(&self, guild: &str, change: &Value) -> Result<Value, String> {
+        let bot = self.bot()?;
+        let redraw = bot.ticket_kinds_change(guild, change)?;
+        if !redraw.is_empty() { let _ = self.runner.act(guild, redraw); }
+        Ok(bot.ticket_kinds(guild))
+    }
     /// How the panel will look in Discord (its card as Discord's layout), without posting anything.
     pub fn panel_preview(&self, guild: &str, module: &str, title: Option<&str>, text: Option<&str>) -> Result<Value, String> {
         let bot = self.bot()?;

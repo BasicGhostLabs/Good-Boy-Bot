@@ -1,5 +1,19 @@
 # Good Boy changes
 
+## 4.1.9
+
+**Press any number to see more.** On Home, every number, weekly fact and chart opens a details panel with a bigger chart, more facts, links to the pages that hold the rest, and the settings that change it, right there.
+
+**Every feature has its own icon.** The module tiles and module pages use drawn badges in each group's color instead of emoji.
+
+**One Members page.** Members, Inactive and Leavers were three menus that showed much of the same thing. They are now one Members page with three tabs: Overview, Quiet members and Who left. Quiet members also shows how long people have been quiet, their share of the server, how many the bot can remove, and how many were removed so far.
+
+**A new Panels page.** Every panel is in one picker, with plain words for what each one does. Panels that are off say what to turn on. The arcade panel can now be posted from the dashboard too.
+
+**Set up your own kinds of ticket.** Under the ticket panel, each server picks what members can open a ticket about: turn built-in kinds off, add up to 10 of your own with a name, emoji, button color and up to 4 questions, put them in order, choose a menu or buttons, and edit the report reasons. Panels already posted update by themselves.
+
+**109 server layouts.** Server setup now offers 35 kinds of server (Minecraft, shooter squads, MMO guilds, streamers, artists, study groups, small businesses and more), each in three sizes, next to the four classic layouts. Search or filter by group, pick a size, and see exactly what it adds before building.
+
 ## 4.1.8
 
 **Sign in to the phone and web dashboard once.** Opening the dashboard now takes you straight to Discord's sign-in page, and after you approve you land back where you were. You no longer press Sign in twice. A sign-in that takes longer than 15 minutes, or that was started before Good Boy restarted, starts again by itself instead of showing an error.

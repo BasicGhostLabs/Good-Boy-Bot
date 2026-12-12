@@ -467,6 +467,86 @@ impl Tickets<'_> {
         }).collect()
     }
 
+    // ------------------------------------------------------------ the button editor on the dashboard
+    /// Every ticket button for the dashboard's editor: in order, with whether it shows, and the report reasons.
+    pub fn kinds_view(&self) -> Value {
+        let hidden = self.hidden();
+        let list: Vec<Value> = self.buttons().iter().map(|c| json!({
+            "id": c.id, "label": c.label, "emoji": c.emoji, "color": self.color_word(c), "questions": c.questions, "about": c.description,
+            "on": !hidden.contains(&c.id), "own": c.custom, "urgency": c.urgency, "report": c.report.is_some(), "appeal": c.appeal,
+        })).collect();
+        json!({ "kinds": list, "reasons": self.reasons(), "menu": self.menu_style(), "most_own": 10, "most_questions": 4 })
+    }
+    /// One change from the dashboard's editor. Panels already posted are redrawn by the actions it gives back.
+    /// `change.op`: save (add when no id) | toggle | move (dir -1 or 1) | delete | reasons | menu | reset.
+    pub fn kinds_change(&self, change: &Value) -> Result<Vec<Action>, String> {
+        let s = |k: &str| change[k].as_str().map(str::trim).unwrap_or("").to_string();
+        let all = self.buttons();
+        match s("op").as_str() {
+            "save" => {
+                let label = short(&s("label"), 40);
+                if label.is_empty() { return Err("Give the button a name.".into()); }
+                let questions: Vec<String> = change["questions"].as_array().map(|q| q.iter().filter_map(|x| x.as_str()).map(|x| short(x.trim(), 45)).filter(|x| !x.is_empty()).take(4).collect()).unwrap_or_default();
+                let color = s("color");
+                let style = ["red", "blue", "gray", "green"].contains(&color.as_str()).then_some(color);
+                let emoji: String = s("emoji").chars().take(40).collect();
+                let mut id = s("id");
+                if id.is_empty() {
+                    id = slug(&label, 20);
+                    if id.is_empty() { return Err("Use letters or numbers in the name.".into()); }
+                    let mut list: Vec<Value> = self.custom().as_array().cloned().unwrap_or_default();
+                    if R::CATEGORIES.iter().any(|c| c.0 == id) || list.iter().any(|t| t["id"] == id) { return Err("There is already a button with that name.".into()); }
+                    if list.len() >= 10 { return Err("A server can have up to 10 buttons of its own.".into()); }
+                    list.push(json!({ "id": id, "label": label, "questions": questions, "emoji": if emoji.is_empty() { "🎫".to_string() } else { emoji.clone() } }));
+                    self.data().set("types", &json!(list));
+                } else if self.cat(&id).is_none() { return Err("That button is gone. Reload the page.".into()); }
+                let mut look = self.look();
+                look[&id] = json!({ "label": label, "emoji": emoji, "style": style, "questions": questions });
+                self.data().set("look", &look);
+            }
+            "toggle" => {
+                let id = s("id");
+                let mut hidden = self.hidden();
+                if hidden.contains(&id) { hidden.retain(|h| h != &id); } else {
+                    if all.iter().filter(|c| !hidden.contains(&c.id)).count() <= 1 { return Err("Keep at least one button on, or members cannot open tickets.".into()); }
+                    hidden.push(id);
+                }
+                let _ = self.settings.set(self.guild, MODULE, "hiddenCategories", &json!(hidden));
+            }
+            "move" => {
+                let id = s("id");
+                let mut ids: Vec<String> = all.iter().map(|c| c.id.clone()).collect();
+                if let Some(i) = ids.iter().position(|x| *x == id) {
+                    let j = if change["dir"].as_i64() == Some(-1) { i.checked_sub(1) } else { (i + 1 < ids.len()).then_some(i + 1) };
+                    if let Some(j) = j { ids.swap(i, j); }
+                }
+                self.data().set("order", &json!(ids));
+            }
+            "delete" => {
+                let id = s("id");
+                let mut list: Vec<Value> = self.custom().as_array().cloned().unwrap_or_default();
+                if !list.iter().any(|t| t["id"] == id) { return Err("Only buttons you added can be removed. Turn a built-in one off instead.".into()); }
+                list.retain(|t| t["id"] != id);
+                self.data().set("types", &json!(list));
+                let mut look = self.look();
+                if let Some(o) = look.as_object_mut() { o.remove(&id); }
+                self.data().set("look", &look);
+            }
+            "reasons" => {
+                let list: Vec<String> = change["list"].as_array().map(|l| l.iter().filter_map(|x| x.as_str()).map(|x| short(x.trim(), 100)).filter(|x| !x.is_empty()).take(25).collect()).unwrap_or_default();
+                let _ = self.settings.set(self.guild, MODULE, "reportReasons", &json!(list));
+            }
+            "menu" => { let _ = self.settings.set(self.guild, MODULE, "panelStyle", &json!(if change["menu"].as_bool() == Some(false) { "buttons" } else { "menu" })); }
+            "reset" => {
+                self.data().delete("look");
+                self.data().delete("order");
+                let _ = self.settings.set(self.guild, MODULE, "hiddenCategories", &json!([]));
+            }
+            _ => return Err("That is not a change the editor knows.".into()),
+        }
+        Ok(self.refresh_panels())
+    }
+
     // ------------------------------------------------------------ the button editor (/staff ticket buttons)
     fn color_word(&self, c: &R::Category) -> &'static str {
         match self.style_of(c) { ButtonStyle::Danger => "red", ButtonStyle::Primary => "blue", ButtonStyle::Good => "green", _ => "gray" }

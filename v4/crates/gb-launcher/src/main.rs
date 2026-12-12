@@ -400,6 +400,10 @@ fn post_panel(desk: Held<'_>, guild: String, module: String, channel: String, ti
     desk.post_panel(&guild, &module, &channel, title.as_deref().filter(|t| !t.trim().is_empty()), text.as_deref().filter(|t| !t.trim().is_empty()), pin.unwrap_or(false))
 }
 #[tauri::command]
+fn ticket_kinds(desk: Held<'_>, guild: String) -> Result<serde_json::Value, String> { desk.ticket_kinds(&guild) }
+#[tauri::command]
+fn ticket_kinds_change(desk: Held<'_>, guild: String, change: serde_json::Value) -> Result<serde_json::Value, String> { desk.ticket_kinds_change(&guild, &change) }
+#[tauri::command]
 fn panel_preview(desk: Held<'_>, guild: String, module: String, title: Option<String>, text: Option<String>) -> Result<serde_json::Value, String> {
     desk.panel_preview(&guild, &module, title.as_deref().filter(|t| !t.trim().is_empty()), text.as_deref().filter(|t| !t.trim().is_empty()))
 }
@@ -456,7 +460,7 @@ fn main() {
         }))
         .manage(desk)
         .invoke_handler(tauri::generate_handler![
-            overview, update_status, update_check, update_install, whatsnew, announce_restart, brand_status, brand_keep, brand_custom, prefs_set, licence_set, licence_refresh, setup_data, pulse, panel, panel_action, permissions, permission_set, role_menus, role_menu_delete, health, v3_status, v3_folder_set, v3_recopy, v3_check, token_test, token_save, token_forget, helpers_list, helper_add, helper_remove, secret_save, secret_forget, signin_check, bot_start, bot_stop, bot_restart, servers, module_set, settings, setting_set, off_channels_set, ticket_view, ticket_transcript, commands_view, directory, command_run, images_view, commands_guide, setup_view, setup_run, eclipse_view, gallery_view, gallery_add, gallery_rename, gallery_remove, gallery_use, gallery_stop, greeting_preview, greeting_image_set, greeting_image_clear, critters_view, critter_save, critter_remove, dashboard, cases, tickets, music_api, inactive_scan, inactive_view, inactive_kick, inactive_keep, economy, treasury_add, treasury_give, members_lookup, members_search, leavers, leaver_forget, ticket_action, shop, shop_save, shop_remove, boards, staff_action, activity, economy_reset, post_panel, panel_preview, backup_now, open
+            overview, update_status, update_check, update_install, whatsnew, announce_restart, brand_status, brand_keep, brand_custom, prefs_set, licence_set, licence_refresh, setup_data, pulse, panel, panel_action, permissions, permission_set, role_menus, role_menu_delete, health, v3_status, v3_folder_set, v3_recopy, v3_check, token_test, token_save, token_forget, helpers_list, helper_add, helper_remove, secret_save, secret_forget, signin_check, bot_start, bot_stop, bot_restart, servers, module_set, settings, setting_set, off_channels_set, ticket_view, ticket_transcript, commands_view, directory, command_run, images_view, commands_guide, setup_view, setup_run, eclipse_view, gallery_view, gallery_add, gallery_rename, gallery_remove, gallery_use, gallery_stop, greeting_preview, greeting_image_set, greeting_image_clear, critters_view, critter_save, critter_remove, dashboard, cases, tickets, music_api, inactive_scan, inactive_view, inactive_kick, inactive_keep, economy, treasury_add, treasury_give, members_lookup, members_search, leavers, leaver_forget, ticket_action, shop, shop_save, shop_remove, boards, staff_action, activity, economy_reset, post_panel, panel_preview, ticket_kinds, ticket_kinds_change, backup_now, open
         ])
         .setup(move |_app| {
             let prefs = at_start.prefs();

@@ -133,7 +133,139 @@ pub static TEMPLATES: &[Template] = &[
 ];
 /// Templates people can pick (the logs-only one is for fixes).
 pub fn pickable() -> impl Iterator<Item = &'static Template> { TEMPLATES.iter().filter(|t| t.id != "logs") }
-pub fn template(id: &str) -> Option<&'static Template> { TEMPLATES.iter().find(|t| t.id == id) }
+pub fn template(id: &str) -> Option<&'static Template> { all().iter().find(|t| t.id == id) }
+
+// ------------------------------------------------------------ the layout builder: a kind of server, in three sizes
+/// A kind of server the dashboard's layout builder offers. Each comes in three sizes (starter, standard, big), so
+/// every pick is a real layout built for that kind of server rather than a copy with a new name.
+pub struct Kind {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// The heading it is listed under on the dashboard.
+    pub group: &'static str,
+    pub about: &'static str,
+    /// The kind's own category and its channels: (name, topic).
+    pub cat: &'static str,
+    pub chans: &'static [(&'static str, &'static str)],
+    pub voice: &'static [&'static str],
+    /// A role for the kind's regulars (no extra permissions), and its color.
+    pub role: (&'static str, u32),
+    pub modules: &'static [&'static str],
+}
+const fn k(id: &'static str, name: &'static str, group: &'static str, about: &'static str, cat: &'static str, chans: &'static [(&'static str, &'static str)], voice: &'static [&'static str], role: (&'static str, u32), modules: &'static [&'static str]) -> Kind {
+    Kind { id, name, group, about, cat, chans, voice, role, modules }
+}
+pub const SIZES: &[(&str, &str, &str)] = &[
+    ("starter", "Starter", "Just the basics to get going: a few channels, voice and a private mod log."),
+    ("standard", "Standard", "Info, chat, its own channels, voice, tickets and a staff area, with logs and welcome messages connected."),
+    ("big", "Big", "Everything in Standard plus events, giveaways, media, more voice rooms and a role for regulars."),
+];
+pub static KINDS: &[Kind] = &[
+    // Gaming
+    k("minecraft", "Minecraft", "Gaming", "For a Minecraft server or group: server info, builds, redstone and worlds.", "Minecraft", &[("server-info", "The address, version and how to join."), ("builds", "Show off what you made."), ("redstone", "Machines, farms and contraptions."), ("seeds-and-maps", "Good seeds and maps to try."), ("mods-and-packs", "Mods, resource packs and shaders.")], &["Survival", "Creative", "Build Team"], ("Builder", 0x62c462), &["partyfinder", "clips"]),
+    k("fps", "Shooter squad", "Gaming", "For a team that plays shooters: finding a squad, loadouts and clips.", "Squad", &[("looking-for-group", "Find people to play with. Try /party create."), ("loadouts", "Builds, settings and tips."), ("clips", "Your best plays."), ("ranked", "Ranked games and climbing.")], &["Squad 1", "Squad 2", "Squad 3"], ("Squad", 0xe0653a), &["partyfinder", "clips"]),
+    k("battle-royale", "Battle royale", "Gaming", "For a battle royale group: duos, squads, drops and wins.", "Drop Zone", &[("looking-for-group", "Find a duo or squad. Try /party create."), ("wins", "Post your wins."), ("clips", "Your best moments."), ("tips", "Landing spots, rotations and tips.")], &["Duos", "Trios", "Squads"], ("Dropper", 0x9b59b6), &["partyfinder", "clips"]),
+    k("mmo", "MMO guild", "Gaming", "For an MMO guild: raids, the guild bank, builds and recruiting.", "Guild", &[("raids", "Raid nights and sign-ups."), ("guild-bank", "Requests and donations."), ("builds", "Classes, gear and builds."), ("recruiting", "Bring in new members."), ("trading", "Buy, sell and swap.")], &["Raid", "Dungeon", "Guild Hall"], ("Guildmate", 0xd4af37), &["partyfinder", "giveaways"]),
+    k("survival", "Survival and crafting", "Gaming", "For survival and crafting games: bases, co-op worlds and server status.", "Survival", &[("server-status", "Is the server up, and when it restarts."), ("bases", "Your bases and builds."), ("co-op", "Find people to play with."), ("guides", "Recipes, tips and guides.")], &["Base Camp", "Expedition"], ("Survivor", 0x7f8c4d), &["partyfinder", "clips"]),
+    k("racing", "Racing", "Gaming", "For racing games: lap times, leagues, setups and race nights.", "Racing", &[("lap-times", "Post your best laps."), ("league", "League tables and results."), ("setups", "Car setups and tuning."), ("race-nights", "When we race next.")], &["Paddock", "Race Room"], ("Racer", 0xe74c3c), &["partyfinder", "clips"]),
+    k("fighting", "Fighting games", "Gaming", "For fighting game players: matchups, combos, tournaments and sets.", "Fighting", &[("matchmaking", "Find someone to play sets with."), ("combos", "Combos and tech."), ("tournaments", "Brackets and results."), ("replays", "Replays to look at together.")], &["Casuals", "Coaching"], ("Fighter", 0xc0392b), &["partyfinder", "clips"]),
+    k("moba", "MOBA team", "Gaming", "For a MOBA team: drafts, builds, scrims and replays.", "Team", &[("drafts", "Picks, bans and team comps."), ("builds", "Items and builds."), ("scrims", "Practice games and times."), ("replays", "Games to review.")], &["Team Voice", "Practice", "Review"], ("Teammate", 0x3498db), &["partyfinder", "clips"]),
+    k("tabletop", "Tabletop and D&D", "Gaming", "For tabletop and D&D groups: sessions, characters, lore and dice.", "Campaign", &[("sessions", "When we play next."), ("characters", "Your characters and sheets."), ("lore", "The world and its story."), ("dice-rolls", "Rolls and luck."), ("looking-for-players", "Find a table.")], &["Table 1", "Table 2"], ("Adventurer", 0x8e44ad), &["roleplay", "reminders"]),
+    k("esports", "Esports team", "Gaming", "For an esports team or org: rosters, schedules, scrims and results.", "Team", &[("roster", "Who plays what."), ("schedule", "Matches and practice times."), ("scrims", "Practice games."), ("results", "Match results.")], &["Team Comms", "Practice", "Analyst Room"], ("Player", 0x1abc9c), &["partyfinder", "clips", "reminders"]),
+    k("speedrun", "Speedrunning", "Gaming", "For speedrunners: routes, personal bests, races and tools.", "Runs", &[("personal-bests", "Post your PBs."), ("routes", "Routes and strats."), ("races", "Race each other."), ("tools", "Timers, splits and tools.")], &["Race Room", "Practice"], ("Runner", 0xf1c40f), &["clips", "reminders"]),
+    k("retro", "Retro games", "Gaming", "For retro gaming fans: collections, emulators, finds and favorites.", "Retro", &[("collections", "Show your collection."), ("finds", "Good finds and deals."), ("emulation", "Emulators and setups."), ("favorites", "Games you love.")], &["Game Night", "Couch Co-op"], ("Collector", 0xe67e22), &["clips"]),
+    k("cozy-games", "Cozy games", "Gaming", "For cozy game fans: farms, islands, decorating and relaxed chat.", "Cozy Corner", &[("farms-and-islands", "Show your farm or island."), ("trading", "Swap items and visits."), ("decorating", "Rooms and designs."), ("what-im-playing", "What you are playing now.")], &["Cozy Chat", "Play Together"], ("Cozy", 0xf8a5c2), &["critters", "giveaways"]),
+    // Creators
+    k("streamer", "Streamer", "Creators", "For a streamer's community: going live, clips, schedule and chat.", "Stream", &[("going-live", "When the stream starts."), ("schedule", "When we stream."), ("clips", "Clips from the streams."), ("fan-art", "Art from the community.")], &["Watch Party", "Community Games"], ("Subscriber", 0x9146ff), &["clips", "giveaways"]),
+    k("youtube", "Video creator", "Creators", "For a video creator: new uploads, ideas, behind the scenes and fans.", "Channel", &[("new-videos", "New uploads."), ("video-ideas", "Ideas for the next video."), ("behind-the-scenes", "How the videos are made."), ("fan-art", "Art from the community.")], &["Hangout", "Premiere"], ("Fan", 0xff0000), &["giveaways"]),
+    k("art", "Artists", "Creators", "For artists: work in progress, finished pieces, critiques and commissions.", "Studio", &[("work-in-progress", "Share what you are working on."), ("finished", "Finished pieces."), ("critique", "Ask for feedback."), ("commissions", "Open commissions."), ("resources", "Brushes, tools and tutorials.")], &["Draw Together", "Studio"], ("Artist", 0xe84393), &["engagement", "giveaways"]),
+    k("music-makers", "Music makers", "Creators", "For musicians and producers: tracks, feedback, gear and collabs.", "Studio", &[("share-your-music", "Your tracks and songs."), ("feedback", "Ask for feedback."), ("gear", "Instruments, plugins and setups."), ("collabs", "Find people to make music with.")], &["Jam Room", "Listening Party"], ("Musician", 0x6c5ce7), &["music"]),
+    k("writers", "Writers", "Creators", "For writers: drafts, prompts, critique and word sprints.", "Writing", &[("drafts", "Share your work."), ("prompts", "Writing prompts."), ("critique", "Ask for feedback."), ("word-sprints", "Write together on a timer.")], &["Sprint Room", "Quiet Writing"], ("Writer", 0x00b894), &["reminders"]),
+    k("podcast", "Podcast", "Creators", "For a podcast: new episodes, topics, guests and listeners.", "Show", &[("new-episodes", "New episodes."), ("topic-ideas", "What we should talk about."), ("guests", "Guest ideas and requests."), ("listener-questions", "Questions for the show.")], &["Recording", "Listener Hangout"], ("Listener", 0xfd79a8), &["engagement"]),
+    k("photography", "Photography", "Creators", "For photographers: photo sharing, gear, edits and challenges.", "Photos", &[("photo-share", "Share your shots."), ("gear", "Cameras, lenses and kits."), ("edits", "Before and after."), ("challenges", "Weekly photo challenges.")], &["Photo Walk", "Edit Together"], ("Photographer", 0x74b9ff), &["engagement"]),
+    // Hobbies
+    k("anime", "Anime and manga", "Hobbies", "For anime and manga fans: what you are watching, recommendations and art.", "Anime", &[("currently-watching", "What you are watching."), ("manga", "What you are reading."), ("recommendations", "Things to watch next."), ("fan-art", "Art and edits."), ("spoilers", "Spoilers go here.")], &["Watch Party", "Hangout"], ("Otaku", 0xff7675), &["engagement", "critters"]),
+    k("books", "Book club", "Hobbies", "For a book club: the current book, reviews, recommendations and meetings.", "Book Club", &[("current-book", "What we are reading now."), ("reviews", "What you thought."), ("recommendations", "Books to read next."), ("spoilers", "Spoilers go here.")], &["Book Talk"], ("Reader", 0xa29bfe), &["engagement", "reminders"]),
+    k("movies", "Movies and TV", "Hobbies", "For movie and TV fans: watch parties, reviews and recommendations.", "Screen", &[("now-watching", "What you are watching."), ("reviews", "What you thought."), ("recommendations", "Things to watch next."), ("spoilers", "Spoilers go here.")], &["Watch Party", "Movie Night"], ("Movie Buff", 0xfab1a0), &["engagement", "reminders"]),
+    k("pets", "Pets", "Hobbies", "For pet lovers: pet photos, advice and stories.", "Pets", &[("pet-photos", "Show us your pets."), ("pet-advice", "Questions and tips."), ("dogs", "All about dogs."), ("cats", "All about cats.")], &["Pet Chat"], ("Pet Lover", 0xffeaa7), &["critters"]),
+    k("cooking", "Cooking", "Hobbies", "For home cooks: recipes, what you made and kitchen tips.", "Kitchen", &[("recipes", "Recipes to try."), ("what-i-made", "Show what you cooked."), ("baking", "Bread, cakes and sweets."), ("kitchen-tips", "Tips and tools.")], &["Cook Along"], ("Chef", 0xe17055), &["engagement"]),
+    k("fitness", "Fitness", "Hobbies", "For fitness: workouts, progress, nutrition and accountability.", "Fitness", &[("workouts", "Plans and routines."), ("progress", "Post your progress."), ("nutrition", "Food and recipes."), ("accountability", "Check in each day.")], &["Workout Room"], ("Athlete", 0x00cec9), &["reminders", "engagement"]),
+    k("cars", "Cars", "Hobbies", "For car fans: your rides, builds, events and help.", "Garage", &[("your-rides", "Show your car."), ("builds", "Projects and mods."), ("car-meets", "Meets and events."), ("help", "Fixes and questions.")], &["Garage Chat"], ("Driver", 0x636e72), &["engagement"]),
+    // Learning
+    k("study", "Study group", "Learning", "For a study group: homework help, notes, sessions and focus time.", "Study", &[("homework-help", "Ask and help."), ("notes", "Share notes."), ("study-sessions", "When we study together."), ("resources", "Good links and tools.")], &["Focus Room", "Study Together", "Quiet Room"], ("Student", 0x0984e3), &["reminders", "timezones"]),
+    k("coding", "Coding", "Learning", "For programmers: help, projects, code review and jobs.", "Code", &[("help", "Ask for help with code."), ("projects", "Show what you built."), ("code-review", "Get feedback on code."), ("resources", "Docs, courses and tools."), ("jobs", "Jobs and freelance work.")], &["Pair Programming", "Coworking"], ("Developer", 0x2d3436), &["reminders", "timezones"]),
+    k("languages", "Language exchange", "Learning", "For learning languages: practice partners, questions and resources.", "Languages", &[("find-a-partner", "Find someone to practice with."), ("questions", "Ask about words and grammar."), ("resources", "Apps, books and links."), ("daily-practice", "Write something each day.")], &["Practice Room 1", "Practice Room 2"], ("Learner", 0x55efc4), &["timezones", "reminders"]),
+    k("school-club", "School club", "Learning", "For a school or college club: announcements, meetings, projects and events.", "Club", &[("meetings", "When and where we meet."), ("projects", "What we are working on."), ("events", "Club events."), ("help", "Questions for the club.")], &["Club Room"], ("Club Member", 0x6c5ce7), &["reminders", "engagement"]),
+    // Teams and business
+    k("business", "Small business", "Teams and business", "For a small business or shop: news, orders, feedback and support.", "Shop", &[("new-products", "What is new."), ("orders", "Questions about orders."), ("feedback", "Tell us what you think."), ("reviews", "What customers say.")], &["Help Desk"], ("Customer", 0x00b894), &["engagement"]),
+    k("sports-team", "Sports team", "Teams and business", "For a sports team or league: schedules, results, training and fans.", "Team", &[("schedule", "Games and practice times."), ("results", "Scores and results."), ("training", "Drills and training."), ("carpool", "Rides to games.")], &["Team Talk", "Coaches"], ("Player", 0x27ae60), &["reminders", "engagement"]),
+    k("nonprofit", "Volunteer group", "Teams and business", "For a volunteer group or nonprofit: projects, events and helpers.", "Volunteers", &[("projects", "What we are working on."), ("events", "Upcoming events."), ("sign-ups", "Sign up to help."), ("resources", "Guides and documents.")], &["Meeting Room"], ("Volunteer", 0x16a085), &["reminders", "engagement"]),
+    // Community
+    k("roleplay", "Roleplay", "Community", "For a roleplay community: characters, stories, lore and out-of-character chat.", "Roleplay", &[("characters", "Your characters."), ("story", "The main story."), ("lore", "The world and its rules."), ("out-of-character", "Talk outside the story.")], &["Scene 1", "Scene 2"], ("Roleplayer", 0x8e44ad), &["roleplay", "quotes"]),
+];
+fn leak<T>(v: Vec<T>) -> &'static [T] { Box::leak(v.into_boxed_slice()) }
+fn leak_str(s: String) -> &'static str { Box::leak(s.into_boxed_str()) }
+/// One kind of server in one size, as a layout the same machinery can build.
+fn built(kind: &Kind, size: &str) -> Template {
+    let chans = |n: usize| leak(kind.chans.iter().take(n).map(|(name, topic)| text(name, topic, Access::Open, "")).collect());
+    let voices = |extra: &[&'static str], n: usize| leak(kind.voice.iter().take(n).chain(extra.iter()).map(|v| voice(v, 0)).collect());
+    let mods = |more: &[&'static str]| {
+        let mut m: Vec<&'static str> = more.to_vec();
+        for x in kind.modules { if !m.contains(x) { m.push(x); } }
+        leak(m)
+    };
+    let (cats, roles, modules): (&'static [CatSpec], &'static [RoleSpec], &'static [&'static str]) = match size {
+        "starter" => (leak(vec![
+            CatSpec { name: "Text", access: Access::Open, purpose: "", chans: leak(std::iter::once(text("general", "Chat about anything.", Access::Open, "")).chain(chans(2).iter().map(|c| ChanSpec { ..*c })).chain(std::iter::once(text("bot-commands", "Use bot commands here.", Access::Open, ""))).collect()) },
+            CatSpec { name: "Voice", access: Access::Open, purpose: "", chans: voices(&[], 2) },
+            CatSpec { name: "Staff", access: Access::Staff, purpose: "", chans: leak(vec![text("mod-log", "Moderation and server logs, written by Good Boy.", Access::Staff, "mod-log")]) },
+        ]), STAFF_ROLES, mods(&["moderation", "member-management", "community"])),
+        "big" => {
+            let mut roles: Vec<RoleSpec> = STAFF_ROLES.iter().map(|r| RoleSpec { ..*r }).collect();
+            roles.push(RoleSpec { name: "Event Team", color: 0xf1c40f, hoist: false, perms: 0 });
+            roles.push(RoleSpec { name: kind.role.0, color: kind.role.1, hoist: true, perms: 0 });
+            (leak(vec![
+                INFO_BIG,
+                CatSpec { name: "Community", access: Access::Open, purpose: "", chans: leak(vec![text("general", "Chat about anything.", Access::Open, ""), text("introductions", "Tell us about yourself.", Access::Open, "intro"), text("media", "Pictures, clips and links.", Access::Open, ""), text("memes", "The good stuff.", Access::Open, ""), text("bot-commands", "Use bot commands here.", Access::Open, ""), text("suggestions", "Ideas for the server.", Access::Open, "suggestions")]) },
+                CatSpec { name: kind.cat, access: Access::Open, purpose: "", chans: chans(kind.chans.len()) },
+                CatSpec { name: "Events", access: Access::Open, purpose: "", chans: leak(vec![news("events", "What is happening and when.", ""), text("giveaways", "Giveaways. Press Enter to join.", Access::ReadOnly, ""), text("polls", "Vote on what comes next.", Access::Open, "")]) },
+                CatSpec { name: "Voice", access: Access::Open, purpose: "", chans: voices(&["Lounge", "Music", "AFK"], 9) },
+                CatSpec { name: "Support", access: Access::ReadOnly, purpose: "", chans: leak(vec![text("open-a-ticket", "Press the button to talk to staff in private.", Access::ReadOnly, "ticket-panel")]) },
+                TICKETS_CAT, STAFF_CAT,
+            ]), leak(roles), mods(&["moderation", "member-management", "community", "support", "engagement", "logs", "giveaways"]))
+        }
+        _ => (leak(vec![
+            INFO,
+            CatSpec { name: "Community", access: Access::Open, purpose: "", chans: leak(vec![text("general", "Chat about anything.", Access::Open, ""), text("introductions", "Tell us about yourself.", Access::Open, "intro"), text("bot-commands", "Use bot commands here.", Access::Open, ""), text("suggestions", "Ideas for the server.", Access::Open, "suggestions")]) },
+            CatSpec { name: kind.cat, access: Access::Open, purpose: "", chans: chans(4) },
+            CatSpec { name: "Voice", access: Access::Open, purpose: "", chans: voices(&["Lounge"], 3) },
+            CatSpec { name: "Support", access: Access::ReadOnly, purpose: "", chans: leak(vec![text("open-a-ticket", "Press the button to talk to staff in private.", Access::ReadOnly, "ticket-panel")]) },
+            TICKETS_CAT, STAFF_CAT,
+        ]), STAFF_ROLES, mods(&["moderation", "member-management", "community", "support", "engagement", "logs"])),
+    };
+    let label = SIZES.iter().find(|s| s.0 == size).map(|s| s.1).unwrap_or("Standard");
+    Template { id: leak_str(format!("{}-{size}", kind.id)), name: leak_str(format!("{} ({})", kind.name, label.to_lowercase())), about: kind.about, roles, cats, modules }
+}
+const INFO_BIG: CatSpec = CatSpec { name: "Info", access: Access::ReadOnly, purpose: "", chans: &[
+    text("welcome", "Say hello to new members.", Access::ReadOnly, "welcome"),
+    text("rules", "Read these before you chat.", Access::ReadOnly, "rules"),
+    news("announcements", "News from the team.", "news"),
+    text("roles", "Pick your roles.", Access::ReadOnly, ""),
+] };
+/// Every layout: the hand-made ones first, then each kind of server in each size. Made once, then kept.
+pub fn all() -> &'static [Template] {
+    static ALL: std::sync::OnceLock<Vec<Template>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| {
+        let mut v: Vec<Template> = TEMPLATES.iter().map(|t| Template { ..*t }).collect();
+        for kind in KINDS { for (size, _, _) in SIZES { v.push(built(kind, size)); } }
+        v
+    })
+}
+/// The kind and size a layout id is made of ("minecraft-big"), or None for a hand-made one.
+pub fn kind_of(id: &str) -> Option<(&'static Kind, &'static str)> {
+    let (kind, size) = id.rsplit_once('-')?;
+    Some((KINDS.iter().find(|k| k.id == kind)?, SIZES.iter().find(|s| s.0 == size)?.0))
+}
 
 pub const RULES: &str = "**Server rules**\n1. Be kind and respectful. No harassment, hate or bullying.\n2. Keep each channel on topic, and keep the chat safe for work.\n3. No spam, scams, or advertising without asking staff.\n4. Do not share anyone's private information.\n5. Listen to the staff. If you have a problem, open a ticket or message a moderator.\n\nBreaking the rules can lead to a warning, a timeout or a ban.";
 
@@ -461,7 +593,11 @@ mod tests {
     use super::*;
     #[test]
     fn every_layout_is_a_valid_discord_layout() {
-        for t in TEMPLATES {
+        assert!(all().len() >= 100, "{} layouts", all().len());
+        let ids: std::collections::HashSet<&str> = all().iter().map(|t| t.id).collect();
+        assert_eq!(ids.len(), all().len(), "every layout has its own id");
+        assert!(all().iter().skip(TEMPLATES.len()).all(|t| kind_of(t.id).is_some()), "every built layout names its kind and size");
+        for t in all() {
             let l = as_layout(t);
             let chans = l["channels"].as_array().unwrap();
             assert!(chans.len() <= 60 && chans.len() >= 3, "{}: {}", t.id, chans.len());
@@ -517,7 +653,7 @@ mod tests {
     }
     #[test]
     fn the_plan_and_the_picker_are_readable_cards() {
-        for t in pickable() {
+        for t in all().iter().filter(|t| t.id != "logs") {
             let c = plan_card(t, &json!({ "roles": [], "channels": [] }), "1");
             c.check().unwrap_or_else(|e| panic!("{}: {e:?}", t.id));
             assert!(c.to_discord().is_ok() && c.buttons.len() == 2 && c.buttons[0].id == format!("setup:build:{}:1", t.id));

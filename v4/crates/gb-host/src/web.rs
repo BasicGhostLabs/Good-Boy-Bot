@@ -163,7 +163,7 @@ const SUPPORT_CALLS: &[&str] = &["overview", "support_view", "health", "update_s
 /// The Access page: only the owner.
 const ACCESS_CALLS: &[&str] = &["access_view", "access_add", "access_remove", "access_support_set"];
 /// Requests that only look, which are not written in the access log (the screens ask for some of them every few seconds).
-const LOOKS: &[&str] = &["overview", "servers", "pulse", "activity", "update_status", "whatsnew", "health", "settings", "dashboard", "cases", "tickets", "ticket_view", "ticket_transcript", "economy", "members_lookup", "members_search", "leavers", "inactive_view", "commands_view", "commands_guide", "directory", "images_view", "critters_view", "panel", "permissions", "role_menus", "shop", "boards", "panel_preview", "greeting_preview", "setup_view", "eclipse_view", "gallery_view", "access_view", "support_view", "music_api"];
+const LOOKS: &[&str] = &["overview", "servers", "pulse", "activity", "update_status", "whatsnew", "health", "settings", "dashboard", "cases", "tickets", "ticket_view", "ticket_transcript", "economy", "members_lookup", "members_search", "leavers", "inactive_view", "commands_view", "commands_guide", "directory", "images_view", "critters_view", "panel", "permissions", "role_menus", "shop", "boards", "panel_preview", "ticket_kinds", "greeting_preview", "setup_view", "eclipse_view", "gallery_view", "access_view", "support_view", "music_api"];
 /// All that ticket staff (who do not manage the server) may ask for: the tickets, and what the page needs to start.
 const STAFF_CALLS: &[&str] = &["overview", "servers", "tickets", "ticket_view", "ticket_transcript", "ticket_action"];
 
@@ -315,6 +315,8 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
         "economy_reset" => desk.economy_reset(&g()?).map(|n| json!(n)),
         "post_panel" => desk.post_panel(&g()?, &text(a, "module")?, &text(a, "channel")?, opt_text(a, "title").as_deref().filter(|t| !t.trim().is_empty()), opt_text(a, "text").as_deref().filter(|t| !t.trim().is_empty()), flag(a, "pin").unwrap_or(false)).map(|_| Value::Null),
         "panel_preview" => desk.panel_preview(&g()?, &text(a, "module")?, opt_text(a, "title").as_deref().filter(|t| !t.trim().is_empty()), opt_text(a, "text").as_deref().filter(|t| !t.trim().is_empty())),
+        "ticket_kinds" => desk.ticket_kinds(&g()?),
+        "ticket_kinds_change" => desk.ticket_kinds_change(&g()?, a.get("change").ok_or("Missing \"change\".")?),
         _ => Err("That is not something the web app can do.".into()),
     }
 }
@@ -540,6 +542,7 @@ const FILES: &[(&str, &str, &[u8])] = &[
     ("/goodboy.css", "text/css; charset=utf-8", include_bytes!("../../../launcher/ui/goodboy.css")),
     ("/goodboy.js", "text/javascript; charset=utf-8", include_bytes!("../../../launcher/ui/goodboy.js")),
     ("/help.js", "text/javascript; charset=utf-8", include_bytes!("../../../launcher/ui/help.js")),
+    ("/icons.js", "text/javascript; charset=utf-8", include_bytes!("../../../launcher/ui/icons.js")),
     ("/fonts/Figtree-400.ttf", "font/ttf", include_bytes!("../../../launcher/ui/fonts/Figtree-400.ttf")),
     ("/fonts/Figtree-500.ttf", "font/ttf", include_bytes!("../../../launcher/ui/fonts/Figtree-500.ttf")),
     ("/fonts/Figtree-600.ttf", "font/ttf", include_bytes!("../../../launcher/ui/fonts/Figtree-600.ttf")),
