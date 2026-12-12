@@ -817,6 +817,8 @@ impl Games<'_> {
             self.ar_drop("trivia", user);
         }
     }
+    /// The arcade panel, for the dashboard's Panels page.
+    pub fn arcade_panel(&self) -> Card { self.panel() }
     fn panel(&self) -> Card {
         let mut card = Card::new(Area::Games).title("🕹️ Arcade")
             .line("Pick a game. Each button opens a private popup just for you.")

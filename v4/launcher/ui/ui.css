@@ -553,3 +553,98 @@ details.fold > .card > h3{display:none}
 .card.news > ul{margin:0;padding-left:20px;display:grid;gap:6px;line-height:1.5}
 .card.news > .news-topic{margin:10px 0 0;font-size:1rem}
 .card.news code{font-size:.82em;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--line) 60%,transparent)}
+
+/* the ? beside a setting, and what it says when pressed (app.js helpTip) */
+.qhelp{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:6px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--raised);color:var(--ink-2);font:700 11px/1 var(--text);cursor:pointer;vertical-align:1px;flex:none;transition:background var(--fast),color var(--fast),border-color var(--fast)}
+.qhelp:hover,.qhelp[aria-expanded="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.qpop{position:fixed;z-index:2147483100;background:var(--raised);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;box-shadow:0 14px 36px rgba(0,0,0,.4);display:grid;gap:4px;font:14px/1.45 var(--text)}
+.qpop b{font-weight:700}
+.qpop p{color:var(--ink-2)}
+.lbl{display:inline-flex;align-items:center}
+/* friendlier typing: a letter count, and buttons for {placeholders} */
+.typebar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tokens{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.token{border:1px dashed var(--line);background:var(--field);color:var(--ink-2);font:600 12.5px ui-monospace,Consolas,monospace;border-radius:6px;padding:2px 7px;cursor:pointer}
+.token:hover{border-style:solid;border-color:var(--accent);color:var(--ink)}
+.count{margin-left:auto;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.count.near{color:var(--warn)}
+.hint.bad{color:var(--bad)}
+[aria-invalid]{border-color:var(--bad)!important}
+:root[data-look="pixel"] .qhelp{border-radius:0;border:2px solid var(--dark);font-family:var(--display);font-size:8px}
+:root[data-look="pixel"] .qpop,:root[data-look="pixel"] .token{border-radius:0;border:3px solid var(--dark);font-size:19px}
+
+/* ---- module badges (icons.js): filled part in the category color, outline in the text color */
+.ticon{--ti:var(--accent)}
+.ticon[data-cat="0"]{--ti:#ff6b7d} .ticon[data-cat="1"]{--ti:#f3b94a} .ticon[data-cat="2"]{--ti:#3fd08f} .ticon[data-cat="3"]{--ti:#7b9dff} .ticon[data-cat="4"]{--ti:#c47bff}
+.ticon[data-cat="5"]{--ti:#78c8e6} .ticon[data-cat="6"]{--ti:#ff965a} .ticon[data-cat="7"]{--ti:#6edcc8} .ticon[data-cat="8"]{--ti:#f078c8} .ticon[data-cat="9"]{--ti:#aaafbe}
+.gbi{width:24px;height:24px;display:block;overflow:visible}
+.ticon.big .gbi{width:34px;height:34px}
+.gbi-fill{fill:var(--ti);opacity:.9}
+.gbi-line{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- numbers and charts that open a details panel */
+.pressable{cursor:pointer;position:relative;transition:transform .15s ease,box-shadow .15s ease,background-color .15s ease}
+.pressable:hover{background-color:color-mix(in srgb,var(--accent) 7%,transparent)}
+.pressable:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pressable::after{content:"";position:absolute;top:10px;right:10px;width:7px;height:7px;border-top:2px solid var(--ink-3);border-right:2px solid var(--ink-3);transform:rotate(45deg);opacity:.0;transition:opacity .15s}
+.pressable:hover::after,.pressable:focus-visible::after{opacity:.9}
+.drawer-wrap{position:fixed;inset:0;z-index:60;background:rgba(5,4,18,.55);display:flex;justify-content:flex-end;animation:drawer-fade .2s ease both}
+.drawer{width:min(560px,100%);height:100%;overflow:auto;background:var(--bg);border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(0,0,0,.35);padding:18px 20px 32px;display:flex;flex-direction:column;gap:14px;animation:drawer-in .26s cubic-bezier(.2,.9,.25,1.1) both}
+.drawer-head{display:flex;align-items:center;gap:12px;position:sticky;top:-18px;background:var(--bg);padding:6px 0;z-index:1}
+.drawer-head h2{flex:1;margin:0}
+.drawer-body{display:flex;flex-direction:column;gap:14px}
+.drawer-big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.drawer-big b{font-size:44px;line-height:1}
+.drawer-chart .modchart{height:150px}
+.drawer-chart h3{margin:0 0 8px}
+.drawer-chart h3:not(:first-child){margin-top:16px}
+.drawer-mod .row{align-items:center;gap:10px;margin-bottom:8px}
+.drawer-mod h3{margin:0}
+.drawer-wrap.closing{animation:drawer-fade .2s ease reverse both}
+.drawer-wrap.closing .drawer{animation:drawer-in .2s ease reverse both}
+@keyframes drawer-fade{from{opacity:0}}
+@keyframes drawer-in{from{transform:translateX(40px);opacity:0}}
+@media (max-width:640px){.drawer{width:100%;border-left:0;padding:14px 14px 90px}.drawer-big b{font-size:36px}}
+@media (prefers-reduced-motion:reduce){.drawer,.drawer-wrap{animation:none!important}}
+:root[data-motion="less"] .drawer,:root[data-motion="less"] .drawer-wrap{animation:none!important}
+
+/* ---- Panels page: a picker of every panel, and the kinds-of-ticket editor */
+.panel-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.panel-pick{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font:inherit;transition:transform .15s ease,border-color .15s ease}
+.panel-pick:hover{transform:translateY(-2px)}
+.panel-pick[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+.panel-pick strong,.panel-pick small{display:block}
+.panel-pick small{font-size:12px;margin-top:2px}
+.panel-pick .grow{min-width:0}
+.kinds-list{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.kind{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);flex-wrap:wrap}
+.kind.off{opacity:.55}
+.kind .text{min-width:160px}
+.kind .text b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.kind .text p{margin:2px 0 0}
+.kind-move{display:flex;flex-direction:column;gap:2px}
+.kind-move .btn{min-height:22px;height:22px;padding:0 8px;line-height:1}
+.kind-emoji{font-size:20px;width:28px;text-align:center}
+.kind.editing{display:block}
+.kind-form{display:flex;flex-direction:column;gap:12px}
+.kind-row2{display:flex;gap:12px;flex-wrap:wrap}
+.kind-row2 .grow{flex:1;min-width:180px}
+.emoji-box{width:84px;text-align:center}
+.stack.tight{gap:6px}
+.cdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#8b8f9e}
+.cdot.c-blue,.seg.c-blue::before{background:#5865f2} .cdot.c-green,.seg.c-green::before{background:#3ba55d} .cdot.c-red,.seg.c-red::before{background:#ed4245} .seg.c-gray::before{background:#8b8f9e}
+.seg.dotc::before{content:"";width:9px;height:9px;border-radius:50%;margin-right:6px;display:inline-block}
+@media (max-width:640px){.kind{gap:8px}.kind .text{flex:1 1 60%}.panel-picks{grid-template-columns:1fr}}
+/* filter chips (layout builder) */
+.filter-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.filter-chips .chip{cursor:pointer;font:inherit;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:5px 12px;border-radius:999px}
+.filter-chips .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink,#111);border-color:transparent}
+.layout-size{margin-top:14px}
+.layout-find{width:100%}
+/* panel previews: the form on top and the preview full width below, so button rows sit five to a row as in Discord */
+.panelcard{grid-template-columns:1fr}
+.dpreview{max-width:640px}
+.dpreview .drow{flex-wrap:wrap}
+.dpreview .dbtn{white-space:nowrap}
+.dcode{font-family:ui-monospace,Consolas,monospace;font-size:.85em;background:#2b2d31;border:1px solid #1e1f22;border-radius:4px;padding:1px 4px}
+@media (max-width:640px){.dpreview .drow{flex-wrap:wrap}}

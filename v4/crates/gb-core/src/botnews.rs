@@ -38,18 +38,32 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Good Boy 3's member intros: (module, title, text), shown the first time a server turns the feature on.
 pub const INTROS: &[(&str, &str, &str)] = &[
-    ("clips", "clips channel", "there's a clips channel now. drop a video or a clip link in there and react on the ones you like. the best ones get reposted, and every monday the clip of the week wins some coins. /clips top shows the best ones so far"),
-    ("counting", "counting", "there's a counting channel now. count up one at a time, and don't count twice in a row or the count starts over"),
-    ("critters", "critters", "wild critters show up while we chat now 🐾 first to press Catch and type its name keeps it. /critters to see yours, pick a buddy, trade and battle"),
-    ("deadchat", "dead chat pings", "when chat goes dead the bot can ping people who are down to talk, with a random question to get things going. if you want those pings hit the button on the dead chat message, hit it again whenever to stop"),
-    ("economy", "coins are here", "everyone has a wallet now. do /daily every day for free coins (keep your streak going and you get more), /balance to see what you've got, /pay to send coins to someone, and /top to see who's richest"),
-    ("family", "families", "you can marry people and adopt them now 💍 use /marry, then /family tree to see your whole family as a picture"),
-    ("fun", "fun commands", "there's /fun now: ask the magic 8-ball, roll dice, ship two people, or get a topic when chat is quiet"),
-    ("games", "games are open", "you can play games with your coins now. there's /slots (the jackpot keeps growing until someone hits it), /blackjack and /coinflip. there's also /fish, go catch stuff in different spots, find rare and giant fish, fill up your collection and get better rods"),
-    ("giveaways", "giveaways", "giveaways are here 🎉 when one is posted just hit Enter to join, winners get picked at random when the timer ends"),
-    ("modmail", "modmail", "need to talk to staff privately? just DM the bot and your message goes straight to them, their answers come back in your DMs"),
-    ("roleplay", "roleplay actions", "you can hug, pat, boop and bonk each other now 🤗 use /rp, pick an action and a member. they can hit the button to do it back"),
+    ("clips", "New: a clips channel", "Post a video or a clip link in the clips channel and react to the ones you like. The most popular clips are reposted, and every Monday the clip of the week wins coins. Use /clips top to see the best so far."),
+    ("counting", "New: a counting channel", "Count up together, one number at a time. The same person cannot count twice in a row, and a wrong number starts the count over."),
+    ("critters", "New: critters", "Wild critters now appear while people chat. The first person to press Catch and type its name keeps it. Use /critters to see your collection, pick a buddy, trade and battle."),
+    ("deadchat", "New: dead chat pings", "When chat goes quiet, the bot can ping people who want to talk, with a question to get things going. Press the button on the dead chat message to get these pings, and press it again to stop."),
+    ("economy", "New: coins", "Everyone now has a wallet. Use /daily once a day for free coins (a streak earns more), /balance to see what you have, /pay to send coins to someone and /top to see the leaderboard."),
+    ("family", "New: families", "You can now marry and adopt other members. Use /marry, then /family tree to see your family as a picture."),
+    ("fun", "New: fun commands", "Use /fun to ask the magic 8-ball, roll dice, ship two people or get a conversation topic."),
+    ("games", "New: games", "You can now play games with your coins: /slots (the jackpot grows until someone wins it), /blackjack and /coinflip. Use /fish to fish in different spots, find rare catches and upgrade your rod."),
+    ("giveaways", "New: giveaways", "When a giveaway is posted, press Enter to join. Winners are picked at random when the timer ends."),
+    ("modmail", "New: modmail", "To talk to staff privately, send the bot a direct message. Your message goes to the staff team and their replies come back to your direct messages."),
+    ("roleplay", "New: roleplay actions", "You can now hug, pat, boop and bonk each other. Use /rp, pick an action and a member, and they can press the button to return it."),
 ];
+
+/// Text for a Discord post from Good Boy: no emoji (update posts read as professional notes, for staff and members alike).
+/// Arrows and ordinary punctuation stay; doubled spaces left behind are tidied.
+pub fn no_emoji(text: &str) -> String {
+    let gone = |c: char| matches!(c as u32, 0x1F000..=0x1FAFF | 0x2600..=0x27BF | 0x2B00..=0x2BFF | 0xFE0F | 0x200D | 0x20E3 | 0xE0020..=0xE007F);
+    let kept: String = text.chars().filter(|c| !gone(*c)).collect();
+    kept.lines().map(|l| {
+        let lead = l.len() - l.trim_start().len();
+        let mut out = l[..lead].to_string();
+        let mut last_space = false;
+        for c in l[lead..].chars() { if c == ' ' { if !last_space { out.push(c); } last_space = true; } else { out.push(c); last_space = false; } }
+        out.trim_end().to_string()
+    }).collect::<Vec<_>>().join("\n")
+}
 
 /// CHANGELOG.md text → (version, body), in file order (Good Boy 3's parseChangelog).
 pub fn sections(text: &str) -> Vec<(String, String)> {
@@ -91,7 +105,7 @@ pub fn member_notes(body: &str) -> Option<String> {
     let low = body.to_lowercase();
     let a = low.find("<!-- members -->")? + "<!-- members -->".len();
     let b = low[a..].find("<!-- /members -->")? + a;
-    Some(body[a..b].trim().to_string()).filter(|t| !t.is_empty())
+    Some(no_emoji(body[a..b].trim())).filter(|t| !t.trim().is_empty())
 }
 /// A section for Discord: the markers taken out, bold lines as headings, shortened at a line (sectionForDiscord).
 pub fn for_discord(body: &str, max: usize) -> String {
@@ -99,7 +113,7 @@ pub fn for_discord(body: &str, max: usize) -> String {
         let t = l.trim();
         if t.len() > 4 && t.starts_with("**") && t.ends_with("**") { format!("__{t}__") } else { l.to_string() }
     }).collect();
-    let all = lines.join("\n");
+    let all = no_emoji(&lines.join("\n"));
     if all.chars().count() <= max { return all; }
     let cut: String = all.chars().take(max).collect();
     format!("{}\n…\n*(Shortened. The full list is in CHANGELOG.md.)*", cut[..cut.rfind('\n').unwrap_or(cut.len())].trim_end())
@@ -155,6 +169,7 @@ impl BotNews<'_> {
     }
     /// Member news, as a plain message (in parts) or a card with a title, pinging the role if one is set.
     pub fn post_announcement(&self, text: &str, title: &str) -> Vec<Action> {
+        let (text, title) = (&no_emoji(text), &no_emoji(title));
         let Some(channel) = self.channel("announceChannel") else { return Vec::new() };
         let role = self.settings.text(self.guild, MODULE, "pingRole").filter(|r| !r.is_empty());
         if self.settings.text(self.guild, MODULE, "announceStyle").as_deref() == Some("box") {
@@ -171,7 +186,7 @@ impl BotNews<'_> {
     /// announcements channel, with no draft to review: it cannot wait.
     pub fn restart_notice(&self, minutes: u64) -> Vec<Action> {
         let when = if minutes <= 1 { "in a minute".to_string() } else { format!("in {minutes} minutes") };
-        self.post_announcement(&format!("🔄 Good Boy is restarting {when} for an update. It is back a minute later. Private windows (games, forms) will close when it does, so finish what you are doing first; coins, levels and everything else are kept."), "Good Boy is restarting soon")
+        self.post_announcement(&format!("Good Boy is restarting {when} for an update. It is back a minute later. Private windows (games, forms) will close when it does, so finish what you are doing first; coins, levels and everything else are kept."), "Good Boy is restarting soon")
     }
     /// Member news goes to the admin channel first as a draft when reviewing is on (and there is one).
     pub fn announce(&self, id: &str, text: &str, title: &str, now: i64) -> Vec<Action> {
@@ -179,7 +194,7 @@ impl BotNews<'_> {
             self.data().set(&format!("draft:{id}"), &json!({ "text": text, "title": title, "status": "waiting", "at": now }));
             return self.admin(coloured(0xf2a93b).title(format!("Draft for the announcements channel: {title}")).line(text.chars().take(3800).collect::<String>())
                 .line("-# Nothing is posted until someone picks a button. Edit lets you say it in your own words.")
-                .button_with(format!("botnews:edit:{id}"), "Edit & post", ButtonStyle::Primary, Some("✏️".into()))
+                .button(format!("botnews:edit:{id}"), "Edit and post", ButtonStyle::Primary)
                 .button(format!("botnews:post:{id}"), "Post as it is", ButtonStyle::Plain)
                 .button(format!("botnews:skip:{id}"), "Skip", ButtonStyle::Danger));
         }
@@ -207,7 +222,7 @@ impl BotNews<'_> {
                 news.sort_by(|a, b| newer(&a.0, &b.0));
                 for (v, body) in news {
                     if self.settings.bool(self.guild, MODULE, "adminUpdates") {
-                        out.extend(self.admin(coloured(0x5865f2).title(format!("🆙 Good Boy updated to {v}")).line(for_discord(&body, 3800)).line(format!("-# Updated from {last}"))));
+                        out.extend(self.admin(coloured(0x5865f2).title(format!("Good Boy updated to {v}")).line(for_discord(&body, 3800)).line(format!("-# Updated from {last}"))));
                     }
                     if let Some(members) = member_notes(&body).filter(|_| self.settings.bool(self.guild, MODULE, "communityUpdates")) {
                         out.extend(self.announce(&format!("v{v}"), &members, &format!("What's new in Good Boy {v}"), now));
@@ -221,7 +236,7 @@ impl BotNews<'_> {
         if let Some(known) = known.filter(|_| self.settings.bool(self.guild, MODULE, "adminModules")) {
             let fresh: Vec<&(&str, &str)> = modules.iter().filter(|m| !known.iter().any(|k| k == m.0)).collect();
             if !fresh.is_empty() {
-                out.extend(self.admin(coloured(0x22c38e).title(if fresh.len() == 1 { "🧩 A new module is available".to_string() } else { format!("🧩 {} new modules are available", fresh.len()) })
+                out.extend(self.admin(coloured(0x22c38e).title(if fresh.len() == 1 { "A new module is available".to_string() } else { format!("{} new modules are available", fresh.len()) })
                     .line(fresh.iter().map(|(n, about)| format!("**{n}** · {}", if about.is_empty() { "no description" } else { about })).collect::<Vec<_>>().join("\n"))
                     .line("-# Turn them on with /module or /modules.")));
             }
@@ -233,7 +248,7 @@ impl BotNews<'_> {
         if module == MODULE { return Vec::new(); }
         let mut out = Vec::new();
         if self.settings.bool(self.guild, MODULE, "adminModules") {
-            out.extend(self.admin(coloured(if enabled { 0x22c38e } else { 0x8b97ab }).line(format!("{} **{module}** was turned {}.", if enabled { "🟢" } else { "⬜" }, if enabled { "on" } else { "off" }))));
+            out.extend(self.admin(coloured(if enabled { 0x22c38e } else { 0x8b97ab }).line(format!("**{module}** was turned {}.", if enabled { "on" } else { "off" }))));
         }
         // members hear about a feature once, the first time it is switched on
         if let Some((_, title, intro)) = INTROS.iter().find(|i| i.0 == module).filter(|_| enabled && self.settings.bool(self.guild, MODULE, "communityModules")) {
@@ -250,9 +265,9 @@ impl BotNews<'_> {
         if !perms::allowed(self.db, self.guild, &ev.member, MANAGE) { return private(format!("You don't have permission for that (`{}`).", MANAGE.key)); }
         if ev.sub.as_deref() == Some("test") {
             let (a, b) = (self.channel("adminChannel"), self.channel("announceChannel"));
-            let mut out = private(format!("{} Admin channel · {} Announcements{}", if a.is_some() { "✅" } else { "❌" }, if b.is_some() { "✅" } else { "❌" }, if a.is_none() || b.is_none() { "\nPick the channels with `/botnews setup`, and check I can post there." } else { "" }));
-            if let Some(c) = a { out.push(Action::SendText { channel: c, text: "🧪 Bot news test: full updates and module changes will be posted here.".into(), ping: Vec::new(), roles: Vec::new(), video_from: None, note: None }); }
-            if let Some(c) = b { out.push(Action::SendText { channel: c, text: "🧪 Bot news test: news for members will be posted here.".into(), ping: Vec::new(), roles: Vec::new(), video_from: None, note: None }); }
+            let mut out = private(format!("Admin channel: {} · Announcements: {}{}", if a.is_some() { "ready" } else { "not set" }, if b.is_some() { "ready" } else { "not set" }, if a.is_none() || b.is_none() { "\nPick the channels with `/botnews setup`, and check I can post there." } else { "" }));
+            if let Some(c) = a { out.push(Action::SendText { channel: c, text: "Bot news test: full updates and module changes will be posted here.".into(), ping: Vec::new(), roles: Vec::new(), video_from: None, note: None }); }
+            if let Some(c) = b { out.push(Action::SendText { channel: c, text: "Bot news test: news for members will be posted here.".into(), ping: Vec::new(), roles: Vec::new(), video_from: None, note: None }); }
             return out;
         }
         let arg = |k: &str| ev.args.get(k).filter(|v| !v.is_empty()).cloned();
@@ -260,7 +275,7 @@ impl BotNews<'_> {
             if let Some(v) = arg(opt) { let _ = self.settings.set(self.guild, MODULE, key, &json!(v)); }
         }
         let (admin, ann, role) = (arg("admin_channel"), arg("announce_channel"), arg("ping_role"));
-        private(format!("✅ Admin channel: {} · Announcements: {}{}\nChoose what gets posted with `/modules` → botnews → Edit settings. Try it with `/botnews test`.",
+        private(format!("Admin channel: {} · Announcements: {}{}\nChoose what gets posted with `/modules` → botnews → Edit settings. Try it with `/botnews test`.",
             admin.map(|c| format!("<#{c}>")).unwrap_or_else(|| "*not set*".into()), ann.map(|c| format!("<#{c}>")).unwrap_or_else(|| "*not set*".into()), role.map(|r| format!(" · pinging <@&{r}>")).unwrap_or_default()))
     }
     /// Edit & post, Post as it is, Skip on a draft.
@@ -281,13 +296,13 @@ impl BotNews<'_> {
         if what == "skip" {
             done["status"] = json!("skipped");
             self.data().set(&key, &done);
-            return vec![Action::Update { card: Card::new(Area::General).line(format!("⏭️ Skipped by <@{}>.", ev.member.id)) }];
+            return vec![Action::Update { card: Card::new(Area::General).line(format!("Skipped by <@{}>.", ev.member.id)) }];
         }
         let posted = self.post_announcement(d["text"].as_str().unwrap_or(""), d["title"].as_str().unwrap_or(""));
         if posted.is_empty() { return private("I couldn't post in the announcements channel. Check that I can send messages there."); }
         done["status"] = json!("posted");
         self.data().set(&key, &done);
-        let mut out = vec![Action::Update { card: Card::new(Area::General).line(format!("✅ Posted by <@{}>.", ev.member.id)) }];
+        let mut out = vec![Action::Update { card: Card::new(Area::General).line(format!("Posted by <@{}>.", ev.member.id)) }];
         out.extend(posted);
         out
     }
@@ -307,7 +322,7 @@ impl BotNews<'_> {
         done["by"] = json!(ev.member.id);
         done["doneAt"] = json!(ev.at_ms);
         self.data().set(&key, &done);
-        let mut out = private(format!("✅ Posted your version by <@{}>.", ev.member.id));
+        let mut out = private(format!("Posted your version by <@{}>.", ev.member.id));
         out.extend(posted);
         out
     }
@@ -316,6 +331,13 @@ impl BotNews<'_> {
 #[cfg(test)]
 mod whats_new_tests {
     use super::*;
+    #[test]
+    fn update_posts_carry_no_emoji() {
+        assert_eq!(no_emoji("quick fix \u{1F43E} the app works \u{2728}\u{FE0F} again"), "quick fix the app works again");
+        assert_eq!(no_emoji("  - keep **bold** and `/code` \u{1F6E0}\u{FE0F}"), "  - keep **bold** and `/code`");
+        assert_eq!(no_emoji("a\nb"), "a\nb");
+        for (_, body) in sections(CHANGELOG) { let n = no_emoji(&body); assert!(n.chars().all(|c| !matches!(c as u32, 0x1F000..=0x1FAFF | 0x2600..=0x27BF))); }
+    }
     #[test]
     fn every_version_has_notes_and_topics_stay_with_their_version() {
         let all = by_version(CHANGELOG);

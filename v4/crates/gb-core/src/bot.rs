@@ -834,6 +834,10 @@ impl Bot {
     pub fn restart_notice(&self, guild: &str, minutes: u64) -> Vec<Action> {
         self.botnews(guild).restart_notice(minutes)
     }
+    /// The ticket buttons for the dashboard's editor (see `Tickets::kinds_view`).
+    pub fn ticket_kinds(&self, guild: &str) -> serde_json::Value { self.tickets(guild).kinds_view() }
+    /// One change from the dashboard's ticket button editor; gives the edits that redraw posted panels.
+    pub fn ticket_kinds_change(&self, guild: &str, change: &serde_json::Value) -> Result<Vec<Action>, String> { self.tickets(guild).kinds_change(change) }
     /// Every ticket for the dashboard's list (see `Tickets::launcher_rows`).
     pub fn ticket_rows(&self, guild: &str) -> Vec<serde_json::Value> {
         self.tickets(guild).launcher_rows()
@@ -1083,13 +1087,16 @@ impl Bot {
     /// The Setup page: the layouts, the last check and the last thing built or fixed.
     pub fn setup_view(&self, guild: &str) -> serde_json::Value {
         let (scan, last) = { let d = self.db.get(); (d.data_get(guild, "setup", "scan").ok().flatten(), d.data_get(guild, "setup", "last").ok().flatten()) };
-        let layouts: Vec<serde_json::Value> = setup::pickable().map(|t| {
+        let layouts: Vec<serde_json::Value> = setup::all().iter().filter(|t| t.id != "logs").map(|t| {
             let l = setup::as_layout(t);
             let chans = l["channels"].as_array().cloned().unwrap_or_default();
             let tree: Vec<serde_json::Value> = t.cats.iter().map(|c| serde_json::json!({ "name": c.name, "private": c.access == setup::Access::Staff, "channels": c.chans.iter().map(|ch| serde_json::json!({ "name": ch.name, "voice": ch.kind == setup::Type::Voice, "read_only": ch.access == setup::Access::ReadOnly, "private": ch.access == setup::Access::Staff })).collect::<Vec<_>>() })).collect();
-            serde_json::json!({ "id": t.id, "name": t.name, "about": t.about, "roles": t.roles.iter().map(|r| r.name).collect::<Vec<_>>(), "channels": chans.iter().filter(|c| c["type"] != 4).count(), "tree": tree, "modules": t.modules.iter().map(|m| setup_module_name(m)).collect::<Vec<_>>() })
+            let (kind, size) = setup::kind_of(t.id).map(|(k, s)| (k.id, s)).unwrap_or((t.id, ""));
+            let group = setup::kind_of(t.id).map(|(k, _)| k.group).unwrap_or("Classic");
+            let kind_name = setup::kind_of(t.id).map(|(k, _)| k.name).unwrap_or(t.name);
+            serde_json::json!({ "id": t.id, "name": t.name, "kind": kind, "kind_name": kind_name, "size": size, "group": group, "about": t.about, "roles": t.roles.iter().map(|r| r.name).collect::<Vec<_>>(), "channels": chans.iter().filter(|c| c["type"] != 4).count(), "tree": tree, "modules": t.modules.iter().map(|m| setup_module_name(m)).collect::<Vec<_>>() })
         }).collect();
-        serde_json::json!({ "layouts": layouts, "scan": scan, "last": last, "fixes": setup::FIXES.iter().map(|(a, b)| serde_json::json!([a, b])).collect::<Vec<_>>() })
+        serde_json::json!({ "layouts": layouts, "sizes": setup::SIZES.iter().map(|(id, name, about)| serde_json::json!({ "id": id, "name": name, "about": about })).collect::<Vec<_>>(), "scan": scan, "last": last, "fixes": setup::FIXES.iter().map(|(a, b)| serde_json::json!([a, b])).collect::<Vec<_>>() })
     }
     /// What a member was seen playing (from their Discord status): kept for their Eclipse ID when the server and they allow it.
     pub fn eid_presence(&self, guild: &str, user: &str, games: &[String], platforms: &[&str], now: i64) {
@@ -1524,6 +1531,10 @@ impl Bot {
                 args.insert("channel".to_string(), channel.to_string());
                 let ev = CommandEvent { guild: guild.into(), place: Place::channel(channel), member: admin, name: "verify".into(), sub: Some("panel".into()), args, at_ms: now, from_form: true, ..Default::default() };
                 self.members(guild, "").command(&ev, &mut |lo, hi| lo.max(hi))
+            }
+            m if m == crate::casino::MODULE => {
+                if !self.on(guild, money::MODULE) { return Err("The arcade needs the Economy module. Turn it on first.".into()); }
+                vec![Action::Reply { card: Card::new(Area::Games).line("Posted.") }, Action::Send { channel: channel.into(), card: self.games(guild).arcade_panel(), ping: Vec::new(), roles: Vec::new() }]
             }
             _ => return Err("This module has no panel to post.".into()),
         };

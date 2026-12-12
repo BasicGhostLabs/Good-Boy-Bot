@@ -125,6 +125,22 @@
     btn.disabled = true; btn.textContent = 'Working…';
     try { return await work(); } catch (e) { toast(e.message, true); return undefined; } finally { btn.disabled = false; btn.textContent = label; }
   }
+  // ---- the look: the Good Boy theme (default), the pixel look or the classic look; and how much moves. Kept on this device.
+  const LOOKS = [['goodboy', 'Good Boy'], ['pixel', 'Pixel'], ['classic', 'Classic']];
+  const lookNow = () => document.documentElement.dataset.look || 'goodboy';
+  const motionNow = () => (document.documentElement.dataset.motion === 'less' ? 'less' : 'full');
+  function setLook(v) {
+    if (!LOOKS.some(([id]) => id === v)) return;
+    try { localStorage.setItem('gb-look', v); } catch { /* not kept */ }
+    document.documentElement.dataset.look = v;
+    S.enter = true;
+    draw();
+  }
+  function setMotion(v) {
+    try { localStorage.setItem('gb-motion', v); } catch { /* not kept */ }
+    if (v === 'less') document.documentElement.dataset.motion = 'less'; else delete document.documentElement.dataset.motion;
+    draw();
+  }
   function theme() {
     const t = S.o ? S.o.prefs.theme : 'system';
     const dark = t === 'dark' || (t === 'system' && !matchMedia('(prefers-color-scheme: light)').matches);
@@ -305,6 +321,57 @@
       h('span', {}, label), h('span', { class: 'spreadbar' }, count ? h('i', { style: `width:${Math.round((count / top) * 100)}%;${colour ? `background:${colour}` : ''}` }) : null),
       h('b', {}, Number(count).toLocaleString()), h('span', { class: 'muted small' }, `${Math.round((count / all) * 100)}%`))));
   }
+  /**
+   * A details panel that slides in from the side when a number or chart is pressed: the number, a bigger chart, more
+   * facts, buttons to the pages that hold the rest, and the settings that change it, right there.
+   * `spec`: { title, value, under, chart, facts: [[label, value, under]], links: [[label, run]], guild, modules: [id] }
+   */
+  function details(spec) {
+    document.querySelector('.drawer-wrap')?.remove();
+    const back = document.activeElement;
+    const close = () => { wrap.classList.add('closing'); setTimeout(() => wrap.remove(), motionNow() === 'less' ? 0 : 220); document.removeEventListener('keydown', onKey, true); back?.focus?.(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !e.target.closest?.('input,textarea,select')) { e.preventDefault(); close(); } };
+    const body = h('div', { class: 'drawer-body' },
+      spec.value != null ? h('div', { class: 'drawer-big' }, h('b', {}, String(spec.value)), spec.under ? h('span', { class: 'muted' }, spec.under) : null) : null,
+      spec.chart ? h('div', { class: 'card drawer-chart' }, spec.chart) : null,
+      spec.facts && spec.facts.length ? h('div', { class: 'facts' }, spec.facts.map(([l, v, u, t]) => fact(l, v, u, t))) : null,
+      spec.links && spec.links.length ? h('div', { class: 'btns' }, spec.links.map(([l, run]) => h('button', { class: 'btn quiet', type: 'button', onclick: () => { close(); run(); } }, l))) : null);
+    const panel = h('aside', { class: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': spec.title },
+      h('div', { class: 'drawer-head' }, h('h2', {}, spec.title), h('button', { class: 'btn quiet small drawer-x', type: 'button', 'aria-label': 'Close', onclick: close }, 'Close')), body);
+    const wrap = h('div', { class: 'drawer-wrap', onclick: (e) => { if (e.target === wrap) close(); } }, panel);
+    document.body.append(wrap);
+    document.addEventListener('keydown', onKey, true);
+    panel.querySelector('.drawer-x').focus();
+    // the settings that change this number, loaded after the panel shows
+    if (spec.guild && spec.modules && spec.modules.length) {
+      const slot = h('div', { class: 'stack' }, h('p', { class: 'muted small' }, 'Loading settings…'));
+      body.append(h('h3', { class: 'section-title' }, 'Settings'), slot);
+      Promise.all([call('servers'), ...spec.modules.map((id) => call('settings', { guild: spec.guild, module: id }).catch(() => null))]).then(([servers, ...all]) => {
+        const g = (servers || []).find((x) => x.id === spec.guild) || { id: spec.guild, modules: [] };
+        slot.replaceChildren(...spec.modules.map((id, k) => {
+          const m = (g.modules || []).find((x) => x.id === id), r = all[k];
+          if (!m || !r) return null;
+          const shown = (spec.keys && spec.keys[id]) ? { ...r, settings: r.settings.filter((d) => spec.keys[id].includes(d.key)) } : r;
+          return h('div', { class: 'card drawer-mod' },
+            h('div', { class: 'row' }, h('span', { class: 'ticon', 'data-cat': String(MOD_CAT[id] ?? 9), 'aria-hidden': 'true' }, modIcon(id)), h('h3', { class: 'grow' }, m.name), modStatus(m), moduleSwitch(g, m)),
+            shown.settings.length ? grouped(spec.guild, id, shown) : h('p', { class: 'muted small' }, 'Nothing to set here.'),
+            h('button', { class: 'btn quiet small', type: 'button', onclick: () => { close(); S.guild = spec.guild; S.open = id; S.modTab = null; go('servers'); } }, `All ${m.name} settings`));
+        }).filter(Boolean));
+        if (!slot.children.length) slot.replaceChildren(h('p', { class: 'muted small' }, 'This build has no settings for this.'));
+        addHelps();
+      });
+    }
+    return wrap;
+  }
+  /** Makes a number, fact or chart open its details panel when pressed (click, Enter or Space). */
+  function pressable(el, spec) {
+    el.classList.add('pressable'); el.setAttribute('role', 'button'); el.tabIndex = 0;
+    el.setAttribute('aria-label', `${typeof spec === 'function' ? el.textContent.trim().slice(0, 60) : spec.title}: show details and settings`);
+    const open = () => details(typeof spec === 'function' ? spec() : spec);
+    el.addEventListener('click', (e) => { if (e.target.closest('button,a,input,select')) return; open(); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    return el;
+  }
   /** One fact in a grid of facts: a small label, the number, and a line under it. */
   const fact = (label, value, under, tone) => h('div', { class: 'fact' }, h('span', { class: 'muted small' }, label), h('b', { class: tone || '' }, value), under ? h('small', { class: 'muted small' }, under) : null);
   const HOUR_WORD = (hr) => new Date(2000, 0, 1, hr).toLocaleTimeString([], { hour: 'numeric' });
@@ -414,6 +481,33 @@
         h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', {}, 'Messages each day'), h('span', { class: 'muted small' }, `${(thisWeek + lastWeek).toLocaleString()} in 14 days`)), barChart(dayBits, 'Messages each day, last 14 days', [`${dayBits.length - 1} days ago`, 'Today'])),
         h('div', { class: 'card' }, h('div', { class: 'row' }, h('h3', {}, 'When people talk'), h('span', { class: 'muted small' }, 'Messages an hour, on average')),
           barChart(rh.hours.map((v, i) => ({ value: v || 0, tip: `${HOUR_WORD(i)}: ${v == null ? 'not counted yet' : `about ${Math.round(v).toLocaleString()} messages`}`, colour: i === bestHour ? 'var(--good)' : null })), 'Messages by hour of the day', [HOUR_WORD(0), HOUR_WORD(12), HOUR_WORD(23)])));
+      // every number, fact and chart opens its details and the settings behind it
+      const dayTip = (i, all) => (i === all.length - 1 ? 'Today' : new Date(Date.now() - (all.length - 1 - i) * 864e5).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }));
+      const big = (key, how, label, unit, colour) => { const bits = series(key, how).map((v, i, all) => ({ value: v || 0, tip: `${dayTip(i, all)}: ${v == null ? 'not counted' : `${v.toLocaleString()} ${unit}`}` })); return [h('h3', {}, label), barChart(bits, label, [`${Math.max(0, bits.length - 1)} days ago`, 'Today'], colour)]; };
+      const hoursChart = () => [h('h3', {}, 'Messages by hour of the day'), barChart(rh.hours.map((v, i) => ({ value: v || 0, tip: `${HOUR_WORD(i)}: ${v == null ? 'not counted yet' : `about ${Math.round(v).toLocaleString()}`}`, colour: i === bestHour ? 'var(--good)' : null })), 'Messages by hour of the day', [HOUR_WORD(0), HOUR_WORD(12), HOUR_WORD(23)])];
+      const daysChart = () => [h('h3', {}, 'Messages by day of the week'), barChart(rh.days.map((v, i) => ({ value: v || 0, tip: `${DAY_WORD(i)}: ${v == null ? 'needs a whole day' : `about ${Math.round(v).toLocaleString()}`}`, colour: i === bestDay ? 'var(--good)' : null })), 'Messages by day of the week', [DAY_WORD(0).slice(0, 3), DAY_WORD(6).slice(0, 3)])];
+      const avgDay = perDay.length ? Math.round(perDay.reduce((a, b) => a + b, 0) / perDay.length) : null;
+      const SPEC = {
+        members: () => ({ title: 'Members', value: members == null ? '—' : members.toLocaleString(), under: 'in the server now', chart: big('members', 'last', 'Members each day', 'members'), guild, modules: ['member-management'],
+          facts: [['This week', grew == null ? '—' : signed(grew), grew == null ? 'collecting' : 'joined minus left', grew > 0 ? 'good' : grew < 0 ? 'bad' : ''], ['Messages a member, this week', members ? (thisWeek / members).toFixed(1) : '—', 'all messages divided by members']],
+          links: [['Members page', () => go('server')], ['Who left', () => go('leavers')], ['Quiet members', () => go('inactive')]] }),
+        voice: () => ({ title: 'Voice', value: String(p.now.voice ?? 0), under: 'in voice right now', chart: big('voice', 'max', 'Most in voice each day', 'at once', 'var(--sky, var(--accent))'), guild, modules: ['voice', 'tempvoice'],
+          facts: [['Most at once', rh.peakVoice.n.toLocaleString(), rh.peakVoice.at ? new Date(rh.peakVoice.at).toLocaleString([], { weekday: 'short', hour: 'numeric' }) : 'nobody yet']], links: [['Music player', () => go('music')]] }),
+        messages: () => ({ title: 'Messages', value: (today ?? 0).toLocaleString(), under: 'today so far', chart: big('messages', 'sum', 'Messages each day', 'messages'), guild, modules: ['community', 'deadchat'],
+          facts: [['This week', thisWeek.toLocaleString(), versus(thisWeek, lastWeek)], ['A day, on average', avgDay == null ? '—' : avgDay.toLocaleString(), perDay.length ? `best day ${Math.max(...perDay).toLocaleString()}` : 'collecting'], ['Busiest hour', bestHour < 0 ? '—' : HOUR_WORD(bestHour)], ['Busiest day', bestDay < 0 ? '—' : DAY_WORD(bestDay)]],
+          links: [['Members page', () => go('server')]] }),
+        rhythm: () => ({ title: 'When people talk', value: bestHour < 0 ? null : HOUR_WORD(bestHour), under: bestHour < 0 ? null : 'is the busiest hour', chart: [...hoursChart(), ...daysChart()], guild, modules: ['deadchat'],
+          facts: [['Busiest day', bestDay < 0 ? '—' : DAY_WORD(bestDay), bestDay < 0 ? 'needs a whole day first' : `about ${Math.round(rh.days[bestDay]).toLocaleString()} messages`]] }),
+        modules: () => ({ title: 'Modules', value: `${on.length} of ${(g.modules || []).length}`, under: 'turned on', facts: (g.modules || []).filter((m) => m.needs_setup).map((m) => [m.name, 'Needs setup', 'a setting it needs is empty', 'bad']), links: [['Open modules', () => go('servers')]] }),
+        moderation: () => ({ title: 'Moderation', value: cst ? cst[0].toLocaleString() : '—', under: 'cases today', guild, modules: ['moderation'], keys: null,
+          facts: cst ? [['This week', cst[1].toLocaleString()], ['In all', cs.total.toLocaleString()]] : [], links: [['Moderation page', () => go('cases')], ['AutoMod', () => go('automod')]] }),
+        tickets: () => ({ title: 'Tickets', value: open.length.toLocaleString(), under: 'open now', guild, modules: ['support'],
+          facts: [['Nobody has claimed', waiting.length.toLocaleString(), null, waiting.length ? 'bad' : ''], ['Oldest waiting', oldest ? ago(oldest.opened_at) : '—']], links: [['Tickets page', () => go('tickets')], ['Ticket panel', () => go('panels')]] }),
+        uptime: () => ({ title: 'The bot', value: p.uptime_seconds != null ? ago(Date.now() - p.uptime_seconds * 1000) : '—', under: 'online for', links: [['Check-up', () => go(window.GB.web ? 'home' : 'checkup')], ['Logs', () => go('activity')], ['Settings', () => go('bot')]] }),
+      };
+      [SPEC.members, SPEC.voice, SPEC.messages, SPEC.modules].forEach((sp, i) => pressable(numbers.children[i], sp));
+      [SPEC.messages, SPEC.messages, SPEC.members, SPEC.voice, SPEC.rhythm, SPEC.rhythm, SPEC.moderation, SPEC.tickets, SPEC.uptime].forEach((sp, i) => { const el = facts.querySelector('.facts').children[i]; if (el) pressable(el, sp); });
+      pressable(charts.children[0], SPEC.messages); pressable(charts.children[1], SPEC.rhythm);
       return [numbers, facts, charts,
         h('div', { class: 'home-grid' },
           h('div', { class: 'home-col' }, h('div', { class: 'card' }, h('h3', {}, 'Needs attention'), list), h('div', { class: 'card' }, h('h3', {}, 'Your tools'), tools)),
@@ -483,6 +577,12 @@
   }
   const when = (ms) => new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   /** The server picker both data pages share. Calls `then(guildId)` once a server is chosen. */
+  /** Members, quiet members and who left are one page with three tabs (they were three menus that repeated each other). */
+  const MEMBER_TABS = [['server', 'Overview'], ['inactive', 'Quiet members'], ['leavers', 'Who left']];
+  const NAV_AS = { inactive: 'server', leavers: 'server' };
+  function memberTabs() {
+    return h('div', { class: 'seg modtabs member-tabs', role: 'tablist', 'aria-label': 'Members' }, MEMBER_TABS.map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(S.page === id), onclick: () => { if (S.page !== id) go(id); } }, label)));
+  }
   function withServer(title, sub, then) {
     const body = h('div', { class: 'stack big' }, h('div', { class: 'head' }, h('h1', {}, title), h('p', { class: 'muted' }, sub)), h('p', { class: 'muted' }, 'Loading…'));
     (async () => {
@@ -494,7 +594,7 @@
       const picker = servers.length > 1 ? h('div', { class: 'field slim' }, h('label', { for: 'dguild' }, 'Server'), h('select', { id: 'dguild', onchange: (e) => { S.guild = e.target.value; draw(); } }, servers.map((x) => h('option', { value: x.id, selected: x.id === g.id }, x.name)))) : null;
       const inner = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
       // with a single server there is no picker (an empty one printed the word "null" on every page)
-      body.replaceChildren(...[h('div', { class: 'head' }, h('h1', {}, title), h('p', { class: 'muted' }, g.name + ' · ' + sub)), picker, inner].filter(Boolean));
+      body.replaceChildren(...[h('div', { class: 'head' }, h('h1', {}, title), h('p', { class: 'muted' }, g.name + ' · ' + sub)), picker, MEMBER_TABS.some(([id]) => id === S.page) ? memberTabs() : null, inner].filter(Boolean));
       try { inner.replaceChildren(...(await then(g.id)).filter(Boolean)); } catch (e) { inner.replaceChildren(h('p', { class: 'msg bad' }, e.message)); }
     })();
     return [body];
@@ -944,9 +1044,11 @@
   const WHY = { never: 'Never sent a message', quiet: 'Gone quiet', unverified: 'Never got past verification' };
   function pageInactive() {
     S.inShow = S.inShow || 'all'; S.inFind = S.inFind || ''; S.inPick = S.inPick || new Set();
-    return withServer('Inactive members', 'Find who has gone quiet and clean up in a few clicks', async (guild) => {
+    return withServer('Members', 'Find who has gone quiet and clean up in a few clicks', async (guild) => {
       const box = h('div', { class: 'stack big' });
-      let v = await call('inactive_view', { guild });
+      const [first, pulse] = await Promise.all([call('inactive_view', { guild }), call('pulse', { guild }).catch(() => null)]);
+      let v = first;
+      const everyone = pulse ? pulse.now.members ?? [...pulse.members].reverse().find((x) => x != null) : null;
       await learn(guild, v.keeps.map((k) => k.id));
       const reload = async () => { v = await call('inactive_view', { guild }); await learn(guild, v.keeps.map((k) => k.id)); paint(); };
       const rule = (label, value) => h('span', { class: 'chip' }, h('b', {}, value), ' ', label);
@@ -970,7 +1072,21 @@
         const snap = v.snapshot, list = rows();
         const picked = list.filter((r) => S.inPick.has(r.id) && r.kickable);
         const t = snap ? snap.tiers : null;
-        const tile = (n, l) => h('div', { class: 'stat' }, h('b', {}, Number(n).toLocaleString()), h('span', {}, l));
+        const tile = (n, l, show) => { const el = h('div', { class: 'stat' }, h('b', {}, Number(n).toLocaleString()), h('span', {}, l)); if (show) { el.classList.add('pressable'); el.setAttribute('role', 'button'); el.tabIndex = 0; el.title = 'Show them in the list'; const pick = () => { S.inShow = show; paint(); box.querySelector('.inlist')?.scrollIntoView({ behavior: motionNow() === 'less' ? 'auto' : 'smooth', block: 'start' }); }; el.onclick = pick; el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } }; } return el; };
+        // how long each listed member has been quiet, from their last activity
+        const quietFor = (r) => (r.why === 'never' || !r.last ? null : Math.floor((Date.now() - Date.parse(r.last)) / 864e5));
+        const bands = snap ? [['Never spoke', snap.rows.filter((r) => r.why === 'never').length, 'var(--bad, #ff6b7d)'], ['Unverified', snap.rows.filter((r) => r.why === 'unverified').length, 'var(--warn, #f3b94a)'],
+          ...[[0, 59, `Under 60 days`], [60, 89, '60 to 89 days'], [90, 179, '90 to 179 days'], [180, 1e9, '180 days or more']].map(([a, b, l]) => [l, snap.rows.filter((r) => r.why === 'quiet' && quietFor(r) != null && quietFor(r) >= a && quietFor(r) <= b).length])] : [];
+        const kickable = snap ? snap.rows.filter((r) => r.kickable).length : 0;
+        const talkers = snap ? snap.rows.filter((r) => r.total > 0) : [];
+        const insight = snap ? h('div', { class: 'two' },
+          h('div', { class: 'card' }, h('h3', {}, 'How long they have been quiet'), spread(bands.filter((b) => b[1] > 0), 'members')),
+          h('div', { class: 'card' }, h('h3', {}, 'The bigger picture'), h('div', { class: 'facts' },
+            fact('Share of the server', everyone ? `${Math.round((snap.rows.length / everyone) * 100)}%` : '—', everyone ? `${snap.rows.length.toLocaleString()} of ${everyone.toLocaleString()} members` : null),
+            fact('The bot can remove', kickable.toLocaleString(), kickable < snap.rows.length ? `${(snap.rows.length - kickable).toLocaleString()} have a role above the bot` : 'all of them'),
+            fact('Used to talk', talkers.length.toLocaleString(), talkers.length ? `${talkers.reduce((a, r) => a + r.total, 0).toLocaleString()} messages between them` : 'nobody listed ever spoke'),
+            fact('Kept on purpose', v.keeps.length.toLocaleString(), 'never listed'),
+            fact('Removed so far', v.log.reduce((a, e) => a + e.count, 0).toLocaleString(), v.log.length ? `last ${when(v.log[0].at)}` : 'nobody yet')))) : null;
         const tabs = h('div', { class: 'segs', role: 'group', 'aria-label': 'Show' }, [['all', 'Everyone'], ['never', 'Never spoke'], ['once', 'Went quiet'], ['unverified', 'Unverified']].map(([k, l]) => h('button', { class: 'seg', type: 'button', 'aria-pressed': String(S.inShow === k), onclick: () => { S.inShow = k; paint(); } }, l)));
         const kick = h('button', { class: 'btn danger', type: 'button', disabled: picked.length === 0 }, picked.length ? `Remove ${picked.length} selected` : 'Remove selected');
         kick.addEventListener('click', () => {
@@ -984,8 +1100,9 @@
               v.rules.unverifiedDays ? rule('days behind the verification gate', v.rules.unverifiedDays) : null, rule('we-miss-you message', v.rules.warn ? 'on' : 'off'), rule('removal by itself', v.rules.auto === 'kick' ? `on, up to ${v.rules.autoMax}` : 'off'))),
           h('div', { class: 'card' }, h('div', { class: 'tools' }, h('label', { class: 'muted' }, 'Quiet for '), days, h('span', { class: 'muted' }, 'days'), scan),
             snap ? h('p', { class: 'muted small' }, `Last scan ${when(snap.at)} · looking back ${snap.days} days${snap.short ? ` · ⚠ activity has only been tracked for ${snap.covered} days, so "never spoke" may just mean before tracking began` : ''}`) : h('p', { class: 'muted' }, 'Nothing scanned yet. The bot must be running, because the member list comes from Discord.')),
-          t ? h('div', { class: 'stats' }, tile(t.all, 'Listed'), tile(t.d60, 'Quiet 60+ days'), tile(t.d90, 'Quiet 90+ days'), tile(t.never, 'Never sent a message'), t.unverified ? tile(t.unverified, 'Still unverified') : null) : null,
-          snap ? h('div', { class: 'card' },
+          t ? h('div', { class: 'stats' }, tile(t.all, 'Listed', 'all'), tile(t.d60, 'Quiet 60+ days'), tile(t.d90, 'Quiet 90+ days'), tile(t.never, 'Never sent a message', 'never'), t.unverified ? tile(t.unverified, 'Still unverified', 'unverified') : null) : null,
+          insight,
+          snap ? h('div', { class: 'card inlist' },
             h('div', { class: 'tools' }, h('input', { type: 'search', placeholder: 'Search by name or ID', 'aria-label': 'Search', value: S.inFind, oninput: (e) => { S.inFind = e.target.value; clearTimeout(S.inT); S.inT = setTimeout(paint, 200); } }), tabs),
             h('div', { class: 'btns' },
               h('button', { class: 'btn quiet', type: 'button', onclick: () => { for (const r of list) if (r.kickable) S.inPick.add(r.id); paint(); } }, `Select all ${list.filter((r) => r.kickable).length}`),
@@ -1161,7 +1278,7 @@
   const HOW = { left: 'Left', kicked: 'Kicked', banned: 'Banned' };
   function pageLeavers() {
     S.lvDays = S.lvDays || 30; S.lvFind = S.lvFind || ''; S.lvHow = S.lvHow || 'all'; S.lvFlag = !!S.lvFlag;
-    return withServer('Leavers', 'Who left, how, and anything that stood out', async (guild) => {
+    return withServer('Members', 'Who left, how, and anything that stood out', async (guild) => {
       const box = h('div', { class: 'stack big' });
       let r = await call('leavers', { guild, days: S.lvDays, q: S.lvFind });
       await learn(guild, r.leavers.map((l) => l.by));
@@ -1251,14 +1368,28 @@
   function pagePanels() {
     return withServer('Panels', 'Every panel this server can publish from the dashboard', async (guild) => {
       const servers = await call('servers');
-      const server = servers.find((x) => x.id === guild);
-      const available = (server?.modules || []).filter((m) => PANELS[m.id]);
-      if (!available.length) return [h('div', { class: 'card empty' }, h('h2', {}, 'No panels available'), h('p', { class: 'muted' }, 'Turn on a module that provides a panel, such as Tickets, Music or Verification. Its panel will appear here.'))];
-      const results = await Promise.all(available.map(async (m) => {
+      const server = servers.find((x) => x.id === guild) || { id: guild, modules: [] };
+      const known = Object.keys(PANELS).map((id) => (server.modules || []).find((m) => m.id === id)).filter(Boolean);
+      if (!known.length) return [h('div', { class: 'card empty' }, h('h2', {}, 'No panels in this build'), h('p', { class: 'muted' }, 'This version of Good Boy has no modules with a panel.'))];
+      if (!known.some((m) => m.id === S.panelPick)) S.panelPick = (known.find((m) => m.on) || known[0]).id;
+      const slot = h('div', { class: 'stack' });
+      const pick = h('div', { class: 'panel-picks' });
+      const show = async () => {
+        const m = known.find((x) => x.id === S.panelPick);
+        pick.replaceChildren(...known.map((x) => h('button', { class: 'panel-pick', type: 'button', 'aria-pressed': String(x.id === S.panelPick), onclick: () => { S.panelPick = x.id; show(); } },
+          h('span', { class: 'ticon', 'data-cat': String(MOD_CAT[x.id] ?? 9), 'aria-hidden': 'true' }, modIcon(x.id)),
+          h('span', { class: 'grow' }, h('strong', {}, PANELS[x.id].title), h('small', { class: 'muted' }, PANELS[x.id].short)), h('span', { class: 'mstatus' + (x.on ? ' is-on' : '') }, h('i'), x.on ? 'Ready' : 'Off'))));
+        if (!m.on) {
+          slot.replaceChildren(h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, h('h2', {}, PANELS[m.id].title), h('p', { class: 'muted' }, PANELS[m.id].about), h('p', { class: 'muted small' }, `Turn on ${m.name} to post it.`)), moduleSwitch(server, m, () => show()))));
+          return;
+        }
+        slot.replaceChildren(h('p', { class: 'muted' }, 'Loading…'));
         const settings = await call('settings', { guild, module: m.id });
-        return panelCard({ id: guild }, m, settings, '-' + m.id);
-      }));
-      return [h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Choose a channel, review the preview and publish each panel.'), ...results)];
+        slot.replaceChildren(panelCard({ id: guild }, m, settings, '-' + m.id), m.id === 'support' ? ticketKinds(guild) : null);
+        addHelps();
+      };
+      await show();
+      return [h('p', { class: 'muted' }, 'Pick a panel, choose its channel, check the preview and post it. Panels are messages with buttons that members use in Discord.'), pick, slot];
     });
   }
   function pageSetup() {
@@ -1292,14 +1423,30 @@
                 if (!confirm(`${label}?\n\n${f.title}\n${f.detail}`)) return;
                 await run(e.target, 'fix', f.fix, (n, b) => n.last && (!b.last || n.last.at > b.last.at), 'Working on it…');
               }) }, (v.fixes.find((x) => x[0] === f.fix) || [])[1] || 'Fix') : null))) : h('p', { class: 'ok' }, '✅ Nothing to tidy. Your channels, roles and bot connections look good.')) : null);
-        const pick = (l) => h('button', { type: 'button', class: 'layout' + (sel.id === l.id ? ' on' : ''), 'aria-pressed': String(sel.id === l.id), onclick: () => { sel.id = l.id; draw(v); } },
-          h('b', {}, l.name), h('span', { class: 'muted small' }, l.about), h('span', { class: 'muted small' }, `${l.roles.length} roles · ${l.channels} channels`));
+        // the builder: a kind of server (searchable, in groups), then its size
+        const kinds = []; for (const l of v.layouts) if (!kinds.some((x) => x.kind === (l.kind || l.id))) kinds.push({ kind: l.kind || l.id, name: l.kind_name || l.name, group: l.group || 'Classic', about: l.about, sizes: v.layouts.filter((x) => (x.kind || x.id) === (l.kind || l.id)) });
+        const groups = ['All', ...new Set(kinds.map((x) => x.group))];
+        sel.group ??= 'All'; sel.find ??= ''; sel.size ??= 'standard';
+        const q = sel.find.trim().toLowerCase();
+        const shownKinds = kinds.filter((x) => (sel.group === 'All' || x.group === sel.group) && (!q || `${x.name} ${x.about} ${x.group}`.toLowerCase().includes(q)));
+        const kindNow = kinds.find((x) => x.kind === sel.kind);
+        if (kindNow) { const fit = kindNow.sizes.find((x) => x.size === sel.size) || kindNow.sizes.find((x) => x.size === 'standard') || kindNow.sizes[0]; sel.id = fit.id; } else sel.id = null;
+        const findBox = h('input', { type: 'search', placeholder: `Search ${kinds.length} kinds of server, like "minecraft" or "study"`, 'aria-label': 'Search layouts', value: sel.find, oninput: (e) => { sel.find = e.target.value; clearTimeout(sel.t); sel.t = setTimeout(() => { draw(v).then(() => { const b = box.querySelector('.layout-find'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }); }, 180); } });
+        findBox.classList.add('layout-find');
+        const groupChips = h('div', { class: 'chips filter-chips', role: 'group', 'aria-label': 'Kind of server' }, groups.map((g) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(sel.group === g), onclick: () => { sel.group = g; draw(v); } }, g)));
+        const pick = (x) => h('button', { type: 'button', class: 'layout' + (sel.kind === x.kind ? ' on' : ''), 'aria-pressed': String(sel.kind === x.kind), onclick: () => { sel.kind = x.kind; draw(v).then(() => box.querySelector('.layout-size, .tree')?.scrollIntoView({ behavior: motionNow() === 'less' ? 'auto' : 'smooth', block: 'nearest' })); } },
+          h('b', {}, x.name), h('span', { class: 'muted small' }, x.about), h('span', { class: 'muted small' }, x.sizes.length > 1 ? `${x.group} · ${x.sizes.length} sizes` : x.group));
+        const sizePick = kindNow && kindNow.sizes.length > 1 ? h('div', { class: 'layout-size field' }, h('label', {}, 'Size', helpTip('Starter is a few channels to get going. Standard adds info, tickets and a staff area. Big adds events, giveaways, media, more voice rooms and a role for regulars. You can build a bigger size later and only the new parts are added.', 'Size')),
+          h('div', { class: 'segs', role: 'group', 'aria-label': 'Size' }, kindNow.sizes.map((x) => { const sz = (v.sizes || []).find((z) => z.id === x.size); return h('button', { class: 'seg', type: 'button', 'aria-pressed': String(sel.id === x.id), title: sz ? sz.about : '', onclick: () => { sel.size = x.size; draw(v); } }, `${sz ? sz.name : x.size} · ${x.channels} channels`); })),
+          h('p', { class: 'muted small' }, ((v.sizes || []).find((z) => z.id === (v.layouts.find((l) => l.id === sel.id) || {}).size) || {}).about || '')) : null;
         const chosen = v.layouts.find((l) => l.id === sel.id);
         const tree = chosen ? h('div', { class: 'tree' }, chosen.tree.map((c) => h('div', {}, h('b', {}, (c.private ? '🔒 ' : '') + c.name), h('ul', {}, c.channels.map((ch) => h('li', {}, (ch.voice ? '🔊 ' : '# ') + ch.name, ch.private ? ' 🔒' : ch.read_only ? ' (read only)' : ''))))),
           h('p', { class: 'muted small' }, `Roles: ${chosen.roles.join(', ')}. Turns on: ${chosen.modules.join(', ')}. Connects the welcome, log, ticket and suggestion channels, posts the rules and the ticket buttons.`)) : null;
         const build = h('div', { class: 'card' }, h('h2', {}, 'Build a layout'),
-          h('p', { class: 'muted small' }, 'Pick one, look at what it adds, then build. It only adds what is missing and never changes or deletes anything you already have. The bot needs Manage Roles and Manage Channels.'),
-          h('div', { class: 'layouts' }, v.layouts.map(pick)), tree,
+          h('p', { class: 'muted small' }, `${v.layouts.length} layouts. Pick the kind of server, then a size, look at what it adds, and build. It only adds what is missing and never changes or deletes anything you already have. The bot needs Manage Roles and Manage Channels.`),
+          h('div', { class: 'tools' }, findBox), groupChips,
+          shownKinds.length ? h('div', { class: 'layouts' }, shownKinds.map(pick)) : h('p', { class: 'muted' }, 'No kind of server matches. Try another word, or pick Community from Classic, which fits most servers.'),
+          sizePick, tree,
           chosen ? h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.target, async () => {
             if (!confirm(`Build the ${chosen.name} layout? It adds the roles and channels this server is missing, and connects them to the bot.`)) return;
             await run(e.target, 'build', chosen.id, (n, b) => n.last && (!b.last || n.last.at > b.last.at), 'Building… this takes up to a minute.');
@@ -1519,6 +1666,90 @@
     return { items, tooLong };
   }
   /** A list as chips with a box: Enter adds what is typed, a pasted list is split up, a chip's × takes it out. */
+  // ---- the ? beside a setting: press it (or tab to it and press Enter) to read what the setting does. One open at a time;
+  // a click anywhere else, Escape, or moving away closes it.
+  let openTip = null;
+  function closeTip() { if (!openTip) return; openTip.btn.setAttribute('aria-expanded', 'false'); openTip.pop.remove(); openTip = null; }
+  document.addEventListener('click', (e) => { if (openTip && !e.target.closest('.qhelp, .qpop')) closeTip(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openTip) { const b = openTip.btn; closeTip(); b.focus(); } });
+  document.addEventListener('scroll', () => closeTip(), true);
+  function helpTip(text, about) {
+    if (!text) return null;
+    const btn = h('button', { class: 'qhelp', type: 'button', 'aria-label': about ? `What is "${about}"?` : 'What is this?', 'aria-expanded': 'false' }, '?');
+    btn.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (openTip && openTip.btn === btn) return closeTip();
+      closeTip();
+      const pop = h('div', { class: 'qpop', role: 'tooltip' }, about ? h('b', {}, about) : null, h('p', {}, text));
+      document.body.append(pop);
+      // under the ?, kept inside the window; above it when there is no room below
+      const r = btn.getBoundingClientRect(), w = Math.min(320, innerWidth - 24);
+      pop.style.width = `${w}px`;
+      pop.style.left = `${Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2))}px`;
+      const below = r.bottom + 8, ph = pop.offsetHeight;
+      pop.style.top = `${below + ph > innerHeight - 8 && r.top - ph - 8 > 8 ? r.top - ph - 8 : below}px`;
+      btn.setAttribute('aria-expanded', 'true');
+      openTip = { btn, pop };
+    });
+    return btn;
+  }
+  /** The app's own settings get a ? too: by the id of what they label. */
+  const APP_HELP = {
+    autostart: 'When you open this app, the bot starts and goes online by itself. Off: press Start on Home when you want it online.',
+    dismiss: 'Some replies only the member can see (their balance, forms, game windows). They are removed after this long without anyone pressing anything, so they do not pile up.',
+    webon: 'Runs a copy of this dashboard that you and your staff can open on a phone or another computer, signing in with Discord.',
+    webaddr: 'The public https link that leads to this computer, for example from Tailscale Funnel or Cloudflare Tunnel. Discord sends people back to this link after they sign in, so it must match a Redirect on your bot\'s OAuth2 page (this link followed by /auth/callback).',
+    webport: 'The port on this computer the web dashboard listens on. Point your tunnel at it. Leave it as it is unless another program uses it.',
+    weball: 'Lets other devices on your network reach the dashboard directly. Only needed on a web host or server; with a tunnel, leave it off.',
+  };
+  function addHelps() {
+    for (const [id, text] of Object.entries(APP_HELP)) {
+      const label = document.querySelector(`.page label[for="${id}"]`);
+      if (label && !label.querySelector('.qhelp')) label.append(helpTip(text, label.textContent.trim()));
+    }
+  }
+  /** What kind of answer a setting takes, for settings without their own words. */
+  function kindHelp(d) {
+    if (d.kind === 'toggle') return 'Switch it on or off. It saves by itself.';
+    if (d.kind === 'number') return `A number from ${d.min.toLocaleString()} to ${d.max.toLocaleString()}. It saves when you leave the box.`;
+    if (d.kind === 'channel' || d.kind === 'category' || d.kind === 'role') return `Pick a ${d.kind} from the list. Pick "No ${d.kind} chosen" to clear it.`;
+    if (d.kind === 'list') return 'Type an entry and press Enter to add it. Press the x on an entry to remove it.';
+    if (d.kind === 'colour') return 'Pick a color, or type a code like #ff7a59.';
+    if (d.kind === 'select') return 'Pick one from the list. It saves by itself.';
+    return 'Type it in. It saves when you leave the box or press Enter.';
+  }
+  /** The {words} a message setting can hold, read from its label, as buttons that put them where the cursor is. */
+  function tokenButtons(label, box) {
+    const words = [...new Set(String(label).match(/\{[a-z]+\}/gi) || [])];
+    if (!words.length) return null;
+    return h('div', { class: 'tokens', role: 'group', 'aria-label': 'Add a placeholder' }, h('span', { class: 'muted small' }, 'Add:'), words.map((w) => h('button', { class: 'token', type: 'button', title: `Put ${w} where the cursor is`, onclick: () => {
+      const at = box.selectionStart ?? box.value.length, end = box.selectionEnd ?? at;
+      box.value = box.value.slice(0, at) + w + box.value.slice(end);
+      box.focus(); box.setSelectionRange(at + w.length, at + w.length);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    } }, w)));
+  }
+  /** A typing box that is easy to use: a count of the letters left, grows with what is typed (long ones), Enter saves (one-line
+   *  ones), Escape puts back what was saved. `save` gets the text. */
+  function typeBox({ id, value, max, long, placeholder, save, label }) {
+    const box = long
+      ? h('textarea', { id, rows: 2, maxlength: max || null, placeholder: placeholder || null, spellcheck: 'true' })
+      : h('input', { type: 'text', id, maxlength: max || null, placeholder: placeholder || null, autocomplete: 'off' });
+    box.value = value ?? '';
+    let kept = box.value;
+    const count = max ? h('span', { class: 'count', 'aria-live': 'off' }) : null;
+    const fit = () => { if (long) { box.style.height = 'auto'; box.style.height = `${Math.min(320, box.scrollHeight + 4)}px`; } if (count) { const left = max - box.value.length; count.textContent = `${box.value.length.toLocaleString()} / ${max.toLocaleString()}`; count.classList.toggle('near', left < Math.max(10, max * 0.1)); } };
+    box.addEventListener('input', fit);
+    box.addEventListener('change', () => { if (box.value !== kept) { kept = box.value; save(box.value, box); } });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && box.value !== kept) { e.stopPropagation(); box.value = kept; fit(); }
+      else if (e.key === 'Enter' && !long) { e.preventDefault(); box.blur(); }
+    });
+    requestAnimationFrame(fit);
+    const extras = [tokenButtons(label, box), count].filter(Boolean);
+    return { box, extra: extras.length ? h('div', { class: 'typebar' }, extras) : null, set: (v) => { box.value = kept = v ?? ''; fit(); } };
+  }
+
   function chipList({ values, onChange, spaces, max, clean, placeholder, id }) {
     let list = [...(values || [])];
     const wrap = h('div', { class: 'chiplist' });
@@ -1560,10 +1791,16 @@
     let input, setInput = () => {};
     if (d.kind === 'toggle') {
       input = h('input', { type: 'checkbox', class: 'toggle', role: 'switch', id, checked: !!d.value, onchange: (e) => save(e.target.checked) });
-      return h('div', { class: 'setting inline' }, h('label', { for: id }, d.label), note, input);
+      return h('div', { class: 'setting inline' }, h('label', { for: id }, d.label, helpTip(window.GBHelp?.[`${module}.${d.key}`] || kindHelp(d), d.label)), note, input);
     }
+    let extra = null, bad = null;
     if (d.kind === 'number') {
-      input = h('input', { type: 'number', id, min: d.min, max: d.max, value: d.value ?? '', inputmode: 'numeric', onchange: (e) => save(e.target.value, e.target) });
+      // a number outside what the setting takes is said right there, and not sent
+      bad = h('span', { class: 'hint bad', hidden: true });
+      input = h('input', { type: 'number', id, min: d.min, max: d.max, value: d.value ?? '', inputmode: 'numeric', step: 1,
+        oninput: (e) => { const v = e.target.value; const off = v !== '' && (Number(v) < d.min || Number(v) > d.max || !Number.isInteger(Number(v))); bad.hidden = !off; bad.textContent = off ? `Use a whole number from ${d.min.toLocaleString()} to ${d.max.toLocaleString()}.` : ''; e.target.toggleAttribute('aria-invalid', off); },
+        onchange: (e) => { if (!e.target.hasAttribute('aria-invalid') && e.target.value !== '') save(e.target.value, e.target); },
+        onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
     } else if (d.kind === 'channel' || d.kind === 'category' || d.kind === 'role') {
       const all = d.kind === 'role' ? lists.roles : lists.channels.filter((c) => c.kind === (d.kind === 'category' ? 'category' : 'text'));
       if (all.length) {
@@ -1589,11 +1826,13 @@
         clean: d.key === 'allowedDomains' ? (x) => x.toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').replace(/[/?#].*$/, '') : undefined,
         onChange: (list) => save(list) });
     } else {
-      input = h('input', { type: 'text', id, maxlength: d.max, value: d.value ?? '', onchange: (e) => save(e.target.value, e.target) });
+      // messages and other long text get a box that grows, a letter count and buttons for their {placeholders}
+      const t = typeBox({ id, value: d.value, max: d.max, long: (d.max || 0) > 120, label: d.label, save: (v, el) => save(v, el) });
+      input = t.box; extra = t.extra;
     }
-    setInput = (v) => { if (input.setValues) return input.setValues(v); const box = input.matches('input,select') ? input : input.querySelector('.colourcode'); box.value = Array.isArray(v) ? v.join(', ') : v ?? ''; if (box.classList.contains('colourcode') && /^#[0-9a-f]{6}$/i.test(box.value)) input.querySelector('.colourwheel').value = box.value; };
+    setInput = (v) => { if (input.setValues) return input.setValues(v); const box = input.matches('input,select,textarea') ? input : input.querySelector('.colourcode'); box.value = Array.isArray(v) ? v.join(', ') : v ?? ''; if (box.classList.contains('colourcode') && /^#[0-9a-f]{6}$/i.test(box.value)) input.querySelector('.colourwheel').value = box.value; };
     const hint = d.kind === 'number' ? `${d.min.toLocaleString()} to ${d.max.toLocaleString()}` : input.dataset.hint || null;
-    return h('div', { class: 'setting field' }, h('div', { class: 'row tight' }, h('label', { for: id }, d.label), note), input, hint ? h('span', { class: 'hint' }, hint) : null);
+    return h('div', { class: 'setting field' }, h('div', { class: 'row tight' }, h('label', { for: id }, d.label, helpTip(window.GBHelp?.[`${module}.${d.key}`] || kindHelp(d), d.label)), note), input, extra, bad, hint ? h('span', { class: 'hint' }, hint) : null);
   }
 
   /** A module's settings. With headings, each group folds away so a long list stays short; the first is open. */
@@ -1638,8 +1877,9 @@
     roles: 6, tags: 6, messages: 6, engagement: 6, botnews: 6,
     music: 7, voice: 7, tempvoice: 7,
     integrations: 8, clips: 8,
-    reminders: 9, utility: 9, backup: 9 };
-  const MOD_ICON = { moderation: '🛡️', support: '🎫', modmail: '📬', altwatch: '🕵️', community: '⭐', 'member-management': '👋', invites: '🔗', deadchat: '💬', stats: '📊', achievements: '🏆', economy: '🪙', fun: '🎲', games: '🎮', critters: '🐾', counting: '🔢', roleplay: '🤗', giveaways: '🎉', eclipseid: '🪪', family: '👪', plural: '🧩', partyfinder: '🧭', quotes: '❝', timezones: '🕒', roles: '🏷️', tags: '📝', messages: '📣', engagement: '🗳️', botnews: '📰', music: '🎵', voice: '🗣️', tempvoice: '🔊', integrations: '🔌', clips: '🎬', reminders: '⏰', utility: '🧰', backup: '💾' };
+    reminders: 9, utility: 9, backup: 9, gallery: 5, logs: 0 };
+  /** A module's own drawn badge (icons.js), or its old symbol if that file did not load. */
+  const modIcon = (id) => (window.GBIcons ? window.GBIcons.badge(id) : '◆');
   const TAB_OF = (kind) => (kind === 'channel' || kind === 'category' || kind === 'role' ? 'setup' : kind === 'toggle' || kind === 'select' || kind === 'colour' ? 'settings' : 'advanced');
   function modStatus(m) {
     if (m.needs_setup) return h('span', { class: 'mstatus warn' }, h('i'), 'Needs setup');
@@ -1686,7 +1926,7 @@
       const groups = MOD_CATS.map((c, ci) => [c, shown.filter((m) => (MOD_CAT[m.id] ?? 9) === ci)]).filter(([, ms]) => ms.length);
       list.replaceChildren(...(groups.length ? groups.flatMap(([c, ms]) => [h('h3', { class: 'section-title' }, c), h('div', { class: 'tiles' }, ms.map((m) =>
         h('div', { class: 'tile', role: 'button', tabindex: '0', onclick: () => { S.open = m.id; S.modTab = null; draw(); }, onkeydown: (e) => { if (e.key === 'Enter') { S.open = m.id; S.modTab = null; draw(); } } },
-          h('div', { class: 'ttop' }, h('span', { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' }, MOD_ICON[m.id] || '◆'), h('strong', {}, m.name)),
+          h('div', { class: 'ttop' }, h('span', { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' }, modIcon(m.id)), h('strong', {}, m.name)),
           h('p', { class: 'tdesc' }, m.about),
           h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)))))]) : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]));
     }
@@ -1701,17 +1941,67 @@
   }
   // Panels people post from the dashboard: ticket buttons, the music player and verification.
   const PANELS = {
-    support: { title: 'Post the ticket panel', about: 'The buttons members press to open a ticket. Post it again after adding your own ticket types.', wording: true },
-    music: { title: 'Post the music player', about: 'The player with buttons. Posting it again moves it to the new channel.', wording: false },
-    'member-management': { title: 'Post the verification panel', about: 'Post the Verify me button after setting the verified role (and optional waiting role) in this module.', wording: false },
+    support: { name: 'Tickets', title: 'Ticket panel', short: 'Members open a private ticket with your staff', about: 'Members press a button, or pick from a menu, to open a private ticket with your staff. Set up the kinds of ticket below, and posted panels update by themselves.', wording: true },
+    'member-management': { name: 'Verification', title: 'Verification panel', short: 'New members verify to see the server', about: 'A Verify me button. New members press it to get the verified role and see the rest of the server. Set the verified role in Welcome first.', wording: false },
+    music: { name: 'Music', title: 'Music player', short: 'Play, skip, volume and queue buttons', about: 'A live player with buttons to play, pause, skip, change the volume and see the queue. It updates by itself while music plays. Posting it again moves it to the new channel.', wording: false },
+    games: { name: 'Arcade', title: 'Arcade panel', short: 'Slots, blackjack, fishing and mini games', about: 'Buttons for slots, blackjack, coin flip, fishing, Paddle Duel and every mini game that is on. Each button opens a private game just for the member who pressed it. Needs Economy on.', wording: false },
   };
+  /** The kinds of ticket this server offers: its own and the built-in ones, in order, each with its questions. */
+  function ticketKinds(guild) {
+    const box = h('div', { class: 'card kinds' }, h('p', { class: 'muted' }, 'Loading…'));
+    const COLORS = [['gray', 'Gray'], ['blue', 'Blue'], ['green', 'Green'], ['red', 'Red']];
+    let v = null, editing = null;
+    const change = async (c, done) => {
+      try { v = await call('ticket_kinds_change', { guild, change: c }); editing = null; paint(); document.dispatchEvent(new CustomEvent('gb-panel-changed', { detail: 'support' })); if (done) toast(done); }
+      catch (e) { toast(e.message || String(e), true); }
+    };
+    function form(k) {
+      const name = h('input', { value: k ? k.label : '', maxlength: 40, placeholder: 'Staff application', 'aria-label': 'Name' });
+      const emoji = h('input', { value: k ? k.emoji : '', maxlength: 8, class: 'emoji-box', placeholder: '🎫', 'aria-label': 'Emoji' });
+      let color = k ? k.color : 'gray';
+      const colors = h('div', { class: 'segs', role: 'group', 'aria-label': 'Button color' }, COLORS.map(([id, l]) => h('button', { class: `seg dotc c-${id}`, type: 'button', 'aria-pressed': String(color === id), onclick: (e) => { color = id; for (const b of colors.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, l)));
+      const qs = [0, 1, 2, 3].map((i) => h('input', { value: (k && k.questions[i]) || '', maxlength: 45, placeholder: ['What do you need help with?', 'When did it happen?', 'Anything else staff should know?', ''][i] || 'Another question', 'aria-label': `Question ${i + 1}` }));
+      const save = h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.currentTarget, () => change({ op: 'save', id: k ? k.id : '', label: name.value, emoji: emoji.value, color, questions: qs.map((q) => q.value) }, k ? 'Saved.' : `Added ${name.value.trim()}.`)) }, k ? 'Save' : 'Add it');
+      const f = h('div', { class: 'kind-form' },
+        h('div', { class: 'kind-row2' }, h('div', { class: 'field grow' }, h('label', {}, 'Name', helpTip('What the button or menu choice says, like "Staff application" or "Report a bug". Up to 40 letters.', 'Name')), name), h('div', { class: 'field' }, h('label', {}, 'Emoji'), emoji)),
+        h('div', { class: 'field' }, h('label', {}, 'Button color', helpTip('The color of its button when the panel shows buttons. Red stands out for urgent things.', 'Button color')), colors),
+        h('div', { class: 'field' }, h('label', {}, 'Questions in the form', helpTip('Up to 4 short questions the member answers before the ticket opens, so staff know what it is about. Leave empty for none.', 'Questions')), h('div', { class: 'stack tight' }, qs)),
+        h('div', { class: 'btns' }, save, h('button', { class: 'btn quiet', type: 'button', onclick: () => { editing = null; paint(); } }, 'Cancel')));
+      setTimeout(() => name.focus(), 0);
+      return f;
+    }
+    function paint() {
+      const own = v.kinds.filter((k) => k.own).length;
+      const rows = v.kinds.map((k, i) => editing === k.id ? h('div', { class: 'kind editing' }, form(k)) : h('div', { class: 'kind' + (k.on ? '' : ' off') },
+        h('div', { class: 'kind-move' }, h('button', { class: 'btn quiet small', type: 'button', disabled: i === 0, 'aria-label': `Move ${k.label} up`, onclick: () => change({ op: 'move', id: k.id, dir: -1 }) }, '↑'), h('button', { class: 'btn quiet small', type: 'button', disabled: i === v.kinds.length - 1, 'aria-label': `Move ${k.label} down`, onclick: () => change({ op: 'move', id: k.id, dir: 1 }) }, '↓')),
+        h('span', { class: 'kind-emoji', 'aria-hidden': 'true' }, k.emoji || '•'),
+        h('div', { class: 'grow text' }, h('b', {}, k.label, ' ', h('span', { class: `cdot c-${k.color}`, title: `${k.color} button` }), k.own ? h('span', { class: 'chip small' }, 'Yours') : null),
+          h('p', { class: 'muted small' }, [k.questions.length ? `${k.questions.length} question${k.questions.length === 1 ? '' : 's'}` : (k.report ? 'asks who and why' : k.appeal ? 'asks what to review' : 'no questions'), k.urgency !== 'normal' && k.urgency !== 'low' ? `${k.urgency} priority` : null].filter(Boolean).join(' · '))),
+        h('input', { type: 'checkbox', class: 'toggle', role: 'switch', checked: k.on, 'aria-label': `Show ${k.label}`, onchange: (e) => { e.target.disabled = true; change({ op: 'toggle', id: k.id }); } }),
+        h('button', { class: 'btn quiet small', type: 'button', onclick: () => { editing = k.id; paint(); } }, 'Edit'),
+        k.own ? (() => { const del = h('button', { class: 'btn danger small', type: 'button' }, 'Remove'); del.addEventListener('click', () => confirmInline(del, `Remove ${k.label}? Tickets already open stay open.`, 'Remove', () => change({ op: 'delete', id: k.id }, `Removed ${k.label}.`))); return del; })() : null));
+      const reasons = h('textarea', { rows: 5, maxlength: 2500, 'aria-label': 'Report reasons' }, v.reasons.join('\n'));
+      box.replaceChildren(
+        h('div', { class: 'row' }, h('div', { class: 'grow' }, h('h2', {}, 'Kinds of ticket'), h('p', { class: 'muted small' }, 'What members can open a ticket about in this server. Turn off what you do not need, add your own, and put them in order with the arrows.')),
+          h('div', { class: 'segs', role: 'group', 'aria-label': 'Panel style' }, [[true, 'Menu'], [false, 'Buttons']].map(([menu, l]) => h('button', { class: 'seg', type: 'button', 'aria-pressed': String(v.menu === menu), title: menu ? 'One "Make a ticket" button that opens a menu of these' : 'A button for each of these on the panel', onclick: () => change({ op: 'menu', menu }) }, l)))),
+        h('div', { class: 'kinds-list' }, rows),
+        editing === 'new' ? h('div', { class: 'kind editing' }, form(null)) : h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', disabled: own >= v.most_own, onclick: () => { editing = 'new'; paint(); } }, own >= v.most_own ? `${v.most_own} of your own is the most` : 'Add a kind of ticket'),
+          (() => { const r = h('button', { class: 'btn quiet', type: 'button' }, 'Put back the defaults'); r.addEventListener('click', () => confirmInline(r, 'Put names, colors, order and switched-off kinds back to normal? Your own kinds stay.', 'Reset', () => change({ op: 'reset' }, 'Back to the defaults.'))); return r; })()),
+        h('details', { class: 'group' }, h('summary', {}, h('span', {}, 'Report reasons'), h('span', { class: 'small muted' }, `${v.reasons.length} reasons`)),
+          h('div', { class: 'stack' }, h('p', { class: 'muted small' }, 'When someone reports a member, they pick one of these. One per line, up to 25.'), reasons,
+            h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.currentTarget, () => change({ op: 'reasons', list: reasons.value.split('\n') }, 'Reasons saved.')) }, 'Save reasons')))));
+    }
+    call('ticket_kinds', { guild }).then((x) => { v = x; paint(); }).catch((e) => box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e))));
+    return box;
+  }
   function panelCard(g, m, r, suffix = '') {
     const p = PANELS[m.id];
     const fieldId = (name) => `panel-${name}${suffix}`;
     const text = (r.channels || []).filter((c) => c.kind !== 'category' && c.kind !== 'voice');
     const ch = h('select', { id: fieldId('ch') }, text.length ? text.map((c) => h('option', { value: c.id }, `# ${c.name}`)) : h('option', { value: '' }, 'Start the bot to pick a channel'));
     const title = h('input', { id: fieldId('title'), value: 'Need help?', maxlength: 200 });
-    const words = h('textarea', { id: fieldId('text'), rows: 3, maxlength: 1500 }, 'Press the button that fits your problem. A private channel opens for you and our staff.');
+    // empty: the bot's own words, which fit the panel style (one "Make a ticket" button, or a button for each kind)
+    const words = h('textarea', { id: fieldId('text'), rows: 3, maxlength: 1500, placeholder: 'Leave empty for the usual words, which match the menu or buttons below' });
     const pin = h('input', { type: 'checkbox', class: 'toggle', role: 'switch', id: fieldId('pin'), checked: true });
     const preview = h('div', { class: 'dpreview' }, h('p', { class: 'muted small' }, 'Loading the preview…'));
     let timer = null;
@@ -1721,13 +2011,15 @@
     }, 200); };
     title.addEventListener('input', refresh); words.addEventListener('input', refresh);
     refresh();
+    // the ticket button editor changes what the panel shows
+    document.addEventListener('gb-panel-changed', function again(e) { if (!preview.isConnected) { document.removeEventListener('gb-panel-changed', again); return; } if (e.detail === m.id) refresh(); });
     const post = h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.target, async () => {
       if (!ch.value) throw new Error('Start the bot, then pick a channel.');
       await call('post_panel', { guild: g.id, module: m.id, channel: ch.value, title: p.wording ? title.value : null, text: p.wording ? words.value : null, pin: pin.checked });
       toast(`Posted${pin.checked ? ' and pinned' : ''} in #${text.find((c) => c.id === ch.value)?.name || 'the channel'}.`);
     }) }, 'Post it');
     return h('div', { class: 'card panelcard' },
-      h('div', { class: 'stack' }, h('div', {}, h('h2', {}, p.title), h('p', { class: 'muted small' }, p.about)),
+      h('div', { class: 'stack' }, h('div', {}, h('h2', {}, `Post the ${p.title.toLowerCase()}`), h('p', { class: 'muted small' }, p.about)),
         h('div', { class: 'field' }, h('label', { for: fieldId('ch') }, 'Channel'), ch),
         ...(p.wording ? [h('div', { class: 'field' }, h('label', { for: fieldId('title') }, 'Title'), title), h('div', { class: 'field' }, h('label', { for: fieldId('text') }, 'Text'), words)] : []),
         h('label', { class: 'row pinrow', for: fieldId('pin') }, h('span', {}, h('strong', {}, 'Pin it in the channel'), h('span', { class: 'muted small' }, ' so it stays easy to find')), pin),
@@ -1739,7 +2031,7 @@
     const md = (t) => {
       const esc = String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       return esc.split('\n').map((line) => {
-        let l = line.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)\*(.+?)\*/g, '$1<i>$2</i>').replace(/&lt;#(\d+)&gt;/g, '<span class="dmention">#channel</span>').replace(/&lt;@&amp;(\d+)&gt;/g, '<span class="dmention">@role</span>').replace(/&lt;@!?(\d+)&gt;/g, '<span class="dmention">@member</span>').replace(/&lt;t:\d+:\w&gt;/g, '<span class="dmention">just now</span>');
+        let l = line.replace(/`([^`]+)`/g, '<code class="dcode">$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)\*(.+?)\*/g, '$1<i>$2</i>').replace(/&lt;#(\d+)&gt;/g, '<span class="dmention">#channel</span>').replace(/&lt;@&amp;(\d+)&gt;/g, '<span class="dmention">@role</span>').replace(/&lt;@!?(\d+)&gt;/g, '<span class="dmention">@member</span>').replace(/&lt;t:\d+:\w&gt;/g, '<span class="dmention">just now</span>');
         if (l.startsWith('### ')) return `<div class="dh3">${l.slice(4)}</div>`;
         if (l.startsWith('-# ')) return `<div class="dsmall">${l.slice(3)}</div>`;
         return `<div>${l || '&nbsp;'}</div>`;
@@ -1989,7 +2281,7 @@
   function modulePage(g, m) {
     const body = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading…'));
     const bar = h('div', { class: 'seg modtabs', role: 'tablist' });
-    const head = h('div', { class: 'card mhead' }, h('span', { class: 'ticon big', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' }, MOD_ICON[m.id] || '◆'),
+    const head = h('div', { class: 'card mhead' }, h('span', { class: 'ticon big', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' }, modIcon(m.id)),
       h('div', { class: 'grow' }, h('h1', {}, m.name), h('p', { class: 'muted' }, m.about)), modStatus(m), moduleSwitch(g, m, () => draw()));
     call('settings', { guild: g.id, module: m.id }).then((r) => {
       const tabs = [['setup', 'Setup'], ...(PANELS[m.id] ? [['panels', 'Panels']] : []), ['settings', 'Settings'], ['advanced', 'Advanced'], ['where', 'Where it works'], ['who', 'Who can use it'], ['commands', m.commands.length ? 'Commands' : 'About'], ['history', 'History']]
@@ -2173,6 +2465,28 @@
         h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, async () => { try { await call('licence_refresh'); await refresh(); draw(); toast('Checked for a new key and for cancelled licences.'); } catch (err) { toast(err.message, true); } }) }, 'Check now')));
   }
 
+  /** Can people sign in? Checked with Discord when Settings opens (and on demand), so a wrong client secret or a missing
+   *  redirect shows up here, with what to do, instead of as an error on someone's phone. */
+  function signinBox(p) {
+    const box = h('div', { class: 'signin-check', 'aria-live': 'polite' });
+    const paint = (r) => {
+      if (!r) { box.replaceChildren(h('p', { class: 'msg' }, 'Checking sign-in with Discord…')); return; }
+      const again = h('button', { class: 'btn quiet small', type: 'button', onclick: () => { S.signin = null; run(); } }, 'Check again');
+      if (r.failed) { box.replaceChildren(h('p', { class: 'msg' }, 'Sign-in could not be checked right now.'), again); return; }
+      if (r.ok) { box.replaceChildren(h('p', { class: 'msg good' }, `Sign in with Discord is set up. Discord sends people back to ${r.redirect}.`), again); return; }
+      box.replaceChildren(h('div', { class: 'msg bad' }, h('b', {}, r.unsure && !r.problems.length ? 'Discord could not be asked right now.' : 'People cannot sign in yet:'),
+        h('ul', { class: 'howto' }, r.problems.map((x) => h('li', {}, x.text)))), again);
+    };
+    const run = async () => {
+      paint(null);
+      try { S.signin = { at: Date.now(), r: await call('signin_check') }; } catch { S.signin = { at: Date.now(), r: { failed: true } }; }
+      if (box.isConnected) paint(S.signin.r);
+    };
+    if (!p.web_on) return null;
+    if (S.signin && Date.now() - S.signin.at < 120000) paint(S.signin.r); else run();
+    return box;
+  }
+
   function webCard() {
     const o = S.o, w = o.web_status || {}, p = o.prefs;
     const save = async (patch, msg) => { try { await call('prefs_set', { patch }); await refresh(); draw(); if (msg) toast(msg); } catch (e) { toast(e.message, true); } };
@@ -2187,6 +2501,7 @@
         h('div', {}, h('label', { for: 'weball' }, 'Listen to the whole network (turn on for a web host)'), h('input', { type: 'checkbox', class: 'toggle', role: 'switch', id: 'weball', checked: p.web_all ? true : null, onchange: (e) => save({ web_all: e.target.checked }) })),
         h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.currentTarget, async () => { await save({ web_address: addr.value, web_port: Number(port.value) }, 'Saved.'); }) }, 'Save'))),
       w.on ? (w.error ? h('p', { class: 'msg bad' }, w.error) : h('p', { class: w.running ? 'msg good' : 'msg' }, w.running ? `Running at ${p.web_address} (port ${w.port}).` : 'Starting…')) : h('p', { class: 'muted small' }, 'Switched off.'),
+      signinBox(p),
       h('details', { class: 'small' }, h('summary', {}, 'How to set it up'),
         h('ol', { class: 'howto' },
           h('li', {}, 'Make a public https link that leads to this computer\'s port (above). With Tailscale Funnel: run  tailscale funnel ' + (p.web_port || 47890) + '  and use the address it prints.'),
@@ -2209,7 +2524,7 @@
         forgetAsk: 'This stops the bot. Your data stays.' }),
       secretCard({ title: 'Client secret', kind: 'client secret', saved: o.secret_saved, add: 'Add client secret', replace: 'Replace client secret', placeholder: 'Paste the client secret here', steps: 'secret',
         about: 'Used for signing in with Discord on the phone and web dashboard. The bot runs without it.',
-        onSave: async (secret) => { await call('secret_save', { secret }); toast('The client secret was saved.'); },
+        onSave: async (secret) => { await call('secret_save', { secret }); S.signin = null; toast('The client secret was saved.'); },
         onForget: async () => { await call('secret_forget'); toast('The client secret was removed.'); },
         forgetAsk: 'Remove the saved client secret?' }),
       musicBotsCard(),
@@ -2222,8 +2537,9 @@
           h('div', { class: 'setting' }, h('label', { for: 'dismiss' }, 'Private messages go away'), h('select', { id: 'dismiss', onchange: async (e) => { try { await call('prefs_set', { patch: { private_dismiss_seconds: Number(e.target.value) } }); await refresh(); toast('Saved'); } catch (err) { toast(err.message, true); } } },
             [[0, 'Never (they stay until Discord clears them)'], [60, 'After 1 minute of nobody touching them'], [120, 'After 2 minutes'], [180, 'After 3 minutes'], [300, 'After 5 minutes (the default)'], [600, 'After 10 minutes']].map(([v, l]) => h('option', { value: v, selected: Number(o.prefs.private_dismiss_seconds ?? 180) === v }, l))),
             h('p', { class: 'muted small' }, 'Replies only the member can see (balance, forms, lists, game windows) are taken down after this long without anyone pressing anything on them. Pressing a button starts the wait again, and game windows have a Close button. Exports and transcripts stay.')),
-          h('div', {}, h('span', {}, 'Look'), h('div', { class: 'segs', role: 'group', 'aria-label': 'Look' }, ...[['pixel', 'Pixel'], ['classic', 'Classic']].map(([v, l]) => h('button', { class: 'seg', type: 'button', 'aria-pressed': String((document.documentElement.dataset.look || 'pixel') === v), onclick: () => { try { localStorage.setItem('gb-look', v); } catch { /* not kept */ } document.documentElement.dataset.look = v; draw(); } }, l)))),
-          h('div', {}, h('span', {}, 'Colors (classic look)'), h('div', { class: 'segs', role: 'group', 'aria-label': 'Colors' }, seg('system', 'Match Windows'), seg('dark', 'Dark'), seg('light', 'Light'))))),
+          h('div', {}, h('span', { class: 'lbl' }, 'Look', helpTip('How the app and the phone and web dashboard look on this device. Good Boy is the theme from our website; Pixel is the retro game look; Classic is the plain look with light and dark colors.', 'Look')), h('div', { class: 'segs', role: 'group', 'aria-label': 'Look' }, ...LOOKS.map(([v, l]) => h('button', { class: 'seg', type: 'button', 'aria-pressed': String(lookNow() === v), onclick: () => setLook(v) }, l)))),
+          h('div', {}, h('span', { class: 'lbl' }, 'Animations', helpTip('On: pages slide in, buttons bounce and paw prints trot across when you change page. Less: everything stays still. Your system\'s "reduce motion" choice is always followed.', 'Animations')), h('div', { class: 'segs', role: 'group', 'aria-label': 'Animations' }, ...[['full', 'On'], ['less', 'Less']].map(([v, l]) => h('button', { class: 'seg', type: 'button', 'aria-pressed': String(motionNow() === v), onclick: () => setMotion(v) }, l)))),
+          lookNow() === 'classic' && h('div', {}, h('span', { class: 'lbl' }, 'Colors (classic look)', helpTip('Match Windows follows your Windows light or dark setting. Dark and Light stay as picked.', 'Colors')), h('div', { class: 'segs', role: 'group', 'aria-label': 'Colors' }, seg('system', 'Match Windows'), seg('dark', 'Dark'), seg('light', 'Light'))))),
       coloursCard(),
       h('div', { class: 'card' }, h('h2', {}, 'Your data'), h('p', { class: 'muted small path' }, o.data_folder),
         h('div', { class: 'btns' }, h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, () => call('open', { what: 'data' })) }, 'Open folder'),
@@ -2342,14 +2658,14 @@
   }
 
   // the same names and order as the Good Boy version 3 dashboard, so nobody has to learn a new map
-  const PAGES = { home: ['Home', pageHome, ''], servers: ['Modules', pageServers, ''], panels: ['Panels', pagePanels, ''], tickets: ['Tickets', pageTickets, ''], server: ['Members', pageServer, ''], inactive: ['Inactive', pageInactive, ''], leavers: ['Leavers', pageLeavers, ''], cases: ['Moderation', pageCases, ''], automod: ['AutoMod', pageAutomod, ''], economy: ['Economy', pageEconomy, ''], shop: ['Shop', pageShop, ''], rolemenus: ['Role menus', pageRoleMenus, ''], setup: ['Server setup', pageSetup, ''], images: ['Images', pageImages, ''], lists: ['Lists', pageLists, ''], commands: ['Commands', pageCommands, ''], permissions: ['Permissions', pagePermissions, ''], arcade: ['Arcade', pageArcade, 'Fun'], fishing: ['Fishing', pageFishing, 'Fun'], music: ['Music', pageMusic, 'Fun'], checkup: ['Check-up', pageCheckup, 'Bot'], switch: ['From version 3', pageSwitch, 'Bot'], activity: ['Logs', pageActivity, 'Bot'], updates: ['Updates', pageUpdates, 'Bot'], whatsnew: ["What's new", pageWhatsNew, 'Bot'], bot: ['Settings', pageBot, 'Bot'], help: ['Help', pageHelp, 'Bot'],
+  const PAGES = { home: ['Home', pageHome, ''], servers: ['Modules', pageServers, ''], panels: ['Panels', pagePanels, ''], tickets: ['Tickets', pageTickets, ''], server: ['Members', pageServer, ''], inactive: ['Quiet members', pageInactive, ''], leavers: ['Who left', pageLeavers, ''], cases: ['Moderation', pageCases, ''], automod: ['AutoMod', pageAutomod, ''], economy: ['Economy', pageEconomy, ''], shop: ['Shop', pageShop, ''], rolemenus: ['Role menus', pageRoleMenus, ''], setup: ['Server setup', pageSetup, ''], images: ['Images', pageImages, ''], lists: ['Lists', pageLists, ''], commands: ['Commands', pageCommands, ''], permissions: ['Permissions', pagePermissions, ''], arcade: ['Arcade', pageArcade, 'Fun'], fishing: ['Fishing', pageFishing, 'Fun'], music: ['Music', pageMusic, 'Fun'], checkup: ['Check-up', pageCheckup, 'Bot'], switch: ['From version 3', pageSwitch, 'Bot'], activity: ['Logs', pageActivity, 'Bot'], updates: ['Updates', pageUpdates, 'Bot'], whatsnew: ["What's new", pageWhatsNew, 'Bot'], bot: ['Settings', pageBot, 'Bot'], help: ['Help', pageHelp, 'Bot'],
     access: ['Access', () => window.GBAccess.page(accessKit()), 'Bot'], support: ['Support', () => window.GBAccess.supportPage(accessKit()), 'Bot'] };
   // what the Access and Support pages (access.js) use from here
   const accessKit = () => ({ h, call, toast, busy, bot: (what) => window.GBApp.bot(what) });
   // The menu on the left, in sections that fold away so it never gets long. The section you are in stays open.
   const SECTIONS = [
     ['', ['home', 'servers']],
-    ['People', ['server', 'inactive', 'leavers', 'tickets', 'rolemenus', 'images']],
+    ['People', ['server', 'tickets', 'rolemenus', 'images']],
     ['Safety', ['cases', 'automod', 'permissions']],
     ['Money', ['economy', 'shop']],
     ['Fun', ['arcade', 'fishing', 'music']],
@@ -2359,7 +2675,7 @@
   function navMenu(pages) {
     let kept = {}; try { kept = JSON.parse(localStorage.getItem('gb-nav') || '{}'); } catch { /* the choice is only a convenience */ }
     const known = SECTIONS.flatMap(([, ids]) => ids);
-    const button = (id) => h('button', { class: 'nav', type: 'button', 'data-page': id, 'aria-current': id === S.page ? 'page' : null, onclick: () => go(id) }, icon(id), PAGES[id][0]);
+    const button = (id) => h('button', { class: 'nav', type: 'button', 'data-page': id, 'aria-current': id === (NAV_AS[S.page] || S.page) ? 'page' : null, onclick: () => go(id) }, icon(id), PAGES[id][0]);
     const out = [];
     for (const [name, ids] of SECTIONS) {
       const shown = ids.filter((id) => pages.includes(id) && PAGES[id]);
@@ -2376,11 +2692,18 @@
       out.push(head, h('div', { class: 'navsub', hidden: !open }, shown.map(button)));
     }
     // pages that are in no section still get a place
-    const rest = pages.filter((id) => PAGES[id] && !known.includes(id));
+    const rest = pages.filter((id) => PAGES[id] && !known.includes(id) && !NAV_AS[id]);
     if (rest.length) out.push(...rest.map(button));
     return out;
   }
-  function go(page) { S.page = page; draw(); document.querySelector('.main')?.scrollTo(0, 0); }
+  function go(page) {
+    if (page !== S.page) S.enter = true;
+    S.page = page;
+    // the web app opens where you left it, also after signing in again
+    if (window.GB.web) { try { localStorage.setItem('gb-web-page', page); } catch { /* not kept */ } }
+    draw();
+    document.querySelector('.main')?.scrollTo(0, 0);
+  }
   // What the right-click menu (menu.js) may do: move between pages, start and stop the bot, and change the look.
   window.GBApp = {
     go: (page) => { if (S.o && S.o.prefs.setup_done && visiblePages().includes(page)) go(page); },
@@ -2390,9 +2713,10 @@
     bot: async (what) => { try { await call(`bot_${what}`); toast(what === 'stop' ? 'Stopping the bot.' : what === 'start' ? 'Starting the bot.' : 'Restarting the bot.'); await refresh(); draw(); } catch (e) { toast(e.message, true); } },
     reload: async () => { try { await refresh(); draw(); toast('Up to date.'); } catch (e) { toast(e.message, true); } },
     dark: () => document.documentElement.dataset.theme !== 'light',
-    look: () => document.documentElement.dataset.look || 'pixel',
+    look: lookNow,
+    looks: () => LOOKS,
     setTheme: async (t) => { try { await call('prefs_set', { patch: { theme: t } }); await refresh(); draw(); } catch (e) { toast(e.message, true); } },
-    setLook: (v) => { try { localStorage.setItem('gb-look', v); } catch { /* not kept */ } document.documentElement.dataset.look = v; draw(); },
+    setLook,
     paid, coloursOn: () => !!(S.o && S.o.prefs.colours && S.o.prefs.colours.on && paid()),
     setColours: (on) => setColours({ on }, on ? 'Your colors are on.' : 'Back to the regular colors.'),
     colours: () => { go('bot'); setTimeout(() => document.getElementById('own-colours')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); },
@@ -2414,11 +2738,21 @@
     const gone = ['bot', 'switch', ...(S.o.web && S.o.web.owner ? [] : ['checkup'])];
     return all.filter((id) => !gone.includes(id));
   }
+  // Signing in happens once: opening the dashboard goes straight to Discord (which comes right back for someone who said yes
+  // before), and the session then lasts. The button only shows if that just failed, so a problem never loops.
+  const SIGNIN_TRY = 'gb-signin-try';
   function signinScreen() {
+    clearTimeout(S.timer);
+    let recent = false;
+    try { recent = Date.now() - Number(sessionStorage.getItem(SIGNIN_TRY) || 0) < 60000; } catch { recent = true; }
     app.replaceChildren(h('div', { class: 'wizard' }, h('div', { class: 'card signin' },
       h('img', { class: 'hello pup-logo', src: 'mascot.png', alt: '', width: 72, height: 72 }),
-      h('h1', {}, 'Good Boy'), h('p', { class: 'muted' }, 'Sign in with Discord to manage your server. Only the person who runs the bot, people with Manage Server and people the owner lets in can come in.'),
-      h('a', { class: 'btn', href: '/auth/login' }, 'Sign in with Discord'))));
+      h('h1', {}, 'Good Boy'), h('p', { class: 'muted' }, recent ? 'Sign in with Discord to manage your server. Only the person who runs the bot, people with Manage Server and people the owner lets in can come in.' : 'Taking you to Discord to sign in…'),
+      h('a', { class: 'btn', href: '/auth/login', onclick: () => { try { sessionStorage.setItem(SIGNIN_TRY, String(Date.now())); } catch { /* fine */ } } }, 'Sign in with Discord'))));
+    if (!recent) {
+      try { sessionStorage.setItem(SIGNIN_TRY, String(Date.now())); } catch { /* fine */ }
+      location.replace('/auth/login');
+    }
   }
   function draw() {
     if (!S.o.prefs.setup_done) return wizard();
@@ -2428,12 +2762,24 @@
     // every scrolling panel keeps its place when the page is rebuilt (the page, the sidebar, the music library and list)
     const SCROLLS = ['.main', '.side', '.gbm-main', '.gbm-lib-list'];
     const kept = SCROLLS.map((q) => [q, document.querySelector(q)?.scrollTop || 0]);
-    app.replaceChildren(h('div', { class: 'shell' },
+    const enter = !!S.enter; S.enter = false;
+    app.replaceChildren(h('div', { class: enter ? 'shell moved' : 'shell' },
       h('nav', { class: 'side', 'aria-label': 'Pages' }, h('div', { class: 'brand' }, h('img', { src: 'wordmark.png', alt: 'Good Boy', width: 200, height: 58, class: 'brand-wm' }), h('img', { src: 'mascot.png', alt: '', width: 40, height: 40, class: 'pup-logo' }), h('span', {}, 'Good Boy')),
         navMenu(pages),
         h('span', { class: 'grow' }), h('div', { class: 'pup-corner' }, h('div', { class: 'pup-bubble', role: 'status' }), h('div', { class: 'dog' }, h('img', { src: 'mascot.png', alt: '' })), h('span', {}, 'On duty')), h('div', { class: 'state' }, h('span', { class: `dot ${dot}` }), h('span', {}, line)),
         window.GB.web ? h('button', { class: 'nav signout', type: 'button', title: `Signed in as ${S.o.web ? S.o.web.name : ''}`, onclick: async () => { try { await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'x-gb': '1' } }); } catch { /* leave anyway */ } location.reload(); } }, 'Sign out') : null),
-      h('main', { class: 'main' }, h('div', { class: 'page' }, PAGES[S.page][1]()))));
+      h('main', { class: 'main' }, h('div', { class: enter ? 'page enter' : 'page' }, PAGES[S.page][1]()))));
+    addHelps();
+    if (enter) {
+      // tiles and numbers come in one after another
+      document.querySelectorAll('.page .tiles, .page .stats').forEach((g) => [...g.children].forEach((c, i) => c.style.setProperty('--i', String(Math.min(i, 12)))));
+      window.GBMotion && window.GBMotion.page();
+      // on a phone the menu is a row along the bottom: bring the page you are on into view in it
+      if (matchMedia('(max-width: 760px)').matches) document.querySelector('.side .nav[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+      // after it has come in, parts the page swaps in later just appear (a list refreshing never replays it)
+      clearTimeout(S.enterTimer);
+      S.enterTimer = setTimeout(() => { document.querySelector('.page.enter')?.classList.remove('enter'); document.querySelector('.shell.moved')?.classList.remove('moved'); }, 1100);
+    }
     for (const [q, top] of kept) { const el = document.querySelector(q); if (el && top) el.scrollTop = top; }
     // the music panels are built a moment after the page, so they get their place back once they exist
     if (kept.some(([q, t]) => q.startsWith('.gbm') && t)) requestAnimationFrame(() => { for (const [q, top] of kept) { const el = document.querySelector(q); if (el && top && !el.scrollTop) el.scrollTop = top; } });
@@ -2442,7 +2788,7 @@
   // something changed and nobody is typing in it.
   async function tick() {
     const before = JSON.stringify(S.o.live);
-    try { await refresh(); } catch { /* try again next time */ }
+    try { await refresh(); } catch (e) { if (e.signin && window.GB.web) return signinScreen(); /* otherwise try again next time */ }
     const changed = JSON.stringify(S.o.live) !== before;
     const typing = document.activeElement?.matches('input:not([type=checkbox]),select,textarea');
     // the music player keeps itself up to date, and rebuilding it would reset the list under the listener's finger
@@ -2468,6 +2814,9 @@
       app.replaceChildren(h('div', { class: 'wizard' }, h('div', { class: 'card' }, h('h1', {}, 'Good Boy could not open'), h('p', { class: 'msg bad' }, e.message))));
       return;
     }
+    if (window.GB.web) {
+      try { sessionStorage.removeItem(SIGNIN_TRY); const last = localStorage.getItem('gb-web-page'); if (last && PAGES[last]) S.page = last; } catch { /* fine */ }
+    }
     boot.step(`Loading ${plural(S.o.modules.length, 'module', 'modules')}`, 0.5);
     draw();
     // a bot that starts with the app: wait for it to come online (but never more than a few seconds)
@@ -2483,6 +2832,7 @@
     } else {
       boot.step(S.o.prefs.setup_done ? 'Ready' : 'Let\'s get you set up', 1);
     }
+    S.enter = true;
     draw();
     await boot.finish(S.o.live.phase !== 'problem');
     S.timer = setTimeout(tick, 1000);
