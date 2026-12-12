@@ -1905,8 +1905,10 @@ version = "4.1.6"
 dependencies = [
  "async-trait",
  "base64 0.21.7",
+ "chacha20poly1305",
  "ed25519-dalek",
  "fastrand",
+ "flate2",
  "futures-util",
  "gb-art",
  "gb-core",
@@ -1916,6 +1918,7 @@ dependencies = [
  "rustls 0.23.46",
  "serde",
  "serde_json",
+ "sha2",
  "songbird",
  "symphonia",
  "tempfile",

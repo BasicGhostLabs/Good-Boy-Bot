@@ -477,3 +477,34 @@ fn a_banned_member_can_appeal_from_their_dm_and_being_taken_back_unbans_them() {
     assert!(done.iter().any(|a| matches!(a, Action::Dm { card, .. } if card.lines.join(" ").contains("unbanned"))));
     assert!(bot.db.get().data_get(G, "moderation", &format!("tempban:{}", kai.id)).ok().flatten().is_none(), "the timed ban is gone too");
 }
+
+#[test]
+fn a_server_moved_from_a_shared_bot_gets_its_data_and_its_ticket_panels_posted_again() {
+    use serde_json::json;
+    let (_a, shared) = bot();
+    let (_b, own) = bot();
+    shared.db.get().upsert_guild(G, "Ghost Town").unwrap();
+    shared.db.get().config_set(G, "levels", "announceChannel", &json!(CH)).unwrap();
+    shared.db.get().data_set(G, "support", "panels", &json!([{ "channel": CH, "message": "900" }])).unwrap();
+    shared.db.get().data_set(G, "support", &format!("panelText:{CH}"), &json!({ "title": "Help", "description": "Pick one." })).unwrap();
+    // only an Administrator may start a move, and the command hands over to the Discord side
+    let admin = Member { id: "900000000000000009".into(), name: "Ada".into(), perms: ADMINISTRATOR, ..Default::default() };
+    let ev = |m: &Member, code: Option<&str>| CommandEvent { guild: G.into(), place: Place::channel(CH), member: m.clone(), name: "move".into(), args: code.map(|c| BTreeMap::from([("code".to_string(), c.to_string())])).unwrap_or_default(), at_ms: 1, ..Default::default() };
+    let out = shared.on_command(&ev(&admin, None), &|_| None, &mut |lo, _| lo);
+    assert!(matches!(&out[0], Action::MoveServer { code: None, .. }), "{out:?}");
+    let manager = Member { perms: gb_core::perms::MANAGE_GUILD, ..admin.clone() };
+    assert!(!matches!(&shared.on_command(&ev(&manager, None), &|_| None, &mut |lo, _| lo)[0], Action::MoveServer { .. }));
+    let out = own.on_command(&ev(&admin, Some("GB-ABCD-EFGH-JKLM")), &|_| None, &mut |lo, _| lo);
+    assert!(matches!(&out[0], Action::MoveServer { code: Some(c), .. } if c == "GB-ABCD-EFGH-JKLM"));
+
+    // what the Discord side does with the package
+    let package = shared.db.get().export_server(G, 1).unwrap();
+    let moved = own.db.get().import_server(G, &package).unwrap();
+    let (card, actions) = own.moved_in(G, moved.rows);
+    assert!(card.lines.join(" ").contains("posted your 1 ticket panel again"), "{:?}", card.lines);
+    assert!(actions.iter().any(|a| matches!(a, Action::Post { channel, note, .. } if channel == CH && note.starts_with("ticket-panel:"))), "{actions:?}");
+    assert_eq!(own.settings.text(G, "levels", "announceChannel").as_deref(), Some(CH));
+    // and the shared bot lets go of it
+    shared.moved_out(G).unwrap();
+    assert_eq!(shared.db.get().config_get(G, "levels", "announceChannel").unwrap(), None);
+}

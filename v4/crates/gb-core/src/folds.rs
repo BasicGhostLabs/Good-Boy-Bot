@@ -24,7 +24,7 @@ pub const GROUPS: &[(&str, &str, &[&str])] = &[
     ("mod", "Moderation: warn, time out, kick, ban and clean up (staff)", &["warn", "unwarn", "timeout", "untimeout", "kick", "ban", "unban", "purge", "modhistory", "strikes", "note", "watch", "lockdown", "altcheck", "automod"]),
     ("staff", "Run the server day to day: giveaways, tickets, posts (staff)", &["giveaway", "ticket", "announce", "say", "sticky", "suggestion", "tags", "arcade", "economy-admin", "backup", "migrate"]),
     ("roles", "Role menus, reaction roles and automatic roles (staff)", &["rolemenu", "reactionrole", "autorole", "gamerole"]),
-    ("server", "Server setup and settings: features, logs, welcome, levels (admins)", &["setup", "features", "config", "channel", "health", "logs", "botnews", "verify", "greeting", "images", "counting", "deadchat", "starboard", "xp", "levels", "liveboard", "counter", "voicehub", "feed", "webhook", "minecraft", "clips"]),
+    ("server", "Server setup and settings: features, logs, welcome, levels (admins)", &["setup", "features", "move", "config", "channel", "health", "logs", "botnews", "verify", "greeting", "images", "counting", "deadchat", "starboard", "xp", "levels", "liveboard", "counter", "voicehub", "feed", "webhook", "minecraft", "clips"]),
 ];
 /// Commands (or parts) Discord is not given because another one already does the same job. They still work from the
 /// dashboard and from cards posted before. (command, part; None = the whole command)

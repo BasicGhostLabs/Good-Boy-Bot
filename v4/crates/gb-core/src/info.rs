@@ -30,6 +30,9 @@ pub const COMMANDS: &[CommandSpec] = &[
         Opt { name: "module", about: "Which feature, for example levels (empty: see what is quiet here)", takes: Takes::Text, required: false },
         Opt { name: "state", about: "Quiet here, or working here again", takes: Takes::Choice(QUIET), required: false },
     ], subs: &[] },
+    CommandSpec { name: "move", about: "Move this server to its own Good Boy, or bring it in with a code (admins)", module: MODULE, options: &[
+        Opt { name: "code", about: "On the new bot: the code the old bot gave you (empty: make a code here)", takes: Takes::Text, required: false },
+    ], subs: &[] },
     CommandSpec { name: "config", about: "See or change a feature's settings (admins)", module: MODULE, options: &[
         Opt { name: "module", about: "Which feature, for example levels (empty: list them)", takes: Takes::Text, required: false },
         Opt { name: "setting", about: "The setting to change (empty: show them all)", takes: Takes::Text, required: false },
@@ -87,6 +90,12 @@ impl Bot {
                     return private(format!("{} **{}** is {} here.\n-# {}\n-# Turn it {} with `/server features feature:{} state:{}`.", if self.module_on(g, m.id) { "✅" } else { "⬜" }, m.name, if self.module_on(g, m.id) { "on" } else { "off" }, m.about, if self.module_on(g, m.id) { "off" } else { "on" }, m.id, if self.module_on(g, m.id) { "Off" } else { "On" }));
                 }
                 self.info_command(&CommandEvent { name: "module".into(), args, ..ev.clone() })
+            }
+            "move" => {
+                // the whole server's data leaves with it, so only admins (not Manage Server alone)
+                if ev.member.perms & crate::perms::ADMINISTRATOR == 0 { return private("Only server admins (Administrator) can move the server's data."); }
+                let code = ev.args.get("code").map(|c| c.trim().to_string()).filter(|c| !c.is_empty());
+                vec![Action::MoveServer { by: ev.member.id.clone(), code }]
             }
             "health" => {
                 let on: Vec<&str> = MODULES.iter().filter(|m| self.module_on(g, m.id)).map(|m| m.name).collect();

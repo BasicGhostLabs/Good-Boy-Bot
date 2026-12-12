@@ -1375,7 +1375,7 @@ impl Bot {
         if self.on(guild, roles::MODULE) { out.extend(self.roles(guild).reaction(message, emoji, user, add)); }
         out
     }
-    fn tickets<'a>(&'a self, guild: &'a str) -> tickets::Tickets<'a> {
+    pub(crate) fn tickets<'a>(&'a self, guild: &'a str) -> tickets::Tickets<'a> {
         tickets::Tickets { db: &self.db, settings: &self.settings, guild }
     }
     /// One of the bot's popups was filled in. The first action answers it.
@@ -1803,7 +1803,7 @@ impl Bot {
             }
             ("notifications", _) => return notify::command(&self.db, ev),
             ("whatsnew" | "about", _) => return crate::about::command(&ev.name, MODULES.iter().filter(|m| self.on(&ev.guild, m.id)).count()),
-            ("health" | "features" | "modules" | "module" | "channel" | "config", _) => return self.info_command(ev),
+            ("health" | "features" | "modules" | "module" | "channel" | "config" | "move", _) => return self.info_command(ev),
             ("migrate", _) => return self.migrate_command(ev),
             ("achievements", _) => { let server = self.server_name(&ev.guild); return self.achievements(&ev.guild, &server).command(ev); }
             ("marry" | "family", _) => return self.family(&ev.guild).command(ev, name_of),
