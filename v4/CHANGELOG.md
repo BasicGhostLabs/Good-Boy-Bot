@@ -1,5 +1,12 @@
 # Good Boy changes
 
+## 4.1.10
+<!-- members -->
+the newest Good Boy picture and banner are one button away, even if your bot has its own look
+<!-- /members -->
+
+**Newest Good Boy art on any bot.** Settings, How your bot looks, now has **Use the newest Good Boy picture and banner**. It puts the current Good Boy profile picture, banner and app icon on the bot, and works on licensed bots with their own look too (their name and description stay). Bots without a licence still get new art by themselves after an update.
+
 ## 4.1.6
 <!-- members -->
 quick fix 🐾 the app works again (pages were showing "color is not defined"), and servers the bot was removed from, or that were deleted, leave the server list

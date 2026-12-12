@@ -282,7 +282,8 @@ async fn brand_status(desk: Held<'_>) -> Result<Value, String> {
     desk.brand_status().await
 }
 #[tauri::command]
-async fn brand_keep(desk: Held<'_>, force: Option<bool>) -> Result<Value, String> {
+async fn brand_keep(desk: Held<'_>, force: Option<bool>, newest: Option<bool>) -> Result<Value, String> {
+    if newest == Some(true) { return desk.brand_newest().await; }
     desk.brand_keep(force.unwrap_or(false)).await
 }
 #[tauri::command]

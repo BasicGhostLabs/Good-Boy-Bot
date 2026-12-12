@@ -310,9 +310,21 @@ impl Desk {
         if parts.is_empty() { return Ok(json!({ "changed": [], "problems": {} })); }
         let (results, got) = crate::brand::apply(&http, crate::brand::API, &token, &parts, &cur).await;
         let mut next = self.prefs();
-        if got.avatar.is_some() { next.brand_applied.avatar = got.avatar; next.brand_applied.avatar_art = got.avatar_art; }
-        if got.banner.is_some() { next.brand_applied.banner = got.banner; next.brand_applied.banner_art = got.banner_art; }
-        if got.icon.is_some() { next.brand_applied.icon = got.icon; next.brand_applied.icon_art = got.icon_art; }
+        next.brand_applied.merge(got);
+        self.write_prefs(next)?;
+        let problems: serde_json::Map<String, Value> = results.iter().filter_map(|(k, r)| r.as_ref().err().map(|e| (k.clone(), json!(e)))).collect();
+        let changed: Vec<&String> = results.iter().filter(|(_, r)| r.is_ok()).map(|(k, _)| k).collect();
+        Ok(json!({ "changed": changed, "problems": problems }))
+    }
+    /// Puts the newest Good Boy profile picture, banner and app icon on the bot, licence or not (a licensed bot's
+    /// owner asks for it with a button; its name and description stay as they are).
+    pub async fn brand_newest(&self) -> Result<Value, String> {
+        let token = self.token().ok_or("Add the bot's token first.")?;
+        let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(30)).build().map_err(text)?;
+        let cur = crate::brand::current(&http, crate::brand::API, &token).await?;
+        let (results, got) = crate::brand::apply(&http, crate::brand::API, &token, &crate::brand::PICTURES, &cur).await;
+        let mut next = self.prefs();
+        next.brand_applied.merge(got);
         self.write_prefs(next)?;
         let problems: serde_json::Map<String, Value> = results.iter().filter_map(|(k, r)| r.as_ref().err().map(|e| (k.clone(), json!(e)))).collect();
         let changed: Vec<&String> = results.iter().filter(|(_, r)| r.is_ok()).map(|(k, _)| k).collect();

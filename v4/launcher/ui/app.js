@@ -2124,17 +2124,19 @@
     (async () => {
       let st;
       try { st = await call('brand_status'); } catch (e) { slot.replaceChildren(h('p', { class: 'muted' }, e.message || String(e))); return; }
+      const say = (r) => {
+        const bad = Object.entries(r.problems || {});
+        toast(bad.length ? bad.map(([k, v]) => `${WORDS[k] || k}: ${v}`).join(' ') : r.changed.length ? `Put on: ${r.changed.map((k) => WORDS[k] || k).join(', ')}. Discord can take a minute to show it.` : 'Everything is already in place.', bad.length > 0);
+      };
+      const newest = h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, async () => { say(await call('brand_keep', { newest: true })); await refresh(); draw(); }) }, 'Use the newest Good Boy picture and banner');
       if (!st.licensed) {
-        const say = (r) => {
-          const bad = Object.entries(r.problems || {});
-          toast(bad.length ? bad.map(([k, v]) => `${WORDS[k] || k}: ${v}`).join(' ') : r.changed.length ? `Put back: ${r.changed.map((k) => WORDS[k] || k).join(', ')}.` : 'Everything is already in place.', bad.length > 0);
-        };
         slot.replaceChildren(
           h('p', {}, st.done ? 'Your bot wears the Good Boy look.' : `Not in place yet: ${st.missing.map((k) => WORDS[k] || k).join(', ')}. Good Boy puts it back by itself in the background.`),
           h('p', { class: 'muted small' }, 'A licence lets you use your own name, picture, banner and description instead.'),
           h('div', { class: 'btns' },
             h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, async () => { say(await call('brand_keep', {})); await refresh(); draw(); }) }, 'Check and put back now'),
-            h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, async () => { say(await call('brand_keep', { force: true })); }) }, 'Set everything again')));
+            h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, async () => { say(await call('brand_keep', { force: true })); }) }, 'Set everything again'),
+            newest));
         return;
       }
       const name = h('input', { type: 'text', id: 'brandname', maxlength: 32, value: st.name || '', 'aria-label': 'Bot name' });
@@ -2150,7 +2152,8 @@
         h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.target, async () => {
           try { await call('brand_custom', { name: name.value, description: about.value, image: await read(pic), banner: await read(ban) }); toast('Saved. Discord can take a minute to show it.'); pic.value = ''; ban.value = ''; }
           catch (er) { toast(er.message || String(er), true); }
-        }) }, 'Save')));
+        }) }, 'Save'), newest),
+        h('p', { class: 'muted small' }, 'Want the Good Boy art back? The last button puts the newest Good Boy picture, banner and app icon on your bot. Your name and description stay.'));
     })();
     return card;
   }
