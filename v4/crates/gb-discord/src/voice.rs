@@ -114,7 +114,10 @@ impl Voice {
         if matches!(cmd, MusicCmd::Leave) { self.calls.lock().unwrap_or_else(|p| p.into_inner()).entry(guild.get()).or_default().leaving = true; }
         if let MusicCmd::GetTools = cmd {
             let me = self.clone();
-            tokio::spawn(async move { if let Err(why) = me.ytdlp().await { eprintln!("{why}"); } });
+            tokio::spawn(async move {
+                if let Err(why) = me.ytdlp().await { eprintln!("{why}"); }
+                crate::lookup::js_runtime(&me.web, &me.tools).await;
+            });
             return;
         }
         self.worker(guild).send(Job::Cmd(cmd, turn)).ok();
@@ -362,6 +365,7 @@ impl Voice {
         let (session_id, endpoint, token) = info;
         let used = (want.get(), session_id.clone(), endpoint.clone(), token.clone());
         let d = driver.get_or_insert_with(|| {
+            steady_timing();
             let mut d = Driver::new(Config::default());
             d.add_global_event(Event::Core(CoreEvent::DriverDisconnect), Lost { guild, voice: self.clone() });
             d
@@ -390,7 +394,8 @@ impl Voice {
             "media" => {
                 let page = t.page.clone().or_else(|| t.url.clone()).or_else(|| t.search.as_ref().map(|s| format!("ytsearch1:{s}"))).ok_or("That song has no link.")?;
                 let bin = self.ytdlp().await?;
-                if smooth { self.download_media(&bin, &page).await.map(Source::File) } else { self.direct_audio(&bin, &page).await }
+                let js = crate::lookup::js_runtime(&self.web, &self.tools).await;
+                if smooth { self.download_media(&bin, &js, &page).await.map(Source::File) } else { self.direct_audio(&bin, &js, &page).await }
             }
             _ => Err("I don't know how to play that kind of song.".into()),
         }
@@ -438,11 +443,13 @@ impl Voice {
     async fn ytdlp(&self) -> Result<String, String> {
         crate::lookup::find_ytdlp(&self.web, &self.tools).await
     }
-    async fn download_media(&self, bin: &str, page: &str) -> Result<PathBuf, String> {
+    async fn download_media(&self, bin: &str, js: &[String], page: &str) -> Result<PathBuf, String> {
         let base = self.new_file()?;
         let pattern = format!("{}.%(ext)s", base.display());
         let max = format!("{MAX_MB}M");
-        let r = run(bin, &["-f", "bestaudio/best", "--no-playlist", "--no-warnings", "--no-progress", "--no-part", "--max-filesize", &max, "-o", &pattern, "--no-simulate", "--print", "after_move:filepath", page], 240).await;
+        let mut args: Vec<&str> = js.iter().map(String::as_str).collect();
+        args.extend(["-f", crate::lookup::AUDIO_FORMAT, "--no-playlist", "--no-warnings", "--no-progress", "--no-part", "--max-filesize", &max, "-o", &pattern, "--no-simulate", "--print", "after_move:filepath", page]);
+        let r = run(bin, &args, 240).await;
         let cleanup = || {
             if let (Some(dir), Some(stem)) = (base.parent(), base.file_name().map(|n| n.to_string_lossy().into_owned())) {
                 for f in std::fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -467,8 +474,10 @@ impl Voice {
         }
     }
     /// The audio's own address for a page (asked for when the song starts, because these addresses expire).
-    async fn direct_audio(&self, bin: &str, page: &str) -> Result<Source, String> {
-        let (code, out, err) = run(bin, &["-J", "--no-playlist", "--no-warnings", "-f", "bestaudio/best", page], 45).await?;
+    async fn direct_audio(&self, bin: &str, js: &[String], page: &str) -> Result<Source, String> {
+        let mut args: Vec<&str> = js.iter().map(String::as_str).collect();
+        args.extend(["-J", "--no-playlist", "--no-warnings", "-f", crate::lookup::AUDIO_FORMAT, page]);
+        let (code, out, err) = run(bin, &args, 45).await?;
         if code != 0 { return Err(gb_core::music::ytdlp_refusal(&err)); }
         let mut j: serde_json::Value = serde_json::from_str(&out).map_err(|_| "Couldn't read that link's details.".to_string())?;
         if let Some(first) = j["entries"].as_array().and_then(|e| e.iter().find(|x| !x.is_null())).cloned() { j = first; }
@@ -595,6 +604,31 @@ impl EventHandler for Lost {
             }
         }
         None
+    }
+}
+/// Music goes out as one small packet every 20 ms, and the sound breaks up if they arrive late. Windows slows a
+/// program down when its window is minimized, hidden in the tray or behind a game (power throttling, coarse
+/// timers, lower priority), which makes the packets late. The first time the bot joins voice, this asks Windows
+/// to keep the bot's timers exact and run it ahead of ordinary background programs. Nothing to do elsewhere.
+fn steady_timing() {
+    #[cfg(windows)]
+    {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            use windows_sys::Win32::System::Threading::*;
+            // SAFETY: plain Windows calls on this process's own handle, with a correctly sized struct
+            unsafe {
+                let me = GetCurrentProcess();
+                let state = PROCESS_POWER_THROTTLING_STATE {
+                    Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+                    ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+                    StateMask: 0, // 0 = never throttle these
+                };
+                SetProcessInformation(me, ProcessPowerThrottling, std::ptr::from_ref(&state).cast(), std::mem::size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32);
+                SetPriorityClass(me, ABOVE_NORMAL_PRIORITY_CLASS);
+                windows_sys::Win32::Media::timeBeginPeriod(1);
+            }
+        });
     }
 }
 fn plain_error(e: &str) -> String {

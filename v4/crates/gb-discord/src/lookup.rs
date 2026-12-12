@@ -15,7 +15,10 @@ pub async fn find_ytdlp(web: &reqwest::Client, tools: &Path) -> Result<String, S
     let tries = [std::env::var("YTDLP_PATH").ok(), Some(own.to_string_lossy().into_owned()), Some(name().to_string())];
     for bin in tries.into_iter().flatten() {
         if (bin.contains('/') || bin.contains('\\')) && !Path::new(&bin).exists() { continue; }
-        if let Ok((0, _, _)) = run(&bin, &["--version"], 15).await { return Ok(bin); }
+        if let Ok((0, _, _)) = run(&bin, &["--version"], 15).await {
+            if Path::new(&bin) == own { keep_fresh(&own).await; }
+            return Ok(bin);
+        }
     }
     let file = if cfg!(windows) { "yt-dlp.exe" } else if cfg!(target_os = "macos") { "yt-dlp_macos" } else if cfg!(target_os = "linux") { "yt-dlp_linux" } else {
         return Err("yt-dlp has no ready-made program for this computer. Install it yourself and restart.".into());
@@ -34,6 +37,93 @@ pub async fn find_ytdlp(web: &reqwest::Client, tools: &Path) -> Result<String, S
     }
     Ok(own.to_string_lossy().into_owned())
 }
+/// The audio yt-dlp is asked for: Opus first (the sound Discord itself uses, at the rate it uses, so nothing has to
+/// be resampled), then the best other audio, then anything with sound in it.
+pub(crate) const AUDIO_FORMAT: &str = "bestaudio[acodec=opus]/bestaudio/best";
+
+/// YouTube changes often and an old yt-dlp only gets its low-quality copies (or nothing), so the bot's own copy
+/// updates itself once a day. A copy installed on the computer is left to whoever installed it.
+async fn keep_fresh(own: &Path) {
+    static UPDATING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+    let stale = |f: &Path| std::fs::metadata(f).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_none_or(|age| age > DAY);
+    if !stale(own) { return; }
+    let _one = UPDATING.lock().await;
+    if !stale(own) { return; }
+    let bin = own.to_string_lossy().into_owned();
+    match run(&bin, &["-U", "--no-warnings"], 120).await {
+        Ok((0, _, _)) => {}
+        Ok((_, out, err)) => eprintln!("music: yt-dlp could not update itself: {}", format!("{out}{err}").trim()),
+        Err(why) => eprintln!("music: yt-dlp could not update itself: {why}"),
+    }
+    // tried again tomorrow either way, so a failed update never slows every song down
+    if let Ok(f) = std::fs::OpenOptions::new().write(true).open(own) { let _ = f.set_modified(std::time::SystemTime::now()); }
+}
+
+/// yt-dlp needs a JavaScript program to get YouTube's full-quality audio; without one it only gets the low-quality
+/// copies. Uses Deno, Node or Bun when the computer has one, and otherwise downloads Deno into `tools` once.
+/// Gives the extra yt-dlp options that point at it (none if there is no way to get one).
+pub(crate) async fn js_runtime(web: &reqwest::Client, tools: &Path) -> Vec<String> {
+    static FOUND: tokio::sync::Mutex<Option<Vec<String>>> = tokio::sync::Mutex::const_new(None);
+    let mut found = FOUND.lock().await;
+    if let Some(args) = found.as_ref() { return args.clone(); }
+    let deno = tools.join(if cfg!(windows) { "deno.exe" } else { "deno" });
+    let ours = |p: &Path| vec!["--js-runtimes".to_string(), format!("deno:{}", p.display())];
+    let mut args = Vec::new();
+    if run(&deno.to_string_lossy(), &["--version"], 15).await.is_ok_and(|r| r.0 == 0) {
+        args = ours(&deno);
+    } else {
+        for name in ["deno", "node", "bun"] {
+            if run(name, &["--version"], 15).await.is_ok_and(|r| r.0 == 0) { args = vec!["--js-runtimes".into(), name.into()]; break; }
+        }
+    }
+    if args.is_empty() {
+        match get_deno(web, &deno).await {
+            Ok(()) => args = ours(&deno),
+            Err(why) => { eprintln!("music: {why} YouTube songs may sound worse until it can be downloaded."); return args; }
+        }
+    }
+    *found = Some(args.clone());
+    args
+}
+async fn get_deno(web: &reqwest::Client, to: &Path) -> Result<(), String> {
+    let file = match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("windows", "x86_64") => "deno-x86_64-pc-windows-msvc.zip",
+        ("windows", "aarch64") => "deno-aarch64-pc-windows-msvc.zip",
+        ("linux", "x86_64") => "deno-x86_64-unknown-linux-gnu.zip",
+        ("linux", "aarch64") => "deno-aarch64-unknown-linux-gnu.zip",
+        ("macos", "x86_64") => "deno-x86_64-apple-darwin.zip",
+        ("macos", "aarch64") => "deno-aarch64-apple-darwin.zip",
+        _ => return Err("Deno has no ready-made program for this computer.".into()),
+    };
+    let fail = || "Couldn't download Deno (the JavaScript program yt-dlp needs for YouTube).".to_string();
+    let r = web.get(format!("https://github.com/denoland/deno/releases/latest/download/{file}")).timeout(Duration::from_secs(300)).send().await.map_err(|_| fail())?;
+    if !r.status().is_success() { return Err(fail()); }
+    let body = r.bytes().await.map_err(|_| fail())?;
+    let to = to.to_path_buf();
+    tokio::task::spawn_blocking(move || unpack_one(&body, &to)).await.map_err(|_| fail())?
+}
+/// Takes the one program named like `to` out of a downloaded zip and saves it at `to`, ready to run.
+fn unpack_one(zip: &[u8], to: &Path) -> Result<(), String> {
+    let broken = || "The Deno download looks broken.".to_string();
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(zip)).map_err(|_| broken())?;
+    let name = to.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut entry = zip.by_name(&name).map_err(|_| broken())?;
+    if let Some(dir) = to.parent() { std::fs::create_dir_all(dir).map_err(|e| e.to_string())?; }
+    let part = to.with_extension("part");
+    let saved = (|| {
+        let mut out = std::fs::File::create(&part)?;
+        std::io::copy(&mut entry, &mut out)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(&part, std::fs::Permissions::from_mode(0o755))?;
+        }
+        std::fs::rename(&part, to)
+    })();
+    saved.map_err(|e| { let _ = std::fs::remove_file(&part); format!("Deno could not be saved ({e})") })
+}
+
 /// Looks a song up: a link, a playlist link, or a search by name. Songs come back in the order found.
 pub async fn resolve(web: &reqwest::Client, tools: &Path, query: &str) -> Result<Vec<Track>, String> {
     lookup(web, tools, query, 1).await.map(|(songs, _)| songs)
@@ -54,16 +144,18 @@ async fn lookup(web: &reqwest::Client, tools: &Path, query: &str, count: usize) 
         if let Some(found) = crate::links::read(web, &q).await? { return Ok(found); }
     }
     let bin = find_ytdlp(web, tools).await?;
+    let js = js_runtime(web, tools).await;
     let lower = q.to_lowercase();
     let list = link && (lower.contains("list=") || lower.contains("/sets/") || lower.contains("/playlist") || lower.contains("/album/"));
     let search = format!("ytsearch{}:{q}", count.clamp(1, 25));
-    let args: Vec<&str> = if !link {
+    let mut args: Vec<&str> = js.iter().map(String::as_str).collect();
+    args.extend(if !link {
         vec!["-J", "--flat-playlist", "--no-warnings", &search]
     } else if list {
         vec!["-J", "--flat-playlist", "--no-warnings", "--playlist-end", "100", &q]
     } else {
-        vec!["-J", "--no-playlist", "--no-warnings", "--skip-download", "-f", "bestaudio/best", &q]
-    };
+        vec!["-J", "--no-playlist", "--no-warnings", "--skip-download", "-f", AUDIO_FORMAT, &q]
+    });
     let (code, out, err) = run(&bin, &args, if list { 90 } else { 45 }).await?;
     if code != 0 {
         // a site yt-dlp does not know: its page may still say which song it is
@@ -75,4 +167,30 @@ async fn lookup(web: &reqwest::Client, tools: &Path, query: &str, count: usize) 
     let j: serde_json::Value = serde_json::from_str(&out).map_err(|_| "Couldn't read that link's details.".to_string())?;
     let name = j["title"].as_str().filter(|t| list && !t.is_empty()).map(str::to_string);
     Ok((gb_core::music::tracks_from_ytdlp(&j, 100)?, name))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write as _;
+
+    #[test]
+    fn deno_comes_out_of_its_zip_ready_to_run() {
+        let mut raw = Vec::new();
+        {
+            let mut z = zip::ZipWriter::new(std::io::Cursor::new(&mut raw));
+            let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            z.start_file("deno", opts).unwrap();
+            z.write_all(&b"#!/bin/sh\necho deno 2.0\n".repeat(50)).unwrap();
+            z.finish().unwrap();
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let to = dir.path().join("tools").join("deno");
+        unpack_one(&raw, &to).unwrap();
+        assert_eq!(std::fs::read(&to).unwrap(), b"#!/bin/sh\necho deno 2.0\n".repeat(50));
+        #[cfg(unix)]
+        assert!(std::process::Command::new(&to).output().unwrap().status.success());
+        assert!(unpack_one(b"not a zip", &dir.path().join("x")).is_err());
+        assert!(!dir.path().join("tools").join("deno.part").exists());
+    }
 }
