@@ -37,7 +37,7 @@ pub struct Prefs {
     pub web_address: String,
     pub web_all: bool,
     /// How phones reach the web app: "relay" (through Basic Ghost Labs, nothing to set up) or "own" (the address above,
-    /// such as a Tailscale Funnel). Empty on installs from before 4.1.6: "own" if they had an address, else "relay".
+    /// such as a Tailscale Funnel). Empty on installs from before 4.1.11: "own" if they had an address, else "relay".
     pub web_link: String,
     /// A licence key (from Good Boy 3 or Licence Studio). Not a secret: it only works for one bot.
     pub licence: String,
@@ -320,9 +320,21 @@ impl Desk {
         if parts.is_empty() { return Ok(json!({ "changed": [], "problems": {} })); }
         let (results, got) = crate::brand::apply(&http, crate::brand::API, &token, &parts, &cur).await;
         let mut next = self.prefs();
-        if got.avatar.is_some() { next.brand_applied.avatar = got.avatar; next.brand_applied.avatar_art = got.avatar_art; }
-        if got.banner.is_some() { next.brand_applied.banner = got.banner; next.brand_applied.banner_art = got.banner_art; }
-        if got.icon.is_some() { next.brand_applied.icon = got.icon; next.brand_applied.icon_art = got.icon_art; }
+        next.brand_applied.merge(got);
+        self.write_prefs(next)?;
+        let problems: serde_json::Map<String, Value> = results.iter().filter_map(|(k, r)| r.as_ref().err().map(|e| (k.clone(), json!(e)))).collect();
+        let changed: Vec<&String> = results.iter().filter(|(_, r)| r.is_ok()).map(|(k, _)| k).collect();
+        Ok(json!({ "changed": changed, "problems": problems }))
+    }
+    /// Puts the newest Good Boy profile picture, banner and app icon on the bot, licence or not (a licensed bot's
+    /// owner asks for it with a button; its name and description stay as they are).
+    pub async fn brand_newest(&self) -> Result<Value, String> {
+        let token = self.token().ok_or("Add the bot's token first.")?;
+        let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(30)).build().map_err(text)?;
+        let cur = crate::brand::current(&http, crate::brand::API, &token).await?;
+        let (results, got) = crate::brand::apply(&http, crate::brand::API, &token, &crate::brand::PICTURES, &cur).await;
+        let mut next = self.prefs();
+        next.brand_applied.merge(got);
         self.write_prefs(next)?;
         let problems: serde_json::Map<String, Value> = results.iter().filter_map(|(k, r)| r.as_ref().err().map(|e| (k.clone(), json!(e)))).collect();
         let changed: Vec<&String> = results.iter().filter(|(_, r)| r.is_ok()).map(|(k, _)| k).collect();
@@ -455,6 +467,8 @@ impl Desk {
         Ok(bot)
     }
 
+    /// The saved bot token (for the web app's sign-in, which needs the bot's application id).
+    pub fn saved_token(&self) -> Option<String> { self.token() }
     fn token(&self) -> Option<String> {
         self.session_token.lock().unwrap_or_else(|p| p.into_inner()).clone().or_else(|| secrets::read(Secret::BotToken)).or_else(|| std::env::var("DISCORD_TOKEN").ok().filter(|t| !t.trim().is_empty()))
     }
@@ -704,15 +718,33 @@ impl Desk {
         *self.session_token.lock().unwrap_or_else(|p| p.into_inner()) = None;
         secrets::forget(Secret::BotToken)
     }
-    pub fn secret_save(&self, secret: &str) -> Result<(), String> {
+    /// Saves the client secret, after asking Discord that it belongs to this bot's application (when Discord can be asked):
+    /// a secret that does not match would only show up later as a failed sign-in on someone's phone.
+    pub async fn secret_save(&self, secret: &str) -> Result<(), String> {
         let secret = secret.trim();
+        self.secret_shape(secret)?;
+        if let Some(token) = self.token() {
+            if let Ok(app) = crate::signin::app_info(crate::signin::API, &token).await {
+                if crate::signin::secret_matches(crate::signin::API, &app.id, secret).await == Some(false) {
+                    return Err("Discord does not accept that client secret for this bot. Copy it from this bot's OAuth2 page (press Reset Secret for a new one) and paste it again.".into());
+                }
+            }
+        }
+        secrets::write(Secret::ClientSecret, secret)
+    }
+    /// Everything that stops people signing in to the phone and web dashboard, checked with Discord.
+    pub async fn signin_check(&self) -> Value {
+        let p = self.prefs();
+        crate::signin::check(crate::signin::API, self.token(), secrets::read(Secret::ClientSecret), &p.web_address).await
+    }
+    fn secret_shape(&self, secret: &str) -> Result<(), String> {
         if secrets::looks_like_a_token(secret) {
             return Err("That is a bot token, not a client secret. The client secret is on the OAuth2 page of your application.".into());
         }
         if !secrets::looks_like_a_client_secret(secret) {
             return Err("That does not look like a client secret. Copy it again from the OAuth2 page (press Reset Secret to get a new one).".into());
         }
-        secrets::write(Secret::ClientSecret, secret)
+        Ok(())
     }
     pub fn secret_forget(&self) -> Result<(), String> {
         secrets::forget(Secret::ClientSecret)
@@ -815,6 +847,15 @@ impl Desk {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
         let actions = bot.panel_from_dashboard(guild, module, channel, title, text, pin, now)?;
         self.runner.act(guild, actions)
+    }
+    /// The ticket buttons for the Panels page's editor.
+    pub fn ticket_kinds(&self, guild: &str) -> Result<Value, String> { Ok(self.bot()?.ticket_kinds(guild)) }
+    /// One change from the ticket button editor. Panels already in Discord are redrawn when the bot is running.
+    pub fn ticket_kinds_change(&self, guild: &str, change: &Value) -> Result<Value, String> {
+        let bot = self.bot()?;
+        let redraw = bot.ticket_kinds_change(guild, change)?;
+        if !redraw.is_empty() { let _ = self.runner.act(guild, redraw); }
+        Ok(bot.ticket_kinds(guild))
     }
     /// How the panel will look in Discord (its card as Discord's layout), without posting anything.
     pub fn panel_preview(&self, guild: &str, module: &str, title: Option<&str>, text: Option<&str>) -> Result<Value, String> {
@@ -1768,8 +1809,8 @@ mod tests {
         let secret = "abcdefghijklmnopqrstuvwxyz_12345";
         assert!(d.token_save(secret).await.unwrap_err().contains("client secret"));
         assert!(d.token_save("hello").await.unwrap_err().contains("three parts"));
-        assert!(d.secret_save(token).unwrap_err().contains("bot token"));
-        assert!(d.secret_save("nope").is_err());
+        assert!(d.secret_shape(token).unwrap_err().contains("bot token"));
+        assert!(d.secret_shape("nope").is_err());
         assert!(d.start().is_err() || std::env::var("DISCORD_TOKEN").is_ok(), "no token, no start");
         let shown = d.overview().to_string();
         assert!(!shown.contains(token) && !shown.contains(secret));

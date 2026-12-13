@@ -36,6 +36,7 @@ mod speech;
 mod voice;
 pub use lookup::{find_ytdlp, search_songs};
 mod links;
+mod servermove;
 
 /// A card as Discord's own component types. This is also the check that the core's layout is one Discord's
 /// library accepts.
@@ -586,6 +587,7 @@ impl Link {
             Action::Setup(job) => { let _ = self.run_setup(guild, &job).await; }
             // /migrate is only ever answered in `on_interaction`
             Action::Migrate { .. } => {}
+            Action::MoveServer { .. } => {}
             Action::Roles { user, add, remove, reason } => {
                 let user = user_id(&user)?;
                 for (roles, adding) in [(add, true), (remove, false)] {
@@ -1055,6 +1057,59 @@ impl Link {
         let Ok(gid) = guild.parse::<Id<GuildMarker>>() else { return };
         let ev = gb_core::modmail::Dm { member: &dm.0, text: &dm.1, files: &dm.2, dm_channel: &dm.3, message: &dm.4, at: dm.5 };
         for action in self.bot.on_dm(guild, &ev) { self.spawn(gid, action); }
+    }
+    /// /server move on the old bot: the server's data, locked with a new code, goes to the website. A watcher then
+    /// waits (up to an hour and a bit) for the new bot to fetch it, deletes this copy, tells the admin and leaves.
+    async fn move_out(self: &Arc<Self>, guild: Id<GuildMarker>, by: &str) -> Result<Card, String> {
+        let g = guild.to_string();
+        let package = self.bot.db.get().export_server(&g, now_ms()).map_err(|e| e.to_string())?;
+        let code = servermove::new_code()?;
+        let key = servermove::tidy(&code).ok_or("Could not make a code.")?;
+        let locked = servermove::lock(&key, &serde_json::to_vec(&package).map_err(|e| e.to_string())?)?;
+        let id = servermove::id(&key);
+        let url = format!("{}/v1/goodboy/move/{id}", servermove::site());
+        let r = self.web.put(&url).header("Content-Type", "application/octet-stream").body(locked).timeout(std::time::Duration::from_secs(120)).send().await.map_err(|_| "I couldn't reach the Basic Ghost Labs website. Try again in a minute.".to_string())?;
+        if !r.status().is_success() {
+            let why = r.json::<serde_json::Value>().await.ok().and_then(|v| v["error"].as_str().map(str::to_string)).unwrap_or_else(|| "The website said no.".into());
+            return Err(why);
+        }
+        let (link, by) = (self.clone(), by.to_string());
+        tokio::spawn(async move {
+            let status = format!("{url}/status");
+            for _ in 0..140 {
+                tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                let Ok(r) = link.web.get(&status).send().await else { continue };
+                let Ok(v) = r.json::<serde_json::Value>().await else { continue };
+                if v["done"] == true {
+                    let g = guild.to_string();
+                    if link.bot.moved_out(&g).is_ok() {
+                        let card = Card::new(gb_core::Area::General).line("📦 Your server's data reached its new bot, so I deleted my copy and left the server. Thanks for using me!");
+                        link.spawn(guild, Action::Dm { user: by.clone(), card, or_in: None });
+                        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                        let _ = link.http.leave_guild(guild).await;
+                    }
+                    return;
+                }
+                if v["waiting"] == false { return; } // the hour ran out and nobody fetched it: nothing changes here
+            }
+        });
+        Ok(gb_core::Bot::move_code_card(&code))
+    }
+    /// /server move with a code on the new bot: the data is fetched, opened and saved in place of what this bot had.
+    async fn move_in(self: &Arc<Self>, guild: Id<GuildMarker>, code: &str) -> Result<Card, String> {
+        let key = servermove::tidy(code).ok_or("That doesn't look like a move code. It looks like GB-ABCD-EFGH-JKLM.")?;
+        let url = format!("{}/v1/goodboy/move/{}", servermove::site(), servermove::id(&key));
+        let r = self.web.get(&url).timeout(std::time::Duration::from_secs(120)).send().await.map_err(|_| "I couldn't reach the Basic Ghost Labs website. Try again in a minute.".to_string())?;
+        if !r.status().is_success() {
+            return Err(r.json::<serde_json::Value>().await.ok().and_then(|v| v["error"].as_str().map(str::to_string)).unwrap_or_else(|| "No server is waiting with that code.".into()));
+        }
+        let bytes = r.bytes().await.map_err(|_| "The data didn't arrive whole. Make a new code on the old bot and try again.".to_string())?;
+        let package: serde_json::Value = serde_json::from_slice(&servermove::unlock(&key, &bytes)?).map_err(|_| "That data could not be read.".to_string())?;
+        let g = guild.to_string();
+        let moved = self.bot.db.get().import_server(&g, &package)?;
+        let (card, actions) = self.bot.moved_in(&g, moved.rows);
+        for a in actions { self.spawn(guild, a); }
+        Ok(card)
     }
     /// A server's invites now (None when the bot may not read them: it needs Manage Server).
     async fn read_invites(&self, guild: Id<GuildMarker>) -> Option<HashMap<String, gb_core::invites::Invite>> {
@@ -2115,6 +2170,17 @@ impl Link {
             if let Ok(parts) = components(&card) { let _ = self.http.interaction(self.app).update_response(&i.token).flags(MessageFlags::IS_COMPONENTS_V2).components(Some(&parts)).await; }
             return;
         }
+        // /server move: lock and leave this server's data with a one-time code, or bring a server in with one
+        if let (None, Some(Action::MoveServer { by, code })) = (&failed, &answer) {
+            let defer = InteractionResponse { kind: twilight_model::http::interaction::InteractionResponseType::DeferredChannelMessageWithSource, data: Some(twilight_model::http::interaction::InteractionResponseData { flags: Some(MessageFlags::EPHEMERAL), ..Default::default() }) };
+            let _ = self.http.interaction(self.app).create_response(i.id, &i.token, &defer).await;
+            let card = match code {
+                None => self.move_out(guild, by).await,
+                Some(c) => self.move_in(guild, c).await,
+            }.unwrap_or_else(|why| Card::new(gb_core::Area::General).line(format!("⚠️ {why}")).private());
+            if let Ok(parts) = components(&card) { let _ = self.http.interaction(self.app).update_response(&i.token).flags(MessageFlags::IS_COMPONENTS_V2).components(Some(&parts)).await; }
+            return;
+        }
         // /migrate scan: the server is read for what other bots left behind (this takes a while, so progress is shown)
         if let (None, Some(Action::Migrate { by })) = (&failed, &answer) {
             let defer = InteractionResponse { kind: twilight_model::http::interaction::InteractionResponseType::DeferredChannelMessageWithSource, data: Some(twilight_model::http::interaction::InteractionResponseData { flags: Some(MessageFlags::EPHEMERAL), ..Default::default() }) };
@@ -2721,6 +2787,7 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
         match event {
             Event::Ready(r) => {
                 link.bot.directory.set_me(&r.user.id.to_string());
+                link.bot.on_server_list(&r.guilds.iter().map(|g| g.id.to_string()).collect::<Vec<_>>());
                 if let Some(hub) = hub.clone() {
                     last_hub_update = now_ms();
                     let guilds: Vec<String> = r.guilds.iter().map(|g| g.id.to_string()).collect();
@@ -2755,6 +2822,8 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                 let who = Member { id: m.user.id.to_string(), name: m.user.global_name.clone().unwrap_or_else(|| m.user.name.clone()), avatar: None, roles, bot: m.user.bot, perms: 0, joined_at: None };
                 for action in link.bot.on_member(&m.guild_id.to_string(), &who, false) { link.spawn(m.guild_id, action); }
             }
+            // `unavailable` is set when Discord has an outage; it is missing when the bot was removed or the server deleted
+            Event::GuildDelete(g) if g.unavailable != Some(true) => link.bot.on_left_server(&g.id.to_string()),
             Event::GuildUpdate(g) => {
                 link.bot.directory.set_guild_facts(&g.id.to_string(), gb_core::bot::GuildFacts { boosts: g.premium_subscription_count.unwrap_or(0), tier: u8::from(g.premium_tier), icon: g.icon.map(|h| format!("https://cdn.discordapp.com/icons/{}/{h}.png?size=128", g.id)) });
                 if let Some(v) = &g.vanity_url_code { link.bot.directory.add_own_invite(&g.id.to_string(), v); }

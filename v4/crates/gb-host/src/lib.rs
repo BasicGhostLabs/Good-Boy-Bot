@@ -12,6 +12,7 @@ pub mod relay;
 pub mod runner;
 pub mod secrets;
 pub mod setup;
+pub mod signin;
 pub mod update;
 pub mod web;
 

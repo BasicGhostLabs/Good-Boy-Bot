@@ -120,7 +120,7 @@ impl Hub {
 
 /// The relay's address for bots: each bot's phone dashboard is at https://<bot id><RELAY_SUFFIX>. A web host can point
 /// bots at another relay with GOODBOY_RELAY_SUFFIX (for example ".relay.example.com").
-pub const RELAY_SUFFIX: &str = ".gbdash.net";
+pub const RELAY_SUFFIX: &str = "-gb.basicghostlabs.com";
 /// What a bot's dashboard settings hold in place of an address when it uses the relay.
 pub const RELAY: &str = "relay";
 

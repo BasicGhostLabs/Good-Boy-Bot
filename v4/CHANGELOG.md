@@ -1,13 +1,68 @@
 # Good Boy changes
 
-## 4.1.6
+## 4.1.11
 <!-- members -->
-the dashboard works on phones without any setup now 📱 open it from the Good Boy hub with Manage and you're in
+the dashboard works on phones without any setup now 📱 open it from the Good Boy hub with Manage and you're in, no Tailscale needed
 <!-- /members -->
 
 **The phone dashboard needs no setup.** Under Settings, Phone and web, the new choice **Through Basic Ghost Labs** gives your bot its own link that works on any phone. No Tailscale, no port forwarding, no Discord redirect and no client secret: this computer calls out to Basic Ghost Labs, which passes the dashboard along and keeps nothing. Signing in goes through the Good Boy hub, so people press **Manage** on their server and are in. It is the default for anyone who has not set up their own link; your own link (such as Tailscale Funnel) keeps working under **My own link**.
 
 **The dashboard rests when nobody is looking.** A phone in a pocket or a tab in the background stops asking the bot for updates, and catches up the moment it is opened again.
+
+## 4.1.10
+<!-- members -->
+servers can now move from a shared Good Boy to a bot of their own with one code, and the newest Good Boy picture and banner are one button away
+<!-- /members -->
+
+**Move a server to its own bot.** An admin runs `/server move` on the shared Good Boy and gets a one-time code. They add their own Good Boy (hosting, or the app on their PC) and run `/server move` there with the code. Everything comes across: settings, features, levels, coins, warnings, tickets, backups and the rest, for that server only. The data is locked with the code before it leaves, so the website that passes it along can't read it, and the code works once, for an hour. Ticket panels are posted again from the new bot, and the admin is told which other buttons to post again. Once the new bot has the data, the old one deletes its copy and leaves the server.
+
+**A shorter dashboard menu.** The Arcade and Fishing pages only repeated a few Games settings, so they are gone from the menu; Music now sits under People.
+
+**Newest Good Boy art on any bot.** Settings, How your bot looks, now has **Use the newest Good Boy picture and banner**. It puts the current Good Boy profile picture, banner and app icon on the bot, and works on licensed bots with their own look too (their name and description stay). Bots without a licence still get new art by themselves after an update.
+
+## 4.1.9
+
+**Press any number to see more.** On Home, every number, weekly fact and chart opens a details panel with a bigger chart, more facts, links to the pages that hold the rest, and the settings that change it, right there.
+
+**Every feature has its own icon.** The module tiles and module pages use drawn badges in each group's color instead of emoji.
+
+**One Members page.** Members, Inactive and Leavers were three menus that showed much of the same thing. They are now one Members page with three tabs: Overview, Quiet members and Who left. Quiet members also shows how long people have been quiet, their share of the server, how many the bot can remove, and how many were removed so far.
+
+**A new Panels page.** Every panel is in one picker, with plain words for what each one does. Panels that are off say what to turn on. The arcade panel can now be posted from the dashboard too.
+
+**Set up your own kinds of ticket.** Under the ticket panel, each server picks what members can open a ticket about: turn built-in kinds off, add up to 10 of your own with a name, emoji, button color and up to 4 questions, put them in order, choose a menu or buttons, and edit the report reasons. Panels already posted update by themselves.
+
+**109 server layouts.** Server setup now offers 35 kinds of server (Minecraft, shooter squads, MMO guilds, streamers, artists, study groups, small businesses and more), each in three sizes, next to the four classic layouts. Search or filter by group, pick a size, and see exactly what it adds before building.
+
+## 4.1.8
+
+**Sign in to the phone and web dashboard once.** Opening the dashboard now takes you straight to Discord's sign-in page, and after you approve you land back where you were. You no longer press Sign in twice. A sign-in that takes longer than 15 minutes, or that was started before Good Boy restarted, starts again by itself instead of showing an error.
+
+**Fixed "Discord refused the sign-in (invalid_client)".** Good Boy now asks Discord for the bot's real application ID instead of guessing it from the bot's user ID, which differs on older bots. The client secret is checked with Discord when you save it, and a wrong one is refused with a clear message. Settings, Phone and web, has a new sign-in check that lists anything that would stop the sign-in, including the exact redirect address to add in the Discord Developer Portal.
+
+**The Good Boy look.** The app and the dashboard have a new default look that matches the website: deep indigo, yellow buttons and blue highlights, with a short paw-print entrance when the app opens and between pages. It covers every menu, dropdown, box, toggle, popup and the right-click menu. Pixel and Classic are still in Settings, Appearance, and Animations can be set to Less.
+
+**A question mark next to every setting.** Every setting in the app and on the dashboard has a ? that explains what it does.
+
+**Friendlier boxes to type in.** Text boxes show how many characters are left, long ones grow as you type, Enter saves and Escape puts the old text back. Message boxes have buttons for placeholders such as {user} and {server}. Number boxes say what is wrong before saving instead of saving a bad value.
+
+**Professional update posts.** Bot news posts in Discord no longer use emojis, for staff and for members. A version with nothing new for members is only posted to the staff channel.
+## 4.1.7
+<!-- members -->
+music sounds a lot better now 🐾 no more choppy or laggy songs when the app is minimized or you're gaming, and YouTube songs play in full quality again
+<!-- /members -->
+
+**Music no longer breaks up.** Windows slows a program down when its window is minimized, sitting in the tray or behind a game, and that made songs choppy and laggy. Good Boy now asks Windows to keep its timing exact while it plays music.
+
+**Full-quality YouTube sound.** YouTube now needs a small JavaScript program before it hands out its best audio, so songs were coming from its low-quality copies. Good Boy uses Deno, Node or Bun if your computer has one, and otherwise downloads Deno once (about 45 MB) into its tools folder. It also asks for the same kind of audio Discord uses, so nothing has to be converted on the way.
+
+**yt-dlp keeps itself up to date.** The copy of yt-dlp Good Boy downloads now updates itself once a day, so YouTube changes stop breaking songs.
+
+## 4.1.6
+
+**The app works again.** After 4.1.5, Home, Members, Moderation, Tickets, Economy and other pages with charts showed "color is not defined" instead of the page. Fixed. Supporters' own colors and the right-click **Change my colors** entry work again too.
+
+**Deleted servers leave the server list.** A server the bot is removed from, or one that is deleted, now leaves the list in the app and dashboard straight away. One that went while the bot was off leaves the next time it starts. Its settings and data are kept, so adding the bot back picks up where it was.
 
 ## 4.1.5
 <!-- members -->

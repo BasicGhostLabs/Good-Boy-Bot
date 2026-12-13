@@ -42,6 +42,17 @@ pub struct Applied {
     pub icon_art: Option<String>,
 }
 
+impl Applied {
+    /// Keeps what was just put on, and what was not touched as it was.
+    pub fn merge(&mut self, got: Applied) {
+        if got.avatar.is_some() { self.avatar = got.avatar; self.avatar_art = got.avatar_art; }
+        if got.banner.is_some() { self.banner = got.banner; self.banner_art = got.banner_art; }
+        if got.icon.is_some() { self.icon = got.icon; self.icon_art = got.icon_art; }
+    }
+}
+/// The pictures only (what "Use the newest Good Boy pictures" puts on).
+pub const PICTURES: [&str; 3] = ["avatar", "banner", "icon"];
+
 /// A short fingerprint of one of Good Boy's own pictures.
 fn fingerprint(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
@@ -231,6 +242,13 @@ mod tests {
         assert_eq!(check_picture(b"GIF89a..").unwrap(), "image/gif");
         assert!(check_picture(b"<svg></svg>").is_err());
         assert!(check_picture(&vec![0x89; 9 * 1024 * 1024]).is_err());
+    }
+    #[test]
+    fn putting_on_only_the_pictures_keeps_what_was_not_touched() {
+        let mut was = Applied { avatar: Some("a1".into()), banner: Some("b1".into()), icon: Some("i1".into()), ..Default::default() };
+        was.merge(Applied { avatar: Some("a2".into()), avatar_art: Some("x".into()), ..Default::default() });
+        assert_eq!((was.avatar.as_deref(), was.avatar_art.as_deref(), was.banner.as_deref(), was.icon.as_deref()), (Some("a2"), Some("x"), Some("b1"), Some("i1")));
+        assert_eq!(PICTURES.iter().filter(|p| PARTS.contains(p)).count(), 3, "the pictures are parts apply knows");
     }
     #[test]
     fn missing_parts_are_found() {

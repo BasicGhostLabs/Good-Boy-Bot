@@ -159,7 +159,7 @@ mod tests {
         let bot = desk.bot().unwrap();
         bot.on_server("700000000000000001", "Ghost Town");
         bot.directory.set_bot_owner(Some("42".into()));
-        Web::new(desk, "https://123.gbdash.net")
+        Web::new(desk, "https://123-gb.basicghostlabs.com")
     }
     fn parse(t: &str) -> Value { serde_json::from_str(t).unwrap() }
     fn body(v: &Value) -> String { String::from_utf8(STANDARD.decode(v["b"].as_str().unwrap()).unwrap()).unwrap() }
@@ -207,8 +207,8 @@ mod tests {
     }
     #[test]
     fn the_connect_address_carries_the_proof_and_is_safe_to_put_in_a_url() {
-        let u = connect_url("https://123.gbdash.net/", "123", 99, "a+b/c=");
-        assert_eq!(u, format!("wss://123.gbdash.net/_gb/relay?app=123&at=99&sig=a%2Bb%2Fc%3D&v={}", env!("CARGO_PKG_VERSION")));
+        let u = connect_url("https://123-gb.basicghostlabs.com/", "123", 99, "a+b/c=");
+        assert_eq!(u, format!("wss://123-gb.basicghostlabs.com/_gb/relay?app=123&at=99&sig=a%2Bb%2Fc%3D&v={}", env!("CARGO_PKG_VERSION")));
         assert_eq!(proof_text("123", 99), "gb-relay:123:99");
     }
 

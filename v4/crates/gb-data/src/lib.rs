@@ -19,6 +19,7 @@ pub mod stats;
 pub mod giveaways;
 pub mod invites;
 pub mod messages;
+pub mod moving;
 pub mod roster;
 pub mod support;
 mod handover;
@@ -84,6 +85,9 @@ const V4_INDEXES: &str = "
 CREATE INDEX IF NOT EXISTS v4_idx_xp ON module_data (guild_id, CAST(json_extract(value, '$.xp') AS INTEGER))
   WHERE module = 'community' AND substr(key, 1, 5) = 'user:';
 ";
+/// Servers the bot was removed from (or that were deleted). v4's own table: the server's settings and data stay,
+/// so they come back if the bot is added again, but it no longer shows in the server list.
+const V4_LEFT: &str = "CREATE TABLE IF NOT EXISTS v4_left (guild_id TEXT PRIMARY KEY, left_at INTEGER NOT NULL);";
 const TOP_XP: &str = "SELECT substr(key, 6), CAST(json_extract(value, '$.xp') AS INTEGER) FROM module_data
   WHERE guild_id = ?1 AND module = 'community' AND substr(key, 1, 5) = 'user:'
   ORDER BY CAST(json_extract(value, '$.xp') AS INTEGER) DESC LIMIT ?2";
@@ -98,6 +102,9 @@ pub struct Store {
     path: PathBuf,
 }
 
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
 /// LIKE treats % and _ as wildcards; keys are matched literally (the same escaping as 3.x).
 fn like_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
@@ -184,6 +191,7 @@ impl Store {
         }
         if writable {
             store.conn.execute_batch(V4_INDEXES)?;
+            store.conn.execute_batch(V4_LEFT)?;
         }
         Ok(store)
     }
@@ -238,19 +246,44 @@ impl Store {
     }
 
     // ---- servers and modules
+    /// The servers the bot is in (ones it was removed from, or that were deleted, are left out).
     pub fn guilds(&self) -> Result<Vec<Guild>> {
-        let mut st = self.conn.prepare("SELECT id, name, joined_at FROM guilds ORDER BY joined_at, id")?;
+        let has_left: bool = self.conn.query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'v4_left'", [], |_| Ok(true)).optional()?.unwrap_or(false);
+        let sql = if has_left {
+            "SELECT id, name, joined_at FROM guilds WHERE id NOT IN (SELECT guild_id FROM v4_left) ORDER BY joined_at, id"
+        } else {
+            "SELECT id, name, joined_at FROM guilds ORDER BY joined_at, id"
+        };
+        let mut st = self.conn.prepare(sql)?;
         let rows = st.query_map([], |r| Ok(Guild { id: r.get(0)?, name: r.get::<_, Option<String>>(1)?.unwrap_or_default(), joined_at: r.get(2)? }))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
-    /// Records a server the bot is in (and its current name).
+    /// Records a server the bot is in (and its current name). A server it had left shows again.
     pub fn upsert_guild(&self, id: &str, name: &str) -> Result<()> {
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+        let now = now_ms();
         self.conn.execute(
             "INSERT INTO guilds (id, name, joined_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name",
             params![id, name, now],
         )?;
+        self.conn.execute("DELETE FROM v4_left WHERE guild_id = ?", [id])?;
         Ok(())
+    }
+    /// The bot is no longer in this server (it was removed, or the server was deleted). Its data is kept.
+    pub fn left_guild(&self, id: &str) -> Result<()> {
+        self.conn.execute("INSERT OR IGNORE INTO v4_left (guild_id, left_at) VALUES (?, ?)", params![id, now_ms()])?;
+        Ok(())
+    }
+    /// Discord's full list of the servers the bot is in, as it connects: every other known server was left
+    /// while the bot was offline. Returns how many were marked as left.
+    pub fn keep_guilds(&self, ids: &[String]) -> Result<usize> {
+        let mut gone = 0;
+        for g in self.guilds()? {
+            if !ids.contains(&g.id) {
+                self.left_guild(&g.id)?;
+                gone += 1;
+            }
+        }
+        Ok(gone)
     }
     pub fn module_states(&self, guild: &str) -> Result<Vec<ModuleState>> {
         let mut st = self.conn.prepare("SELECT module, enabled, version FROM module_state WHERE guild_id = ? ORDER BY module")?;

@@ -162,3 +162,24 @@ fn a_brand_new_v4_database_is_one_good_boy_3_can_open_too() {
     assert_eq!(back["level"]["level"], 1);
     assert_eq!(back["volume"], 55);
 }
+
+#[test]
+fn a_server_the_bot_left_leaves_the_list_and_comes_back_with_its_data() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = Store::create(tmp.path().join("eclipse.db")).unwrap();
+    let (a, b, c) = ("900000000000000901", "900000000000000902", "900000000000000903");
+    for g in [a, b, c] { db.upsert_guild(g, "Server").unwrap(); }
+    db.config_set(b, "music", "volume", &json!(40)).unwrap();
+    // removed or deleted while the bot was running
+    db.left_guild(b).unwrap();
+    let ids = |db: &Store| db.guilds().unwrap().into_iter().map(|g| g.id).collect::<Vec<_>>();
+    assert_eq!(ids(&db), vec![a, c]);
+    // removed while the bot was off: Discord's list on connecting no longer has it
+    assert_eq!(db.keep_guilds(&[a.to_string()]).unwrap(), 1);
+    assert_eq!(ids(&db), vec![a]);
+    assert_eq!(db.summary().unwrap().servers, 1);
+    // added back: it shows again, with its settings
+    db.upsert_guild(b, "Server").unwrap();
+    assert_eq!(ids(&db), vec![a, b]);
+    assert_eq!(db.config_get(b, "music", "volume").unwrap(), Some(json!(40)));
+}

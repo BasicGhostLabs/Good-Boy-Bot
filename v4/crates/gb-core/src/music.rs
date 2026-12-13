@@ -308,7 +308,7 @@ impl Music<'_> {
                     c = c.line(facts.join(" · "));
                     if let Some(credit) = &t.credit { c = c.line(format!("-# {}", short(credit, 200))); }
                 }
-                None => c = c.title("🎵 Music").line(if p.queue.is_empty() { "Nothing is playing. Press **Add** or use `/music play` while you're in a voice channel." } else { "Starting…" }),
+                None => c = c.title("🎵 Music").line(if p.queue.is_empty() { "Nothing is playing yet. Join a voice channel, then press **Add** and type a song name or paste a link. `/music play` works too." } else { "Starting…" }),
             }
             if !p.queue.is_empty() {
                 let next: Vec<String> = p.queue.iter().take(3).enumerate().map(|(k, t)| format!("{}. {}", k + 1, t.label())).collect();
