@@ -468,7 +468,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             overview, update_status, update_check, update_install, whatsnew, announce_restart, brand_status, brand_keep, brand_custom, prefs_set, licence_set, licence_refresh, setup_data, pulse, panel, panel_action, permissions, permission_set, role_menus, role_menu_delete, health, v3_status, v3_folder_set, v3_recopy, v3_check, token_test, token_save, token_forget, helpers_list, helper_add, helper_remove, secret_save, secret_forget, signin_check, bot_start, bot_stop, bot_restart, servers, module_set, settings, setting_set, off_channels_set, ticket_view, ticket_transcript, commands_view, directory, command_run, images_view, commands_guide, setup_view, setup_run, eclipse_view, gallery_view, gallery_add, gallery_rename, gallery_remove, gallery_use, gallery_stop, greeting_preview, greeting_image_set, greeting_image_clear, critters_view, critter_save, critter_remove, dashboard, cases, tickets, music_api, inactive_scan, inactive_view, inactive_kick, inactive_keep, economy, treasury_add, treasury_give, members_lookup, members_search, leavers, leaver_forget, ticket_action, shop, shop_save, shop_remove, boards, staff_action, activity, economy_reset, post_panel, panel_preview, ticket_kinds, ticket_kinds_change, backup_now, open
         ])
-        .setup(move |_app| {
+        .setup(move |app| {
             let prefs = at_start.prefs();
             let for_web = at_start.clone();
             let for_look = at_start.clone();
@@ -496,13 +496,22 @@ fn main() {
                     tokio::time::sleep(std::time::Duration::from_secs(6 * 3600)).await;
                 }
             });
-            // look for a newer Good Boy 4 a little after start, then every six hours; the Updates page and Home show what it finds
+            // look for a newer Good Boy a little after start, then every half hour, and install it straight away unless
+            // the owner turned that off (then the Updates page and Home show it with an Update now button)
             let for_update = at_start.clone();
+            let quit = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_secs(20)).await;
                 loop {
-                    let _ = for_update.update_check().await;
-                    tokio::time::sleep(std::time::Duration::from_secs(6 * 3600)).await;
+                    let found = for_update.update_check().await.ok().is_some_and(|s| !s["available"].is_null());
+                    if found && for_update.prefs().auto_update && !cfg!(debug_assertions) {
+                        match for_update.update_install().await {
+                            // the new program is already starting; only one copy may run
+                            Ok(_) => quit.exit(0),
+                            Err(why) => eprintln!("The automatic update did not finish: {why}"),
+                        }
+                    }
+                    tokio::time::sleep(std::time::Duration::from_secs(30 * 60)).await;
                 }
             });
             if let Some(file) = handoff {

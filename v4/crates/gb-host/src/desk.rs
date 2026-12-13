@@ -24,6 +24,8 @@ pub struct Prefs {
     pub place: String,
     /// Start the bot when the launcher opens.
     pub start_with_app: bool,
+    /// Install a newer Good Boy as soon as the regular check finds one (the bot is off for a few seconds while it swaps).
+    pub auto_update: bool,
     /// "dark", "light" or "system".
     pub theme: String,
     /// The guided tour was offered (and taken or put off).
@@ -79,7 +81,7 @@ impl Prefs {
 }
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { setup_done: false, parts: "bot".into(), place: "pc".into(), start_with_app: true, theme: "system".into(), toured: false, private_dismiss_seconds: gb_core::bot::DEFAULT_DISMISS, web_on: false, web_port: 47890, web_address: String::new(), web_all: false, web_link: String::new(), licence: String::new(), licence_looked: false, licence_skip: String::new(), v3_backup: String::new(), v3_backup_at: 0, brand_applied: crate::brand::Applied::default(), colours: Colours::default() }
+        Prefs { setup_done: false, parts: "bot".into(), place: "pc".into(), start_with_app: true, auto_update: true, theme: "system".into(), toured: false, private_dismiss_seconds: gb_core::bot::DEFAULT_DISMISS, web_on: false, web_port: 47890, web_address: String::new(), web_all: false, web_link: String::new(), licence: String::new(), licence_looked: false, licence_skip: String::new(), v3_backup: String::new(), v3_backup_at: 0, brand_applied: crate::brand::Applied::default(), colours: Colours::default() }
     }
 }
 
@@ -184,6 +186,7 @@ impl Desk {
             match (key.as_str(), v) {
                 ("setup_done", Value::Bool(b)) => next.setup_done = *b,
                 ("start_with_app", Value::Bool(b)) => next.start_with_app = *b,
+                ("auto_update", Value::Bool(b)) => next.auto_update = *b,
                 ("toured", Value::Bool(b)) => next.toured = *b,
                 ("private_dismiss_seconds", Value::Number(n)) if n.as_u64().is_some_and(|n| n == 0 || (10..=840).contains(&n)) => next.private_dismiss_seconds = n.as_u64().unwrap_or(300),
                 ("web_on", Value::Bool(b)) => next.web_on = *b,

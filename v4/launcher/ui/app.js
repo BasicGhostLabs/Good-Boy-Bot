@@ -2585,7 +2585,10 @@
             h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, async () => { try { S.upd = await call('update_check'); } catch (err) { toast(err.message || String(err), true); } paint(); }) }, 'Check again')),
           a && !can ? h('p', { class: 'muted small' }, window.GB.web ? 'To update, open Good Boy on the computer that runs the bot and press Update now there.' : 'This is a development build and does not update itself.') : null,
           a && can ? h('p', { class: 'muted small' }, 'The bot is stopped for a moment while it updates, and starts again by itself.') : null),
-        h('p', { class: 'muted small' }, 'Good Boy looks for updates by itself a little after it opens, then every six hours.'));
+        window.GB.web ? null : h('div', { class: 'card' }, h('div', { class: 'row' },
+          h('div', {}, h('label', { for: 'autoupdate' }, 'Install updates by themselves'), h('p', { class: 'muted small' }, 'The bot goes offline for a few seconds while the new version starts.')),
+          h('input', { type: 'checkbox', class: 'toggle', role: 'switch', id: 'autoupdate', checked: !S.o || !S.o.prefs || S.o.prefs.auto_update !== false, onchange: async (e) => { try { await call('prefs_set', { patch: { auto_update: e.target.checked } }); await refresh(); paint(); } catch (err) { toast(err.message, true); } } }))),
+        h('p', { class: 'muted small' }, 'Good Boy looks for updates a little after it opens, then every 30 minutes.'));
     };
     paint();
     call('update_check').then((r) => { S.upd = r; paint(); }, () => { /* the last answer stays */ });

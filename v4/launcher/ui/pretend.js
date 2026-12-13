@@ -7,7 +7,7 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const S = {
     roleMenus: [{ message: '555000000000000001', channel_name: 'roles', title: 'Pick your color', type: 'buttons', mode: 'unique', max: 0, hours: 0, roles: [{ id: '1', name: 'Red', emoji: '🔴' }, { id: '2', name: 'Blue', emoji: '🔵' }] }, { message: '555000000000000002', channel_name: 'games', title: 'What do you play?', type: 'dropdown', mode: 'toggle', max: 3, hours: 0, roles: [{ id: '3', name: 'Gamers' }, { id: '4', name: 'Raiders' }] }],
-    prefs: { setup_done: !q.has('first'), parts: 'bot', place: 'pc', start_with_app: true, theme: q.get('theme') || 'system', toured: !q.has('tour'), private_dismiss_seconds: 300, web_on: false, web_port: 47890, web_address: '', web_all: false, colours: { on: q.has('own'), accent: '#5ce1e6', bg: '#0c1824', panel: '#13243a', ink: '#e6f4ff' } },
+    prefs: { setup_done: !q.has('first'), parts: 'bot', place: 'pc', start_with_app: true, auto_update: true, theme: q.get('theme') || 'system', toured: !q.has('tour'), private_dismiss_seconds: 300, web_on: false, web_port: 47890, web_address: '', web_all: false, colours: { on: q.has('own'), accent: '#5ce1e6', bg: '#0c1824', panel: '#13243a', ink: '#e6f4ff' } },
     licence: q.has('supporter') ? 'GB1.preview.key' : '',
     data: q.has('first') ? null : { servers: 2, modules_on: 31, settings: 148, records: 12840 },
     old: q.has('old') ? { folder: 'C:\\Users\\you\\AppData\\Roaming\\Good Boy\\bot-data', servers: 2, records: 12840 } : null,

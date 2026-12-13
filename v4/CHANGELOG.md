@@ -1,5 +1,12 @@
 # Good Boy changes
 
+## 4.2.0
+<!-- members -->
+good boy keeps itself up to date now, new versions install on their own within half an hour of coming out
+<!-- /members -->
+
+**Updates install by themselves.** Good Boy now looks for a new version every 30 minutes instead of every six hours, and installs it straight away. Before, it only showed that an update was ready and waited for someone to press **Update now**. The bot goes offline for a few seconds while the new version starts, and your settings, data and token stay as they are. To go back to installing updates yourself, turn off **Install updates by themselves** on the Updates page.
+
 ## 4.1.11
 <!-- members -->
 the dashboard works on phones without any setup now 📱 open it from the Good Boy hub with Manage and you're in, no Tailscale needed
