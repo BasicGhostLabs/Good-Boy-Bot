@@ -1,7 +1,7 @@
 # Good Boy 4 builds. Builds the v4 launcher and the no-window program for Windows and runs its tests there.
 # Test builds (any branch but main) go on this repository's Releases page as the v4-test pre-release and reach no one.
 # When the build passes on main, the same way as Good Boy 3 (desktop.yml), the programs are published as a release in the
-# public repository jamiechastain10-blip/Good-Boy-Bot, which is where the last Good Boy 3 looks for Good Boy 4. Running in
+# public repository BasicGhostLabs/Good-Boy-Bot, which is where the last Good Boy 3 looks for Good Boy 4. Running in
 # that repository it uses its own built-in token; running anywhere else it needs the RELEASES_TOKEN secret.
 # A Good Boy 4 release is never marked "latest": Good Boy 3 installs look for their own update in the latest release, and
 # would find no update file there. Only Good Boy 3 releases are the latest.
@@ -106,7 +106,7 @@ jobs:
           OWN_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CROSS_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           THIS_REPO: ${{ github.repository }}
-          REPO: jamiechastain10-blip/Good-Boy-Bot
+          REPO: BasicGhostLabs/Good-Boy-Bot
         run: |
           set -euo pipefail
           # In Good-Boy-Bot itself the built-in token can publish; from another repository a personal token is needed.

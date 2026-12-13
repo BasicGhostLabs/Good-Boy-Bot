@@ -18,7 +18,7 @@
 #   --hosted-id <id> --maintain-key <key>   only for bots Basic Ghost Labs hosts: lets support visit (see README.md)
 #   --no-start               set everything up but do not start it
 set -euo pipefail
-REPO="jamiechastain10-blip/Good-Boy-Bot"
+REPO="BasicGhostLabs/Good-Boy-Bot"
 NAME=main WEB="" PORT="" BINARY="" RELEASE="${GOODBOY_RELEASE:-linux-test}" TOKEN_FILE="" SECRET_FILE="" HOSTED_ID="" MAINTAIN_KEY="" START=1
 while [ $# -gt 0 ]; do
   case "$1" in

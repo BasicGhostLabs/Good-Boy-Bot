@@ -724,7 +724,7 @@ export default async function ({ test }) {
     assert.deepEqual([...wf.matchAll(/secrets\.(\w+)/g)].map((m) => m[1]).sort(), ['GITHUB_TOKEN', 'RELEASES_TOKEN'], 'only the publishing tokens, used only to publish');
     assert.match(release, /if: github\.ref == 'refs\/heads\/main'/, 'test branches are built but never published');
     assert.match(release, /needs: \[windows, mac, android\]/, 'nothing is published unless every build and its self-check passed');
-    assert.match(release, /REPO: jamiechastain10-blip\/Good-Boy-Bot/); assert.match(release, /gh release view "v\$v"/, 'a version is published once');
+    assert.match(release, /REPO: BasicGhostLabs\/Good-Boy-Bot/); assert.match(release, /gh release view "v\$v"/, 'a version is published once');
     assert.ok(!/Windows-owner/.test(release), 'the Owner build is never published');
     for (const f of ['desktop/dist/latest.yml', 'desktop/dist/developer.yml', '*-Setup-*.exe.blockmap']) assert.ok(build.includes(f), `${f} is kept for the update feed`);
     assert.ok(!/uses:\s*\S+@(main|master|latest)\b/.test(wf), 'actions are pinned to a version');

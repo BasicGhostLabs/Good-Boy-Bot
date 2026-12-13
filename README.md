@@ -75,7 +75,7 @@ transcripts, suggestions and moderation logs keep what they need to work, so tel
 Most people should use the installer from the website. If you want to build it yourself:
 
 - The current app is the Rust code in [`v4/`](v4/). The older Node.js version is still in the repository root.
-- [Releases](https://github.com/jamiechastain10-blip/Good-Boy-Bot/releases) also has the Windows installers.
+- [Releases](https://github.com/BasicGhostLabs/Good-Boy-Bot/releases) also has the Windows installers.
 - [docs/MODULES.md](docs/MODULES.md) explains how to write a module, and
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) how the pieces fit together.
 - Changes for each version are in [v4/CHANGELOG.md](v4/CHANGELOG.md).

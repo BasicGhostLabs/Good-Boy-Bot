@@ -3,7 +3,7 @@
 # server, every page is photographed, and the build fails if a page did not draw or the bundled bot cannot run.
 # Run it from the Actions tab: "Desktop app" > Run workflow. No real server's data is ever used here.
 # When every build on the main branch passes, the Good Boy and Developer editions are published as a release in the
-# public repository jamiechastain10-blip/Good-Boy-Bot, where installed apps find their updates. Running in that
+# public repository BasicGhostLabs/Good-Boy-Bot, where installed apps find their updates. Running in that
 # repository it uses its own built-in token; running anywhere else it needs the RELEASES_TOKEN secret.
 # Other branches (for example test/2.2) are built and checked but never published, so test builds reach no one.
 # Build files are kept only a few days (the published release keeps its own copies), so test builds don't fill the
@@ -183,7 +183,7 @@ jobs:
           OWN_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CROSS_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           THIS_REPO: ${{ github.repository }}
-          REPO: jamiechastain10-blip/Good-Boy-Bot
+          REPO: BasicGhostLabs/Good-Boy-Bot
         run: |
           set -euo pipefail
           # In Good-Boy-Bot itself the built-in token can publish; from another repository a personal token is needed.

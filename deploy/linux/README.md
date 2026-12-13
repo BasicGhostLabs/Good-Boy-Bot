@@ -10,7 +10,7 @@ You need a Linux server with systemd (Ubuntu 22.04 or newer, Debian 12, Raspberr
 processor.
 
 ```sh
-curl -fsSLO https://github.com/jamiechastain10-blip/Good-Boy-Bot/releases/download/linux-test/Good-Boy-4-linux-x86_64.tar.gz
+curl -fsSLO https://github.com/BasicGhostLabs/Good-Boy-Bot/releases/download/linux-test/Good-Boy-4-linux-x86_64.tar.gz
 tar -xzf Good-Boy-4-linux-x86_64.tar.gz && cd Good-Boy-4-linux
 sudo bash install.sh --web https://bot.example.com
 ```
