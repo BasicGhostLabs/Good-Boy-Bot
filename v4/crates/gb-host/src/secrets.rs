@@ -20,6 +20,11 @@ impl Secret {
             Secret::Helper(n) => format!("music-bot-{n}"),
         }
     }
+    /// The name it is kept under for one bot. The first bot (`""`) keeps the names it always had; each extra bot run
+    /// from the same app has its own (`b2-bot-token`), so no two bots ever share a token or secret.
+    fn name_for(self, bot: &str) -> String {
+        if bot.is_empty() { self.name() } else { format!("{bot}-{}", self.name()) }
+    }
 }
 /// How many extra music bots there can be.
 pub const MOST_HELPERS: u8 = 9;
@@ -27,17 +32,17 @@ pub const MOST_HELPERS: u8 = 9;
 #[cfg(any(windows, target_os = "macos"))]
 mod os {
     use super::Secret;
-    fn entry(which: Secret) -> Result<keyring::Entry, String> {
-        keyring::Entry::new("Good Boy 4", &which.name()).map_err(|e| e.to_string())
+    fn entry(bot: &str, which: Secret) -> Result<keyring::Entry, String> {
+        keyring::Entry::new("Good Boy 4", &which.name_for(bot)).map_err(|e| e.to_string())
     }
-    pub fn read(which: Secret) -> Option<String> {
-        entry(which).ok()?.get_password().ok().filter(|t| !t.is_empty())
+    pub fn read_for(bot: &str, which: Secret) -> Option<String> {
+        entry(bot, which).ok()?.get_password().ok().filter(|t| !t.is_empty())
     }
-    pub fn write(which: Secret, value: &str) -> Result<(), String> {
-        entry(which)?.set_password(value).map_err(|e| e.to_string())
+    pub fn write_for(bot: &str, which: Secret, value: &str) -> Result<(), String> {
+        entry(bot, which)?.set_password(value).map_err(|e| e.to_string())
     }
-    pub fn forget(which: Secret) -> Result<(), String> {
-        match entry(which)?.delete_credential() {
+    pub fn forget_for(bot: &str, which: Secret) -> Result<(), String> {
+        match entry(bot, which)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(e) => Err(e.to_string()),
         }
@@ -56,38 +61,43 @@ mod os {
     fn from_file(path: PathBuf) -> Option<String> {
         std::fs::read_to_string(path).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
     }
-    fn from_env(which: Secret) -> Option<String> {
-        let key = match which { Secret::ClientSecret => "DISCORD_CLIENT_SECRET", _ => return None };
+    fn from_env(bot: &str, which: Secret) -> Option<String> {
+        let key = match which { Secret::ClientSecret if bot.is_empty() => "DISCORD_CLIENT_SECRET", _ => return None };
         std::env::var(key).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
     }
-    pub fn read(which: Secret) -> Option<String> {
-        let name = which.name();
+    pub fn read_for(bot: &str, which: Secret) -> Option<String> {
+        let name = which.name_for(bot);
         std::env::var_os("CREDENTIALS_DIRECTORY").filter(|d| !d.is_empty()).and_then(|d| from_file(PathBuf::from(d).join(&name)))
             .or_else(|| folder().and_then(|d| from_file(d.join(&name))))
-            .or_else(|| from_env(which))
+            .or_else(|| from_env(bot, which))
     }
-    pub fn write(which: Secret, value: &str) -> Result<(), String> {
+    pub fn write_for(bot: &str, which: Secret, value: &str) -> Result<(), String> {
         use std::io::Write as _;
         use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt as _};
         let dir = folder().ok_or("there is no home folder to keep it in (set GOODBOY_SECRETS_DIR)")?;
         std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir).map_err(|e| e.to_string())?;
         let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
-        let path = dir.join(which.name());
-        let tmp = dir.join(format!(".{}.tmp", which.name()));
+        let path = dir.join(which.name_for(bot));
+        let tmp = dir.join(format!(".{}.tmp", which.name_for(bot)));
         let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&tmp).map_err(|e| e.to_string())?;
         f.write_all(value.trim().as_bytes()).and_then(|_| f.sync_all()).map_err(|e| e.to_string())?;
         std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
     }
-    pub fn forget(which: Secret) -> Result<(), String> {
+    pub fn forget_for(bot: &str, which: Secret) -> Result<(), String> {
         let Some(dir) = folder() else { return Ok(()) };
-        match std::fs::remove_file(dir.join(which.name())) {
+        match std::fs::remove_file(dir.join(which.name_for(bot))) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(e.to_string()),
         }
     }
 }
-pub use os::{forget, read, write};
+pub use os::{forget_for, read_for, write_for};
+
+/// The first bot's secrets (the only bot on a server, and the one every install had before extra bots).
+pub fn read(which: Secret) -> Option<String> { read_for("", which) }
+pub fn write(which: Secret, value: &str) -> Result<(), String> { write_for("", which, value) }
+pub fn forget(which: Secret) -> Result<(), String> { forget_for("", which) }
 
 pub fn saved(which: Secret) -> bool {
     read(which).is_some()

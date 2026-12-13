@@ -142,6 +142,8 @@ pub fn case_stats(all: &[Value], now: i64) -> Value {
 
 pub struct Desk {
     pub folders: Folders,
+    /// Which of the app's bots this is: `""` for the first one, else the short name its secrets are kept under (`b2`).
+    pub bot_id: String,
     pub runner: Runner,
     prefs: Mutex<Prefs>,
     bot: Mutex<Option<Arc<Bot>>>,
@@ -160,14 +162,24 @@ pub struct Desk {
     update_percent: std::sync::atomic::AtomicI32,
 }
 
+/// What the bot asks for when it is added to a server: kick (2), ban (4), manage channels (16, for ticket channels),
+/// manage server (32, to read invites for invite tracking), add reactions (64), view audit log (128, anti-nuke), see
+/// channels (1024), send messages (2048), manage messages (8192), embed links (16384), attach files (32768), read history
+/// (65536), connect and speak in voice (for music), manage roles, send in threads, time out members.
+pub const INVITE_PERMISSIONS: u64 = 2 | 4 | 16 | 32 | 64 | 128 | 1024 | 2048 | 8192 | 16384 | 32768 | 65536 | (1 << 20) | (1 << 21) | 268_435_456 | 274_877_906_944 | (1 << 40);
+
 fn text(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
 impl Desk {
     pub fn new(folders: Folders) -> Desk {
+        Desk::for_bot(folders, "")
+    }
+    /// One of the app's bots: its own data folder, choices and secrets.
+    pub fn for_bot(folders: Folders, bot_id: &str) -> Desk {
         let prefs = std::fs::read_to_string(folders.data.join("launcher.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-        let desk = Desk { folders, runner: Runner::default(), prefs: Mutex::new(prefs), bot: Mutex::new(None), session_token: Mutex::new(None), session_helpers: Mutex::new(Default::default()), rt: std::sync::OnceLock::new(), web_task: Mutex::new(None), web_error: Arc::new(Mutex::new(None)), relay_state: Arc::default(), update_found: Mutex::new(None), update_percent: std::sync::atomic::AtomicI32::new(-1) };
+        let desk = Desk { folders, bot_id: bot_id.to_string(), runner: Runner::default(), prefs: Mutex::new(prefs), bot: Mutex::new(None), session_token: Mutex::new(None), session_helpers: Mutex::new(Default::default()), rt: std::sync::OnceLock::new(), web_task: Mutex::new(None), web_error: Arc::new(Mutex::new(None)), relay_state: Arc::default(), update_found: Mutex::new(None), update_percent: std::sync::atomic::AtomicI32::new(-1) };
         desk.carry_licence();
         desk.prune_v3_backup();
         desk
@@ -470,20 +482,28 @@ impl Desk {
         Ok(bot)
     }
 
+    pub fn secret_read(&self, which: Secret) -> Option<String> { secrets::read_for(&self.bot_id, which) }
+    fn secret_write(&self, which: Secret, value: &str) -> Result<(), String> { secrets::write_for(&self.bot_id, which, value) }
+    fn secret_forget_one(&self, which: Secret) -> Result<(), String> { secrets::forget_for(&self.bot_id, which) }
+    /// DISCORD_TOKEN and DISCORD_HELPER_TOKENS only ever belong to the first bot.
+    fn env(&self, key: &str) -> Option<String> {
+        if !self.bot_id.is_empty() { return None; }
+        std::env::var(key).ok().filter(|t| !t.trim().is_empty())
+    }
     /// The saved bot token (for the web app's sign-in, which needs the bot's application id).
     pub fn saved_token(&self) -> Option<String> { self.token() }
     fn token(&self) -> Option<String> {
-        self.session_token.lock().unwrap_or_else(|p| p.into_inner()).clone().or_else(|| secrets::read(Secret::BotToken)).or_else(|| std::env::var("DISCORD_TOKEN").ok().filter(|t| !t.trim().is_empty()))
+        self.session_token.lock().unwrap_or_else(|p| p.into_inner()).clone().or_else(|| self.secret_read(Secret::BotToken)).or_else(|| self.env("DISCORD_TOKEN"))
     }
     /// The extra music bots' tokens: (their number from 1, token). From the credential store, this session, or the
     /// DISCORD_HELPER_TOKENS setting (comma separated).
     fn helper_tokens(&self) -> Vec<(usize, String)> {
         let mut out: Vec<(usize, String)> = Vec::new();
         for n in 1..=secrets::MOST_HELPERS {
-            let t = self.session_helpers.lock().unwrap_or_else(|p| p.into_inner()).get(&(n as usize)).cloned().or_else(|| secrets::read(Secret::Helper(n)));
+            let t = self.session_helpers.lock().unwrap_or_else(|p| p.into_inner()).get(&(n as usize)).cloned().or_else(|| self.secret_read(Secret::Helper(n)));
             if let Some(t) = t { out.push((n as usize, t)); }
         }
-        if let Ok(list) = std::env::var("DISCORD_HELPER_TOKENS") {
+        if let Some(list) = self.env("DISCORD_HELPER_TOKENS") {
             for t in list.split(',').map(str::trim).filter(|t| !t.is_empty()) {
                 if out.iter().any(|(_, x)| x == t) { continue; }
                 if let Some(n) = (1..=secrets::MOST_HELPERS as usize).find(|n| !out.iter().any(|(s, _)| s == n)) { out.push((n, t.to_string())); }
@@ -653,7 +673,7 @@ impl Desk {
             "data": data.map(|s| json!({ "servers": s.servers, "modules_on": s.modules_on, "settings": s.settings, "records": s.records })),
             "old_data": old.map(|dir| json!({ "folder": dir.display().to_string(), "servers": old_summary.as_ref().map(|s| s.servers), "records": old_summary.as_ref().map(|s| s.records) })),
             "token_saved": self.token().is_some(),
-            "secret_saved": secrets::saved(Secret::ClientSecret),
+            "secret_saved": self.secret_read(Secret::ClientSecret).is_some(),
             "keeps_secrets": true,
             "secret_store": if cfg!(windows) { "Windows Credential Manager" } else if cfg!(target_os = "macos") { "the macOS Keychain" } else { "a file only this program's user can read" },
             "live": self.runner.live(),
@@ -702,7 +722,7 @@ impl Desk {
             return Err(not_a_token(&token));
         }
         let who = gb_discord::identify(&token).await?;
-        let kept = match secrets::write(Secret::BotToken, &token) {
+        let kept = match self.secret_write(Secret::BotToken, &token) {
             Ok(()) => true,
             Err(_) => {
                 *self.session_token.lock().unwrap_or_else(|p| p.into_inner()) = Some(token);
@@ -719,7 +739,7 @@ impl Desk {
     pub async fn token_forget(&self) -> Result<(), String> {
         self.runner.stop().await;
         *self.session_token.lock().unwrap_or_else(|p| p.into_inner()) = None;
-        secrets::forget(Secret::BotToken)
+        self.secret_forget_one(Secret::BotToken)
     }
     /// Saves the client secret, after asking Discord that it belongs to this bot's application (when Discord can be asked):
     /// a secret that does not match would only show up later as a failed sign-in on someone's phone.
@@ -733,12 +753,12 @@ impl Desk {
                 }
             }
         }
-        secrets::write(Secret::ClientSecret, secret)
+        self.secret_write(Secret::ClientSecret, secret)
     }
     /// Everything that stops people signing in to the phone and web dashboard, checked with Discord.
     pub async fn signin_check(&self) -> Value {
         let p = self.prefs();
-        crate::signin::check(crate::signin::API, self.token(), secrets::read(Secret::ClientSecret), &p.web_address).await
+        crate::signin::check(crate::signin::API, self.token(), self.secret_read(Secret::ClientSecret), &p.web_address).await
     }
     fn secret_shape(&self, secret: &str) -> Result<(), String> {
         if secrets::looks_like_a_token(secret) {
@@ -750,7 +770,7 @@ impl Desk {
         Ok(())
     }
     pub fn secret_forget(&self) -> Result<(), String> {
-        secrets::forget(Secret::ClientSecret)
+        self.secret_forget_one(Secret::ClientSecret)
     }
 
     // ---- extra music bots
@@ -782,7 +802,7 @@ impl Desk {
             if gb_discord::identify(t).await.is_ok_and(|m| m.id == who.id) { return Err(format!("{} is already one of the music bots.", who.name)); }
         }
         let slot = (1..=secrets::MOST_HELPERS as usize).find(|n| !have.iter().any(|(s, _)| s == n)).ok_or_else(|| format!("There can be up to {} extra music bots.", secrets::MOST_HELPERS))?;
-        let kept = match secrets::write(Secret::Helper(slot as u8), &token) {
+        let kept = match self.secret_write(Secret::Helper(slot as u8), &token) {
             Ok(()) => true,
             Err(_) => { self.session_helpers.lock().unwrap_or_else(|p| p.into_inner()).insert(slot, token); false }
         };
@@ -793,7 +813,7 @@ impl Desk {
     /// Removes a music bot's token from this computer (the bot restarts without it).
     pub async fn helper_remove(&self, slot: usize) -> Result<(), String> {
         self.session_helpers.lock().unwrap_or_else(|p| p.into_inner()).remove(&slot);
-        if (1..=secrets::MOST_HELPERS as usize).contains(&slot) { secrets::forget(Secret::Helper(slot as u8))?; }
+        if (1..=secrets::MOST_HELPERS as usize).contains(&slot) { self.secret_forget_one(Secret::Helper(slot as u8))?; }
         if self.runner.is_running() { self.restart().await?; }
         Ok(())
     }
@@ -1303,6 +1323,10 @@ impl Desk {
         Ok(said)
     }
     // ---- the web app: starting it, stopping it and how it is doing
+    /// Stops the web app (or phone link) for good: the bot was taken out of the app.
+    pub fn web_off(&self) {
+        if let Some(old) = self.web_task.lock().unwrap_or_else(|p| p.into_inner()).take() { old.abort(); }
+    }
     /// Notes the runtime this program runs on (call it from inside the runtime, once, at start-up).
     pub fn capture_runtime(&self) {
         if let Ok(h) = tokio::runtime::Handle::try_current() { let _ = self.rt.set(h); }

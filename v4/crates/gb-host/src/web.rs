@@ -6,7 +6,7 @@
 //! may manage that server only. People the owner lets in (the Access page) may manage the servers they were given. On a
 //! bot Basic Ghost Labs hosts, support staff can come in with a pass from the site for an hour, to see the bot's health
 //! and start, stop or restart it, and nothing else (see access.rs). Every change made here goes in the access log.
-use crate::secrets::{self, Secret};
+use crate::secrets::Secret;
 use crate::Desk;
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -154,7 +154,8 @@ impl Web {
 
 // ---- what may be asked, by whom
 /// Things only the person who runs the bot may do, and never from the web: they handle secrets or the computer itself.
-const DESKTOP_ONLY: &[&str] = &["update_install", "setup_data", "token_test", "token_save", "token_forget", "helpers_list", "helper_add", "helper_remove", "secret_save", "secret_forget", "signin_check", "v3_status", "v3_folder_set", "v3_recopy", "v3_check", "backup_now", "open", "prefs_set", "licence_set", "licence_refresh", "brand_status", "brand_keep", "brand_custom"];
+/// The app's other bots and moving a server between them are only on the computer: the web dashboard is one bot's own.
+const DESKTOP_ONLY: &[&str] = &["update_install", "setup_data", "token_test", "token_save", "token_forget", "helpers_list", "helper_add", "helper_remove", "secret_save", "secret_forget", "signin_check", "v3_status", "v3_folder_set", "v3_recopy", "v3_check", "backup_now", "open", "prefs_set", "licence_set", "licence_refresh", "brand_status", "brand_keep", "brand_custom", "bots_view", "bot_switch", "bot_add", "bot_rename", "bot_remove", "move_targets", "move_server", "move_invite"];
 /// Things only the owner may do (over the web): start and stop the bot, and see how it is doing.
 const OWNER_ONLY: &[&str] = &["bot_start", "bot_stop", "bot_restart", "announce_restart", "health"];
 /// All that Basic Ghost Labs support may ask for on a hosted bot: how it is doing, start, stop, restart and updates.
@@ -378,7 +379,7 @@ fn notice(code: StatusCode, title: &str, text: &str, again: bool) -> Response {
 async fn login(State(web): State<Shared>, headers: HeaderMap) -> Response {
     if web.who(&headers).is_some() { return Redirect::to("/").into_response(); }
     let Some(id) = web.app_id().await else { return notice(StatusCode::SERVICE_UNAVAILABLE, "Sign-in is not ready", "The bot has no working token yet, so sign-in is not set up. Finish setup in the Good Boy app.", false) };
-    if secrets::read(Secret::ClientSecret).is_none() { return notice(StatusCode::SERVICE_UNAVAILABLE, "Sign-in is not ready", "Sign-in needs the client secret. The person who runs the bot adds it in the Good Boy app (Settings, Client secret).", false); }
+    if web.desk.secret_read(Secret::ClientSecret).is_none() { return notice(StatusCode::SERVICE_UNAVAILABLE, "Sign-in is not ready", "Sign-in needs the client secret. The person who runs the bot adds it in the Good Boy app (Settings, Client secret).", false); }
     let state = crate::signin::make_state(&web.key, now_ms(), &random_token());
     let redirect = crate::signin::redirect_for(&web.address);
     let url = format!("https://discord.com/oauth2/authorize?client_id={id}&response_type=code&scope=identify%20guilds&prompt=none&state={state}&redirect_uri={}", urlencode(&redirect));
@@ -432,7 +433,7 @@ async fn callback(State(web): State<Shared>, Query(q): Query<Callback>, headers:
         Err(crate::signin::StateError::Forged) => return again("That sign-in was not started here."),
     }
     let Some(id) = web.app_id().await else { return again("The bot has no working token right now.") };
-    let Some(secret) = secrets::read(Secret::ClientSecret) else { return notice(StatusCode::SERVICE_UNAVAILABLE, "Sign-in is not ready", "Sign-in is not set up (no client secret).", false) };
+    let Some(secret) = web.desk.secret_read(Secret::ClientSecret) else { return notice(StatusCode::SERVICE_UNAVAILABLE, "Sign-in is not ready", "Sign-in is not set up (no client secret).", false) };
     let redirect = crate::signin::redirect_for(&web.address);
     let got: Result<Value, (String, bool)> = async {
         let r = web.http.post(format!("{}/oauth2/token", web.api)).basic_auth(&id, Some(secret.trim())).form(&[("grant_type", "authorization_code"), ("code", code.as_str()), ("redirect_uri", redirect.as_str())]).send().await.map_err(|_| ("Discord could not be reached. Try again in a moment.".to_string(), false))?;

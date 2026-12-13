@@ -295,6 +295,8 @@ pub enum Action {
     /// /server move: with no code, lock this server's data with a new one-time code and leave it at the website for
     /// the server's own bot (then forget the server once it was fetched); with a code, bring a server's data in.
     MoveServer { by: String, code: Option<String> },
+    /// The bot leaves the server (its data already went to another bot run from the same app).
+    LeaveServer,
     /// Open a private thread in a channel (a forum post in a forum) starting with `card`, pinging `roles`. When it
     /// exists the bot is told its id along with `note`.
     OpenThread { channel: String, name: String, card: Card, roles: Vec<String>, note: String },

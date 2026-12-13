@@ -588,6 +588,7 @@ impl Link {
             // /migrate is only ever answered in `on_interaction`
             Action::Migrate { .. } => {}
             Action::MoveServer { .. } => {}
+            Action::LeaveServer => { self.http.leave_guild(guild).await.map_err(|e| e.to_string())?; }
             Action::Roles { user, add, remove, reason } => {
                 let user = user_id(&user)?;
                 for (roles, adding) in [(add, true), (remove, false)] {

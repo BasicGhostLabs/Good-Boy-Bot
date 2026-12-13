@@ -1,5 +1,14 @@
 # Good Boy changes
 
+## 4.3.0
+<!-- members -->
+one Good Boy app can now run several bots, each with its own name and picture, and a server can move between them with one button
+<!-- /members -->
+
+**Run more than one bot from one app.** Settings has a new **Your bots** list. Press **Add a bot**, paste the new bot's token, and it runs alongside the first one with its own name, picture, servers, data, licence and phone link. Use it to give each server or community a bot of its own. A **Bot** menu at the top of the sidebar switches which bot the app shows. With only one bot, nothing changes and the menu stays hidden. Each bot needs its own application on Discord's developer page.
+
+**Move a server to another bot with one button.** On the Modules page, **Move to another bot** sends everything the bot keeps for that server (settings, levels, coins, warnings, tickets and the rest) to another bot in the same app. Nothing goes over the internet and no code is needed. If the other bot isn't in the server yet, **Add it to** opens Discord's invite with the server already picked. Ticket panels are posted again from the new bot, and the old bot deletes its copy and leaves the server. The button only shows when the app runs more than one bot. Moving to a bot on another computer still works with `/server move` and a code.
+
 ## 4.2.0
 <!-- members -->
 good boy keeps itself up to date now, new versions install on their own within half an hour of coming out

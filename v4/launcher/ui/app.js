@@ -205,7 +205,30 @@
     if (live.phase === 'problem') return ['bad', 'Stopped: needs attention'];
     return ['', 'Stopped'];
   }
-  async function refresh() { S.o = await call('overview'); try { S.upd = await call('update_status'); } catch { /* an older host */ } theme(); ownColours(); return S.o; }
+  async function refresh() {
+    S.o = await call('overview');
+    try { S.upd = await call('update_status'); } catch { /* an older host */ }
+    // the app's bots (one app can run several); the web dashboard is always one bot's own
+    if (!window.GB.web) { try { S.bots = await call('bots_view'); } catch { S.bots = null; } }
+    theme(); ownColours(); return S.o;
+  }
+  /** More than one bot runs in this app (the switcher and the move button only show then). */
+  const manyBots = () => !window.GB.web && !!(S.bots && S.bots.bots.length > 1);
+  const PHASE_DOT = { online: 'on', starting: 'busy', problem: 'bad', stopped: '' };
+  async function showBot(id) {
+    try { await call('bot_switch', { id }); S.guild = null; S.open = null; S.step = 0; S.who = null; S.setup = null; S.enter = true; await refresh(); draw(); }
+    catch (e) { toast(e.message, true); }
+  }
+  /** The bot switcher at the top of the sidebar. Only there when the app runs more than one bot. */
+  function botPicker() {
+    if (!manyBots()) return null;
+    const now = S.bots.bots.find((b) => b.showing) || S.bots.bots[0];
+    return h('div', { class: 'botpick' },
+      h('label', { for: 'botpick', class: 'lbl small' }, 'Bot'),
+      h('div', { class: 'botpick-row' }, h('span', { class: `dot ${PHASE_DOT[now.phase] || ''}`, 'aria-hidden': 'true' }),
+        h('select', { id: 'botpick', 'aria-label': 'Which bot', onchange: (e) => showBot(e.target.value) },
+          S.bots.bots.map((b) => h('option', { value: b.id, selected: b.showing }, b.set_up ? b.name : `${b.name} (not set up)`)))));
+  }
   /** A confirmation that sits where the button was, so nothing pops over the page. */
   function confirmInline(btn, question, yes, work) {
     const row = h('div', { class: 'btns' }, h('span', { class: 'small muted confirm-q' }, question),
@@ -271,7 +294,9 @@
         h('p', { class: 'muted' }, 'The Help page has a guide for everything in this app.'),
         h('div', { class: 'row end' }, o.token_saved ? h('button', { class: 'btn quiet', type: 'button', onclick: finish(false) }, 'Finish without starting') : null, h('button', { class: 'btn', type: 'button', onclick: finish(o.token_saved) }, o.token_saved ? 'Start the bot' : 'Finish'))];
     }
-    app.replaceChildren(h('div', { class: 'wizard' }, h('div', { class: 'card' }, bar, body)));
+    const others = manyBots() ? S.bots.bots.filter((b) => !b.showing && b.set_up) : [];
+    const back = others.length ? h('p', { class: 'small muted wiz-back' }, 'Setting up another bot. ', h('button', { class: 'linkish', type: 'button', onclick: () => showBot(others[0].id) }, `Back to ${others[0].name}`)) : null;
+    app.replaceChildren(h('div', { class: 'wizard' }, h('div', { class: 'card' }, back, bar, body)));
   }
 
   // ---- pages
@@ -1896,11 +1921,46 @@
         ? h('div', { class: 'field slim' }, h('label', { for: 'guild' }, 'Server'), h('select', { id: 'guild', onchange: (e) => { S.guild = e.target.value; S.open = null; draw(); } }, servers.map((x) => h('option', { value: x.id, selected: x.id === g.id }, x.name))))
         : h('span', { class: 'muted' }, g.name);
       const m = S.open && g.modules.find((x) => x.id === S.open);
-      body.replaceChildren(...(m ? modulePage(g, m) : moduleGrid(g, picker, invite)));
+      const move = manyBots() ? h('button', { class: 'btn quiet', type: 'button', 'aria-expanded': String(S.moving === g.id), onclick: () => { S.moving = S.moving === g.id ? null : g.id; draw(); } }, 'Move to another bot') : null;
+      body.replaceChildren(...(m ? modulePage(g, m) : [...moduleGrid(g, picker, invite, move), S.moving === g.id && manyBots() ? moveCard(g) : null].filter(Boolean)));
     })();
     return [body];
   }
-  function moduleGrid(g, picker, invite) {
+  /** Moving one server to another of the app's bots: everything comes across and this bot leaves the server. */
+  function moveCard(g) {
+    const list = h('div', { class: 'stack' }, h('p', { class: 'muted small' }, 'Loading…'));
+    const here = (S.bots.bots.find((b) => b.showing) || {}).name || 'This bot';
+    async function load() {
+      let targets;
+      try { targets = await call('move_targets', { guild: g.id }); } catch (e) { list.replaceChildren(h('p', { class: 'msg bad' }, e.message)); return; }
+      if (!targets.length) { S.moving = null; draw(); return; }
+      list.replaceChildren(...targets.map((t) => {
+        let what;
+        if (!t.set_up) what = [h('p', { class: 'muted small' }, 'Not set up yet.'), h('button', { class: 'btn quiet', type: 'button', onclick: () => showBot(t.id) }, 'Set it up')];
+        else if (!t.online) what = [h('p', { class: 'muted small' }, 'Offline. Start it first.'), h('button', { class: 'btn quiet', type: 'button', onclick: () => showBot(t.id) }, `Go to ${t.name}`)];
+        else if (!t.in_server) what = [h('p', { class: 'muted small' }, `Not in ${g.name} yet.`), h('div', { class: 'btns' },
+          h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.target, () => call('move_invite', { guild: g.id, to: t.id })) }, `Add it to ${g.name}`),
+          h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, load) }, 'Check again'))];
+        else {
+          const go = h('button', { class: 'btn', type: 'button' }, `Move to ${t.name}`);
+          go.addEventListener('click', () => confirmInline(go, `Everything ${here} keeps for ${g.name} (settings, levels, coins, warnings, tickets and the rest) goes to ${t.name}. Then ${here} deletes its copy and leaves the server.`, 'Move it', async () => {
+            const r = await call('move_server', { guild: g.id, to: t.id });
+            toast(`${g.name} moved to ${t.name} (${plural(r.rows, 'saved thing', 'saved things')}).${r.panels ? ` ${plural(r.panels, 'ticket panel was', 'ticket panels were')} posted again.` : ''}`);
+            S.moving = null; S.guild = null; await refresh(); draw();
+          }));
+          what = [h('p', { class: 'muted small' }, 'Ready.'), go];
+        }
+        return h('div', { class: 'row move-row' }, h('div', { class: 'text' }, h('b', {}, t.name)), h('div', { class: 'move-what' }, what));
+      }));
+    }
+    load();
+    return h('div', { class: 'card', id: 'move-card' },
+      h('h2', {}, `Move ${g.name} to another bot`),
+      h('p', { class: 'muted' }, `Give ${g.name} a bot of its own (its own name and picture) without losing anything. Pick one of your other bots below. It has to be online and in the server.`),
+      list,
+      h('p', { class: 'note small' }, 'Buttons the old bot posted only work while it is in the server, so post role menus, the verify button and voice room panels again from the new bot. Ticket panels are posted again for you. Moving to a bot on another computer? Run /server move in Discord to get a code.'));
+  }
+  function moduleGrid(g, picker, invite, move) {
     S.modq = S.modq || ''; S.modf = S.modf || 'all'; S.modc = S.modc ?? -1;
     const list = h('div', { class: 'modlist' });
     const search = h('input', { type: 'search', placeholder: 'Search modules', 'aria-label': 'Search modules', value: S.modq, oninput: (e) => { S.modq = e.target.value.toLowerCase(); paint(); } });
@@ -1922,7 +1982,7 @@
     paint();
     return [
       h('div', { class: 'card modhead' }, h('div', {}, h('h1', {}, 'Modules'), h('p', { class: 'muted' }, 'Turn features on or off. Click one to set it up.')),
-        h('div', { class: 'modtools' }, picker, h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), search), seg, invite)),
+        h('div', { class: 'modtools' }, picker, h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), search), seg, invite, move)),
       cats,
       list,
       g.waiting ? h('p', { class: 'note' }, `${plural(g.waiting, 'more module from version 3 is', 'more modules from version 3 are')} turned on in this server. Their settings and data are kept, and each one returns as it is rebuilt.`) : null,
@@ -2314,6 +2374,37 @@
         saved ? forget : null),
       slot);
   }
+  /** The bots this app runs. Each is a whole bot of its own: its own name, picture, servers, data and licence. */
+  function botsCard() {
+    if (window.GB.web || !S.bots) return null;
+    const label = h('input', { type: 'text', id: 'in-newbot', maxlength: 40, autocomplete: 'off', placeholder: 'What is it for? (for example: SMP server)' });
+    const rows = S.bots.bots.map((b) => {
+      const rename = h('button', { class: 'btn quiet', type: 'button', onclick: () => {
+        const box = h('input', { type: 'text', maxlength: 40, value: b.label, 'aria-label': `Name for ${b.name} in this app` });
+        row.querySelector('.bot-tools').replaceChildren(box, h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.target, async () => { S.bots = await call('bot_rename', { id: b.id, label: box.value }); draw(); }) }, 'Save'));
+        box.focus();
+      } }, 'Rename');
+      const remove = b.first ? null : h('button', { class: 'btn danger', type: 'button' }, 'Remove');
+      remove && remove.addEventListener('click', () => confirmInline(remove, `Stop ${b.name} and take it out of this app? Its token is forgotten here and its data is kept in a folder. The bot itself stays on Discord.`, 'Remove', async () => {
+        const r = await call('bot_remove', { id: b.id });
+        toast(`${b.name} was removed. Its data is kept in ${r.kept_in}`);
+        await refresh(); draw();
+      }));
+      const row = h('div', { class: 'row bot-row' },
+        h('div', { class: 'text' }, h('b', {}, h('span', { class: `dot ${PHASE_DOT[b.phase] || ''}`, 'aria-hidden': 'true' }), ' ', b.name), h('p', { class: 'muted small' },
+          !b.set_up ? 'Not set up yet' : b.phase === 'online' ? `Online in ${plural(b.servers, 'server', 'servers')}` : b.phase === 'starting' ? 'Starting' : b.phase === 'problem' ? 'Needs attention' : 'Stopped',
+          b.label && b.label !== b.name ? ` · ${b.label}` : '')),
+        h('div', { class: 'btns bot-tools' }, b.showing ? h('span', { class: 'pill good' }, 'Showing') : h('button', { class: 'btn quiet', type: 'button', onclick: () => showBot(b.id) }, 'Show'), rename, remove));
+      return row;
+    });
+    const full = S.bots.bots.length >= S.bots.most;
+    return h('div', { class: 'card', id: 'your-bots' }, h('h2', {}, 'Your bots'),
+      h('p', { class: 'muted' }, 'Run a separate bot for each server or community, each with its own name and picture, all from this app. Every bot needs its own application on Discord\'s developer page. The settings on this page belong to the bot you are showing.'),
+      h('div', { class: 'stack' }, rows),
+      full ? h('p', { class: 'muted small' }, `This app runs up to ${S.bots.most} bots.`) : h('div', { class: 'stack' },
+        h('div', { class: 'field' }, h('label', { for: 'in-newbot' }, 'Add another bot'), label, h('span', { class: 'hint' }, 'Next you paste the new bot\'s token, like the first time.')),
+        h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.target, async () => { await call('bot_add', { label: label.value }); S.step = 0; S.who = null; S.setup = null; await refresh(); draw(); }) }, 'Add a bot'))));
+  }
   /** Extra bots that only play music, so several channels can have music at once. */
   function musicBotsCard() {
     const list = h('div', { class: 'stack' }, h('p', { class: 'muted small' }, 'Loading…'));
@@ -2518,7 +2609,8 @@
     const o = S.o;
     const seg = (value, label) => h('button', { class: 'seg', type: 'button', 'aria-pressed': String(o.prefs.theme === value), onclick: async () => { try { await call('prefs_set', { patch: { theme: value } }); await refresh(); draw(); } catch (e) { toast(e.message, true); } } }, label);
     return [
-      h('div', { class: 'head' }, h('h1', {}, 'Settings'), h('p', { class: 'muted' }, `Your bot's keys are kept in ${o.secret_store}. This app never shows them again once saved.`)),
+      h('div', { class: 'head' }, h('h1', {}, manyBots() ? `Settings for ${(S.bots.bots.find((b) => b.showing) || {}).name || 'this bot'}` : 'Settings'), h('p', { class: 'muted' }, `Your bot's keys are kept in ${o.secret_store}. This app never shows them again once saved.`)),
+      botsCard(),
       secretCard({ title: 'Bot token', kind: 'token', saved: o.token_saved, add: 'Add token', replace: 'Replace token', placeholder: 'Paste the token here', steps: o.token_saved ? 'reset' : 'token',
         about: 'The bot\'s password. Good Boy needs it to connect to Discord.',
         onSave: async (token) => { const who = await call('token_save', { token }); toast(who.restarted ? `Saved. ${who.name} restarted on the new token.` : `Saved. Discord recognises it as ${who.name}.`); },
@@ -2770,6 +2862,7 @@
     const enter = !!S.enter; S.enter = false;
     app.replaceChildren(h('div', { class: enter ? 'shell moved' : 'shell' },
       h('nav', { class: 'side', 'aria-label': 'Pages' }, h('div', { class: 'brand' }, h('img', { src: 'wordmark.png', alt: 'Good Boy', width: 200, height: 58, class: 'brand-wm' }), h('img', { src: 'mascot.png', alt: '', width: 40, height: 40, class: 'pup-logo' }), h('span', {}, 'Good Boy')),
+        botPicker(),
         navMenu(pages),
         h('span', { class: 'grow' }), h('div', { class: 'pup-corner' }, h('div', { class: 'pup-bubble', role: 'status' }), h('div', { class: 'dog' }, h('img', { src: 'mascot.png', alt: '' })), h('span', {}, 'On duty')), h('div', { class: 'state' }, h('span', { class: `dot ${dot}` }), h('span', {}, line)),
         window.GB.web ? h('button', { class: 'nav signout', type: 'button', title: `Signed in as ${S.o.web ? S.o.web.name : ''}`, onclick: async () => { try { await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'x-gb': '1' } }); } catch { /* leave anyway */ } location.reload(); } }, 'Sign out') : null),

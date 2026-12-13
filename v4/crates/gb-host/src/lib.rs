@@ -4,6 +4,7 @@
 //! where things are kept, the first run, the saved secrets, and starting and stopping the bot.
 
 pub mod access;
+pub mod bots;
 pub mod brand;
 pub mod desk;
 pub mod handoff;
@@ -16,6 +17,7 @@ pub mod signin;
 pub mod update;
 pub mod web;
 
+pub use bots::Bots;
 pub use desk::{Desk, Prefs};
 pub use runner::{Live, Phase, Runner};
 pub use secrets::Secret;

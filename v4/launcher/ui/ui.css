@@ -648,3 +648,18 @@ details.fold > .card > h3{display:none}
 .dpreview .dbtn{white-space:nowrap}
 .dcode{font-family:ui-monospace,Consolas,monospace;font-size:.85em;background:#2b2d31;border:1px solid #1e1f22;border-radius:4px;padding:1px 4px}
 @media (max-width:640px){.dpreview .drow{flex-wrap:wrap}}
+/* more than one bot: the switcher in the sidebar, the Your bots list, moving a server */
+.botpick{display:flex;flex-direction:column;gap:4px;padding:4px 6px 10px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.botpick .lbl{color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+.botpick-row{display:flex;align-items:center;gap:8px}
+.botpick select{flex:1;min-width:0}
+.bot-row,.move-row{align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.bot-row:first-child,.move-row:first-child{border-top:0}
+.bot-row .dot{display:inline-block;vertical-align:middle}
+.bot-tools{flex-wrap:wrap;justify-content:flex-end}
+.bot-tools input{max-width:220px}
+.move-what{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.move-what p{margin:0}
+.linkish{background:none;border:0;padding:0;color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline}
+.wiz-back{margin:0 0 10px}
+@media (max-width:760px){.botpick{display:none}}

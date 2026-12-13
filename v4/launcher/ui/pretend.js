@@ -243,6 +243,15 @@
     { key: 'economy.use', label: 'Use the economy (balance, daily, pay, leaderboard)', default: 'everyone', group: 'economy', roles: [] },
     { key: 'giveaways.manage', label: 'Start, end and reroll giveaways', default: 'admin', group: 'giveaways', roles: [] }] };
   const A = {
+    // more than one bot: ?bots shows three
+    bots_view: () => { S.bots ||= q.has('bots') ? [{ id: '', name: 'Good Boy Test', label: '', phase: 'online', servers: 2, set_up: true, first: true }, { id: 'b2', name: 'Ghost Town Bot', label: 'Ghost Town', phase: 'online', servers: 1, set_up: true, first: false }, { id: 'b3', name: 'Pixel Pup', label: 'Pixel Cafe', phase: 'stopped', servers: 0, set_up: true, first: false }] : [{ id: '', name: 'Good Boy Test', label: '', phase: 'online', servers: 2, set_up: true, first: true }]; S.showing ||= ''; return { bots: S.bots.map((b) => Object.assign({}, b, { showing: b.id === S.showing })), showing: S.showing, most: 10 }; },
+    bot_switch: ({ id }) => { S.showing = id; return A.bots_view(); },
+    bot_add: ({ label }) => { A.bots_view(); const id = 'b' + (S.bots.length + 1); S.bots.push({ id, name: label || 'Bot ' + (S.bots.length + 1), label: label || '', phase: 'stopped', servers: 0, set_up: false, first: false }); S.showing = id; return A.bots_view(); },
+    bot_rename: ({ id, label }) => { const b = S.bots.find((x) => x.id === id); b.label = label; return A.bots_view(); },
+    bot_remove: ({ id }) => { S.bots = S.bots.filter((b) => b.id !== id); if (S.showing === id) S.showing = ''; return Object.assign(A.bots_view(), { kept_in: 'C:\\Users\\you\\AppData\\Roaming\\Good Boy 4\\bots\\removed-' + id }); },
+    move_targets: async ({ guild }) => { await wait(120); return S.bots.filter((b) => b.id !== S.showing).map((b) => ({ id: b.id, name: b.name, online: b.phase === 'online', in_server: b.id === 'b2' ? guild === '100000000000000001' : false, set_up: b.set_up })); },
+    move_server: async ({ guild }) => { await wait(500); S.servers = S.servers.filter((x) => x.id !== guild); return { rows: 4182, panels: 1 }; },
+    move_invite: async () => { await wait(200); },
     overview: () => ({ version: '4.0.0', prefs: S.prefs, data_folder: 'C:\\Users\\you\\AppData\\Roaming\\Good Boy 4\\data', data: S.data, old_data: S.data ? null : S.old,
       licence: LICENCE(), perks: { own_colours: !!S.licence },
       web_status: { on: S.prefs.web_on, running: S.prefs.web_on && !!S.prefs.web_address, error: S.prefs.web_on && !S.prefs.web_address ? 'Write the public address first (the link people will open).' : null, port: S.prefs.web_port, address: S.prefs.web_address, all: S.prefs.web_all }, token_saved: S.token, secret_saved: S.secret, keeps_secrets: true, secret_store: 'Windows Credential Manager', live: S.live, modules: S.modules }),
