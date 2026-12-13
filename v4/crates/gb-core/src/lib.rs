@@ -8,6 +8,7 @@ pub mod about;
 pub mod activity;
 pub mod colours;
 pub mod roster;
+mod servermove;
 pub mod automod;
 pub mod backup;
 pub mod bot;

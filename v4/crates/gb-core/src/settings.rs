@@ -202,6 +202,10 @@ impl Settings {
         self.forget(guild, module);
         Ok(())
     }
+    /// Drops everything held for a server (its data was moved in or out).
+    pub fn forget_guild(&self, guild: &str) {
+        self.held.write().unwrap_or_else(|p| p.into_inner()).retain(|k, _| k.0 != guild);
+    }
     /// Drops what is held for a server's module (something outside changed it, such as an import).
     pub fn forget(&self, guild: &str, module: &str) {
         self.held.write().unwrap_or_else(|p| p.into_inner()).remove(&(guild.to_string(), module.to_string()));

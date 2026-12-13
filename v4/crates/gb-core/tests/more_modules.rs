@@ -1815,7 +1815,7 @@ fn server_setup_builds_connects_and_checks_a_server() {
     // the dashboard sees the layouts, the check, and what was last done
     bot.setup_note(g, "fix", "Connected", now);
     let v = bot.setup_view(g);
-    assert!(v["layouts"].as_array().unwrap().len() == 4 && v["scan"]["at"] == now && v["last"]["text"] == "Connected" && v["fixes"].as_array().unwrap().len() == 5, "{v}");
+    assert!(v["layouts"].as_array().unwrap().len() == gb_core::setup::all().len() - 1 && v["layouts"].as_array().unwrap().len() >= 100 && v["scan"]["at"] == now && v["last"]["text"] == "Connected" && v["fixes"].as_array().unwrap().len() == 5, "{v}");
     assert_eq!(v["layouts"][0]["tree"][0]["channels"][0]["read_only"], true);
 }
 
@@ -1959,24 +1959,24 @@ fn bot_news_like_good_boy_3() {
     // the first start with bot news set up posts that version once (4.1.1: set up while running used to stay quiet);
     // an update later posts its notes and a draft for members
     let first = news.started("4.0.0", log, &mods, NOW);
-    assert!(matches!(first.as_slice(), [Action::Send { card, .. }] if card.title.as_deref() == Some("🆙 Good Boy updated to 4.0.0")), "{first:?}");
+    assert!(matches!(first.as_slice(), [Action::Send { card, .. }] if card.title.as_deref() == Some("Good Boy updated to 4.0.0")), "{first:?}");
     let out = news.started("4.0.1", log, &[("levels", "Levels"), ("clips", "Clips channel")], NOW);
     let says: Vec<String> = out.iter().map(|a| match a { Action::Send { channel, card, .. } => format!("{channel} {} {}", card.title.clone().unwrap_or_default(), card.lines.join(" ")), other => format!("{other:?}") }).collect();
-    assert!(says[0].starts_with("800000000000000091 🆙 Good Boy updated to 4.0.1 __**Big one**__"), "{says:?}");
+    assert!(says[0].starts_with("800000000000000091 Good Boy updated to 4.0.1 __**Big one**__"), "{says:?}");
     assert!(says[1].contains("Draft for the announcements channel: What's new in Good Boy 4.0.1"), "{says:?}");
-    assert!(says[2].contains("🧩 A new module is available") && says[2].contains("**clips** · Clips channel"), "{says:?}");
+    assert!(says[2].contains("A new module is available") && says[2].contains("**clips** · Clips channel"), "{says:?}");
     assert!(news.started("4.0.1", log, &mods, NOW).is_empty(), "nothing twice");
     // the draft: Post as it is sends it as a plain message
     let admin = member("900000000000000093", "Ada", ADMINISTRATOR);
     let Action::Send { card, .. } = &out[1] else { panic!() };
     let press = |id: &str| bot.on_button(&gb_core::ButtonEvent { guild: G.into(), place: Place::channel("800000000000000091"), member: admin.clone(), id: id.into(), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
     let posted = press(&card.buttons[1].id);
-    assert!(text(&posted[0]).contains("✅ Posted by") && matches!(&posted[1], Action::SendText { channel, text, .. } if channel == "800000000000000092" && text == "new stuff for you"), "{posted:?}");
+    assert!(text(&posted[0]).contains("Posted by") && matches!(&posted[1], Action::SendText { channel, text, .. } if channel == "800000000000000092" && text == "new stuff for you"), "{posted:?}");
     assert!(text(&press(&card.buttons[1].id)[0]).contains("That draft was already posted."));
     // turning a member feature on: the admin note, and its intro (once)
     let on = bot.set_module(G, "family", true, NOW).unwrap();
-    assert!(matches!(&on[0], Action::Send { card, .. } if card.lines[0] == "🟢 **family** was turned on."));
-    assert!(matches!(&on[1], Action::Send { card, .. } if card.lines[0].contains("you can marry people and adopt them now")));
+    assert!(matches!(&on[0], Action::Send { card, .. } if card.lines[0] == "**family** was turned on."));
+    assert!(matches!(&on[1], Action::Send { card, .. } if card.lines[0].contains("You can now marry and adopt other members")));
     bot.set_module(G, "family", false, NOW).unwrap();
     assert_eq!(bot.set_module(G, "family", true, NOW).unwrap().len(), 1, "the intro only once");
 }

@@ -19,6 +19,7 @@ pub mod stats;
 pub mod giveaways;
 pub mod invites;
 pub mod messages;
+pub mod moving;
 pub mod roster;
 pub mod support;
 mod handover;
