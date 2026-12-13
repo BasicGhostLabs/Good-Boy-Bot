@@ -8,6 +8,7 @@ pub mod brand;
 pub mod desk;
 pub mod handoff;
 pub mod licence;
+pub mod relay;
 pub mod runner;
 pub mod secrets;
 pub mod setup;

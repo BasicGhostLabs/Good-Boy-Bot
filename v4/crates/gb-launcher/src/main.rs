@@ -50,6 +50,11 @@ fn prefs_set(desk: Held, patch: Value) -> Result<Value, String> {
     let out = desk.prefs_set(&patch).map(|p| serde_json::to_value(p).unwrap_or_default())?;
     // choices about the web app take effect at once
     if patch.as_object().is_some_and(|o| o.keys().any(|k| k.starts_with("web_"))) { desk.inner().web_apply(); }
+    // the hub learns the dashboard's link when the bot starts, so a new link needs a quick restart
+    if desk.runner.is_running() && patch.as_object().is_some_and(|o| ["web_on", "web_link", "web_address"].iter().any(|k| o.contains_key(*k))) {
+        let d = desk.inner().clone();
+        tauri::async_runtime::spawn(async move { let _ = d.restart().await; });
+    }
     Ok(out)
 }
 #[tauri::command]

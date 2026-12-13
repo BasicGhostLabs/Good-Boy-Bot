@@ -2477,22 +2477,36 @@
   }
 
   function webCard() {
-    const o = S.o, w = o.web_status || {}, p = o.prefs;
+    const o = S.o, w = o.web_status || {}, p = o.prefs, relay = !!w.relay;
     const save = async (patch, msg) => { try { await call('prefs_set', { patch }); await refresh(); draw(); if (msg) toast(msg); } catch (e) { toast(e.message, true); } };
     const addr = h('input', { type: 'text', id: 'webaddr', value: p.web_address || '', placeholder: 'https://dash.example.com', spellcheck: 'false', autocomplete: 'off' });
     const port = h('input', { type: 'number', id: 'webport', min: 1024, max: 65535, value: p.web_port || 47890 });
+    const seg = (value, label) => h('button', { class: 'seg', type: 'button', 'aria-pressed': String(relay === (value === 'relay')), onclick: () => save({ web_link: value }, value === 'relay' ? 'Phones now connect through Basic Ghost Labs.' : 'Phones now use your own link.') }, label);
+    const status = !w.on ? h('p', { class: 'muted small' }, 'Switched off.')
+      : w.error ? h('p', { class: 'msg bad' }, w.error)
+      : relay ? (w.link === 'online'
+        ? h('p', { class: 'msg good' }, 'Ready. Open ', h('a', { href: w.address, target: '_blank', rel: 'noopener' }, w.address), ' on your phone, or press Manage on the Good Boy hub (basicghostlabs.com/goodboy/dashboard).')
+        : h('p', { class: 'msg' }, w.link_note || 'Connecting…'))
+      : h('p', { class: w.running ? 'msg good' : 'msg' }, w.running ? `Running at ${w.address} (port ${w.port}).` : 'Starting…');
     return h('div', { class: 'card' }, h('h2', {}, 'Phone and web'),
       h('p', { class: 'muted' }, 'Opens this same dashboard in a browser and as an app on iPhone and Android. People sign in with Discord: you, and anyone with Manage Server in a server the bot is in (they only see their own servers).'),
       h('div', { class: 'list' },
         h('div', {}, h('label', { for: 'webon' }, 'Switch the web app on'), h('input', { type: 'checkbox', class: 'toggle', role: 'switch', id: 'webon', checked: p.web_on ? true : null, onchange: (e) => save({ web_on: e.target.checked }, e.target.checked ? 'Switched on.' : 'Switched off.') })),
-        h('div', { class: 'field' }, h('label', { for: 'webaddr' }, 'The link people will open'), addr, h('span', { class: 'hint' }, 'The public https address that leads to this computer or web host, for example the one Tailscale Funnel or Cloudflare Tunnel gives you.')),
-        h('div', { class: 'field' }, h('label', { for: 'webport' }, 'Port on this computer'), port),
-        h('div', {}, h('label', { for: 'weball' }, 'Listen to the whole network (turn on for a web host)'), h('input', { type: 'checkbox', class: 'toggle', role: 'switch', id: 'weball', checked: p.web_all ? true : null, onchange: (e) => save({ web_all: e.target.checked }) })),
-        h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.currentTarget, async () => { await save({ web_address: addr.value, web_port: Number(port.value) }, 'Saved.'); }) }, 'Save'))),
-      w.on ? (w.error ? h('p', { class: 'msg bad' }, w.error) : h('p', { class: w.running ? 'msg good' : 'msg' }, w.running ? `Running at ${p.web_address} (port ${w.port}).` : 'Starting…')) : h('p', { class: 'muted small' }, 'Switched off.'),
-      signinBox(p),
-      h('details', { class: 'small' }, h('summary', {}, 'How to set it up'),
-        h('ol', { class: 'howto' },
+        h('div', { class: 'field' }, h('span', { class: 'label' }, 'How phones connect'), h('div', { class: 'segs', role: 'group', 'aria-label': 'How phones connect' }, seg('relay', 'Through Basic Ghost Labs (easiest)'), seg('own', 'My own link')),
+          h('span', { class: 'hint' }, relay ? 'Nothing to set up: no Tailscale, no port forwarding, no Discord redirect. This computer calls out to Basic Ghost Labs, which only passes the dashboard along and keeps nothing.' : 'For a link you run yourself, such as Tailscale Funnel or Cloudflare Tunnel.')),
+        ...(relay ? [] : [
+          h('div', { class: 'field' }, h('label', { for: 'webaddr' }, 'The link people will open'), addr, h('span', { class: 'hint' }, 'The public https address that leads to this computer or web host, for example the one Tailscale Funnel or Cloudflare Tunnel gives you.')),
+          h('div', { class: 'field' }, h('label', { for: 'webport' }, 'Port on this computer'), port),
+          h('div', {}, h('label', { for: 'weball' }, 'Listen to the whole network (turn on for a web host)'), h('input', { type: 'checkbox', class: 'toggle', role: 'switch', id: 'weball', checked: p.web_all ? true : null, onchange: (e) => save({ web_all: e.target.checked }) })),
+          h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.currentTarget, async () => { await save({ web_address: addr.value, web_port: Number(port.value) }, 'Saved.'); }) }, 'Save'))])),
+      status,
+      relay ? null : signinBox(p),
+      h('details', { class: 'small' }, h('summary', {}, relay ? 'How to use it' : 'How to set it up'),
+        relay ? h('ol', { class: 'howto' },
+          h('li', {}, 'Switch the web app on (above). Keep this computer on and connected, like the bot itself.'),
+          h('li', {}, 'On your phone, open the link above, or sign in on the Good Boy hub and press Manage on your server.'),
+          h('li', {}, 'iPhone: in Safari press Share, then Add to Home Screen. Android: in Chrome press the menu, then Install app (or Add to Home screen).'))
+        : h('ol', { class: 'howto' },
           h('li', {}, 'Make a public https link that leads to this computer\'s port (above). With Tailscale Funnel: run  tailscale funnel ' + (p.web_port || 47890) + '  and use the address it prints.'),
           h('li', {}, 'In the Discord Developer Portal open your bot, then OAuth2, and under Redirects add the link followed by /auth/callback (for example https://dash.example.com/auth/callback). Save.'),
           h('li', {}, 'Make sure the client secret is saved above in Settings.'),
@@ -2775,6 +2789,8 @@
   // The status is kept fresh: quickly while starting, every 5 seconds otherwise. A page is only redrawn when
   // something changed and nobody is typing in it.
   async function tick() {
+    // a phone in a pocket or a background tab does not keep asking (it catches up as soon as it is looked at again)
+    if (document.hidden) { S.timer = setTimeout(tick, 1000); return; }
     const before = JSON.stringify(S.o.live);
     try { await refresh(); } catch (e) { if (e.signin && window.GB.web) return signinScreen(); /* otherwise try again next time */ }
     const changed = JSON.stringify(S.o.live) !== before;

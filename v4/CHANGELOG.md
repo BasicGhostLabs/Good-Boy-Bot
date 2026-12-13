@@ -1,5 +1,14 @@
 # Good Boy changes
 
+## 4.1.11
+<!-- members -->
+the dashboard works on phones without any setup now 📱 open it from the Good Boy hub with Manage and you're in, no Tailscale needed
+<!-- /members -->
+
+**The phone dashboard needs no setup.** Under Settings, Phone and web, the new choice **Through Basic Ghost Labs** gives your bot its own link that works on any phone. No Tailscale, no port forwarding, no Discord redirect and no client secret: this computer calls out to Basic Ghost Labs, which passes the dashboard along and keeps nothing. Signing in goes through the Good Boy hub, so people press **Manage** on their server and are in. It is the default for anyone who has not set up their own link; your own link (such as Tailscale Funnel) keeps working under **My own link**.
+
+**The dashboard rests when nobody is looking.** A phone in a pocket or a tab in the background stops asking the bot for updates, and catches up the moment it is opened again.
+
 ## 4.1.10
 <!-- members -->
 servers can now move from a shared Good Boy to a bot of their own with one code, and the newest Good Boy picture and banner are one button away

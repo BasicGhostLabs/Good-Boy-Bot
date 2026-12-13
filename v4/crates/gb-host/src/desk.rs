@@ -36,6 +36,9 @@ pub struct Prefs {
     pub web_port: u16,
     pub web_address: String,
     pub web_all: bool,
+    /// How phones reach the web app: "relay" (through Basic Ghost Labs, nothing to set up) or "own" (the address above,
+    /// such as a Tailscale Funnel). Empty on installs from before 4.1.11: "own" if they had an address, else "relay".
+    pub web_link: String,
     /// A licence key (from Good Boy 3 or Licence Studio). Not a secret: it only works for one bot.
     pub licence: String,
     /// Good Boy 3's licence was looked for once (or the person chose), so a removed key is not taken over again.
@@ -70,9 +73,13 @@ fn hex_colour(v: &Value) -> Option<String> {
     let s = v.as_str()?.trim();
     (s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit())).then(|| s.to_ascii_lowercase())
 }
+impl Prefs {
+    /// Phones reach the web app through the Basic Ghost Labs relay (the default) rather than the owner's own address.
+    pub fn uses_relay(&self) -> bool { self.web_link == "relay" || (self.web_link.is_empty() && self.web_address.is_empty()) }
+}
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { setup_done: false, parts: "bot".into(), place: "pc".into(), start_with_app: true, theme: "system".into(), toured: false, private_dismiss_seconds: gb_core::bot::DEFAULT_DISMISS, web_on: false, web_port: 47890, web_address: String::new(), web_all: false, licence: String::new(), licence_looked: false, licence_skip: String::new(), v3_backup: String::new(), v3_backup_at: 0, brand_applied: crate::brand::Applied::default(), colours: Colours::default() }
+        Prefs { setup_done: false, parts: "bot".into(), place: "pc".into(), start_with_app: true, theme: "system".into(), toured: false, private_dismiss_seconds: gb_core::bot::DEFAULT_DISMISS, web_on: false, web_port: 47890, web_address: String::new(), web_all: false, web_link: String::new(), licence: String::new(), licence_looked: false, licence_skip: String::new(), v3_backup: String::new(), v3_backup_at: 0, brand_applied: crate::brand::Applied::default(), colours: Colours::default() }
     }
 }
 
@@ -144,6 +151,8 @@ pub struct Desk {
     rt: std::sync::OnceLock<tokio::runtime::Handle>,
     web_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     web_error: Arc<Mutex<Option<String>>>,
+    /// The phone link through the relay: how it is doing, and its address once the bot's ID is known.
+    relay_state: Arc<Mutex<(crate::relay::State, String)>>,
     /// An update found by the last check, and how far the download has got (0 to 100, or none).
     update_found: Mutex<Option<crate::update::Release>>,
     update_percent: std::sync::atomic::AtomicI32,
@@ -156,7 +165,7 @@ fn text(e: impl std::fmt::Display) -> String {
 impl Desk {
     pub fn new(folders: Folders) -> Desk {
         let prefs = std::fs::read_to_string(folders.data.join("launcher.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-        let desk = Desk { folders, runner: Runner::default(), prefs: Mutex::new(prefs), bot: Mutex::new(None), session_token: Mutex::new(None), session_helpers: Mutex::new(Default::default()), rt: std::sync::OnceLock::new(), web_task: Mutex::new(None), web_error: Arc::new(Mutex::new(None)), update_found: Mutex::new(None), update_percent: std::sync::atomic::AtomicI32::new(-1) };
+        let desk = Desk { folders, runner: Runner::default(), prefs: Mutex::new(prefs), bot: Mutex::new(None), session_token: Mutex::new(None), session_helpers: Mutex::new(Default::default()), rt: std::sync::OnceLock::new(), web_task: Mutex::new(None), web_error: Arc::new(Mutex::new(None)), relay_state: Arc::default(), update_found: Mutex::new(None), update_percent: std::sync::atomic::AtomicI32::new(-1) };
         desk.carry_licence();
         desk.prune_v3_backup();
         desk
@@ -179,6 +188,7 @@ impl Desk {
                 ("private_dismiss_seconds", Value::Number(n)) if n.as_u64().is_some_and(|n| n == 0 || (10..=840).contains(&n)) => next.private_dismiss_seconds = n.as_u64().unwrap_or(300),
                 ("web_on", Value::Bool(b)) => next.web_on = *b,
                 ("web_all", Value::Bool(b)) => next.web_all = *b,
+                ("web_link", Value::String(l)) if ["relay", "own"].contains(&l.as_str()) => next.web_link = l.clone(),
                 ("web_port", Value::Number(n)) if n.as_u64().is_some_and(|n| (1024..=65535).contains(&n)) => next.web_port = n.as_u64().unwrap_or(47890) as u16,
                 ("web_address", Value::String(a)) => {
                     let a = a.trim().trim_end_matches('/');
@@ -789,7 +799,7 @@ impl Desk {
     pub fn start(&self) -> Result<(), String> {
         let token = self.token().ok_or("Add your bot's token first (Bot settings).")?;
         let prefs = self.prefs();
-        let dashboard_url = (prefs.web_on && prefs.web_address.starts_with("https://")).then_some(prefs.web_address);
+        let dashboard_url = if !prefs.web_on { None } else if prefs.uses_relay() { Some(gb_discord::hub::RELAY.to_string()) } else { prefs.web_address.starts_with("https://").then_some(prefs.web_address) };
         self.runner.start(token, self.helper_tokens(), self.bot()?, dashboard_url);
         Ok(())
     }
@@ -1298,10 +1308,30 @@ impl Desk {
     pub fn web_apply(self: &Arc<Self>) {
         if let Some(old) = self.web_task.lock().unwrap_or_else(|p| p.into_inner()).take() { old.abort(); }
         *self.web_error.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        *self.relay_state.lock().unwrap_or_else(|p| p.into_inner()) = Default::default();
         let p = self.prefs();
         if !p.web_on { return; }
-        if p.web_address.is_empty() { *self.web_error.lock().unwrap_or_else(|e| e.into_inner()) = Some("Write the public address first (the link people will open).".into()); return; }
         let Some(rt) = self.rt.get() else { *self.web_error.lock().unwrap_or_else(|e| e.into_inner()) = Some("The program is not ready to serve yet.".into()); return };
+        if p.uses_relay() {
+            // through the relay: nothing listens on this computer; the bot calls out once it knows its own ID
+            let (desk, state, failed) = (self.clone(), self.relay_state.clone(), self.web_error.clone());
+            let task = rt.spawn(async move {
+                let id = loop {
+                    match desk.token_test(None).await { Ok(v) if v["id"].as_str().is_some_and(|i| !i.is_empty()) => break v["id"].as_str().unwrap_or_default().to_string(), _ => {} }
+                    *failed.lock().unwrap_or_else(|x| x.into_inner()) = Some("Waiting for the bot's token to work (Bot settings).".into());
+                    tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                };
+                *failed.lock().unwrap_or_else(|x| x.into_inner()) = None;
+                let address = gb_discord::hub::relay_url(&id);
+                state.lock().unwrap_or_else(|x| x.into_inner()).1 = address.clone();
+                let web = crate::web::Web::new(desk.clone(), &address);
+                let st = state.clone();
+                crate::relay::run(web, desk.folders.data.clone(), id, move |now| { st.lock().unwrap_or_else(|x| x.into_inner()).0 = now; }).await;
+            });
+            *self.web_task.lock().unwrap_or_else(|p| p.into_inner()) = Some(task);
+            return;
+        }
+        if p.web_address.is_empty() { *self.web_error.lock().unwrap_or_else(|e| e.into_inner()) = Some("Write the public address first (the link people will open).".into()); return; }
         let web = crate::web::Web::new(self.clone(), &p.web_address);
         let failed = self.web_error.clone();
         let task = rt.spawn(async move {
@@ -1312,7 +1342,10 @@ impl Desk {
     pub fn web_status(&self) -> Value {
         let p = self.prefs();
         let running = self.web_task.lock().unwrap_or_else(|p| p.into_inner()).as_ref().is_some_and(|t| !t.is_finished());
-        json!({ "on": p.web_on, "running": running, "error": self.web_error.lock().unwrap_or_else(|p| p.into_inner()).clone(), "port": p.web_port, "address": p.web_address, "all": p.web_all })
+        let (relay, relay_address) = self.relay_state.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        let (link, linked, note) = match relay { crate::relay::State::Starting => ("starting", false, String::new()), crate::relay::State::Waiting(w) => ("waiting", false, w), crate::relay::State::Online => ("online", true, String::new()) };
+        let address = if p.uses_relay() { relay_address } else { p.web_address.clone() };
+        json!({ "on": p.web_on, "running": running && (!p.uses_relay() || linked), "error": self.web_error.lock().unwrap_or_else(|p| p.into_inner()).clone(), "port": p.web_port, "address": address, "all": p.web_all, "relay": p.uses_relay(), "link": link, "link_note": note })
     }
     // ---- for the web app
     /// Who runs this bot (as Discord says), if it is known yet.
@@ -1582,8 +1615,11 @@ mod tests {
         assert!(d.prefs_set(&json!({ "web_address": "https://a b" })).is_err());
         assert!(d.prefs_set(&json!({ "web_port": 80 })).is_err(), "ports under 1024 are refused");
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        // on, but with no address: it says what is missing instead of serving
-        d.prefs_set(&json!({ "web_on": true, "web_port": port })).unwrap();
+        // with no address of their own, phones go through the relay; choosing "own" with no address says what is missing
+        assert!(d.prefs().uses_relay());
+        assert!(d.prefs_set(&json!({ "web_link": "somewhere" })).is_err());
+        d.prefs_set(&json!({ "web_on": true, "web_port": port, "web_link": "own" })).unwrap();
+        assert!(!d.prefs().uses_relay());
         d.web_apply();
         assert!(d.web_status()["error"].as_str().unwrap().contains("public address"));
         d.prefs_set(&json!({ "web_address": "https://dash.example.com/" })).unwrap();

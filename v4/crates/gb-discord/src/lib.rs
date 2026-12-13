@@ -28,7 +28,7 @@ use twilight_model::id::marker::{ApplicationMarker, ChannelMarker, GuildMarker, 
 use twilight_model::id::Id;
 use twilight_model::user::User;
 
-mod hub;
+pub mod hub;
 mod dsp;
 mod feeds;
 mod lookup;
@@ -2662,7 +2662,7 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
         helper_list.push((*slot, helper_token.clone(), id, v));
     }
     bot.directory.set_helpers(known);
-    let hub = ctl.dashboard_url.clone().filter(|url| url.starts_with("https://")).map(|url| Arc::new(hub::Hub::new(&data, app.to_string(), token.clone(), url, application.description.clone())));
+    let hub = ctl.dashboard_url.clone().map(|url| if url == hub::RELAY { hub::relay_url(&app.to_string()) } else { url }).filter(|url| url.starts_with("https://")).map(|url| Arc::new(hub::Hub::new(&data, app.to_string(), token.clone(), url, application.description.clone())));
     let link = Arc::new(Link { bot, http, app, me, places: Mutex::default(), names: Mutex::default(), voice, helper_voices, data: data.clone(), purges: Mutex::default(), playing: Mutex::default(), next_forms: Mutex::default(), slow: Mutex::default(), member_roles: Mutex::default(), rp_picks: Mutex::default(), invites: Mutex::default(), mm_pending: Mutex::default(), dismiss: Mutex::default(), web: reqwest::Client::builder().user_agent("GoodBoy/4 (+Discord bot)").build().unwrap_or_default() });
     // private messages that nobody has touched for a while are taken down
     {

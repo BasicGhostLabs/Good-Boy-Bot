@@ -118,6 +118,26 @@ impl Hub {
     }
 }
 
+/// The relay's address for bots: each bot's phone dashboard is at https://<bot id><RELAY_SUFFIX>. A web host can point
+/// bots at another relay with GOODBOY_RELAY_SUFFIX (for example ".relay.example.com").
+pub const RELAY_SUFFIX: &str = "-gb.basicghostlabs.com";
+/// What a bot's dashboard settings hold in place of an address when it uses the relay.
+pub const RELAY: &str = "relay";
+
+/// This bot's dashboard address on the relay.
+pub fn relay_url(app_id: &str) -> String {
+    let suffix = std::env::var("GOODBOY_RELAY_SUFFIX").ok().map(|s| s.trim().to_string()).filter(|s| s.starts_with('.') || s.starts_with('-')).unwrap_or_else(|| RELAY_SUFFIX.to_string());
+    format!("https://{app_id}{suffix}")
+}
+
+/// Signs `text` with the key this bot proved itself to the hub with. None until the hub has given the bot its key (the
+/// relay only trusts a key the hub knows, so this never makes a new one).
+pub fn sign_with_hub_key(data: &Path, text: &[u8]) -> Option<String> {
+    let saved: SavedKey = serde_json::from_str(&std::fs::read_to_string(data.join("hub-key.json")).ok()?).ok()?;
+    let seed = decode_private(&saved.private_key)?;
+    Some(STANDARD.encode(SigningKey::from_bytes(&seed).sign(text).to_bytes()))
+}
+
 fn hex_prefix(value: &str) -> Vec<u8> {
     value.as_bytes().as_chunks::<2>().0.iter().map(|pair| {
         let digit = |b: u8| if b.is_ascii_digit() { b - b'0' } else { b.to_ascii_lowercase() - b'a' + 10 };

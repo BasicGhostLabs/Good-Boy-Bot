@@ -504,6 +504,21 @@ impl Web {
         if !owner && manages.is_empty() { return None; }
         Some(Session { user: id, name, owner, guilds: if owner { ours } else { manages }, staff: Vec::new(), expires: 0, role })
     }
+    /// Signs in someone the Basic Ghost Labs website already signed in with Discord (only the relay asks this, after
+    /// checking the website's one-time pass). Gives the Set-Cookie value for their browser, or why they may not come in.
+    pub async fn sign_in_from_site(&self, user: &Value, guilds: &Value) -> Result<String, String> {
+        let base = self.session_for(user, guilds);
+        let uid = user["id"].as_str().filter(|u| !u.is_empty() && u.bytes().all(|b| b.is_ascii_digit())).ok_or("The website did not say who you are.")?.to_string();
+        let uname = user["global_name"].as_str().or_else(|| user["username"].as_str()).unwrap_or("someone").to_string();
+        let managed: Vec<String> = base.as_ref().map(|s| s.guilds.clone()).unwrap_or_default();
+        let staff = if base.as_ref().is_some_and(|s| s.owner) { Vec::new() } else { self.staff_guilds(&uid, guilds, &managed).await };
+        let Some(mut session) = base.or_else(|| (!staff.is_empty()).then(|| Session { user: uid, name: uname, owner: false, guilds: Vec::new(), staff: Vec::new(), expires: 0, role: String::new() })) else {
+            return Err("This dashboard is for the person who runs the bot, for people with Manage Server in a server the bot is in, and for the ticket staff of those servers.".into());
+        };
+        session.staff = staff;
+        self.access.note(&session.user, &session.name, session.role_name(), "sign_in", None, true, "relay");
+        Ok(cookie(&self.sign_in(session), SESSION_DAYS * 86_400, &self.address))
+    }
     /// The servers where this person holds the tickets staff role without managing the server. The bot asks Discord for
     /// their roles in each server they share with it; a server with no staff role set counts for nothing.
     pub async fn staff_guilds(&self, user: &str, guilds: &Value, already: &[String]) -> Vec<String> {
