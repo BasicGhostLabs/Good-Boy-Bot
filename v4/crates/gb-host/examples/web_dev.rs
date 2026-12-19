@@ -15,8 +15,8 @@ async fn main() {
     bot.on_server("700000000000000002", "Other Place");
     for m in ["levels", "money", "moderation", "giveaways", "roles", "tags"] { bot.db.get().set_module_enabled("700000000000000001", m, true).unwrap(); }
     let mut roles = std::collections::HashMap::new();
-    roles.insert("600000000000000001".to_string(), gb_core::bot::RoleFacts { name: "Staff".into(), position: 5, managed: false, perms: 0, mentionable: true });
-    roles.insert("600000000000000002".to_string(), gb_core::bot::RoleFacts { name: "Helpers".into(), position: 3, managed: false, perms: 0, mentionable: true });
+    roles.insert("600000000000000001".to_string(), gb_core::bot::RoleFacts { name: "Staff".into(), position: 5, managed: false, perms: 0, mentionable: true, color: 0 });
+    roles.insert("600000000000000002".to_string(), gb_core::bot::RoleFacts { name: "Helpers".into(), position: 3, managed: false, perms: 0, mentionable: true, color: 0 });
     bot.directory.set_role_facts("700000000000000001", roles, Some(10));
     bot.directory.set_bot_owner(Some("42".into()));
     let w = web::Web::new(desk, &format!("http://127.0.0.1:{port}"));

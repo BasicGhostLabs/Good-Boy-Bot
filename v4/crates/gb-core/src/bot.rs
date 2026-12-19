@@ -108,6 +108,8 @@ pub struct RoleFacts {
     pub perms: u64,
     /// Anyone may @mention this role.
     pub mentionable: bool,
+    /// The role's color (0 = none).
+    pub color: u32,
 }
 impl Directory {
     pub fn set_channels(&self, guild: &str, list: Vec<Named>) {
@@ -1479,7 +1481,12 @@ impl Bot {
         if ["verify:code", "intro:submit", "greet:image", "gallery:add"].contains(&ev.id.as_str()) {
             if let Some(no) = self.refused(&ev.guild, welcome::MODULE, &ev.place, &ev.member) { return vec![no]; }
             let server = self.server_name(&ev.guild);
-            if let Some(out) = self.members(&ev.guild, &server).form(ev) { return out; }
+            if let Some(mut out) = self.members(&ev.guild, &server).form(ev) {
+                // finishing a checklist step from a popup (the captcha, the introduction)
+                let step = if out.iter().any(|a| matches!(a, Action::Roles { reason, .. } if reason.starts_with("Verified"))) { Some("verify") } else if ev.id == "intro:submit" && out.iter().any(|a| matches!(a, Action::Post { .. } | Action::Edit { .. })) { Some("intro") } else { None };
+                if let Some(step) = step { out.extend(self.members(&ev.guild, &server).checklist_done(&ev.member, step)); }
+                return out;
+            }
         }
         // Good Boy 3's "New role menu" popup: runs /rolemenu create with what was picked
         if let Some(owner) = ev.id.strip_prefix("rolemenu:form:") {
@@ -2195,8 +2202,20 @@ impl Bot {
             ("money", rest) if rest.starts_with("reset:") => return money.reset_press(&ev.member, &rest["reset:".len()..], ev.at_ms),
             ("gw", rest) => return giveaways::button(&self.db, ev, rest),
             ("ticket", rest) => return self.tickets(&ev.guild).button(ev, rest),
-            ("rolemenu", rest) => return self.roles(&ev.guild).press(ev, rest),
-            ("verify", _) => return self.members(&ev.guild, "").press(ev, roll),
+            ("rolemenu", rest) => {
+                let mut out = self.roles(&ev.guild).press(ev, rest);
+                if out.iter().any(|a| matches!(a, Action::Roles { add, .. } if !add.is_empty())) && self.on(&ev.guild, welcome::MODULE) {
+                    let server = self.server_name(&ev.guild);
+                    out.extend(self.members(&ev.guild, &server).checklist_done(&ev.member, "roles"));
+                }
+                return out;
+            }
+            ("verify", _) => {
+                let server = self.server_name(&ev.guild);
+                let mut out = self.members(&ev.guild, &server).press(ev, roll);
+                if out.iter().any(|a| matches!(a, Action::Roles { reason, .. } if reason.starts_with("Verified"))) { out.extend(self.members(&ev.guild, &server).checklist_done(&ev.member, "verify")); }
+                return out;
+            }
             ("rp", _) => return roleplay::button(&self.settings, &self.directory, ev),
             ("backup", _) => return backup::press(&self.db, ev),
             ("deadchat", _) => return self.deadchat(&ev.guild).press(ev),

@@ -665,7 +665,7 @@ fn role_menus_reaction_roles_and_automatic_roles() {
     use gb_core::bot::RoleFacts;
     use gb_core::ButtonEvent;
     let (_tmp, bot) = bot();
-    let role = |name: &str, position: i64, perms: u64| RoleFacts { name: name.into(), position, managed: false, perms, mentionable: true };
+    let role = |name: &str, position: i64, perms: u64| RoleFacts { name: name.into(), position, managed: false, perms, mentionable: true, color: 0 };
     let mut facts = std::collections::HashMap::new();
     facts.insert("600000000000000001".to_string(), role("Red", 2, 0));
     facts.insert("600000000000000002".to_string(), role("Blue", 3, 0));
@@ -1006,9 +1006,9 @@ fn role_menu_popup_and_game_roles_like_good_boy_3() {
     use gb_core::bot::RoleFacts;
     let (_tmp, bot) = bot();
     let mut facts = std::collections::HashMap::new();
-    facts.insert("600000000000000001".to_string(), RoleFacts { name: "Red".into(), position: 2, managed: false, perms: 0, mentionable: true });
-    facts.insert("600000000000000002".to_string(), RoleFacts { name: "Gamers".into(), position: 3, managed: false, perms: 0, mentionable: true });
-    facts.insert("600000000000000009".to_string(), RoleFacts { name: "Staff".into(), position: 8, managed: false, perms: 0, mentionable: true });
+    facts.insert("600000000000000001".to_string(), RoleFacts { name: "Red".into(), position: 2, managed: false, perms: 0, mentionable: true, color: 0 });
+    facts.insert("600000000000000002".to_string(), RoleFacts { name: "Gamers".into(), position: 3, managed: false, perms: 0, mentionable: true, color: 0 });
+    facts.insert("600000000000000009".to_string(), RoleFacts { name: "Staff".into(), position: 8, managed: false, perms: 0, mentionable: true, color: 0 });
     bot.directory.set_role_facts(G, facts, Some(10));
     let staff = Member { roles: vec!["600000000000000009".into()], ..member("900000000000000005", "Mo", ADMINISTRATOR) };
     // /rolemenu create with nothing filled in: Good Boy 3's "New role menu" popup
@@ -1060,7 +1060,7 @@ fn member_management_like_good_boy_3() {
     let (_tmp, bot) = bot();
     let mut facts = std::collections::HashMap::new();
     for (id, name, pos) in [("600000000000000001", "Verified", 2), ("600000000000000002", "Unverified", 1), ("600000000000000003", "Fans", 3), ("600000000000000009", "Admins", 8)] {
-        facts.insert(id.to_string(), RoleFacts { name: name.into(), position: pos, managed: false, perms: 0, mentionable: true });
+        facts.insert(id.to_string(), RoleFacts { name: name.into(), position: pos, managed: false, perms: 0, mentionable: true, color: 0 });
     }
     bot.directory.set_role_facts(G, facts, Some(10));
     bot.directory.set_roles(G, vec![gb_core::bot::Named { id: "600000000000000003".into(), name: "Fans".into(), kind: "", parent: String::new() }]);
@@ -1120,7 +1120,7 @@ fn member_management_like_good_boy_3() {
     let Action::CreateRole { color, give_to, note, .. } = &made[1] else { panic!("{made:?}") };
     assert_eq!((*color, give_to.as_str()), (Some(0xFF69B4), kai.id.as_str()));
     let _ = bot.on_role_made(G, note, "600000000000000050", NOW);
-    bot.directory.set_role_facts(G, [("600000000000000050".to_string(), RoleFacts { name: "Kai's Den".into(), position: 1, managed: false, perms: 0, mentionable: true })].into(), Some(10));
+    bot.directory.set_role_facts(G, [("600000000000000050".to_string(), RoleFacts { name: "Kai's Den".into(), position: 1, managed: false, perms: 0, mentionable: true, color: 0 })].into(), Some(10));
     assert!(text(&run(&bot, cmd(&kai, "profile", Some("setup"), None, &[], NOW))[0]).contains("You already have a profile - use `/profile edit`."));
     assert!(text(&run(&bot, cmd(&kai, "profile", Some("edit"), None, &[("name", "Fans")], NOW))[0]).contains("A role with that name already exists"));
     assert!(text(&run(&bot, cmd(&kai, "profile", Some("edit"), None, &[("color", "pink")], NOW))[0]).contains("Colors look like `#FF69B4`."));
@@ -1595,9 +1595,9 @@ fn dead_chat_ping_like_good_boy_3() {
     assert!(!should_ping(100, 80, 85, 10, 10), "already pinged this quiet spell");
     let (_tmp, bot) = bot();
     bot.db.get().set_module_enabled(G, "deadchat", true).unwrap();
-    bot.directory.set_role_facts(G, [("600000000000000077".to_string(), gb_core::bot::RoleFacts { name: "deadchat".into(), position: 1, managed: false, perms: 0, mentionable: true })].into(), Some(10));
+    bot.directory.set_role_facts(G, [("600000000000000077".to_string(), gb_core::bot::RoleFacts { name: "deadchat".into(), position: 1, managed: false, perms: 0, mentionable: true, color: 0 })].into(), Some(10));
     let admin = Member { roles: vec!["600000000000000099".into()], ..member("900000000000000009", "Ada", ADMINISTRATOR) };
-    bot.directory.set_role_facts(G, [("600000000000000077".to_string(), gb_core::bot::RoleFacts { name: "deadchat".into(), position: 1, managed: false, perms: 0, mentionable: true }), ("600000000000000099".to_string(), gb_core::bot::RoleFacts { name: "Admins".into(), position: 9, managed: false, perms: 0, mentionable: true })].into(), Some(10));
+    bot.directory.set_role_facts(G, [("600000000000000077".to_string(), gb_core::bot::RoleFacts { name: "deadchat".into(), position: 1, managed: false, perms: 0, mentionable: true, color: 0 }), ("600000000000000099".to_string(), gb_core::bot::RoleFacts { name: "Admins".into(), position: 9, managed: false, perms: 0, mentionable: true, color: 0 })].into(), Some(10));
     let intro = run(&bot, cmd(&admin, "deadchat", None, None, &[], NOW));
     assert!(text(&intro[0]).contains("Off. Pick a channel, who to ping and how long the chat must be quiet."));
     let press = |who: &Member, id: &str| bot.on_button(&gb_core::ButtonEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), id: id.into(), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
@@ -2429,7 +2429,7 @@ fn moderation_upgrades() {
     bot.settings.set(G, "moderation", "logChannel", &json!("800000000000000301")).unwrap();
     let mods = |id: &str, name: &str, roles: &[&str]| Member { id: id.into(), name: name.into(), perms: (1 << 1) | (1 << 2) | (1 << 4) | (1 << 40), roles: roles.iter().map(|r| r.to_string()).collect(), ..Default::default() };
     let (low, high) = ("700000000000000011", "700000000000000012");
-    bot.directory.set_role_facts(G, [(low.to_string(), RoleFacts { name: "Mod".into(), position: 5, managed: false, perms: 0, mentionable: true }), (high.to_string(), RoleFacts { name: "Boss".into(), position: 10, managed: false, perms: 0, mentionable: true })].into(), Some(20));
+    bot.directory.set_role_facts(G, [(low.to_string(), RoleFacts { name: "Mod".into(), position: 5, managed: false, perms: 0, mentionable: true, color: 0 }), (high.to_string(), RoleFacts { name: "Boss".into(), position: 10, managed: false, perms: 0, mentionable: true, color: 0 })].into(), Some(20));
     let mod1 = mods("900000000000000401", "Mia", &[low]);
     let mod2 = mods("900000000000000402", "Max", &[low]);
     let boss = member("900000000000000403", "Bo", 0);
@@ -2924,7 +2924,7 @@ fn a_team_reminder_warns_when_its_role_cannot_be_pinged() {
     use gb_core::bot::RoleFacts;
     let (_tmp, bot) = bot();
     let modr = member("900000000000000005", "Mo", MODERATE_MEMBERS);
-    let kind = |m: bool| RoleFacts { name: "Raiders".into(), position: 2, managed: false, perms: 0, mentionable: m };
+    let kind = |m: bool| RoleFacts { name: "Raiders".into(), position: 2, managed: false, perms: 0, mentionable: m, color: 0 };
     let set = |m: bool| {
         let mut facts = std::collections::HashMap::new();
         facts.insert("600000000000000001".to_string(), kind(m));
@@ -3212,8 +3212,8 @@ fn the_shop_can_be_run_from_the_launcher() {
     use gb_core::bot::RoleFacts;
     let (_tmp, bot) = bot();
     let mut facts = std::collections::HashMap::new();
-    facts.insert("600000000000000001".to_string(), RoleFacts { name: "VIP".into(), position: 2, managed: false, perms: 0, mentionable: true });
-    facts.insert("600000000000000002".to_string(), RoleFacts { name: "Above me".into(), position: 20, managed: false, perms: 0, mentionable: true });
+    facts.insert("600000000000000001".to_string(), RoleFacts { name: "VIP".into(), position: 2, managed: false, perms: 0, mentionable: true, color: 0 });
+    facts.insert("600000000000000002".to_string(), RoleFacts { name: "Above me".into(), position: 20, managed: false, perms: 0, mentionable: true, color: 0 });
     bot.directory.set_role_facts(G, facts, Some(10));
     assert_eq!(bot.shop_view(G)["items"].as_array().unwrap().len(), 0);
     // an item: a name, a price, a message that {user} fills in, used up when used (the ! way of the shop form)
@@ -3283,7 +3283,7 @@ fn announcements_and_parties_say_when_their_role_cannot_be_pinged() {
     let (_tmp, bot) = bot();
     bot.db.get().set_module_enabled(G, "engagement", true).unwrap();
     let admin = member("900000000000000171", "Ada", ADMINISTRATOR);
-    let facts = |m: bool| { let mut f = std::collections::HashMap::new(); f.insert("600000000000000001".to_string(), RoleFacts { name: "Raiders".into(), position: 2, managed: false, perms: 0, mentionable: m }); f };
+    let facts = |m: bool| { let mut f = std::collections::HashMap::new(); f.insert("600000000000000001".to_string(), RoleFacts { name: "Raiders".into(), position: 2, managed: false, perms: 0, mentionable: m, color: 0 }); f };
     bot.directory.set_role_facts(G, facts(false), Some(10));
     bot.directory.set_powers(G, "1", 0, std::collections::HashMap::new());
     bot.directory.set_my_roles(G, vec![]);
@@ -3361,7 +3361,7 @@ fn the_launcher_can_hand_a_permission_to_roles_and_the_commands_obey() {
     use gb_core::bot::RoleFacts;
     let (_tmp, bot) = bot();
     let mut facts = std::collections::HashMap::new();
-    facts.insert("600000000000000001".to_string(), RoleFacts { name: "Helpers".into(), position: 2, managed: false, perms: 0, mentionable: true });
+    facts.insert("600000000000000001".to_string(), RoleFacts { name: "Helpers".into(), position: 2, managed: false, perms: 0, mentionable: true, color: 0 });
     bot.directory.set_role_facts(G, facts, Some(10));
     let view = bot.permissions_view(G);
     let warn = view["permissions"].as_array().unwrap().iter().find(|p| p["key"] == "moderation.warn").unwrap();

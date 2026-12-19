@@ -397,7 +397,7 @@ fn the_host_can_ping_a_role_for_their_party_but_only_one_anyone_may_mention() {
     assert!(said(&submit(&host, "111", NOW)).contains("Allow anyone to @mention"));
     assert!(said(&submit(&host, G, NOW)).contains("everyone"));
     // once Discord says anyone may mention it, it goes through, with the note, pinging only that role
-    let roles = [("111".to_string(), gb_core::bot::RoleFacts { name: "Gamers".into(), position: 1, managed: false, perms: 0, mentionable: true })].into_iter().collect();
+    let roles = [("111".to_string(), gb_core::bot::RoleFacts { name: "Gamers".into(), position: 1, managed: false, perms: 0, mentionable: true, color: 0 })].into_iter().collect();
     bot.directory.set_role_facts(G, roles, None);
     let out = submit(&host, "111", NOW);
     let sent = out.iter().find_map(|a| match a { Action::Send { card, roles, .. } => Some((card.lines.join(" "), roles.clone())), _ => None }).expect("the ping is posted");

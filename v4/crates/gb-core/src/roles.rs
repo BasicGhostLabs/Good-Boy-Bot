@@ -22,6 +22,7 @@ const fn role_opt(name: &'static str, about: &'static str, required: bool) -> Op
 const MSG: Opt = Opt { name: "message_id", about: "The menu message ID", takes: Takes::Text, required: true };
 const MAX: Opt = Opt { name: "max", about: "Most roles one member can pick from this menu", takes: Takes::Whole { min: 1, max: 25 }, required: false };
 const NEEDS: Opt = Opt { name: "needs", about: "Only members with this role can use the menu", takes: Takes::Role, required: false };
+const LEVEL: Opt = Opt { name: "level", about: "Only members at this level or higher can use the menu", takes: Takes::Whole { min: 1, max: 1000 }, required: false };
 const HOURS: Opt = Opt { name: "hours", about: "Roles from this menu are taken away after this many hours", takes: Takes::Whole { min: 1, max: 2160 }, required: false };
 const WHO: Opt = Opt { name: "for", about: "Who gets it", takes: Takes::Choice(&[("members", "members"), ("bots", "bots")]), required: false };
 pub const COMMANDS: &[CommandSpec] = &[
@@ -33,12 +34,12 @@ pub const COMMANDS: &[CommandSpec] = &[
             Opt { name: "description", about: "Text under the title", takes: Takes::Text, required: false },
             Opt { name: "style", about: "Buttons or a dropdown", takes: Takes::Choice(&[("buttons", "buttons"), ("dropdown", "dropdown")]), required: false },
             Opt { name: "mode", about: "Can members hold several?", takes: Takes::Choice(&[("several (toggle)", "toggle"), ("only one", "unique")]), required: false },
-            MAX, NEEDS, HOURS,
+            MAX, NEEDS, HOURS, LEVEL,
         ] },
         Sub { name: "limits", about: "Change an existing menu's limits (run it in the menu's channel)", options: &[MSG,
             Opt { name: "max", about: "Most roles one member can pick (empty = no limit)", takes: Takes::Whole { min: 1, max: 25 }, required: false },
             Opt { name: "needs", about: "Only members with this role can use it (empty = everyone)", takes: Takes::Role, required: false },
-            Opt { name: "hours", about: "Roles are taken away after this many hours (empty = they stay)", takes: Takes::Whole { min: 1, max: 2160 }, required: false }] },
+            Opt { name: "hours", about: "Roles are taken away after this many hours (empty = they stay)", takes: Takes::Whole { min: 1, max: 2160 }, required: false }, LEVEL] },
         Sub { name: "delete", about: "Stop a menu working and delete it", options: &[MSG] },
     ] },
     CommandSpec { name: "reactionrole", about: "Roles from message reactions", module: MODULE, options: &[], subs: &[
@@ -112,10 +113,12 @@ pub fn grant_problem(dir: &Directory, guild: &str, role: &str, actor: Option<&Me
 }
 
 /// Why a member cannot make this choice on a menu, or None.
-pub fn limit_problem(menu: &Value, member_roles: &[String], wanted: &[String]) -> Option<String> {
+pub fn limit_problem(menu: &Value, member_roles: &[String], wanted: &[String], level: u32) -> Option<String> {
     if let Some(needs) = menu["needs"].as_str().filter(|n| !n.is_empty()) {
         if !member_roles.iter().any(|r| r == needs) { return Some(format!("You need the <@&{needs}> role to use this menu.")); }
     }
+    let at = menu["level"].as_i64().unwrap_or(0);
+    if at > 0 && (level as i64) < at { return Some(format!("This menu opens at level **{at}**. You're level {level}: keep chatting!")); }
     let before = ids(&menu["roleIds"]).iter().filter(|r| member_roles.contains(r)).count();
     let max = menu["max"].as_i64().unwrap_or(0) as usize;
     if max > 0 && menu["mode"] != "unique" && wanted.len() > max && wanted.len() > before {
@@ -125,9 +128,17 @@ pub fn limit_problem(menu: &Value, member_roles: &[String], wanted: &[String]) -
 }
 
 /// The menu message: the roles with their emoji, and a button each or a dropdown.
+/// The colored circle closest to a role's color, so a menu of color roles shows each color (None: no color).
+pub fn swatch(color: u32) -> Option<&'static str> {
+    if color == 0 { return None; }
+    const DOTS: &[(&str, (i32, i32, i32))] = &[("🔴", (221, 46, 68)), ("🟠", (244, 144, 12)), ("🟡", (253, 203, 88)), ("🟢", (120, 177, 89)), ("🔵", (85, 172, 238)), ("🟣", (170, 142, 214)), ("🟤", (193, 105, 79)), ("⚫", (49, 55, 61)), ("⚪", (230, 231, 232))];
+    let (r, g, b) = ((color >> 16 & 255) as i32, (color >> 8 & 255) as i32, (color & 255) as i32);
+    DOTS.iter().min_by_key(|(_, (x, y, z))| (r - x).pow(2) + (g - y).pow(2) + (b - z).pow(2)).map(|(e, _)| *e)
+}
 pub fn menu_card(dir: &Directory, guild: &str, menu: &Value, counts: &std::collections::HashMap<String, i64>) -> Card {
     let roles: Vec<(String, String)> = ids(&menu["roleIds"]).into_iter().filter_map(|id| dir.role(guild, &id).map(|r| (id, r.name))).collect();
-    let emoji = |id: &str| menu["emojis"][id].as_str().map(str::to_string);
+    // an emoji picked for the role, or else its color as a dot
+    let emoji = |id: &str| menu["emojis"][id].as_str().map(str::to_string).or_else(|| dir.role(guild, id).and_then(|r| swatch(r.color)).map(str::to_string));
     let lines: Vec<String> = roles.iter().map(|(id, _)| format!("{}<@&{id}>{}", emoji(id).map(|e| format!("{e} ")).unwrap_or_default(), counts.get(id).map(|n| format!(" · **{n}** {}", if *n == 1 { "member" } else { "members" })).unwrap_or_default())).collect();
     let max = menu["max"].as_i64().unwrap_or(0);
     let hours = menu["hours"].as_i64().unwrap_or(0);
@@ -136,6 +147,7 @@ pub fn menu_card(dir: &Directory, guild: &str, menu: &Value, counts: &std::colle
     let mut body: Vec<String> = menu["description"].as_str().filter(|d| !d.is_empty()).map(|d| vec![d.to_string()]).unwrap_or_default();
     body.push(if lines.is_empty() { "*The roles on this menu are gone.*".to_string() } else { lines.join("\n") });
     if let Some(needs) = menu["needs"].as_str().filter(|n| !n.is_empty()) { body.push(format!("🔒 Only for members with <@&{needs}>.")); }
+    if let Some(at) = menu["level"].as_i64().filter(|l| *l > 0) { body.push(format!("🔒 Opens at level {at}.")); }
     body.push(format!("-# {}", foot.join(" ")));
     let mut card = Card::new(Area::General).title(short(menu["title"].as_str().filter(|t| !t.is_empty()).unwrap_or("Pick your roles"), 200)).line(short(&body.join("\n\n"), 3800));
     if roles.is_empty() { return card; }
@@ -195,7 +207,7 @@ impl Roles<'_> {
                 let menu = json!({
                     "roleIds": picked, "emojis": {}, "mode": arg("mode").unwrap_or("toggle"), "type": arg("style").unwrap_or("buttons"),
                     "title": short(arg("title").unwrap_or("Pick your roles"), 200), "description": arg("description").map(|t| short(t, 1500)), "from": null,
-                    "max": arg("max").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0), "needs": arg("needs"), "hours": arg("hours").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0),
+                    "max": arg("max").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0), "needs": arg("needs"), "hours": arg("hours").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0), "level": arg("level").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0),
                     "channelId": ev.place.channel,
                 });
                 let token = d.next("pending:counter");
@@ -217,6 +229,7 @@ impl Roles<'_> {
                 if let Some(n) = arg("needs") { if self.dir.role(self.guild, n).is_none() { return private("That role is gone."); } }
                 menu["max"] = json!(arg("max").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0));
                 menu["needs"] = json!(arg("needs"));
+                menu["level"] = json!(arg("level").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0));
                 menu["hours"] = json!(arg("hours").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0));
                 d.set(&format!("menu:{id}"), &menu);
                 let (max, hours) = (menu["max"].as_i64().unwrap_or(0), menu["hours"].as_i64().unwrap_or(0));
@@ -307,7 +320,8 @@ impl Roles<'_> {
                 w
             }
         };
-        if let Some(no) = limit_problem(&menu, &ev.member.roles, &wanted) { return private(no); }
+        let level = gb_data::level_of(self.db.get().xp(self.guild, &ev.member.id).unwrap_or(0)).level;
+        if let Some(no) = limit_problem(&menu, &ev.member.roles, &wanted, level) { return private(no); }
         let (mut adds, mut removes, mut skipped) = (Vec::new(), Vec::new(), Vec::new());
         for id in &menu_roles {
             let want = wanted.contains(id);
@@ -438,7 +452,7 @@ mod count_tests {
     fn a_menu_shows_how_many_members_hold_each_role() {
         let dir = Directory::default();
         dir.set_roles("g", vec![crate::bot::Named { id: "111".into(), name: "Gamers".into(), kind: "", parent: String::new() }, crate::bot::Named { id: "222".into(), name: "Artists".into(), kind: "", parent: String::new() }]);
-        dir.set_role_facts("g", [("111".to_string(), crate::bot::RoleFacts { name: "Gamers".into(), position: 1, managed: false, perms: 0, mentionable: true }), ("222".to_string(), crate::bot::RoleFacts { name: "Artists".into(), position: 1, managed: false, perms: 0, mentionable: true })].into(), None);
+        dir.set_role_facts("g", [("111".to_string(), crate::bot::RoleFacts { name: "Gamers".into(), position: 1, managed: false, perms: 0, mentionable: true, color: 0 }), ("222".to_string(), crate::bot::RoleFacts { name: "Artists".into(), position: 1, managed: false, perms: 0, mentionable: true, color: 0 })].into(), None);
         let menu = json!({ "title": "Pick", "type": "buttons", "roleIds": ["111", "222"] });
         let counts: std::collections::HashMap<String, i64> = [("111".to_string(), 3), ("222".to_string(), 1)].into();
         let text = menu_card(&dir, "g", &menu, &counts).to_discord().unwrap().to_string();

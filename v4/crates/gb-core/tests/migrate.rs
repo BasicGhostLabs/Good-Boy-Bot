@@ -16,7 +16,7 @@ fn scan_then_bring_everything_over() {
     let tmp = tempfile::tempdir().unwrap();
     let bot = Bot::new(gb_data::Store::create(tmp.path().join("eclipse.db")).unwrap());
     bot.on_server(G, "Ghost Town");
-    let role = |name: &str| gb_core::bot::RoleFacts { name: name.into(), position: 1, managed: false, perms: 0, mentionable: false };
+    let role = |name: &str| gb_core::bot::RoleFacts { name: name.into(), position: 1, managed: false, perms: 0, mentionable: false, color: 0 };
     bot.directory.set_role_facts(G, [("600000000000000001".to_string(), role("Gamer")), ("600000000000000002".to_string(), role("Siege"))].into_iter().collect(), Some(10));
 
     // the command only asks the Discord side to read the server, and only for admins

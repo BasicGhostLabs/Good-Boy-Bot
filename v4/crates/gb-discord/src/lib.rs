@@ -2529,7 +2529,7 @@ fn connect_shard(token: &str, intents: Intents) -> Shard {
 }
 
 fn facts_of(r: &twilight_model::guild::Role) -> gb_core::bot::RoleFacts {
-    gb_core::bot::RoleFacts { name: r.name.clone(), position: r.position, managed: r.managed, perms: r.permissions.bits(), mentionable: r.mentionable }
+    gb_core::bot::RoleFacts { name: r.name.clone(), position: r.position, managed: r.managed, perms: r.permissions.bits(), mentionable: r.mentionable, color: r.colors.primary_color }
 }
 /// A reaction's emoji as the role modules look it up: a server's own emoji by id, anything else by its text.
 /// An emoji as the bot reacts with it: "🔥", or a server's own as <:name:id>.

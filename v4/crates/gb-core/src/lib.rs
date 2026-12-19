@@ -57,6 +57,7 @@ pub mod seasons;
 pub mod quests;
 pub mod goals;
 pub mod modtools;
+pub mod onboarding;
 pub mod logs;
 pub mod messages;
 pub mod moderation;

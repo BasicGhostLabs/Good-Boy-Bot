@@ -391,6 +391,9 @@ window.GBHelp = {
   // highlights
   'utility.highlights': 'Members can pick words, and get a private message when someone says one of them.',
   // welcome
+  'member-management.welcomeExtra': 'Extra welcome messages, one per line. Each new member gets one of these or the main message, picked at random, so it doesn\'t feel copy-pasted.',
+  'member-management.welcomeDm': 'A private message every new member gets from the bot. Good for rules, links and how to get started. Leave empty for no DM.',
+  'member-management.checklistRole': 'Turns on a getting-started list in the welcome DM: verify, pick roles from a role menu and introduce yourself (only the ones this server has set up). Members who finish all of them get this role.',
   'member-management.welcomeEnabled': 'Posts a message when someone joins the server.',
   'member-management.welcomeChannel': 'Where welcome messages are posted.',
   'member-management.welcomeMessage': 'The welcome words. {user} mentions the member, {username} is their name, {server} the server, {count} the member count.',

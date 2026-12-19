@@ -19,6 +19,9 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "welcomeEnabled", label: "Send welcome messages", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "welcomeChannel", label: "Welcome channel", kind: Kind::Channel, default: Fallback::None },
     Def { key: "welcomeMessage", label: "Welcome message ({user} {username} {server} {count})", kind: Kind::Text { max_len: 1900 }, default: Fallback::Str("Welcome {user} to **{server}**! You are member #{count}.") },
+    Def { key: "welcomeExtra", label: "More welcome messages, one per line: each new member gets one of these or the main one, picked at random", kind: Kind::List, default: Fallback::None },
+    Def { key: "welcomeDm", label: "Welcome DM sent to each new member ({user} {username} {server} {count}; empty = no DM)", kind: Kind::Text { max_len: 1500 }, default: Fallback::Str("") },
+    Def { key: "checklistRole", label: "New-member checklist: the role members get after they verify, pick roles and introduce themselves (empty = no checklist)", kind: Kind::Role, default: Fallback::None },
     Def { key: "restoreRoles", label: "Welcome back: give members their roles back if they leave and rejoin (never staff roles)", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "restoreRolesDays", label: "Welcome back: remember roles for this many days", kind: Kind::Number { min: 1, max: 3650 }, default: Fallback::Int(180) },
     Def { key: "goodbyeEnabled", label: "Send goodbye messages", kind: Kind::Toggle, default: Fallback::Bool(false) },
@@ -181,10 +184,10 @@ pub struct Members<'a> {
     pub server: &'a str,
 }
 impl Members<'_> {
-    fn data(&self) -> Data<'_> {
+    pub(crate) fn data(&self) -> Data<'_> {
         Data { db: self.db, guild: self.guild, module: MODULE }
     }
-    fn text(&self, key: &str) -> Option<String> {
+    pub(crate) fn text(&self, key: &str) -> Option<String> {
         self.settings.text(self.guild, MODULE, key).filter(|s| !s.is_empty())
     }
     fn on(&self, key: &str) -> bool {
@@ -389,9 +392,10 @@ impl Members<'_> {
         if let (false, Some(waiting), Some(_)) = (back, self.text("unverifiedRole"), self.text("verificationRole")) {
             out.push(Action::Roles { user: member.id.clone(), add: vec![waiting], remove: Vec::new(), reason: "Awaiting verification".into() });
         }
+        if let Some(dm) = self.welcome_dm(member, count) { out.push(dm); }
         if self.on("welcomeEnabled") {
             if let Some(channel) = self.text("welcomeChannel") {
-                let text = fill(&self.text("welcomeMessage").unwrap_or_default(), member, self.server, count);
+                let text = fill(&self.welcome_text(member, now), member, self.server, count);
                 out.push(Action::Send { channel, card: self.greeting("welcome", member, text, count), ping: vec![member.id.clone()], roles: Vec::new() });
             }
         }
