@@ -178,6 +178,45 @@ pub fn form_args(ev: &crate::FormEvent) -> Option<std::collections::BTreeMap<Str
 }
 /// Every reminder that is due, in every server. Each is sent once; a repeating one moves to its next time.
 /// The Snooze buttons on a reminder that went off: the same reminder again in `minutes`. What to say back.
+/// Right-click a message > Apps > Save message: a copy with its link goes to the member's DMs, and buttons set a
+/// reminder about it.
+pub fn save_message(db: &Db, ev: &CommandEvent) -> Vec<Action> {
+    let arg = |k: &str| ev.args.get(k).map(|s| s.trim()).filter(|s| !s.is_empty());
+    let (Some(channel), Some(message)) = (arg("channel_id"), arg("message_id")) else { return vec![private("Right-click a message > Apps > Save message.")] };
+    let link = format!("https://discord.com/channels/{}/{channel}/{message}", ev.guild);
+    let text = arg("text").map(|t| short(t, 600)).unwrap_or_default();
+    let author = arg("author_id").map(|a| format!(" from <@{a}>")).unwrap_or_default();
+    let mut card = Card::new(Area::General).title("📌 Saved message").line(format!("In <#{channel}>{author}"));
+    if !text.is_empty() { card = card.line(format!("> {}", text.replace('\n', "\n> "))); }
+    let card = card.button_link(link.clone(), "Jump to it");
+    let d = Data { db, guild: &ev.guild, module: MODULE };
+    d.set(&format!("saved:{}", ev.member.id), &json!({ "link": link, "text": short(&text, 200), "channel": ev.place.channel }));
+    let mut reply = Card::new(Area::General).line("📌 Saved. A copy is in your DMs. Want a reminder about it too?").private();
+    for (label, mins) in [("In 1 hour", 60), ("Tonight", -1), ("Tomorrow", 1440), ("Next week", 7 * 1440)] {
+        reply = reply.button(format!("remsave:{mins}"), label, crate::ButtonStyle::Plain);
+    }
+    vec![Action::Reply { card: reply }, Action::Dm { user: ev.member.id.clone(), card, or_in: None }]
+}
+/// A "remind me about it" button under a saved message.
+pub fn save_remind(db: &Db, settings: &Settings, guild: &str, member: &str, raw: &str, now: i64) -> String {
+    let d = Data { db, guild, module: MODULE };
+    let Some(saved) = d.get(&format!("saved:{member}")) else { return "Save the message again first.".into() };
+    let max = settings.int(guild, MODULE, "maxPersonal");
+    if d.list("r:").iter().filter(|(_, r)| r["by"].as_str() == Some(member)).count() as i64 >= max {
+        return format!("You can keep {max} reminders at a time. Cancel one with `/remind cancel`.");
+    }
+    let mins: i64 = raw.parse().unwrap_or(60);
+    let at = if mins < 0 {
+        // tonight: 8 pm in the member's time zone, or in an hour if that has passed
+        let zone = crate::when::zone_for(db, settings, guild, member, settings.int(guild, MODULE, "timezoneOffset"));
+        crate::when::parse("8pm", &zone, now).ok().filter(|t| *t > now + 60_000).unwrap_or(now + 3_600_000)
+    } else { now + mins.clamp(1, 30 * 1440) * 60_000 };
+    let id = d.next("counter");
+    let text = format!("About this message: {}{}", saved["link"].as_str().unwrap_or(""), saved["text"].as_str().filter(|t| !t.is_empty()).map(|t| format!("\n> {t}")).unwrap_or_default());
+    d.set(&format!("r:{id}"), &json!({ "id": id, "kind": "me", "by": member, "channelId": saved["channel"], "text": short(&text, 500), "nextAt": at, "repeat": "none", "delivery": "dm", "roleIds": [] }));
+    format!("Okay, I'll remind you <t:{0}:R> (<t:{0}:f>).", at / 1000)
+}
+
 pub fn snooze(db: &Db, guild: &str, user: &str, id: i64, minutes: i64, now: i64) -> String {
     let d = Data { db, guild, module: MODULE };
     let Some(mut r) = d.get(&format!("done:{id}")) else { return "That reminder can't be snoozed any more. Set a new one with `/remind me`.".into() };

@@ -105,7 +105,7 @@ fn option_json(o: &Opt) -> serde_json::Value {
 pub const USER_COMMANDS: &[&str] = &["View wallet", "Pay member", "Warn member", "Message stats"];
 /// Good Boy 3's right-click commands on a message.
 /// Quote Image always makes the color quote (the black and white one is gone).
-pub const MESSAGE_COMMANDS: &[&str] = &["Translate", "Quote Image", "Report message"];
+pub const MESSAGE_COMMANDS: &[&str] = &["Translate", "Quote Image", "Report message", "Save message"];
 pub fn commands() -> Vec<Command> {
     gb_core::folds::menu()
         .iter()

@@ -1814,7 +1814,7 @@ impl Bot {
     }
     fn run_command(&self, ev: &CommandEvent, name_of: &dyn Fn(&str) -> Option<String>, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
         // the right-click user commands belong to the module of the command they stand for
-        let looked_up = match ev.name.as_str() { "View wallet" | "Pay member" => "balance", "Translate" => "highlight", "Quote Image" | "Quote Image (Color)" => "quote", "Report message" => "report", "Message stats" => "stats", n => n };
+        let looked_up = match ev.name.as_str() { "View wallet" | "Pay member" => "balance", "Translate" => "highlight", "Quote Image" | "Quote Image (Color)" => "quote", "Report message" => "report", "Message stats" => "stats", "Save message" => "remind", n => n };
         if looked_up == "critters" { return vec![private(RETIRED_CRITTERS)]; }
         let Some(spec) = commands().find(|c| c.name == looked_up) else {
             return vec![private(format!("This version of Good Boy does not have `/{}` yet.", ev.name))];
@@ -1869,6 +1869,7 @@ impl Bot {
                 return out;
             }
             ("fun", _) => fun::command(&self.db, ev, roll),
+            ("Save message", _) => return reminders::save_message(&self.db, ev),
             ("remind", _) => reminders::command(&self.db, &self.settings, &self.directory, ev),
             ("counting", _) => return counting::command(&self.db, ev),
             ("giveaway", _) => return giveaways::command(&self.db, &self.settings, ev, self.on(&ev.guild, money::MODULE), roll),
@@ -2194,7 +2195,7 @@ impl Bot {
             "rank" | "rankstyle" | "rep" | "lvl" => levels::MODULE,
             "money" | "econ" | "econlb" | "mpx" => money::MODULE,
             "mpurge" | "mapp" | "mapr" | "mrep" | "mban" => moderation::MODULE,
-            "rsnz" => reminders::MODULE,
+            "rsnz" | "remsave" => reminders::MODULE,
             "sl" | "cf" | "bj" | "fh" | "fr" | "fsel" | "frod" | "fs" | "fdx" | "ar" | "pg" => casino::MODULE,
             "gw" => giveaways::MODULE,
             "tagbtn" => tags::MODULE,
@@ -2278,6 +2279,7 @@ impl Bot {
                 };
             }
             ("mpurge", rest) => return self.moderation(&ev.guild, "").purge_press(&ev.member, rest, ev.at_ms),
+            ("remsave", rest) => return vec![private(reminders::save_remind(&self.db, &self.settings, &ev.guild, &ev.member.id, rest, ev.at_ms))],
             ("rsnz", rest) => {
                 let p: Vec<&str> = rest.split(':').collect();
                 let said = reminders::snooze(&self.db, p.first().copied().unwrap_or(""), &ev.member.id, p.get(1).and_then(|n| n.parse().ok()).unwrap_or(0), p.get(2).and_then(|n| n.parse().ok()).unwrap_or(10), ev.at_ms);
