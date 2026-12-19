@@ -771,8 +771,13 @@ impl Bot {
     fn music<'a>(&'a self, guild: &'a str) -> music::Music<'a> {
         self.music_slot(guild, 0)
     }
+    /// The music bot meant by this member's press or command (see `music::route`); the pressed message stays `pressed`'s.
+    fn music_for<'a>(&'a self, guild: &'a str, member: &str, pressed: usize, what: &str) -> music::Music<'a> {
+        let slot = music::route(&self.directory, &self.players, guild, member, pressed, music::starts_music(what));
+        music::Music { from: pressed, ..self.music_slot(guild, slot) }
+    }
     fn music_slot<'a>(&'a self, guild: &'a str, slot: usize) -> music::Music<'a> {
-        music::Music { db: &self.db, settings: &self.settings, dir: &self.directory, players: &self.players, guild, slot }
+        music::Music { db: &self.db, settings: &self.settings, dir: &self.directory, players: &self.players, guild, slot, from: slot }
     }
     /// The main player of a server, as the launcher shows it.
     pub fn music_view(&self, guild: &str, now: i64) -> serde_json::Value {
@@ -957,21 +962,6 @@ impl Bot {
     pub fn music_do(&self, guild: &str, what: &str, arg: Option<i64>, now: i64) -> Result<(String, Vec<Action>), String> {
         if !self.on(guild, music::MODULE) { return Err("Music is turned off in this server. Turn it on first.".into()); }
         self.music(guild).from_launcher(what, arg, now)
-    }
-    /// Which of the server's music bots should handle this member: the one already in their voice channel, else (when
-    /// `free` is set) the first one that is not busy, else the main bot.
-    fn pick_slot(&self, guild: &str, member: &str, free: bool) -> usize {
-        let slots = self.directory.slots(guild);
-        if slots.len() == 1 { return 0; }
-        let mine = self.directory.voice_of(guild, member);
-        let state = |s: usize| self.players.with(&music::slot_key(guild, s), |p| (p.voice.clone(), p.now.is_some() || !p.queue.is_empty()));
-        if let Some(v) = &mine {
-            if let Some(s) = slots.iter().copied().find(|s| state(*s).0.as_ref() == Some(v)) { return s; }
-        }
-        if free {
-            if let Some(s) = slots.iter().copied().find(|s| { let (v, busy) = state(*s); v.is_none() && !busy }) { return s; }
-        }
-        0
     }
     /// What a music lookup found. The first action is for the person who asked.
     pub fn on_music_found(&self, guild: &str, slot: usize, by: &str, result: Result<Vec<music::Track>, String>, now_ms: i64) -> Vec<Action> {
@@ -1504,7 +1494,7 @@ impl Bot {
         if ev.id.starts_with("mu") && ev.id.ends_with(":add") && ev.id.split(':').next().is_some_and(|k| k == "mu" || k.starts_with("mu~")) {
             if let Some(no) = self.refused(&ev.guild, music::MODULE, &ev.place, &ev.member) { return vec![no]; }
             let slot = music::slot_of_kind(ev.id.split(':').next().unwrap_or("mu"));
-            return self.music_slot(&ev.guild, slot).form(ev);
+            return self.music_for(&ev.guild, &ev.member.id, slot, "add").form(ev);
         }
         if !ev.id.starts_with("ticket:") {
             return vec![private("That form is from an older message. Use the command again.")];
@@ -1766,10 +1756,10 @@ impl Bot {
             ("giveaway", _) => return giveaways::command(&self.db, ev, self.on(&ev.guild, money::MODULE), roll),
             ("ticket", _) => return self.tickets(&ev.guild).command(ev),
             ("music", sub) => {
-                // with several music bots, the one already in your channel answers; a new song goes to a free one
-                let free = matches!(sub, Some("play" | "playnext" | "playlists" | "voice join" | "save" | "player"));
-                let slot = self.pick_slot(&ev.guild, &ev.member.id, free);
-                return self.music_slot(&ev.guild, slot).command(ev);
+                // there is one player for every music bot (the main bot posts it); everything else goes to the bot in your
+                // channel, and a new song with no bot there goes to a free one
+                if sub == Some("player") { return self.music(&ev.guild).command(ev); }
+                return self.music_for(&ev.guild, &ev.member.id, 0, sub.unwrap_or("play")).command(ev);
             }
             ("invites", _) => return invites::command(&self.db, ev),
             ("backup", _) => return backup::command(&self.db, ev),
@@ -2171,7 +2161,7 @@ impl Bot {
                 let header = Card::new(Area::General).title("📬 Modmail").line(format!("<@{user}> (`{user}`)"));
                 return self.modmail(&ev.guild, &server).press(ev, Some(header));
             }
-            (k, rest) if k == "mu" || k.starts_with("mu~") => return self.music_slot(&ev.guild, music::slot_of_kind(k)).button(ev, rest),
+            (k, rest) if k == "mu" || k.starts_with("mu~") => return self.music_for(&ev.guild, &ev.member.id, music::slot_of_kind(k), rest).button(ev, rest),
             _ => return old(),
         };
         // what a button brings up is for the person who pressed it

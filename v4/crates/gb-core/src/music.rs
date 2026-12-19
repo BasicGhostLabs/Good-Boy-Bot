@@ -249,6 +249,29 @@ pub struct Music<'a> {
     pub guild: &'a str,
     /// Which of the server's music bots this is: 0 is the main bot, 1 and up are helper bots.
     pub slot: usize,
+    /// The bot whose player message was pressed. With one player for every music bot, a press on the main player
+    /// can be meant for a helper bot (the one in the presser's call), but the pressed message keeps showing the main card.
+    pub from: usize,
+}
+
+/// Which music bot a press or a command is meant for. There is one player for all of a server's music bots, so the
+/// bot reads who pressed: the bot already in their voice channel; when they want music and no bot is there, a free
+/// bot (or one sitting idle) is sent to them. Otherwise the bot that was pressed.
+pub fn route(dir: &Directory, players: &Players, guild: &str, member: &str, pressed: usize, starting: bool) -> usize {
+    let Some(mine) = dir.voice_of(guild, member) else { return pressed };
+    let slots = dir.slots(guild);
+    let state = |s: usize| players.with(&slot_key(guild, s), |p| (p.voice.clone(), p.now.is_some() || !p.queue.is_empty()));
+    if let Some(s) = slots.iter().copied().find(|s| state(*s).0.as_deref() == Some(mine.as_str())) { return s; }
+    if !starting { return pressed; }
+    // a bot in no call first (the pressed one if it is free), then one sitting in a call with nothing to play
+    let order: Vec<usize> = std::iter::once(pressed).filter(|s| slots.contains(s)).chain(slots.iter().copied().filter(|s| *s != pressed)).collect();
+    order.iter().copied().find(|s| { let (v, busy) = state(*s); v.is_none() && !busy })
+        .or_else(|| order.iter().copied().find(|s| !state(*s).1))
+        .unwrap_or(pressed)
+}
+/// The presses and commands that start music (and so may send a free bot to the person).
+pub fn starts_music(what: &str) -> bool {
+    matches!(what, "add" | "start" | "play" | "playnext" | "pl" | "playlists" | "lists" | "favorite play" | "voice join")
 }
 impl Music<'_> {
     fn data(&self) -> Data<'_> {
@@ -295,6 +318,13 @@ impl Music<'_> {
     pub fn card(&self, now_ms: i64) -> Card {
         let vol = self.volume();
         let media = self.media_on();
+        // the main player is the only one people need: it also lists what the other music bots are playing, and where
+        let others: Vec<String> = if self.slot == 0 {
+            self.dir.slots(self.guild).into_iter().filter(|s| *s != 0).filter_map(|s| self.players.with(&slot_key(self.guild, s), |p| match (&p.voice, &p.now) {
+                (Some(v), Some(t)) => Some(format!("🎧 <#{v}> · {} · {} more", t.label(), p.queue.len())),
+                _ => None,
+            })).collect()
+        } else { Vec::new() };
         self.players.with(&self.key(), |p| {
             let mut c = Card::new(Area::Music);
             match &p.now {
@@ -315,6 +345,10 @@ impl Music<'_> {
                 let more = if p.queue.len() > 3 { format!("\n…and {} more", p.queue.len() - 3) } else { String::new() };
                 c = c.line(format!("**Up next**\n{}{more}", next.join("\n")));
             }
+            if !others.is_empty() {
+                let here = match (&p.voice, &p.now) { (Some(v), Some(_)) => format!("The song above is in <#{v}>. "), _ => String::new() };
+                c = c.line(format!("**Also playing**\n{}\n-# {here}The buttons work on the music in your own voice channel. Press **Add** from another call and a free music bot comes to you.", others.join("\n")));
+            }
             let repeat = match p.repeat { "one" => "🔂 Repeat one", "all" => "🔁 Repeat all", _ => "Repeat off" };
             c = c.line(format!("-# 🔊 {vol}% · {repeat} · {} in queue", p.queue.len()));
             let playing = p.now.is_some();
@@ -323,7 +357,6 @@ impl Music<'_> {
                 .button_with(self.mu("skip"), "Skip", ButtonStyle::Plain, Some("⏭️".into()))
                 .button_with(self.mu("stop"), "Stop", ButtonStyle::Danger, Some("⏹️".into()))
                 .button_with(self.mu("add"), "Add", ButtonStyle::Good, Some("➕".into()))
-                .button_with(self.mu("start"), "Start mine", ButtonStyle::Good, Some("🎧".into()))
                 .button_with(self.mu("down"), "Quieter", ButtonStyle::Plain, Some("🔉".into()))
                 .button_with(self.mu("up"), "Louder", ButtonStyle::Plain, Some("🔊".into()))
                 .button_with(self.mu("repeat"), "Repeat", ButtonStyle::Plain, Some("🔁".into()))
@@ -335,10 +368,28 @@ impl Music<'_> {
             c
         })
     }
-    /// The player message, brought up to date.
-    fn refresh(&self, now_ms: i64) -> Option<Action> {
-        let saved = self.data().get(&self.dk("player"))?;
-        Some(Action::Edit { channel: saved["channelId"].as_str()?.to_string(), message: saved["messageId"].as_str()?.to_string(), card: self.card(now_ms) })
+    /// This bot as another one of the server's music bots.
+    fn as_slot(&self, slot: usize) -> Music<'_> {
+        Music { db: self.db, settings: self.settings, dir: self.dir, players: self.players, guild: self.guild, slot, from: slot }
+    }
+    /// The card of the player message that was pressed.
+    fn shown_card(&self, now_ms: i64) -> Card {
+        if self.from == self.slot { self.card(now_ms) } else { self.as_slot(self.from).card(now_ms) }
+    }
+    /// Where this bot's news goes (a song failed, it was disconnected): its own player, or else the main player.
+    fn player_place(&self) -> Option<String> {
+        self.data().get(&self.dk("player")).or_else(|| self.data().get("player")).and_then(|s| s["channelId"].as_str().map(str::to_string))
+    }
+    /// The player messages, brought up to date: this bot's own (an older helper player) and the main one, which
+    /// shows every music bot.
+    fn refresh(&self, now_ms: i64) -> Vec<Action> {
+        let edit = |m: &Music, key: &str| -> Option<Action> {
+            let saved = m.data().get(key)?;
+            Some(Action::Edit { channel: saved["channelId"].as_str()?.to_string(), message: saved["messageId"].as_str()?.to_string(), card: m.card(now_ms) })
+        };
+        let mut out: Vec<Action> = edit(self, &self.dk("player")).into_iter().collect();
+        if self.slot != 0 { out.extend(edit(&self.as_slot(0), "player")); }
+        out
     }
 
     /// Adds a song to the queue, keeping the limits. Gives its place (1 = next).
@@ -371,7 +422,11 @@ impl Music<'_> {
         if q.is_empty() { return private("Type a link, a radio station's name, or a song's name."); }
         let Some(voice) = self.dir.voice_of(self.guild, &member.id) else { return private("Join a voice channel first, then add a song.") };
         if let Some(busy) = self.players.with(&self.key(), |p| p.voice.clone()).filter(|v| *v != voice && self.players.with(&self.key(), |p| p.now.is_some())) {
-            return private(format!("I'm already playing in <#{busy}>. Join that channel to add songs."));
+            return private(if self.dir.slots(self.guild).len() > 1 {
+                format!("Every music bot is busy in another call right now (this one is in <#{busy}>). Join that channel to add songs, or try again when one finishes.")
+            } else {
+                format!("I'm already playing in <#{busy}>. Join that channel to add songs. For music in two calls at once, the bot's owner can add another music bot under **Music bots** in the Good Boy app.")
+            });
         }
         let lower = q.to_lowercase();
         let station = stations(&self.settings.list(self.guild, MODULE, "stations")).into_iter().find(|(n, _)| n.to_lowercase() == lower);
@@ -488,36 +543,18 @@ impl Music<'_> {
     }
     /// Says no to a control, and when the reason is that they are in another call, says what to do instead.
     fn nope(&self, m: &Member, normal: &str) -> Vec<Action> {
-        if self.in_other_call(m) { private("This player is in a different voice channel from yours, so its buttons are not for you. Press **Start mine** to begin your own queue in your call.") } else { private(normal) }
-    }
-    /// "Start mine": the person wants their own queue in their own call. A bot can only be in one voice channel per
-    /// server, so this finds a free music bot for them (or says why there is none) and opens the Add popup for it.
-    fn start_mine(&self, m: &Member) -> Vec<Action> {
-        let Some(mine) = self.dir.voice_of(self.guild, &m.id) else { return private("Join a voice channel first, then press **Start mine** again. A music bot will play there.") };
-        let slots = self.dir.slots(self.guild);
-        let state = |s: usize| self.players.with(&slot_key(self.guild, s), |p| (p.voice.clone(), p.now.is_some() || !p.queue.is_empty()));
-        if slots.iter().copied().any(|s| state(s).0.as_deref() == Some(mine.as_str())) {
-            return private(format!("A music bot is already in <#{mine}>. Use its player, or press **Add** on it."));
-        }
-        let Some(free) = slots.iter().copied().find(|s| { let (v, busy) = state(*s); v.is_none() && !busy }) else {
-            return private(if self.dir.helpers().is_empty() {
-                "The music bot is already playing in another voice channel, and a bot can only be in one channel at a time. For two calls at once, the bot's owner can add more music bots under **Music bots** in the Good Boy app."
-            } else {
-                "Every music bot here is busy in another call. Try again when one finishes, or ask the bot's owner to add another music bot."
-            });
-        };
-        let id = if free == 0 { "mu:add".to_string() } else { format!("mu~{free}:add") };
-        vec![add_form(id, "Start your own music")]
+        if self.in_other_call(m) { private("No music is playing in your voice channel, so there is nothing here for that button to change. Press **Add** and a free music bot will come to your call.") } else { private(normal) }
     }
     fn press(&self, m: &Member, what: &str, now: i64, from_card: bool) -> Vec<Action> {
         let now_track = self.players.with(&self.key(), |p| p.now.clone());
-        let update = |out: &mut Vec<Action>| { if !from_card { out.extend(self.refresh(now)); } };
+        let update = |out: &mut Vec<Action>| { if !from_card || self.from != self.slot { out.extend(self.refresh(now)); } };
         let answer = |text: String| -> Vec<Action> {
-            if from_card { vec![Action::Update { card: self.card(now) }, Action::FollowUp { card: Card::new(Area::Music).line(text).private() }] } else { private(text) }
+            if from_card { vec![Action::Update { card: self.shown_card(now) }, Action::FollowUp { card: Card::new(Area::Music).line(text).private() }] } else { private(text) }
         };
         match what {
             "add" => vec![add_form(self.mu("add"), "Add music")],
-            "start" => self.start_mine(m),
+            // "Start mine" on older player messages: the press was already sent to a free bot, so it is the same as Add
+            "start" => vec![add_form(self.mu("add"), "Add music")],
             "queue" => {
                 let text = self.players.with(&self.key(), |p| {
                     let mut lines = Vec::new();
@@ -927,7 +964,7 @@ impl Music<'_> {
                 had
             });
             if had {
-                if let Some(c) = self.data().get(&self.dk("player")).and_then(|s| s["channelId"].as_str().map(str::to_string)) {
+                if let Some(c) = self.player_place() {
                     out.push(Action::Send { channel: c, card: Card::new(Area::Music).line("👋 I was disconnected from voice, so the queue was cleared."), ping: Vec::new(), roles: Vec::new() });
                 }
             }
@@ -936,7 +973,7 @@ impl Music<'_> {
         }
         if let Heard::Moved(ch) = &what {
             self.players.with(&self.key(), |p| p.voice = Some(ch.clone()));
-            return self.refresh(now).into_iter().collect();
+            return self.refresh(now);
         }
         let next = self.players.with(&self.key(), |p| {
             let current = p.now.as_ref().map(|t| t.uid.clone());
@@ -980,8 +1017,8 @@ impl Music<'_> {
             }
         });
         if let Some((done, true)) = &next {
-            if let (Heard::Failed(_, why), Some(saved)) = (&what, self.data().get(&self.dk("player"))) {
-                if let Some(c) = saved["channelId"].as_str() { out.push(Action::Send { channel: c.into(), card: Card::new(Area::Music).line(format!("⚠️ Couldn't play {}: {}", done.label(), short(why, 300))), ping: Vec::new(), roles: Vec::new() }); }
+            if let (Heard::Failed(_, why), Some(c)) = (&what, self.player_place()) {
+                { out.push(Action::Send { channel: c, card: Card::new(Area::Music).line(format!("⚠️ Couldn't play {}: {}", done.label(), short(why, 300))), ping: Vec::new(), roles: Vec::new() }); }
             }
         }
         if next.is_some() { out.extend(self.players.with(&self.key(), |p| self.kick(p, now))); }

@@ -3172,7 +3172,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let bot = Bot::new(gb_data::Store::create(dir.join("eclipse.db")).unwrap());
         let g = "700000000000000001";
-        let music = gb_core::music::Music { db: &bot.db, settings: &bot.settings, dir: &bot.directory, players: &bot.players, slot: 0, guild: g };
+        let music = gb_core::music::Music { db: &bot.db, settings: &bot.settings, dir: &bot.directory, players: &bot.players, slot: 0, from: 0, guild: g };
         // empty, then playing with a cover picture, a long queue and every button
         components(&music.card(0)).unwrap();
         bot.players.with(g, |p| {
