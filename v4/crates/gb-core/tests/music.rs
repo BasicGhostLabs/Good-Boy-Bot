@@ -202,8 +202,8 @@ fn more_music_bots_move_seek_and_the_extra_commands() {
     assert!(said(&sub(&bot, &kai, "clear", &[], NOW + 11_400)[0]).contains("Cleared 2"));
     // pause and resume say what happened
     assert!(said(&sub(&bot, &kai, "pause", &[], NOW + 12_000)[0]).contains("Paused"));
-    assert!(said(&sub(&bot, &kai, "pause", &[], NOW + 12_100)[0]).contains("already paused"));
-    assert!(said(&sub(&bot, &kai, "resume", &[], NOW + 12_200)[0]).contains("Playing again"));
+    assert!(said(&sub(&bot, &kai, "resume", &[], NOW + 12_100)[0]).contains("Playing again"));
+    assert!(said(&sub(&bot, &kai, "resume", &[], NOW + 12_200)[0]).contains("already playing"));
     // 24/7: the bot does not leave when nothing plays
     bot.players.with(G, |p| { p.now = None; p.idle_since = Some(NOW); });
     let admin = Member { perms: 1 << 4, ..member("9") };
@@ -539,4 +539,73 @@ fn with_no_helper_bot_add_from_another_call_explains_that_a_second_bot_is_needed
     play(&bot, &kai, "https://example.com/a.mp3", NOW);
     let said_ = said(&press(&bot, &rowan, "mu:add", NOW + 1000)[0]);
     assert!(said_.contains("already playing") && said_.contains("Music bots"), "{said_}");
+}
+
+#[test]
+fn the_request_channel_queues_what_people_type_and_says_why_when_it_cant() {
+    let (_tmp, bot) = bot();
+    let (kai, away) = (member("1"), member("2"));
+    bot.settings.set(G, gb_core::music::MODULE, "requestChannel", &json!(CH)).unwrap();
+    bot.on_voice(G, &kai, Some(VC), true);
+    let msg = |who: &Member, text: &str, id: &str| gb_core::MessageEvent { guild: G.into(), place: Place::channel(CH), author: who.clone(), id: id.into(), text: text.into(), at_ms: NOW, ..Default::default() };
+    let out = bot.on_message(&msg(&kai, "https://example.com/song.mp3", "m1"), &mut |lo, _| lo);
+    assert!(out.iter().any(|a| matches!(a, Action::React { emoji, .. } if emoji == "🎵")), "{out:?}");
+    assert_eq!(slot_of(&out), Some(0));
+    // someone not in voice gets a ❌ and the reason, in the channel
+    let out = bot.on_message(&msg(&away, "https://example.com/other.mp3", "m2"), &mut |lo, _| lo);
+    assert!(out.iter().any(|a| matches!(a, Action::React { emoji, .. } if emoji == "❌")));
+    assert!(out.iter().any(|a| matches!(a, Action::Send { card, .. } if card.lines.join(" ").contains("Join a voice channel"))), "{out:?}");
+    // other channels are left alone
+    let mut elsewhere = msg(&kai, "https://example.com/x.mp3", "m3");
+    elsewhere.place = Place::channel("800000000000000055");
+    assert!(slot_of(&bot.on_message(&elsewhere, &mut |lo, _| lo)).is_none());
+}
+
+#[test]
+fn the_queue_carries_on_after_a_restart_from_where_the_song_was() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("eclipse.db");
+    {
+        let bot = Bot::new(Store::create(&path).unwrap());
+        bot.on_server(G, "Ghost Town");
+        let kai = member("1");
+        bot.on_voice(G, &kai, Some(VC), true);
+        play(&bot, &kai, "https://example.com/a.mp3", NOW);
+        play(&bot, &kai, "https://example.com/b.mp3", NOW + 100);
+        let uid = uid_playing(&bot);
+        bot.on_music(G, 0, Heard::Started(uid), NOW + 1000);
+        bot.on_music_tick(NOW + 61_000); // a minute in: written down
+    }
+    // the bot starts again five minutes later
+    let bot = Bot::new(Store::open(&path).unwrap());
+    let out = bot.on_started(NOW + 300_000);
+    let play_again = out.iter().find_map(|(_, a)| match a { Action::Music { cmd: MusicCmd::Play { voice, track, .. }, slot: 0 } => Some((voice.clone(), track.title.clone())), _ => None });
+    assert_eq!(play_again, Some((VC.to_string(), "a".to_string())), "{out:?}");
+    assert_eq!(bot.players.with(G, |p| p.queue.len()), 1, "the next song is still queued");
+    // once it starts, it jumps to where it was
+    let uid = uid_playing(&bot);
+    let started = bot.on_music(G, 0, Heard::Started(uid), NOW + 301_000);
+    assert!(started.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Seek(60), .. })), "{started:?}");
+    // and it is only picked up once
+    assert!(bot.on_started(NOW + 302_000).iter().all(|(_, a)| !matches!(a, Action::Music { cmd: MusicCmd::Play { .. }, .. })));
+}
+
+#[test]
+fn pause_carries_on_when_paused_and_seek_takes_plus_and_minus() {
+    let (_tmp, bot) = bot();
+    let kai = member("1");
+    bot.on_voice(G, &kai, Some(VC), true);
+    play(&bot, &kai, "https://example.com/a.mp3", NOW);
+    bot.players.with(G, |p| { if let Some(t) = p.now.as_mut() { t.seconds = Some(300); } p.started_ms = NOW - 60_000; });
+    assert!(said(&sub(&bot, &kai, "pause", &[], NOW)[0]).contains("Paused"));
+    assert!(said(&sub(&bot, &kai, "pause", &[], NOW + 1000)[0]).contains("Playing again"));
+    let fwd = sub(&bot, &kai, "seek", &[("time", "+30")], NOW + 1000);
+    assert!(fwd.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Seek(s), .. } if (89..=91).contains(s))), "{fwd:?}");
+    let back = sub(&bot, &kai, "seek", &[("time", "-1:00")], NOW + 1000);
+    assert!(back.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Seek(s), .. } if (29..=31).contains(s))), "{back:?}");
+    // the merged parts are no longer shown in Discord's list but still work
+    let music = gb_core::folds::menu().iter().find(|c| c.name == "music").unwrap();
+    for gone in ["resume", "forward", "rewind", "voteskip"] { assert!(music.subs.iter().all(|s| s.name != gone), "{gone}"); }
+    let parts: std::collections::BTreeSet<&str> = music.subs.iter().map(|s| s.name.split(' ').next().unwrap()).collect();
+    assert!(parts.len() <= 21, "{parts:?}");
 }

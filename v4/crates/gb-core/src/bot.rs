@@ -667,6 +667,7 @@ impl Bot {
         if self.on(&ev.guild, stats::MODULE) { self.stats(&ev.guild, "").on_message(ev, ev.place.thread_of.as_deref()); }
         if self.on(&ev.guild, moderation::MODULE) { actions.extend(self.modplus(&ev.guild).on_message(ev)); }
         if self.on(&ev.guild, tts::MODULE) { actions.extend(self.tts(&ev.guild).on_message(ev)); }
+        if self.on(&ev.guild, music::MODULE) { actions.extend(self.music_for(&ev.guild, &ev.author.id, 0, "play").on_request(ev)); }
         if self.runs(&ev.guild, critters::MODULE, &ev.place) { let mut rand = || roll(0, 999_999) as f64 / 1_000_000.0; actions.extend(self.critters(&ev.guild).on_message(ev, &mut rand)); }
         if self.on(&ev.guild, achievements::MODULE) {
             let server = self.server_name(&ev.guild);
@@ -980,6 +981,10 @@ impl Bot {
             _ => {}
         }
         self.music_slot(guild, slot).heard(what, now_ms)
+    }
+    /// Is music or text-to-speech playing anywhere? Automatic updates wait for quiet so nobody's song is cut off.
+    pub fn busy_in_voice(&self) -> bool {
+        self.players.guilds().iter().any(|k| self.players.with(k, |p| p.now.is_some() || !p.queue.is_empty())) || tts::Tts::speaking()
     }
     /// Every few seconds: music players move their progress bar, and leave voice when they have been idle a while.
     pub fn on_music_tick(&self, now_ms: i64) -> Vec<(String, Action)> {
@@ -1305,15 +1310,22 @@ impl Bot {
     /// The bot started: bot news in each server that has it (updates since it last heard, new modules).
     pub fn on_started(&self, now: i64) -> Vec<(String, Action)> {
         crate::info::mark_started(now);
+        // music that was playing when the bot stopped carries on (each server's main music bot, and helpers already in)
+        let mut out: Vec<(String, Action)> = Vec::new();
+        let guilds = self.db.get().guilds().unwrap_or_default();
+        for g in guilds {
+            if !self.on(&g.id, music::MODULE) { continue; }
+            for slot in self.directory.slots(&g.id) { out.extend(self.music_slot(&g.id, slot).resume(now).into_iter().map(|a| (g.id.clone(), a))); }
+        }
         let modules: Vec<(&str, &str)> = MODULES.iter().map(|m| (m.id, m.about)).collect();
         let all = self.db.get().guilds().unwrap_or_default();
         // a server with bot news on, or one that picked a bot news channel and never switched the module either way
         // (setting the channel on the dashboard does not switch the module on by itself)
         let wants_news = |g: &str| self.on(g, botnews::MODULE) || (!self.db.get().module_states(g).unwrap_or_default().iter().any(|m| m.module == botnews::MODULE)
             && ["adminChannel", "announceChannel"].iter().any(|k| self.settings.text(g, botnews::MODULE, k).is_some_and(|c| !c.is_empty())));
-        all.into_iter().filter(|g| wants_news(&g.id))
-            .flat_map(|g| self.botnews(&g.id).started(botnews::VERSION, botnews::CHANGELOG, &modules, now).into_iter().map(move |a| (g.id.clone(), a)).collect::<Vec<_>>())
-            .collect()
+        out.extend(all.into_iter().filter(|g| wants_news(&g.id))
+            .flat_map(|g| self.botnews(&g.id).started(botnews::VERSION, botnews::CHANGELOG, &modules, now).into_iter().map(move |a| (g.id.clone(), a)).collect::<Vec<_>>()));
+        out
     }
     /// A module was turned on or off for a server (from the launcher): the module is switched, and bot news is told.
     pub fn set_module(&self, guild: &str, module: &str, on: bool, now: i64) -> Result<Vec<Action>, String> {

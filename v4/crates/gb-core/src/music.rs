@@ -34,6 +34,8 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "stay", label: "Stay in voice when nothing is playing (24/7)", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "voteSkip", label: "Vote skip: listeners can vote to skip a song they did not add", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "voteSkipPercent", label: "Share of the people in voice that must vote to skip (%)", kind: Kind::Number { min: 10, max: 100 }, default: Fallback::Int(50) },
+    Def { key: "requestChannel", label: "Song request channel: a song name or link typed here is added to the queue, no command needed", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "resumeAfterRestart", label: "After a restart or update, carry on with the music where it stopped", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "allowUploads", label: "Members can upload songs to play", kind: Kind::Toggle, default: Fallback::Bool(true) },
 ];
 const QUERY: Opt = Opt { name: "song", about: "A link, a radio station's name, or a song to search for", takes: Takes::Text, required: true };
@@ -49,7 +51,7 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec { name: "music", about: "Musi
     Sub { name: "lyrics", about: "The words to the song that's playing", options: &[] },
     Sub { name: "playlists", about: "Pick one of the server's playlists to play", options: &[] },
     Sub { name: "save", about: "Save the queue as a playlist", options: &[Opt { name: "name", about: "The playlist's name", takes: Takes::Text, required: true }] },
-    Sub { name: "pause", about: "Pause the song", options: &[] },
+    Sub { name: "pause", about: "Pause the song, or carry on if it's paused", options: &[] },
     Sub { name: "resume", about: "Carry on with the song", options: &[] },
     Sub { name: "now", about: "What's playing, with the player's buttons (only you see it)", options: &[] },
     Sub { name: "playnext", about: "Add a song to the front of the queue", options: &[QUERY] },
@@ -58,7 +60,7 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec { name: "music", about: "Musi
     Sub { name: "shuffle", about: "Mix up the queue", options: &[] },
     Sub { name: "repeat", about: "Repeat one song, the whole queue, or nothing", options: &[Opt { name: "mode", about: "What to repeat (empty = the next one in the cycle)", takes: Takes::Choice(&[("off", "off"), ("this song", "one"), ("the whole queue", "all")]), required: false }] },
     Sub { name: "skipto", about: "Jump to a song in the queue", options: &[Opt { name: "position", about: "Its place in the queue", takes: Takes::Whole { min: 1, max: 200 }, required: true }] },
-    Sub { name: "seek", about: "Jump to a time in the song", options: &[Opt { name: "time", about: "Seconds, or 1:30", takes: Takes::Text, required: true }] },
+    Sub { name: "seek", about: "Jump to a time in the song, or forward or back", options: &[Opt { name: "time", about: "A time like 1:30, or +10 to skip ahead and -10 to go back", takes: Takes::Text, required: true }] },
     Sub { name: "forward", about: "Skip ahead in the song", options: &[Opt { name: "seconds", about: "How far (default 10)", takes: Takes::Whole { min: 1, max: 3600 }, required: false }] },
     Sub { name: "rewind", about: "Go back in the song", options: &[Opt { name: "seconds", about: "How far (default 10)", takes: Takes::Whole { min: 1, max: 3600 }, required: false }] },
     Sub { name: "voice join", about: "Bring the bot to your voice channel", options: &[] },
@@ -177,6 +179,10 @@ pub struct Player {
     pub votes: (i64, Vec<String>),
     /// How many times a dropped radio stream has been picked up again since it last played properly.
     pub radio_tries: u8,
+    /// After a restart: where in the first song to carry on from, once it has started (seconds).
+    pub resume_at: Option<u64>,
+    /// When the queue was last written down, so it can carry on after a restart.
+    pub saved_ms: i64,
 }
 /// Every server's player, in memory.
 #[derive(Default)]
@@ -503,7 +509,9 @@ impl Music<'_> {
                 self.data().set(&self.dk("playnext"), &json!(ev.member.id));
                 self.ask(&ev.member, arg("song"))
             }
-            "pause" | "resume" => self.pause_set(&ev.member, ev.sub.as_deref() == Some("pause"), ev.at_ms),
+            // /music pause pauses or carries on; /music resume (now hidden) still carries on
+            "pause" => { let paused = self.players.with(&self.key(), |p| p.paused_at.is_some()); self.pause_set(&ev.member, !paused, ev.at_ms) }
+            "resume" => self.pause_set(&ev.member, false, ev.at_ms),
             "now" => vec![Action::Reply { card: { let mut c = self.card(ev.at_ms); c.private = true; c } }],
             "remove" => self.remove(&ev.member, arg("position").parse().unwrap_or(0), ev.at_ms),
             "clear" => self.clear(&ev.member, ev.at_ms),
@@ -724,7 +732,11 @@ impl Music<'_> {
         let to = match how {
             "forward" => at + step,
             "rewind" => at.saturating_sub(step),
-            _ => match Self::parse_time(time) { Some(s) => s, None => return private("Say a time like `90` or `1:30`.") },
+            _ => match time.trim() {
+                t if t.starts_with('+') => at + Self::parse_time(&t[1..]).unwrap_or(10),
+                t if t.starts_with('-') => at.saturating_sub(Self::parse_time(&t[1..]).unwrap_or(10)),
+                t => match Self::parse_time(t) { Some(s) => s, None => return private("Say a time like `90` or `1:30`, or `+10` and `-10` to skip ahead or back.") },
+            },
         };
         let total = t.seconds.unwrap_or(0) as u64;
         if to >= total { return private(format!("That's past the end of the song ({}).", clock(total as i64))); }
@@ -981,11 +993,13 @@ impl Music<'_> {
             self.players.with(&self.key(), |p| p.voice = Some(ch.clone()));
             return self.refresh(now);
         }
+        let mut resume_seek = None;
         let next = self.players.with(&self.key(), |p| {
             let current = p.now.as_ref().map(|t| t.uid.clone());
             match &what {
                 Heard::Started(uid) if current.as_deref() == Some(uid.as_str()) => {
                     p.loading = false; p.started_ms = now; p.paused_ms = 0; p.radio_tries = 0;
+                    if let Some(at) = p.resume_at.take() { p.started_ms = now - at as i64 * 1000; resume_seek = Some(at); }
                     if let Some(t) = &p.now { self.db.seen().note(self.guild, "music", &format!("Now playing: {} (added by {})", short(&t.title, 100), self.db.seen().name_or(self.guild, &t.by))); }
                     None
                 }
@@ -1027,8 +1041,65 @@ impl Music<'_> {
                 { out.push(Action::Send { channel: c, card: Card::new(Area::Music).line(format!("⚠️ Couldn't play {}: {}", done.label(), short(why, 300))), ping: Vec::new(), roles: Vec::new() }); }
             }
         }
+        if let Some(at) = resume_seek { out.push(self.music(MusicCmd::Seek(at))); }
         if next.is_some() { out.extend(self.players.with(&self.key(), |p| self.kick(p, now))); }
         out.extend(self.refresh(now));
+        out
+    }
+    /// Writes down what's playing and what's next (every half minute while music plays), so it can carry on after a
+    /// restart. Forgotten once nothing is left.
+    fn save_queue(&self, now: i64) {
+        let snap = self.players.with(&self.key(), |p| {
+            let busy = p.now.is_some() || !p.queue.is_empty();
+            if busy && now - p.saved_ms < 30_000 { return None; }
+            p.saved_ms = now;
+            Some(busy.then(|| {
+                let at = p.now.as_ref().filter(|t| t.source != "radio").map(|_| ((p.paused_at.unwrap_or(now) - p.started_ms - p.paused_ms).max(0) / 1000) as u64).unwrap_or(0);
+                json!({ "voice": p.voice, "now": p.now, "queue": p.queue, "at": at, "repeat": p.repeat, "savedAt": now })
+            }))
+        });
+        match snap {
+            Some(Some(v)) => self.data().set(&self.dk("resume"), &v),
+            Some(None) => { if self.data().get(&self.dk("resume")).is_some() { self.data().delete(&self.dk("resume")); } }
+            None => {}
+        }
+    }
+    /// After a restart: the music carries on where it stopped, if that was in the last 20 minutes.
+    pub fn resume(&self, now: i64) -> Vec<Action> {
+        let Some(saved) = self.data().get(&self.dk("resume")) else { return Vec::new() };
+        self.data().delete(&self.dk("resume"));
+        if !self.settings.bool(self.guild, MODULE, "resumeAfterRestart") || now - saved["savedAt"].as_i64().unwrap_or(0) > 20 * 60_000 { return Vec::new(); }
+        let Some(voice) = saved["voice"].as_str().map(str::to_string) else { return Vec::new() };
+        let mut queue: Vec<Track> = serde_json::from_value(saved["queue"].clone()).unwrap_or_default();
+        let first: Option<Track> = serde_json::from_value(saved["now"].clone()).ok().flatten();
+        let at = saved["at"].as_u64().unwrap_or(0);
+        if let Some(t) = first { queue.insert(0, t); }
+        if queue.is_empty() { return Vec::new(); }
+        let mut out: Vec<Action> = self.players.with(&self.key(), |p| {
+            p.voice = Some(voice);
+            p.queue = queue;
+            p.repeat = match saved["repeat"].as_str() { Some("one") => "one", Some("all") => "all", _ => "off" };
+            p.resume_at = (at > 5).then_some(at);
+            self.kick(p, now).into_iter().collect()
+        });
+        out.extend(self.refresh(now));
+        out
+    }
+    /// A message in the song request channel: the song is looked up and queued, and the message gets a 🎵 (or a ❌ and
+    /// the reason, when it can't be).
+    pub fn on_request(&self, ev: &crate::MessageEvent) -> Vec<Action> {
+        if ev.author.bot || self.settings.text(self.guild, MODULE, "requestChannel").as_deref() != Some(ev.place.channel.as_str()) || ev.text.trim().is_empty() { return Vec::new(); }
+        let got = self.ask(&ev.author, &ev.text);
+        let worked = got.iter().any(|a| matches!(a, Action::Music { .. }));
+        let mut out: Vec<Action> = Vec::new();
+        out.push(Action::React { channel: ev.place.channel.clone(), message: ev.id.clone(), emoji: if worked { "🎵" } else { "❌" }.into() });
+        for a in got {
+            match a {
+                Action::Reply { card } if !worked => out.push(Action::Send { channel: ev.place.channel.clone(), card: Card::new(Area::Music).line(format!("<@{}> {}", ev.author.id, card.lines.join(" "))), ping: vec![ev.author.id.clone()], roles: Vec::new() }),
+                Action::Reply { .. } => {}
+                other => out.push(other),
+            }
+        }
         out
     }
     /// The player message is up.
@@ -1048,6 +1119,7 @@ impl Music<'_> {
             if leave { p.voice = None; p.idle_since = None; }
             (p.now.is_some() && p.paused_at.is_none(), leave)
         });
+        self.save_queue(now);
         let mut out = Vec::new();
         if leave { out.push(self.music(MusicCmd::Leave)); }
         if playing || leave { out.extend(self.refresh(now)); }

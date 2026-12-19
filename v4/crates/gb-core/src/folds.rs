@@ -37,6 +37,9 @@ pub const HIDDEN: &[(&str, Option<&str>)] = &[
     ("about", None), // /whatsnew says the version
     ("rep", Some("view")), // same as /community rep check
     ("ticket", Some("type list")), ("ticket", Some("type remove")), // /staff ticket buttons lists them and has Delete
+    ("music", Some("resume")), // /music pause carries on when paused
+    ("music", Some("forward")), ("music", Some("rewind")), // /music seek +10 and -10
+    ("music", Some("voteskip")), // /music skip votes when it isn't your song
 ];
 /// Everyday commands that stay on their own, one word away. Every other command must be in a group above (or hidden):
 /// a test fails when a new command is added without a home, so new commands always land next to the ones they go with.

@@ -650,13 +650,24 @@ fn main() {
                 keep_going(desk, !taking_over);
             }
             // look for a newer Good Boy a little after start, then every half hour, and install it straight away unless
-            // the owner turned that off (then the Updates page and Home show it with an Update now button)
+            // the owner turned that off (then the Updates page and Home show it with an Update now button). An update
+            // restarts the bots, so it waits (checking every five minutes) while music or text-to-speech is playing,
+            // for six hours at most.
             let for_update = first.clone();
+            let every = at_start.clone();
             let quit = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+                let mut waited = 0u64;
                 loop {
                     let found = for_update.update_check().await.ok().is_some_and(|s| !s["available"].is_null());
+                    let busy = every.all().iter().any(|d| d.bot().is_ok_and(|b| b.busy_in_voice()));
+                    if found && busy && waited < 6 * 60 && for_update.prefs().auto_update {
+                        waited += 5;
+                        tokio::time::sleep(std::time::Duration::from_secs(5 * 60)).await;
+                        continue;
+                    }
+                    waited = 0;
                     if found && for_update.prefs().auto_update && !cfg!(debug_assertions) {
                         match for_update.update_install().await {
                             // the new program is already starting; only one copy may run

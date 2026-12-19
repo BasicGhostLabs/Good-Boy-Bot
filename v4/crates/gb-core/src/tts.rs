@@ -386,6 +386,10 @@ impl Tts<'_> {
     pub fn left(&self) {
         memory().states.remove(self.guild);
     }
+    /// Is anything being said, or waiting to be said, in any server?
+    pub fn speaking() -> bool {
+        memory().states.values().any(|s| s.current.is_some() || !s.queue.is_empty())
+    }
     pub fn guilds() -> Vec<String> {
         memory().states.keys().cloned().collect()
     }
