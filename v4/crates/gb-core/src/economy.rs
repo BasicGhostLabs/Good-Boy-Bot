@@ -27,6 +27,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec { name: "top", about: "Live leaderboards: coins, streaks, fishing and more", module: MODULE, options: &[], subs: &[] },
     CommandSpec { name: "shop", about: "Buy roles and items with your coins", module: MODULE, options: &[], subs: &[] },
     CommandSpec { name: "work", about: "Do a job for some coins", module: MODULE, options: &[], subs: &[] },
+    CommandSpec { name: "quests", about: "Today's three quests and what they pay", module: MODULE, options: &[], subs: &[] },
     CommandSpec { name: "rob", about: "Try to take some of a member's wallet (if the server allows it)", module: MODULE, options: &[opt("member", "Who", Takes::Member, true)], subs: &[] },
     CommandSpec { name: "pet", about: "Your pet: adopt, feed, play", module: MODULE, options: &[], subs: &[
         Sub { name: "adopt", about: "Adopt a pet", options: &[opt("kind", "Which", Takes::Choice(PET_CHOICES), true), opt("name", "Its name", Takes::Text, false)] },
@@ -206,7 +207,7 @@ impl Economy<'_> {
     fn quiet(&self, card: Card) -> Card {
         if self.on("privateReplies") { card.private() } else { card }
     }
-    fn wallet(&self, who: &Member) -> Wallet {
+    pub(crate) fn wallet(&self, who: &Member) -> Wallet {
         let start = self.int("startingCoins");
         self.db.get().wallet(self.guild, &who.id, Some(&who.name).filter(|n| !n.is_empty()).map(|x| x.as_str()), start).unwrap_or(Wallet { coins: 0, earned: 0, bank: 0, streak: 0, best_streak: 0, shields: 0, last_daily: 0, last_work: 0 })
     }
@@ -222,7 +223,7 @@ impl Economy<'_> {
             Err(e) => Err(format!("The wallet could not be changed just now ({e}).")),
         }
     }
-    fn credit(&self, user: &str, amount: i64, reason: &str) -> i64 {
+    pub(crate) fn credit(&self, user: &str, amount: i64, reason: &str) -> i64 {
         self.wallet_of(user);
         self.db.get().credit(self.guild, user, amount, reason).unwrap_or(0)
     }
@@ -307,7 +308,7 @@ impl Economy<'_> {
         card = card.button_with(format!("mpx:tdonate:{}:-", me.id), "Give coins", ButtonStyle::Good, Some("🎁".into()));
         if self.is_server_owner(me) || self.staff(me) { card = card.button_with(format!("mpx:tadd:{}:-", me.id), "Add coins", ButtonStyle::Good, Some("➕".into())); }
         if self.staff(me) { card = card.button_with(format!("mpx:tgive:{}:-", me.id), "Pay out", ButtonStyle::Primary, Some("💸".into())); }
-        card
+        self.goal_part(card, me)
     }
     pub fn exchange_card(&self, me: &Member) -> Card {
         let w = self.wallet(me);
@@ -345,6 +346,7 @@ impl Economy<'_> {
         let card = if daily { card.button_with(format!("econ:daily:{owner}"), "Daily", ButtonStyle::Good, Some("🎁".into())) } else { card };
         card.button_with(format!("econ:top:{owner}"), "Leaderboard", ButtonStyle::Plain, Some("🏆".into()))
             .button_with(format!("mpx:pay:{owner}:-"), "Pay someone", ButtonStyle::Primary, Some("💸".into()))
+            .button_with(format!("econ:quests:{owner}"), "Quests", ButtonStyle::Plain, Some("📜".into()))
     }
     /// Good Boy 3's private "configure" message before a form: what it does, and the one button.
     fn intro(&self, title: &str, text: String, button: String, label: &str, emoji: &str, style: ButtonStyle) -> Vec<Action> {
@@ -673,6 +675,7 @@ impl Economy<'_> {
         let not_yours = || private("That menu belongs to someone else. Run the command for your own.");
         match what {
             "daily" => self.daily(me, now),
+            "quests" => vec![Action::Reply { card: self.quests_card(me, now) }],
             "top" => vec![Action::Reply { card: self.board_card(&me.id, "coins", "server", 0).private() }],
             "ev" => self.event_press(me, owner),
             "buy" => {
@@ -850,6 +853,7 @@ impl Economy<'_> {
                 ("Second currency into coins", vec![Field { id: "amount".into(), label: "How many to sell".into(), placeholder: Some("e.g. 5 or all".into()), required: true, max: 20, ..Default::default() }])
             }
             "deposit" => ("Put coins in the bank", vec![amount()]),
+            "goal" => match self.goal() { Some((name, _)) => ("Chip in", vec![Field { label: format!("Coins toward {name}").chars().take(45).collect(), ..amount() }]), None => return private("This server has no goal right now.") },
             "withdraw" => ("Take coins out of the bank", vec![amount()]),
             "shopadd" => {
                 if !self.staff(&ev.member) { return private(format!("You don't have permission for that (`{}`).", ADMIN.key)); }
@@ -880,6 +884,7 @@ impl Economy<'_> {
         let p: Vec<&str> = ev.id.splitn(3, ':').collect();
         let (form, target) = (p.get(1).copied().unwrap_or(""), p.get(2).copied().unwrap_or("-"));
         match form {
+            "goal" => self.chip_in(me, &v("amount"), now),
             "pay" => {
                 let to = if target != "-" { target.to_string() } else { v("to") };
                 if to.is_empty() { return private("Pick who to pay."); }

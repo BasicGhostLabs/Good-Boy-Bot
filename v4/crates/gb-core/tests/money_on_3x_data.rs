@@ -99,7 +99,7 @@ fn balance_daily_work_pay_and_the_rich_list_on_a_good_boy_3_wallet() {
     assert!(text.contains("**Wallet** **1,840** 🪙  ·  **Rank** #1") && text.contains("**Next daily** ✅ Ready now"), "{text}");
     let Action::Reply { card } = &a else { unreachable!() };
     assert!(card.private, "balances are private by default");
-    assert_eq!(card.buttons.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), vec![format!("econ:daily:{kai}"), format!("econ:top:{kai}"), format!("mpx:pay:{kai}:-")]);
+    assert_eq!(card.buttons.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), vec![format!("econ:daily:{kai}"), format!("econ:top:{kai}"), format!("mpx:pay:{kai}:-"), format!("econ:quests:{kai}")]);
 
     // daily: day 1 gives the base (250), and a second claim is too early
     assert!(card_text(&run(cmd(&kai_m, "daily", None, NOW))).contains("🔥 Day 1 streak\nYou got **250** 🪙"));

@@ -259,6 +259,11 @@ window.GBHelp = {
   'economy.gemEmoji': 'The emoji for the second currency.',
   'economy.exchangeRate': 'How many coins one of the second currency costs.',
   'economy.exchangeFee': 'A fee on every exchange, either way, paid to the server treasury.',
+  'economy.questReward': 'Every member gets three small quests a day (send messages, play games, go fishing...). This is what one quest pays; finishing all three pays a bonus of twice this. 0 turns quests off.',
+  'economy.goalName': 'A goal the whole server saves up for, like "Movie night". Members chip in from the treasury card. Leave empty for no goal.',
+  'economy.goalCoins': 'How many coins the goal needs in total.',
+  'economy.goalRole': 'Everyone who chipped in gets this role when the goal is reached.',
+  'economy.goalChannel': 'Where the "goal reached" message is posted. Empty posts it where the last coins were put in.',
   'economy.globalBoard': 'Shows your members on the leaderboard across every server running this bot.',
   // music
   'music.volume': 'How loud the bot plays.',

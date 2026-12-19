@@ -178,7 +178,7 @@ window.GBGuide = [
 // The commands grouped under one command (`/mod ban`, `/server backup create`). A test keeps this list in step with the
 // bot's own. The guide's text is shown with those commands named the way members type them.
 window.GBGroups = {
-  money: ['pay', 'bank', 'work', 'shop', 'pet', 'rob', 'treasury', 'exchange'],
+  money: ['pay', 'bank', 'work', 'shop', 'pet', 'rob', 'treasury', 'exchange', 'quests'],
   games: ['slots', 'blackjack', 'coinflip', 'tower', 'wires', 'bingo', 'memory', 'hangman', 'trivia', 'pong', 'fish', 'fun'],
   me: ['profile', 'introduce', 'birthday', 'afk', 'timezone', 'time', 'notifications', 'achievements', 'id', 'plural'],
   social: ['marry', 'family', 'rp', 'quote', 'party', 'highlight'],

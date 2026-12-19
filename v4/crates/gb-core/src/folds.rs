@@ -15,7 +15,7 @@ use std::sync::OnceLock;
 /// `/help`...) stay on their own so they are one word away. A command whose own parts are grouped (`/ticket type add`)
 /// can still go in a group: Discord allows only two levels under a command, so its part is typed `type-add`.
 pub const GROUPS: &[(&str, &str, &[&str])] = &[
-    ("money", "Your wallet and the bank: pay, work, the shop and pets", &["pay", "bank", "work", "shop", "pet", "rob", "treasury", "exchange"]),
+    ("money", "Your wallet and the bank: pay, work, the shop and pets", &["pay", "bank", "work", "shop", "pet", "rob", "treasury", "exchange", "quests"]),
     ("games", "Games played with coins, fishing and fun", &["slots", "blackjack", "coinflip", "tower", "wires", "bingo", "memory", "hangman", "trivia", "pong", "fish", "fun"]),
     ("me", "You: your profile, birthday, time zone, pings and Eclipse ID", &["profile", "introduce", "birthday", "afk", "timezone", "time", "notifications", "achievements", "id", "plural"]),
     ("social", "Marriage, families, roleplay, quotes and finding a group", &["marry", "family", "rp", "quote", "party", "highlight"]),

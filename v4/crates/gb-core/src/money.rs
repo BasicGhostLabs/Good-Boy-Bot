@@ -34,6 +34,11 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "gemEmoji", label: "Second currency emoji", kind: Kind::Text { max_len: 64 }, default: Fallback::Str("💎") },
     Def { key: "exchangeRate", label: "Exchange rate: coins for one of the second currency", kind: Kind::Number { min: 1, max: 1_000_000 }, default: Fallback::Int(100) },
     Def { key: "exchangeFee", label: "Exchange fee (%), either way: goes to the server treasury", kind: Kind::Number { min: 0, max: 50 }, default: Fallback::Int(5) },
+    Def { key: "questReward", label: "Coins for each daily quest (0 = no daily quests)", kind: Kind::Number { min: 0, max: 1_000_000 }, default: Fallback::Int(100) },
+    Def { key: "goalName", label: "Server goal everyone chips in coins for (empty = no goal)", kind: Kind::Text { max_len: 60 }, default: Fallback::Str("") },
+    Def { key: "goalCoins", label: "Coins the server goal needs", kind: Kind::Number { min: 0, max: 1_000_000_000_000 }, default: Fallback::Int(0) },
+    Def { key: "goalRole", label: "Role for everyone who helped reach the goal", kind: Kind::Role, default: Fallback::None },
+    Def { key: "goalChannel", label: "Channel that hears when the goal is reached", kind: Kind::Channel, default: Fallback::None },
     Def { key: "globalBoard", label: "Show this server's members on the global leaderboard", kind: Kind::Toggle, default: Fallback::Bool(false) },
 ];
 

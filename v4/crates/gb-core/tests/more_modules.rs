@@ -812,6 +812,7 @@ fn server_logs() {
 fn resetting_the_economy() {
     use gb_core::ButtonEvent;
     let (tmp, bot) = bot();
+    bot.settings.set(G, "economy", "questReward", &json!(0)).unwrap(); // exact wallet sums below; quest pay is tested in quests.rs
     let (admin, kai, rowan) = (member("900000000000000009", "Ada", ADMINISTRATOR), member("900000000000000001", "Kai", 0), member("900000000000000002", "Rowan", 0));
     for who in [&kai, &rowan] { run(&bot, cmd(who, "daily", None, None, &[], NOW)); }
     assert_eq!(bot.db.get().coins(G, &kai.id).unwrap(), Some(750), "500 to start, 250 daily");

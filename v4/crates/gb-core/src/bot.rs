@@ -675,6 +675,10 @@ impl Bot {
             let server = self.server_name(&ev.guild);
             actions.extend(self.achievements(&ev.guild, &server).on_message(&ev.author, ev.at_ms));
         }
+        // daily quests: a finished one gets a 📜 on the message that finished it
+        if self.on(&ev.guild, money::MODULE) && !ev.id.is_empty() && self.economy(&ev.guild, "").quest_bump(&ev.author, "chat", ev.at_ms) {
+            actions.push(Action::React { channel: ev.place.channel.clone(), message: ev.id.clone(), emoji: "📜".into() });
+        }
         if self.on(&ev.guild, messages::MODULE) {
             let me = self.directory.me();
             actions.extend(messages::on_message(&self.db, &self.settings, ev, me.as_deref()));
@@ -1381,6 +1385,10 @@ impl Bot {
             let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
             self.stats(guild, "").on_reaction(user, now);
         }
+        if add && self.on(guild, money::MODULE) && self.directory.me().as_deref() != Some(user) {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+            self.economy(guild, "").quest_bump(&Member { id: user.into(), ..Default::default() }, "react", now);
+        }
         if add && self.on(guild, achievements::MODULE) && self.directory.me().as_deref() != Some(user) {
             let server = self.server_name(guild);
             let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
@@ -1418,6 +1426,7 @@ impl Bot {
         }
         if ev.id.starts_with("fcast:") || ev.id.starts_with("fbait:") {
             if let Some(no) = self.refused(&ev.guild, casino::MODULE, &ev.place, &ev.member) { return vec![no]; }
+            if ev.id.starts_with("fcast:") && self.on(&ev.guild, money::MODULE) { self.economy(&ev.guild, "").quest_bump(&ev.member, "fish", ev.at_ms); }
             return self.fishing(&ev.guild).form(ev, ev.at_ms, roll);
         }
         // Good Boy 3's "Start a giveaway" form: /giveaway start with its answers
@@ -1741,6 +1750,18 @@ impl Bot {
             if let Some(no) = self.refused(&ev.guild, spec.module, &ev.place, &ev.member) {
                 return vec![no];
             }
+        }
+        // daily quests count the command (only a real run, not one opened from the dashboard)
+        let quest = match (looked_up, ev.sub.as_deref()) {
+            ("daily", _) => Some("daily"),
+            ("work", _) => Some("work"),
+            ("rep", Some("give")) => Some("rep"),
+            ("slots" | "blackjack" | "coinflip" | "tower" | "wires" | "bingo" | "memory" | "hangman" | "trivia" | "pong", _) => Some("game"),
+            _ => None,
+        };
+        if let Some(kind) = quest.filter(|_| self.on(&ev.guild, money::MODULE)) { self.economy(&ev.guild, "").quest_bump(&ev.member, kind, ev.at_ms); }
+        if looked_up == "quests" {
+            return vec![Action::Reply { card: self.economy(&ev.guild, "").quests_card(&ev.member, ev.at_ms) }];
         }
         // the command's permission is checked before its popup opens (as in Good Boy 3), so nobody fills in a form they can't send
         if let Some(perm) = command_permission(&ev.name) {
