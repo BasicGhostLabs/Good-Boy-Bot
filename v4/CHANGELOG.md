@@ -1,5 +1,34 @@
 # Good Boy changes
 
+## 4.4.0
+<!-- members -->
+the biggest Good Boy update yet 🎉 natural text-to-speech voices, one music player for every music bot, confessions, events, board games, item trading, a Minecraft chat bridge and new features in almost every module
+<!-- /members -->
+
+**Text-to-speech sounds like a person.** Natural voices now read the chat aloud. They download once, the first time they are used, and run on the bot's computer. Members pick their own voice and a nickname to be read as with `/tts voice` and `/tts nickname`. On the dashboard, **Hear it** plays the chosen voice before you save it.
+
+**One music player for all your music bots.** With several music bots, there is one set of buttons. Whoever presses play gets a free music bot sent to their voice channel, and the buttons always control the bot in that person's call. A music request channel turns any message there into a song request, and music picks up where it stopped after a restart. Settings shows how to make another music bot in about two minutes.
+
+**Levels.** `/xp import` brings levels over from MEE6 (its public leaderboard) or from a file. Seasons reset the board on a schedule and keep last season's winners. Prestige lets members start again at level 1 with a badge. Rank cards have four new looks, and leaderboards have page buttons.
+
+**Tickets, moderation and welcome.** Staff keep saved replies for tickets. Moderation has reason presets, quarantine (one button takes every role away and puts them back later) and a careful mass ban. Welcome messages gained more choices.
+
+**Money and games.** Members can give items or sell them to each other for coins from their inventory; nothing moves until the buyer accepts. Daily quests and server goals give coins something to work toward. New games: tic-tac-toe and Connect Four (against a friend or the bot), a daily word puzzle, would you rather, truth or dare and never have I ever. Counting earns saves that forgive a wrong number.
+
+**Giveaways.** Drops (the first person to press wins), giveaways scheduled for later, and a role that earns extra entries.
+
+**Reminders.** Times can be typed in plain words ("tomorrow 8pm", "friday", "in 2 hours"), and a reminder can be snoozed from its message. Right-click any message, then **Apps** and **Save message**, to get a copy in your DMs and a reminder about it later.
+
+**New: confessions and events.** `/confess` posts anonymously, with optional staff approval first. `/events` plans game nights and meetups, with Going, Maybe and No buttons and a reminder before it starts.
+
+**Community.** Suggestions get a review button and a channel for decided ones. Polls can have a picture. `/stats server` shows charts. Temporary voice rooms remember each owner's settings. Free game alerts (Epic, Steam, GOG) can post in a channel. Invite rewards give a role or coins for bringing friends. Custom commands can have buttons and random replies. `/say build` makes a message with a preview before posting.
+
+**Minecraft chat bridge.** Messages in a chosen channel show up in the game, and the game's chat, joins and advancements show up in Discord. Integrations has the settings: the server's RCON address and password, and its log file when the bot runs on the same computer as the server.
+
+**Settings are safer to change.** Every change is kept in a history with an Undo button (`/backup history`), and a server's settings can be saved to a file and loaded into another server (`/backup settings`). Passwords are left out of the file.
+
+**Smaller things.** When a feature is off, admins get a **Turn on** button right in the answer. When Discord refuses something, **Check what's wrong** runs the check-up. If the bot can't DM someone, it tells them once how to open their DMs. Critters is retired; its data is kept.
+
 ## 4.3.0
 <!-- members -->
 one Good Boy app can now run several bots, each with its own name and picture, and a server can move between them with one button

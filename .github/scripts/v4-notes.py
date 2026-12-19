@@ -27,7 +27,7 @@ for raw in text.splitlines():
 
 body = '\n'.join(sections.get(version, [])).split('\nPrototype, not for distribution.')[0].strip()
 body = re.sub(r'\n{3,}', '\n\n', body)
-intro = ('Installed copies of version 3 offer to update to it by themselves: your settings, levels, coins and licence come with you, '
+intro = ('Installed copies of version 3 offer to update to it by themselves: your settings, levels, coins and license come with you, '
          'and version 3 is put back if anything goes wrong.')
 files = ('**Download:** Good-Boy-4-Setup.exe installs Good Boy. Good-Boy-4.exe is the same program without an installer '
          '(used by the update from version 3 and by web hosts), and Good-Boy-4-no-window.exe is for web hosts.')
