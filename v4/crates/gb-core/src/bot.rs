@@ -1813,7 +1813,7 @@ impl Bot {
             ("fun", _) => fun::command(ev, roll),
             ("remind", _) => reminders::command(&self.db, &self.settings, &self.directory, ev),
             ("counting", _) => return counting::command(&self.db, ev),
-            ("giveaway", _) => return giveaways::command(&self.db, ev, self.on(&ev.guild, money::MODULE), roll),
+            ("giveaway", _) => return giveaways::command(&self.db, &self.settings, ev, self.on(&ev.guild, money::MODULE), roll),
             ("ticket", _) => return self.tickets(&ev.guild).command(ev),
             ("music", sub) => {
                 // there is one player for every music bot (the main bot posts it); everything else goes to the bot in your
@@ -2206,7 +2206,7 @@ impl Bot {
             }
             ("mban", rest) => return self.moderation(&ev.guild, "").massban_press(&ev.member, rest, ev.at_ms),
             ("money", rest) if rest.starts_with("reset:") => return money.reset_press(&ev.member, &rest["reset:".len()..], ev.at_ms),
-            ("gw", rest) => return giveaways::button(&self.db, ev, rest),
+            ("gw", rest) => return giveaways::button(&self.db, &self.settings, ev, rest, self.on(&ev.guild, money::MODULE)),
             ("ticket", rest) => return self.tickets(&ev.guild).button(ev, rest),
             ("rolemenu", rest) => {
                 let mut out = self.roles(&ev.guild).press(ev, rest);

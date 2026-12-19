@@ -261,6 +261,8 @@ window.GBHelp = {
   'economy.gemEmoji': 'The emoji for the second currency.',
   'economy.exchangeRate': 'How many coins one of the second currency costs.',
   'economy.exchangeFee': 'A fee on every exchange, either way, paid to the server treasury.',
+  'giveaways.bonusRole': 'Members with this role get extra entries in every giveaway, so they are more likely to win. Pick your Server Booster role to thank boosters.',
+  'giveaways.bonusEntries': 'How many entries a member with the bonus role gets. Everyone else gets one.',
   'economy.questReward': 'Every member gets three small quests a day (send messages, play games, go fishing...). This is what one quest pays; finishing all three pays a bonus of twice this. 0 turns quests off.',
   'economy.goalName': 'A goal the whole server saves up for, like "Movie night". Members chip in from the treasury card. Leave empty for no goal.',
   'economy.goalCoins': 'How many coins the goal needs in total.',
