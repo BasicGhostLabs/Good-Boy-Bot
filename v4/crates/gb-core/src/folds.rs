@@ -16,7 +16,7 @@ use std::sync::OnceLock;
 /// can still go in a group: Discord allows only two levels under a command, so its part is typed `type-add`.
 pub const GROUPS: &[(&str, &str, &[&str])] = &[
     ("money", "Your wallet and the bank: pay, work, the shop and pets", &["pay", "bank", "work", "shop", "pet", "rob", "treasury", "exchange"]),
-    ("games", "Games played with coins, fishing, critters and fun", &["slots", "blackjack", "coinflip", "tower", "wires", "bingo", "memory", "hangman", "trivia", "pong", "fish", "critters", "fun"]),
+    ("games", "Games played with coins, fishing and fun", &["slots", "blackjack", "coinflip", "tower", "wires", "bingo", "memory", "hangman", "trivia", "pong", "fish", "fun"]),
     ("me", "You: your profile, birthday, time zone, pings and Eclipse ID", &["profile", "introduce", "birthday", "afk", "timezone", "time", "notifications", "achievements", "id", "plural"]),
     ("social", "Marriage, families, roleplay, quotes and finding a group", &["marry", "family", "rp", "quote", "party", "highlight"]),
     ("community", "Reputation, activity stats and who invited whom", &["rep", "stats", "invites"]),
@@ -275,7 +275,7 @@ mod tests {
     #[test]
     fn help_text_names_commands_the_way_members_type_them() {
         assert_eq!(rewrite("Use `/ban` or `/backup create` (not `/musicxyz`). `/rank` stays, and so does https://x/ban"), "Use `/mod ban` or `/staff backup create` (not `/musicxyz`). `/rank` stays, and so does https://x/ban");
-        assert_eq!(rewrite("Add some with `/critters add`."), "Add some with `/games critters add`.");
+        assert_eq!(rewrite("Save one with `/backup create`."), "Save one with `/staff backup create`.");
         assert_eq!(rewrite("`/pet` or `/pay` but not `/pets`"), "`/money pet` or `/money pay` but not `/pets`");
         assert_eq!(rewrite("Add one with `/ticket type add`, see `/modules` and `/top`."), "Add one with `/staff ticket type-add`, see `/server features` and `/leaderboard`.");
         assert_eq!(rewrite("no commands here"), "no commands here");

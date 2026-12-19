@@ -375,7 +375,6 @@ pub const MODULES: &[ModuleInfo] = &[
     ModuleInfo { id: tempvoice::MODULE, name: "Temporary voice rooms", about: "Join-to-create voice rooms with full controls, plus event hubs that sort players into teams with their own voice rooms. /room, /voicehub." },
     ModuleInfo { id: tts::MODULE, name: "Voice (text-to-speech)", about: "Speaks messages in voice channels with a queue, per-member voices, a no-mic channel read aloud, auto-leave and diagnostics. /tts." },
     ModuleInfo { id: integrations::MODULE, name: "Integrations", about: "Follow RSS, YouTube, GitHub, Reddit, Twitch, Bluesky, Kick and Mastodon in a channel; Minecraft status; inbound webhooks. /feed, /minecraft, /webhook." },
-    ModuleInfo { id: critters::MODULE, name: "Critters", about: "Catch, collect, trade and battle characters from your own roster that appear while people chat. /critters." },
     ModuleInfo { id: quotes::MODULE, name: "Quotes", about: "Turn any message into a shareable image quote (right-click a message > Apps, or /quote)." },
     ModuleInfo { id: partyfinder::MODULE, name: "Party finder", about: "Looking-for-group posts with Join/Leave buttons, slots, start times, optional voice channels, and opt-in reminders. /party." },
     ModuleInfo { id: botnews::MODULE, name: "Bot news", about: "Posts bot updates and new modules: everything to the admin channel, member news to announcements. /botnews." },
@@ -459,12 +458,14 @@ pub fn group_about(command: &str, group: &str) -> &'static str {
 }
 /// Every command this build of the bot answers. The Discord layer registers exactly these.
 pub fn commands() -> impl Iterator<Item = &'static CommandSpec> {
-    OWN.iter().chain(fun::COMMANDS).chain(counting::COMMANDS).chain(reminders::COMMANDS).chain(giveaways::COMMANDS).chain(tickets::COMMANDS).chain(tags::COMMANDS).chain(roles::COMMANDS).chain(welcome::COMMANDS).chain(economy::COMMANDS).chain(utility::COMMANDS).chain(roleplay::COMMANDS).chain(invites::COMMANDS).chain(backup::COMMANDS).chain(messages::COMMANDS).chain(deadchat::COMMANDS).chain(eclipseid::COMMANDS).chain(family::COMMANDS).chain(achievements::COMMANDS).chain(clips::COMMANDS).chain(botnews::COMMANDS).chain(partyfinder::COMMANDS).chain(quotes::COMMANDS).chain(critters::COMMANDS).chain(integrations::COMMANDS).chain(tts::COMMANDS).chain(tempvoice::COMMANDS).chain(engagement::COMMANDS).chain(stats::COMMANDS).chain(community::COMMANDS).chain(casino::COMMANDS).chain(crate::arcade::COMMANDS).chain(fish::COMMANDS).chain(notify::COMMANDS).chain(crate::info::COMMANDS).chain(crate::migrate::COMMANDS).chain(crate::about::COMMANDS).chain(moderation::COMMANDS).chain(modplus::COMMANDS).chain(logs::COMMANDS).chain(music::COMMANDS).chain(timezones::COMMANDS).chain(altwatch::COMMANDS).chain(plural::COMMANDS).chain(setup::COMMANDS)
+    OWN.iter().chain(fun::COMMANDS).chain(counting::COMMANDS).chain(reminders::COMMANDS).chain(giveaways::COMMANDS).chain(tickets::COMMANDS).chain(tags::COMMANDS).chain(roles::COMMANDS).chain(welcome::COMMANDS).chain(economy::COMMANDS).chain(utility::COMMANDS).chain(roleplay::COMMANDS).chain(invites::COMMANDS).chain(backup::COMMANDS).chain(messages::COMMANDS).chain(deadchat::COMMANDS).chain(eclipseid::COMMANDS).chain(family::COMMANDS).chain(achievements::COMMANDS).chain(clips::COMMANDS).chain(botnews::COMMANDS).chain(partyfinder::COMMANDS).chain(quotes::COMMANDS).chain(integrations::COMMANDS).chain(tts::COMMANDS).chain(tempvoice::COMMANDS).chain(engagement::COMMANDS).chain(stats::COMMANDS).chain(community::COMMANDS).chain(casino::COMMANDS).chain(crate::arcade::COMMANDS).chain(fish::COMMANDS).chain(notify::COMMANDS).chain(crate::info::COMMANDS).chain(crate::migrate::COMMANDS).chain(crate::about::COMMANDS).chain(moderation::COMMANDS).chain(modplus::COMMANDS).chain(logs::COMMANDS).chain(music::COMMANDS).chain(timezones::COMMANDS).chain(altwatch::COMMANDS).chain(plural::COMMANDS).chain(setup::COMMANDS)
 }
 
 /// The menu under `/help`.
 const HELP_PICK: &str = "help:topic";
 /// Modules a brand-new server starts with.
+/// What an old critters command or button says now.
+const RETIRED_CRITTERS: &str = "Critters have been retired. Your collection is saved, in case they come back.";
 pub const STARTING_MODULES: &[&str] = &[levels::MODULE, money::MODULE, moderation::MODULE, welcome::MODULE, roles::MODULE, tickets::MODULE, reminders::MODULE, giveaways::MODULE, tags::MODULE, fun::MODULE, music::MODULE];
 
 fn private(text: impl Into<String>) -> Action {
@@ -668,7 +669,8 @@ impl Bot {
         if self.on(&ev.guild, moderation::MODULE) { actions.extend(self.modplus(&ev.guild).on_message(ev)); }
         if self.on(&ev.guild, tts::MODULE) { actions.extend(self.tts(&ev.guild).on_message(ev)); }
         if self.on(&ev.guild, music::MODULE) { actions.extend(self.music_for(&ev.guild, &ev.author.id, 0, "play").on_request(ev)); }
-        if self.runs(&ev.guild, critters::MODULE, &ev.place) { let mut rand = || roll(0, 999_999) as f64 / 1_000_000.0; actions.extend(self.critters(&ev.guild).on_message(ev, &mut rand)); }
+        // Critters were retired (Jamie, Dec 2026): no wild critters appear any more. Saved collections stay in the database
+        // so the module can come back later as critter packs.
         if self.on(&ev.guild, achievements::MODULE) {
             let server = self.server_name(&ev.guild);
             actions.extend(self.achievements(&ev.guild, &server).on_message(&ev.author, ev.at_ms));
@@ -1430,7 +1432,7 @@ impl Bot {
         if ev.id.starts_with("eng:") { if let Some(no) = self.refused(&ev.guild, engagement::MODULE, &ev.place, &ev.member) { return vec![no]; } return self.engagement(&ev.guild).form(ev); }
         if ev.id == "tvev:new" || ev.id.starts_with("tvev:friendsform:") { if let Some(no) = self.refused(&ev.guild, tempvoice::MODULE, &ev.place, &ev.member) { return vec![no]; } return self.tempvoice(&ev.guild).form(ev); }
         if ev.id == "feedtw:keys" { return integrations::Integrations::twitch_form(ev, self.directory.bot_owner().as_deref()); }
-        if ev.id.starts_with("crit:name:") { if let Some(no) = self.refused(&ev.guild, critters::MODULE, &ev.place, &ev.member) { return vec![no]; } let mut rand = || roll(0, 999_999) as f64 / 1_000_000.0; return self.critters(&ev.guild).form(ev, &mut rand); }
+        if ev.id.starts_with("crit:name:") { return vec![private(RETIRED_CRITTERS)]; }
         if let Some(party) = ev.id.strip_prefix("party:pingform:") {
             if let Some(no) = self.refused(&ev.guild, partyfinder::MODULE, &ev.place, &ev.member) { return vec![no]; }
             let server = self.server_name(&ev.guild);
@@ -1726,6 +1728,7 @@ impl Bot {
     fn run_command(&self, ev: &CommandEvent, name_of: &dyn Fn(&str) -> Option<String>, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
         // the right-click user commands belong to the module of the command they stand for
         let looked_up = match ev.name.as_str() { "View wallet" | "Pay member" => "balance", "Translate" => "highlight", "Quote Image" | "Quote Image (Color)" => "quote", "Report message" => "report", "Message stats" => "stats", n => n };
+        if looked_up == "critters" { return vec![private(RETIRED_CRITTERS)]; }
         let Some(spec) = commands().find(|c| c.name == looked_up) else {
             return vec![private(format!("This version of Good Boy does not have `/{}` yet.", ev.name))];
         };
@@ -1806,7 +1809,6 @@ impl Bot {
                 let random = || { let mut b = [0u8; 24]; let _ = getrandom::getrandom(&mut b); b.iter().map(|x| format!("{x:02x}")).collect::<String>() };
                 return self.integrations(&ev.guild).command(ev, self.directory.bot_owner().as_deref(), &random);
             }
-            ("critters", _) => { let mut rand = || roll(0, 999_999) as f64 / 1_000_000.0; return self.critters(&ev.guild).command(ev, &mut rand); }
             ("quote" | "Quote Image" | "Quote Image (Color)", _) => return quotes::command(&self.db, &self.settings, ev, self.directory.reads_messages(), self.directory.licensed()),
             ("party", _) => { let server = self.server_name(&ev.guild); return self.party(&ev.guild, &server).command(ev); }
             ("botnews", _) => return self.botnews(&ev.guild).command(ev),
@@ -2165,7 +2167,7 @@ impl Bot {
             ("deadchat", _) => return self.deadchat(&ev.guild).press(ev),
             ("fam", _) => return self.family(&ev.guild).press(ev),
             ("botnews", _) => return self.botnews(&ev.guild).press(ev),
-            ("crit", _) => { let mut rand = || roll(0, 999_999) as f64 / 1_000_000.0; return self.critters(&ev.guild).press(ev, &mut rand); }
+            ("crit", _) => return vec![private(RETIRED_CRITTERS)],
             ("tvev", _) => return self.tempvoice(&ev.guild).press(ev, ev.at_ms),
             ("eng" | "poll" | "sugg", _) => return self.engagement(&ev.guild).press(ev),
             ("rep", _) => return self.community(&ev.guild).rep_button(ev, ev.at_ms),

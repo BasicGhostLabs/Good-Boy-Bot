@@ -2064,42 +2064,13 @@ fn critters_with_a_roster_staff_add() {
     assert_eq!(quality(&c.iv), 100);
     assert_eq!(stats(&c, &sp), (((2 * 45 + 31) * 10) / 100 + 10 + 10, ((2 * 52 + 31) * 10) / 100 + 5, ((2 * 40 + 31) * 10) / 100 + 5, ((2 * 55 + 31) * 10) / 100 + 5));
     assert_eq!(release_value(&c, &sp), 75);
+    // the module itself is retired: its command and old buttons say so, and saved collections are kept
     let (_tmp, bot) = bot();
-    for m in ["critters", "economy"] { bot.db.get().set_module_enabled(G, m, true).unwrap(); }
-    let admin = member("900000000000000131", "Ada", ADMINISTRATOR);
+    bot.db.get().set_module_enabled(G, "critters", true).unwrap();
     let kai = member("900000000000000132", "Kai", 0);
-    bot.db.get().wallet(G, &kai.id, Some("Kai"), 0).unwrap();
-    // nothing comes built in: with an empty roster nothing can appear
-    assert!(text(&run(&bot, cmd(&admin, "critters", Some("roster"), None, &[], NOW))[0]).contains("The roster is empty."));
-    assert!(text(&run(&bot, cmd(&admin, "critters", Some("spawn"), None, &[], NOW))[0]).contains("There are no characters yet."));
-    assert!(text(&run(&bot, cmd(&kai, "critters", Some("add"), None, &[("name", "Fox"), ("type", "fire"), ("rarity", "common")], NOW))[0]).contains("`critters.admin`"));
-    // staff add their own
-    let add = |name: &str, rarity: &str, extra: &[(&str, &str)]| { let mut a = vec![("name", name), ("type", "fire"), ("rarity", rarity)]; a.extend_from_slice(extra); text(&run(&bot, cmd(&admin, "critters", Some("add"), None, &a, NOW))[0]) };
-    assert!(add("Ember Fox", "common", &[("picture", "https://example.com/fox.png"), ("attack", "80")]).contains("Added **Ember Fox**. The roster has 1 character."));
-    assert!(add("Ember Fox", "common", &[]).contains("already a character with that name"));
-    assert!(add("Bad", "common", &[("picture", "http://insecure/x.png")]).contains("A picture must be an https address."));
-    let roster = text(&run(&bot, cmd(&admin, "critters", Some("roster"), None, &[], NOW))[0]);
-    assert!(roster.contains("Roster (1)") && roster.contains("🔥 **Ember Fox** · Common · 50 / 80 / 50 / 50"), "{roster}");
-    // it can now appear, with its picture, and the right name keeps it
-    let out = run(&bot, cmd(&admin, "critters", Some("spawn"), None, &[], NOW));
-    let Some(Action::Post { card, note, .. }) = out.iter().find(|a| matches!(a, Action::Post { .. })) else { panic!("{out:?}") };
-    assert!(card.images == ["https://example.com/fox.png"] && card.files.is_empty() && card.buttons[0].id.starts_with("crit:catch:"), "{card:?}");
-    bot.on_posted(G, note, "850000000000000001");
-    let catch = card.buttons[0].id.clone();
-    let press = |who: &Member, id: &str| bot.on_button(&gb_core::ButtonEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), id: id.into(), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
-    let Action::Form { id, .. } = &press(&kai, &catch)[0] else { panic!() };
-    let typed = |name: &str| bot.on_form(&gb_core::FormEvent { guild: G.into(), place: Place::channel(CH), member: kai.clone(), id: id.clone(), values: [("name".to_string(), name.to_string())].into(), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
-    assert!(text(&typed("Notacritter")[0]).contains("That's not its name!"));
-    let got = typed("ember fox");
-    assert!(text(&got[0]).contains("caught ✨ **Ember Fox** · Lv 1 (#1, 0% quality)! ✨ New to your collection!"), "{got:?}");
-    let dex = text(&run(&bot, cmd(&kai, "critters", Some("dex"), None, &[], NOW))[0]);
-    assert!(dex.contains("📖 Critter collection · 1/1") && dex.contains("🔥 **Fire** 1/1: Ember Fox"), "{dex}");
-    // removing it from the roster does not break what members already caught
-    assert!(text(&run(&bot, cmd(&admin, "critters", Some("remove"), None, &[("name", "ember fox")], NOW))[0]).contains("Removed **Ember Fox**."));
-    assert!(text(&run(&bot, cmd(&kai, "critters", Some("list"), None, &[], NOW))[0]).contains("Ember Fox"));
-    let ask = run(&bot, cmd(&kai, "critters", Some("release"), None, &[("id", "1")], NOW));
-    let Action::Reply { card } = &ask[0] else { panic!() };
-    assert!(text(&press(&kai, &card.buttons[0].id)[0]).contains("went back to the wild. You got **525** 🪙."));
+    let said = text(&run(&bot, cmd(&kai, "critters", Some("list"), None, &[], NOW))[0]);
+    assert!(said.contains("retired"), "{said}");
+    assert!(gb_core::bot::MODULES.iter().all(|m| m.id != "critters"));
 }
 
 #[test]

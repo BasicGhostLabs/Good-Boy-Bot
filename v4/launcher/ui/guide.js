@@ -167,7 +167,7 @@ window.GBGuide = [
   { id: 'build', title: 'What is in this version', blocks: [
     ['p', 'Since version 4, Good Boy is rebuilt from the ground up. It is the same bot: your settings, levels, coins, tickets, licence and token carried over from version 3.'],
     ['h', 'What it does'],
-    ['list', ['Levels with rank cards, Money with a shop, pets, treasury and exchange, and games (slots, blackjack, the arcade, fishing, critters)', 'Moderation with AutoMod, the strike ladder, server logs and appeals; Tickets with search and transcripts', 'Welcome, Role menus, Reminders, Giveaways, Custom commands, Counting, Fun, Family, Parties and image Quotes', 'Music with playlists, a sound filter, autoplay and vote skip, and a Music page that joins the call you are in', 'The dashboard in this window, and a phone web app (turn it on in Settings)', 'Your bot\'s token and client secret are kept by the operating system, not in a file']],
+    ['list', ['Levels with rank cards, Money with a shop, pets, treasury and exchange, and games (slots, blackjack, the arcade and fishing)', 'Moderation with AutoMod, the strike ladder, server logs and appeals; Tickets with search and transcripts', 'Welcome, Role menus, Reminders, Giveaways, Custom commands, Counting, Fun, Family, Parties and image Quotes', 'Music with playlists, a sound filter, autoplay and vote skip, and a Music page that joins the call you are in', 'The dashboard in this window, and a phone web app (turn it on in Settings)', 'Your bot\'s token and client secret are kept by the operating system, not in a file']],
     ['h', 'Good to know'],
     ['list', ['Two programs cannot run the same bot at once, so Good Boy version 3 is switched off when the new version starts.', 'A backup of your version 3 data is kept for 14 days after the move.', 'Good Boy is installed with Good-Boy-4-Setup.exe (for you only, no administrator password) and can be removed in Windows Settings, Apps; your data stays unless you choose to delete it. It updates itself. It looks for a new version a little after it opens and every six hours, and Home shows a card when one is ready. Press Update now on the Updates page: the file is checked against its checksum first, the bot stops for a moment, and Good Boy reopens on the new version. Your data, settings and token stay where they are.']],
     ['h', 'Still to come'],
@@ -179,7 +179,7 @@ window.GBGuide = [
 // bot's own. The guide's text is shown with those commands named the way members type them.
 window.GBGroups = {
   money: ['pay', 'bank', 'work', 'shop', 'pet', 'rob', 'treasury', 'exchange'],
-  games: ['slots', 'blackjack', 'coinflip', 'tower', 'wires', 'bingo', 'memory', 'hangman', 'trivia', 'pong', 'fish', 'critters', 'fun'],
+  games: ['slots', 'blackjack', 'coinflip', 'tower', 'wires', 'bingo', 'memory', 'hangman', 'trivia', 'pong', 'fish', 'fun'],
   me: ['profile', 'introduce', 'birthday', 'afk', 'timezone', 'time', 'notifications', 'achievements', 'id', 'plural'],
   social: ['marry', 'family', 'rp', 'quote', 'party', 'highlight'],
   community: ['rep', 'stats', 'invites'],

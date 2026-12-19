@@ -1060,7 +1060,8 @@ impl Music<'_> {
         });
         match snap {
             Some(Some(v)) => self.data().set(&self.dk("resume"), &v),
-            Some(None) => { if self.data().get(&self.dk("resume")).is_some() { self.data().delete(&self.dk("resume")); } }
+            Some(None) if self.data().get(&self.dk("resume")).is_some() => self.data().delete(&self.dk("resume")),
+            Some(None) => {}
             None => {}
         }
     }
