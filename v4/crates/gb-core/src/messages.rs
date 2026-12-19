@@ -6,7 +6,7 @@ use crate::bot::{CommandSpec, Opt, Sub, Takes};
 use crate::perms::{self, Level, Perm};
 use crate::settings::Fallback;
 use crate::store::Data;
-use crate::{Action, Area, Card, CommandEvent, Db, Def, Kind, MessageEvent, Settings};
+use crate::{Action, Area, ButtonStyle, Card, CommandEvent, Db, Def, Kind, MessageEvent, Settings};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -25,6 +25,7 @@ const IMAGE: Opt = Opt { name: "image", about: "Optional: a picture link (https:
 const CHANNEL: Opt = Opt { name: "channel", about: "Which channel (empty = here)", takes: Takes::Channel, required: false };
 pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec { name: "say", about: "Post or edit a message as the bot (staff)", module: MODULE, options: &[], subs: &[
+        Sub { name: "build", about: "Build a message with a live preview: text, title, color, picture and link buttons", options: &[] },
         Sub { name: "send", about: "Post a message as the bot", options: &[MESSAGE, TITLE, COLOR, COLOUR, Opt { name: "channel", about: "Where (empty = here)", takes: Takes::Channel, required: false }, IMAGE] },
         Sub { name: "edit", about: "Change a message the bot posted", options: &[Opt { name: "link", about: "The message link (right-click → Copy Message Link)", takes: Takes::Text, required: true }, Opt { name: "message", about: "The text", takes: Takes::Text, required: false }, TITLE, COLOR, IMAGE] },
     ] },
@@ -82,6 +83,65 @@ fn generation() -> std::sync::MutexGuard<'static, HashMap<String, u64>> {
     G.get_or_init(Mutex::default).lock().unwrap_or_else(|p| p.into_inner())
 }
 
+/// The builder's draft for one person (`draft:<user>`): text, title, color, image, buttons ("Label | link" lines), channel.
+fn draft_card(v: &serde_json::Value) -> Result<Card, String> {
+    let get = |k: &str| v[k].as_str().filter(|x| !x.trim().is_empty());
+    let mut card = build(get("text").unwrap_or(""), get("title"), get("color"), get("image"))?;
+    for line in get("buttons").unwrap_or("").lines().map(str::trim).filter(|l| !l.is_empty()).take(5) {
+        let Some((label, url)) = line.split_once('|').map(|(a, b)| (a.trim(), b.trim())) else { return Err(format!("Write each button as `Label | https://link` (\"{}\").", short(line, 40))) };
+        if !url.starts_with("https://") || url.contains(char::is_whitespace) { return Err(format!("The button **{}** needs an https:// link.", short(label, 40))); }
+        card = card.button_link(url, short(label, 80));
+    }
+    Ok(card)
+}
+fn builder_form(v: &serde_json::Value, channel: &str) -> Action {
+    use crate::{Field, FieldKind};
+    let val = |k: &str| v[k].as_str().map(str::to_string);
+    Action::Form { id: "say:build".into(), title: "Build a message".into(), fields: vec![
+        Field { id: "title".into(), label: "Title (optional)".into(), max: 256, value: val("title"), ..Default::default() },
+        Field { id: "text".into(), label: "Message".into(), long: true, max: 3500, value: val("text"), ..Default::default() },
+        Field { id: "look".into(), label: "Color and picture (optional)".into(), max: 300, placeholder: Some("#5865F2 https://picture-link".into()), value: Some(format!("{} {}", v["color"].as_str().unwrap_or(""), v["image"].as_str().unwrap_or("")).trim().to_string()).filter(|s| !s.is_empty()), ..Default::default() },
+        Field { id: "buttons".into(), label: "Link buttons, one per line (optional)".into(), long: true, max: 1000, placeholder: Some("Website | https://example.com".into()), value: val("buttons"), ..Default::default() },
+        Field { id: "channel".into(), label: "Post it in".into(), kind: FieldKind::Channel(vec![0, 5]), required: true, value: Some(v["channel"].as_str().unwrap_or(channel).to_string()), ..Default::default() },
+    ] }
+}
+/// The builder's form came back: the draft is saved and shown with Post / Edit buttons.
+pub fn builder_form_sent(db: &Db, ev: &crate::FormEvent) -> Vec<Action> {
+    if !perms::allowed(db, &ev.guild, &ev.member, POST) { return private(format!("You don't have permission for that (`{}`).", POST.key)); }
+    let val = |k: &str| ev.values.get(k).cloned().unwrap_or_default();
+    let look = val("look");
+    let color = look.split_whitespace().find(|w| w.starts_with('#')).unwrap_or("").to_string();
+    let image = look.split_whitespace().find(|w| w.starts_with("http")).unwrap_or("").to_string();
+    let draft = json!({ "title": val("title"), "text": val("text"), "color": color, "image": image, "buttons": val("buttons"), "channel": ev.values.get("channel").filter(|c| !c.is_empty()).cloned().unwrap_or_else(|| ev.place.channel.clone()) });
+    Data { db, guild: &ev.guild, module: MODULE }.set(&format!("draft:{}", ev.member.id), &draft);
+    preview(&draft)
+}
+fn preview(draft: &serde_json::Value) -> Vec<Action> {
+    let mut out = Vec::new();
+    match draft_card(draft) {
+        Ok(card) => {
+            // the preview is the message itself, with a note and the Post / Edit buttons under it (only you see it)
+            let card = card.line(format!("-# Preview, only you can see this. It will be posted in <#{}>.", draft["channel"].as_str().unwrap_or(""))).button("say:post", "Post it", ButtonStyle::Good).button("say:edit", "Edit", ButtonStyle::Plain).private();
+            out.push(Action::Reply { card });
+        }
+        Err(no) => out.push(Action::Reply { card: Card::new(Area::General).line(format!("⚠️ {no}")).button("say:edit", "Fix it", ButtonStyle::Primary).private() }),
+    }
+    out
+}
+/// The builder's buttons: post the draft, or open the form again with it filled in.
+pub fn builder_press(db: &Db, ev: &crate::ButtonEvent) -> Vec<Action> {
+    if !perms::allowed(db, &ev.guild, &ev.member, POST) { return private(format!("You don't have permission for that (`{}`).", POST.key)); }
+    let d = Data { db, guild: &ev.guild, module: MODULE };
+    let draft = d.get(&format!("draft:{}", ev.member.id)).unwrap_or_else(|| json!({}));
+    if ev.id == "say:edit" { return vec![builder_form(&draft, &ev.place.channel)]; }
+    let card = match draft_card(&draft) { Ok(c) => c, Err(no) => return private(no) };
+    let channel = draft["channel"].as_str().unwrap_or(&ev.place.channel).to_string();
+    d.delete(&format!("draft:{}", ev.member.id));
+    vec![
+        Action::Update { card: Card::new(Area::General).line(format!("✅ Posted in <#{channel}>. To change it later: `/say edit` with that message's link.")).private() },
+        Action::Send { channel, card, ping: Vec::new(), roles: Vec::new() },
+    ]
+}
 pub fn command(db: &Db, ev: &CommandEvent) -> Vec<Action> {
     if !perms::allowed(db, &ev.guild, &ev.member, POST) { return private(format!("You don't have permission for that (`{}`).", POST.key)); }
     let arg = |k: &str| ev.args.get(k).map(String::as_str).filter(|v| !v.trim().is_empty());
@@ -89,6 +149,10 @@ pub fn command(db: &Db, ev: &CommandEvent) -> Vec<Action> {
     let colour = || crate::colours::typed_or_picked(arg("color"), arg("pick_color").or(arg("colour")));
     let d = Data { db, guild: &ev.guild, module: MODULE };
     match (ev.name.as_str(), ev.sub.as_deref().unwrap_or("")) {
+        ("say", "build") => {
+            let draft = Data { db, guild: &ev.guild, module: MODULE }.get(&format!("draft:{}", ev.member.id)).unwrap_or_else(|| json!({}));
+            vec![builder_form(&draft, &ev.place.channel)]
+        }
         ("say", "send") => {
             let channel = arg("channel").unwrap_or(&ev.place.channel).to_string();
             let card = match build(arg("message").unwrap_or(""), arg("title"), colour(), arg("image")) { Ok(c) => c, Err(no) => return private(no) };

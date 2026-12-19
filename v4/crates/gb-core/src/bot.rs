@@ -1532,6 +1532,10 @@ impl Bot {
             let cmd = CommandEvent { guild: ev.guild.clone(), place: ev.place.clone(), member: ev.member.clone(), name: "warn".into(), target: Some(who), args, at_ms: ev.at_ms, from_form: true, ..Default::default() };
             return self.on_command(&cmd, name_of, roll);
         }
+        if ev.id == "say:build" {
+            if let Some(no) = self.refused(&ev.guild, messages::MODULE, &ev.place, &ev.member) { return vec![no]; }
+            return messages::builder_form_sent(&self.db, ev);
+        }
         if ev.id == "bkset:load" {
             if let Some(no) = self.refused(&ev.guild, backup::MODULE, &ev.place, &ev.member) { return vec![no]; }
             if !crate::perms::allowed(&self.db, &ev.guild, &ev.member, backup::MANAGE) { return vec![private("You don't have permission for that (`backup.manage`).")]; }
@@ -2142,6 +2146,7 @@ impl Bot {
             "rp" => roleplay::MODULE,
             "mmail" => modmail::MODULE,
             "backup" | "bkset" => backup::MODULE,
+            "say" => messages::MODULE,
             "deadchat" => deadchat::MODULE,
             "fam" => family::MODULE,
             "botnews" => botnews::MODULE,
@@ -2238,6 +2243,7 @@ impl Bot {
                 return out;
             }
             ("rp", _) => return roleplay::button(&self.settings, &self.directory, ev),
+            ("say", _) => return messages::builder_press(&self.db, ev),
             ("bkset", _) => return backup::undo_press(&self.db, &self.settings, ev),
             ("backup", _) => return backup::press(&self.db, ev),
             ("deadchat", _) => return self.deadchat(&ev.guild).press(ev),
