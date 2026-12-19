@@ -326,7 +326,7 @@ mod tests {
         assert_eq!(page.status(), 200);
         assert!(page.headers().get("content-security-policy").is_some());
         assert!(page.text().await.unwrap().contains("gb-web"));
-        let font = http.get(format!("{base}/fonts/VT323.woff2")).send().await.unwrap();
+        let font = http.get(format!("{base}/fonts/Figtree-400.ttf")).send().await.unwrap();
         assert_eq!(font.status(), 200);
         assert!(font.bytes().await.unwrap().len() > 1000, "binary files come through whole");
         assert_eq!(http.get(format!("{base}/auth/me")).send().await.unwrap().status(), 401);

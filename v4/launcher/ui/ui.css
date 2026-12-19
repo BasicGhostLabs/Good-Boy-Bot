@@ -1996,10 +1996,6 @@ mark {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-:root[data-look='pixel'] .msgrow {
-  border: 4px solid var(--dark);
-  border-radius: 0;
-}
 
 /* color settings: a picker beside the code */
 .colourrow {
@@ -2857,18 +2853,6 @@ details.fold > .card > h3 {
 }
 [aria-invalid] {
   border-color: var(--bad) !important;
-}
-:root[data-look='pixel'] .qhelp {
-  border-radius: 0;
-  border: 2px solid var(--dark);
-  font-family: var(--display);
-  font-size: 8px;
-}
-:root[data-look='pixel'] .qpop,
-:root[data-look='pixel'] .token {
-  border-radius: 0;
-  border: 3px solid var(--dark);
-  font-size: 19px;
 }
 
 /* Module badges (icons.js): filled part in the category color, outline in the text color */

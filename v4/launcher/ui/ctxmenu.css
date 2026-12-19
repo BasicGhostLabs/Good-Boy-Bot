@@ -106,7 +106,7 @@
   color: var(--cm-muted);
 }
 
-/* Good Boy: the menu wears whichever look and colors are in use (pixel, classic dark, classic light, or the owner's own) */
+/* Good Boy: the menu wears whichever look and colors are in use (Good Boy, classic dark, classic light, or the owner's own) */
 :root {
   --cm-bg: var(--raised);
   --cm-ink: var(--ink);
@@ -130,26 +130,6 @@
   --cm-bg: #2f2f33;
   --cm-hi-ink: var(--navy);
   --cm-shadow: 4px 4px 0 var(--navy), 0 18px 44px rgba(0, 0, 0, 0.4);
-}
-:root[data-look='pixel'] {
-  --cm-bg: var(--panel);
-  --cm-line: var(--dark);
-  --cm-border-w: 4px;
-  --cm-r: 0;
-  --cm-r-item: 0;
-  --cm-font: 21px/1.1 var(--text);
-  --cm-pad: 6px 10px;
-  --cm-shadow: 6px 6px 0 var(--dark);
-  --cm-hi-ink: var(--dark);
-}
-:root[data-look='pixel'] .bgl-head {
-  font: 8px/1.6 var(--display);
-  letter-spacing: 0;
-}
-:root[data-look='pixel'] .bgl-item svg {
-  stroke-linecap: square;
-  stroke-linejoin: miter;
-  stroke-width: 2.4;
 }
 :root[data-own-colours] {
   --cm-bg: var(--raised);
