@@ -54,6 +54,12 @@
   "group": "community"
  },
  {
+  "key": "confessions.manage",
+  "label": "Approve or turn down confessions and block senders",
+  "default": "moderator",
+  "group": "confessions"
+ },
+ {
   "key": "counting.manage",
   "label": "Start, stop and reset counting and word chain channels",
   "default": "admin",
@@ -136,6 +142,12 @@
   "label": "Review, edit and delete suggestions",
   "default": "moderator",
   "group": "engagement"
+ },
+ {
+  "key": "events.manage",
+  "label": "Edit and cancel anyone's events",
+  "default": "moderator",
+  "group": "events"
  },
  {
   "key": "family.use",
@@ -234,9 +246,21 @@
   "group": "moderation"
  },
  {
+  "key": "moderation.lockdown",
+  "label": "Lock and unlock channels (/lockdown)",
+  "default": "moderator",
+  "group": "moderation"
+ },
+ {
   "key": "moderation.logs",
   "label": "Choose log channels with /logs",
   "default": "admin",
+  "group": "moderation"
+ },
+ {
+  "key": "moderation.notes",
+  "label": "Keep private staff notes and watch members (/note, /watch)",
+  "default": "moderator",
   "group": "moderation"
  },
  {
@@ -324,6 +348,12 @@
   "group": "roles"
  },
  {
+  "key": "setup.use",
+  "label": "Run server setup (/setup)",
+  "default": "admin",
+  "group": "setup"
+ },
+ {
   "key": "stats.manage",
   "label": "Backfill history and post recaps",
   "default": "admin",
@@ -332,7 +362,7 @@
  {
   "key": "stats.prune",
   "label": "See inactive members and kick them",
-  "default": "admin",
+  "default": "moderator",
   "group": "stats"
  },
  {

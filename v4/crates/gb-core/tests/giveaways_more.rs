@@ -46,7 +46,7 @@ fn weighted_draw_counts_entries_and_never_repeats() {
 #[test]
 fn a_drop_goes_to_the_first_press_only() {
     let (_tmp, bot) = bot();
-    assert!(text(&run(&bot, &kai(), "drop", &[("prize", "500 coins")], NOW)[0]).contains("giveaways.manage"));
+    assert!(text(&run(&bot, &kai(), "drop", &[("prize", "500 coins")], NOW)[0]).contains("Only admins can do that"));
     let out = run(&bot, &admin(), "drop", &[("prize", "500 coins")], NOW);
     assert!(text(&out[0]).contains("Drop posted"));
     let Action::Send { card, .. } = &out[1] else { panic!("{out:?}") };

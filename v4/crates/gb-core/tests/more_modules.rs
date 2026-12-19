@@ -2940,7 +2940,7 @@ fn permission_is_checked_before_a_popup_and_admins_ignore_channel_switch_off() {
     // a plain member never gets the form
     for name in ["warn", "ban", "purge", "economy-admin"] {
         let out = bare(&kai, name);
-        assert!(matches!(&out[0], Action::Reply { .. }) && text(&out[0]).contains("don't have permission"), "{name}: {}", text(&out[0]));
+        assert!(matches!(&out[0], Action::Reply { .. }) && text(&out[0]).contains("can do that here"), "{name}: {}", text(&out[0]));
     }
     // an administrator does
     assert!(!text(&bare(&admin, "warn")[0]).contains("don't have permission"));

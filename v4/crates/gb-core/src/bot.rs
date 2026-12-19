@@ -1437,6 +1437,7 @@ impl Bot {
         let mut out = self.on_form_inner(ev, name_of, roll);
         if !ev.id.starts_with("remind") { self.ping_note(&ev.guild, &mut out); }
         self.dm_note(&ev.guild, &ev.member.id, &mut out);
+        friendly_denials(&mut out);
         out
     }
     fn on_form_inner(&self, ev: &FormEvent, name_of: &dyn Fn(&str) -> Option<String>, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
@@ -1794,6 +1795,11 @@ impl Bot {
     /// `name_of` gives a member's display name when the Discord layer knows it; `roll(lo, hi)` picks a whole
     /// number between the two.
     pub fn on_command(&self, ev: &CommandEvent, name_of: &dyn Fn(&str) -> Option<String>, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
+        let mut out = self.on_command_inner(ev, name_of, roll);
+        friendly_denials(&mut out);
+        out
+    }
+    fn on_command_inner(&self, ev: &CommandEvent, name_of: &dyn Fn(&str) -> Option<String>, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
         // a group command (`/mod ban`, `/server backup create`) is the real command inside it; with no part (an older
         // command list Discord still had) it opens a menu of what is inside it
         if crate::folds::is_group(&ev.name) {
@@ -2148,6 +2154,11 @@ impl Bot {
     /// A button on one of the bot's cards was pressed. Ids look like "module:what" or "rank:<member id>".
     /// The first action answers the press; any others are carried out as well.
     pub fn on_button(&self, ev: &ButtonEvent, name_of: &dyn Fn(&str) -> Option<String>, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
+        let mut out = self.on_button_inner(ev, name_of, roll);
+        friendly_denials(&mut out);
+        out
+    }
+    fn on_button_inner(&self, ev: &ButtonEvent, name_of: &dyn Fn(&str) -> Option<String>, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
         // an arcade panel posted by Good Boy 3 (`gm:ar:<game>`) keeps working: it opens the same game here
         if let Some(game) = ev.id.strip_prefix("gm:ar:") {
             let mut moved = ev.clone();
@@ -2379,3 +2390,14 @@ fn roll_between(lo: i64, hi: i64) -> i64 {
 }
 
 fn setup_module_name(id: &str) -> String { MODULES.iter().find(|m| m.id == id).map(|m| m.name.to_string()).unwrap_or_else(|| id.to_string()) }
+
+/// Permission refusals name who can do it, in words, instead of the permission's code.
+fn friendly_denials(out: &mut [Action]) {
+    for a in out.iter_mut() {
+        if let Action::Reply { card } | Action::Update { card } | Action::FollowUp { card } = a {
+            for line in card.lines.iter_mut() {
+                if let Some(better) = crate::perms::friendly(line) { *line = better; }
+            }
+        }
+    }
+}
