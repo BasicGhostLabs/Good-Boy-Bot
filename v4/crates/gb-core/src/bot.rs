@@ -1435,6 +1435,7 @@ impl Bot {
         } else { ev };
         let mut out = self.on_form_inner(ev, name_of, roll);
         if !ev.id.starts_with("remind") { self.ping_note(&ev.guild, &mut out); }
+        self.dm_note(&ev.guild, &ev.member.id, &mut out);
         out
     }
     fn on_form_inner(&self, ev: &FormEvent, name_of: &dyn Fn(&str) -> Option<String>, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
@@ -1740,6 +1741,25 @@ impl Bot {
         self.tickets(guild).channel_made(note, channel)
     }
     /// Discord would not make a party's voice channel.
+    /// A private message to this member could not be sent (their DMs from this server are closed). The next
+    /// private answer they get in the server says so once, with how to open them.
+    pub fn on_dm_failed(&self, guild: &str, user: &str) {
+        let db = self.db.get();
+        let _ = db.data_set(guild, "notices", &format!("dmclosed:{user}"), &serde_json::json!(1));
+    }
+    /// A private message went through, so any waiting notice is out of date.
+    pub fn on_dm_sent(&self, guild: &str, user: &str) {
+        let db = self.db.get();
+        let _ = db.data_delete(guild, "notices", &format!("dmclosed:{user}"));
+    }
+    fn dm_note(&self, guild: &str, user: &str, out: &mut Vec<Action>) {
+        if out.is_empty() || matches!(out.as_slice(), [Action::Form { .. }]) { return; }
+        let key = format!("dmclosed:{user}");
+        let had = { let db = self.db.get(); let had = matches!(db.data_get(guild, "notices", &key), Ok(Some(_))); if had { let _ = db.data_delete(guild, "notices", &key); } had };
+        if had {
+            out.push(private("📭 I tried to send you a private message but your DMs are closed for this server. To get them (reminders, giveaway wins, ticket replies and so on), right-click the server icon, open **Privacy Settings** and turn on **Direct Messages**."));
+        }
+    }
     pub fn on_voice_failed(&self, guild: &str, note: &str) -> Vec<Action> {
         self.party(guild, "").voice_failed(note)
     }
@@ -1781,6 +1801,7 @@ impl Bot {
         }
         let mut out = self.run_command(ev, name_of, roll);
         if ev.name != "remind" && !matches!(out.as_slice(), [Action::Form { .. }]) { self.ping_note(&ev.guild, &mut out); }
+        self.dm_note(&ev.guild, &ev.member.id, &mut out);
         // the Activity page: who used which command, and where. Never what was typed into it. A command that only
         // opened its popup is noted when the popup is sent.
         if !matches!(out.as_slice(), [Action::Form { .. }]) {

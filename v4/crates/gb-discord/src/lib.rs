@@ -609,9 +609,12 @@ impl Link {
                 }
                 .await
                 .is_some();
-                // closed DMs are normal; the card for the channel is used instead when there is one
-                if let (false, Some((channel, card))) = (sent, or_in) {
-                    return Box::pin(self.perform(guild, Action::Send { channel, card: *card, ping: vec![user], roles: Vec::new() })).await;
+                // closed DMs are normal; the card for the channel is used instead when there is one, and otherwise
+                // the member is told the next time they use the bot in the server
+                match (sent, or_in) {
+                    (true, _) => self.bot.on_dm_sent(&guild.to_string(), &user),
+                    (false, Some((channel, card))) => return Box::pin(self.perform(guild, Action::Send { channel, card: *card, ping: vec![user], roles: Vec::new() })).await,
+                    (false, None) => self.bot.on_dm_failed(&guild.to_string(), &user),
                 }
             }
             Action::React { channel, message, emoji } => {

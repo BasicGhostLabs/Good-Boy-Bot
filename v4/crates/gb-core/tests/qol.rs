@@ -28,3 +28,20 @@ fn turn_on_from_the_answer() {
     assert!(matches!(&run(&kai)[0], Action::Reply { card } if card.title.as_deref() == Some("📅 Coming up")));
     assert!(!press(&admin, "health:run").is_empty());
 }
+
+#[test]
+fn closed_dms_are_told_once() {
+    let tmp = tempfile::tempdir().unwrap();
+    let bot = Bot::new(Store::create(tmp.path().join("eclipse.db")).unwrap());
+    bot.on_server(G, "Ghost Town");
+    let kai = Member { id: "900000000000000001".into(), name: "Kai".into(), ..Default::default() };
+    let run = || bot.on_command(&CommandEvent { guild: G.into(), place: Place::channel(CH), member: kai.clone(), name: "ping".into(), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    let told = |out: &[Action]| out.iter().any(|a| format!("{a:?}").contains("DMs are closed"));
+    assert!(!told(&run()));
+    bot.on_dm_failed(G, &kai.id);
+    assert!(told(&run()), "the next answer says it");
+    assert!(!told(&run()), "only once");
+    bot.on_dm_failed(G, &kai.id);
+    bot.on_dm_sent(G, &kai.id);
+    assert!(!told(&run()), "a DM that went through clears it");
+}
