@@ -59,6 +59,8 @@ pub mod goals;
 pub mod modtools;
 pub mod onboarding;
 pub mod when;
+pub mod boardgames;
+pub mod dailyword;
 pub mod logs;
 pub mod messages;
 pub mod moderation;

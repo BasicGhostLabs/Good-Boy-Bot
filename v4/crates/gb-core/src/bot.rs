@@ -1445,6 +1445,10 @@ impl Bot {
             let cmd = CommandEvent { guild: ev.guild.clone(), place: ev.place.clone(), member: ev.member.clone(), name: "giveaway".into(), sub: Some("start".into()), args, at_ms: ev.at_ms, from_form: true, ..Default::default() };
             return self.on_command(&cmd, name_of, roll);
         }
+        if ev.id == "fun:dw" {
+            if let Some(no) = self.refused(&ev.guild, fun::MODULE, &ev.place, &ev.member) { return vec![no]; }
+            return vec![Action::Reply { card: crate::dailyword::guess(&self.db, &ev.guild, &ev.member.id, ev.values.get("word").map(String::as_str).unwrap_or(""), ev.at_ms) }];
+        }
         if ev.id == "rp:tenor" { return roleplay::form(&self.directory, ev); }
         if ev.id == "deadchat:form" { return self.deadchat(&ev.guild).form(ev); }
         if ev.id == "eid:edit" { return eclipseid::form(&self.db, ev); }
@@ -1810,7 +1814,7 @@ impl Bot {
                 }
                 return out;
             }
-            ("fun", _) => fun::command(ev, roll),
+            ("fun", _) => fun::command(&self.db, ev, roll),
             ("remind", _) => reminders::command(&self.db, &self.settings, &self.directory, ev),
             ("counting", _) => return counting::command(&self.db, ev),
             ("giveaway", _) => return giveaways::command(&self.db, &self.settings, ev, self.on(&ev.guild, money::MODULE), roll),

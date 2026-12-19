@@ -21,6 +21,9 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
         Sub { name: "would-you-rather", about: "Two choices; everyone votes with the buttons", options: &[] },
         Sub { name: "truth-or-dare", about: "A truth or a dare, with buttons for the next one", options: &[Opt { name: "pick", about: "Truth, dare or random", takes: Takes::Choice(&[("Truth", "truth"), ("Dare", "dare"), ("Random", "random")]), required: false }] },
         Sub { name: "never-have-i-ever", about: "Never have I ever; press I have or I never", options: &[] },
+        Sub { name: "tic-tac-toe", about: "Play tic-tac-toe against someone or Good Boy", options: &[Opt { name: "opponent", about: "Who to play (Good Boy if empty)", takes: Takes::Member, required: false }] },
+        Sub { name: "connect-four", about: "Play Connect Four against someone or Good Boy", options: &[Opt { name: "opponent", about: "Who to play (Good Boy if empty)", takes: Takes::Member, required: false }] },
+        Sub { name: "daily-word", about: "Guess today's five-letter word in six tries", options: &[] },
     ],
 }];
 
@@ -108,6 +111,13 @@ pub fn button(db: &Db, ev: &ButtonEvent, rest: &str, roll: &mut dyn FnMut(i64, i
     match parts.as_slice() {
         ["wyrnew"] => vec![Action::Send { channel: ev.place.channel.clone(), card: wyr_card(pick(WOULD_YOU_RATHER.len(), roll), &token, (0, 0)), ping: Vec::new(), roles: Vec::new() }],
         ["nhienew"] => vec![Action::Send { channel: ev.place.channel.clone(), card: nhie_card(pick(NEVER.len(), roll), &token, 0, 0), ping: Vec::new(), roles: Vec::new() }],
+        ["bg", tok, cell] => crate::boardgames::press(db, ev, tok, cell),
+        ["dw", "guess"] => vec![crate::dailyword::form()],
+        ["dw", "play"] => vec![Action::Reply { card: crate::dailyword::board(db, &ev.guild, &ev.member.id, ev.at_ms) }],
+        ["dw", "share"] => match crate::dailyword::share(db, &ev.guild, &ev.member.id, ev.at_ms) {
+            Some(card) => vec![Action::Send { channel: ev.place.channel.clone(), card, ping: Vec::new(), roles: Vec::new() }, Action::Reply { card: Card::new(Area::Games).line("Shared!").private() }],
+            None => vec![Action::Reply { card: Card::new(Area::Games).line("Finish today's word first.").private() }],
+        },
         ["tod", kind] => vec![Action::Send { channel: ev.place.channel.clone(), card: tod_card(kind, roll, &ev.member.id), ping: Vec::new(), roles: Vec::new() }],
         [game @ ("wyr" | "nhie"), tok, i, side] => {
             let d = Data { db, guild: &ev.guild, module: MODULE };
@@ -157,7 +167,7 @@ fn short(s: &str, max: usize) -> String {
     if s.chars().count() <= max { s.to_string() } else { format!("{}…", s.chars().take(max.saturating_sub(1)).collect::<String>()) }
 }
 
-pub fn command(ev: &CommandEvent, roll: &mut dyn FnMut(i64, i64) -> i64) -> Action {
+pub fn command(db: &Db, ev: &CommandEvent, roll: &mut dyn FnMut(i64, i64) -> i64) -> Action {
     let card = match ev.sub.as_deref() {
         Some("8ball") => {
             let q = ev.args.get("question").map(String::as_str).unwrap_or("");
@@ -179,6 +189,9 @@ pub fn command(ev: &CommandEvent, roll: &mut dyn FnMut(i64, i64) -> i64) -> Acti
                 .title(format!("💘 {} × {}", short(&a.name, 40), short(&b.name, 40)))
                 .line(format!("Ship name: **{}**\n{} **{p}%**\n{}", short(&ship_name(&a.name, &b.name), 60), bar_text(p as i64, 100, 14), if a.id == b.id { "Self-love is important 💖" } else { ship_verdict(p) }))
         }
+        Some("tic-tac-toe") => crate::boardgames::start(db, &ev.guild, "ttt", &ev.member, ev.target.as_ref(), ev.at_ms),
+        Some("connect-four") => crate::boardgames::start(db, &ev.guild, "c4", &ev.member, ev.target.as_ref(), ev.at_ms),
+        Some("daily-word") => crate::dailyword::board(db, &ev.guild, &ev.member.id, ev.at_ms),
         Some("would-you-rather") => wyr_card(pick(WOULD_YOU_RATHER.len(), roll), &format!("{:x}", ev.at_ms), (0, 0)),
         Some("truth-or-dare") => tod_card(ev.args.get("pick").map(String::as_str).filter(|k| ["truth", "dare", "random"].contains(k)).unwrap_or("random"), roll, &ev.member.id),
         Some("never-have-i-ever") => nhie_card(pick(NEVER.len(), roll), &format!("{:x}", ev.at_ms), 0, 0),
