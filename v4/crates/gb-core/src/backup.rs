@@ -51,7 +51,10 @@ pub fn plan(data: &Value, now: &Value) -> (Vec<Value>, Vec<Value>) {
 
 /// The settings file: every value this server chose, and which server it came from.
 pub fn settings_file(settings: &Settings, guild: &str, now: i64) -> Vec<u8> {
-    let body = serde_json::json!({ "goodBoySettings": 1, "server": guild, "madeAt": now, "modules": settings.saved_all(guild) });
+    // passwords stay on this computer
+    let mut all = settings.saved_all(guild);
+    for keys in all.values_mut() { keys.retain(|k, _| !k.ends_with("Password")); }
+    let body = serde_json::json!({ "goodBoySettings": 1, "server": guild, "madeAt": now, "modules": all });
     serde_json::to_vec_pretty(&body).unwrap_or_default()
 }
 /// Loads a settings file. Channels and roles only make sense in the server they came from, so they are skipped
@@ -78,7 +81,7 @@ pub fn load_settings(settings: &Settings, guild: &str, by: &str, text: &str, now
 fn history_card(settings: &Settings, guild: &str) -> Card {
     let list = settings.history(guild);
     let shown = |v: &Value| match v { Value::Null => "default".to_string(), Value::String(s) if s.is_empty() => "empty".into(), Value::String(s) => short(s, 40), Value::Array(a) => format!("{} item{}", a.len(), if a.len() == 1 { "" } else { "s" }), other => short(&other.to_string(), 40) };
-    let lines: Vec<String> = list.iter().rev().take(10).map(|h| format!("**{}** ({}) · {} → {} · {} · {}", short(h["label"].as_str().unwrap_or(""), 60), h["module"].as_str().unwrap_or(""), shown(&h["old"]), shown(&h["new"]), match h["by"].as_str() { Some("dashboard") => "dashboard".to_string(), Some(b) => format!("<@{b}>"), None => "someone".into() }, stamp(h["at"].as_i64().unwrap_or(0)))).collect();
+    let lines: Vec<String> = list.iter().rev().take(10).map(|h| format!("**{}** ({}) · {} → {} · {} · {}", short(h["label"].as_str().unwrap_or(""), 60), h["module"].as_str().unwrap_or(""), if h["key"].as_str().is_some_and(|k| k.ends_with("Password")) { "hidden".into() } else { shown(&h["old"]) }, if h["key"].as_str().is_some_and(|k| k.ends_with("Password")) { "hidden".into() } else { shown(&h["new"]) }, match h["by"].as_str() { Some("dashboard") => "dashboard".to_string(), Some(b) => format!("<@{b}>"), None => "someone".into() }, stamp(h["at"].as_i64().unwrap_or(0)))).collect();
     let card = Card::new(Area::General).title("🕘 Settings history").line(if lines.is_empty() { "No settings changes saved yet.".to_string() } else { lines.join("\n") }).private();
     if list.is_empty() { card } else { card.button("bkset:undo", "Undo the newest change", ButtonStyle::Danger) }
 }

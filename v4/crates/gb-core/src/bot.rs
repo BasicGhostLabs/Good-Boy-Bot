@@ -657,6 +657,7 @@ impl Bot {
             }
         }
         let mut actions = Vec::new();
+        if self.on(&ev.guild, integrations::MODULE) { actions.extend(crate::mcbridge::on_message(&self.settings, ev)); }
         if self.runs(&ev.guild, levels::MODULE, &ev.place) {
             actions.extend(levels::on_message(&self.db, &self.settings, ev, roll));
         }
@@ -1741,6 +1742,17 @@ impl Bot {
         self.tickets(guild).channel_made(note, channel)
     }
     /// Discord would not make a party's voice channel.
+    /// The Minecraft chat bridges to watch: (guild, log file, channel).
+    pub fn mc_logs(&self) -> Vec<(String, String, String)> {
+        let all = self.db.get().guilds().unwrap_or_default();
+        let guilds: Vec<String> = all.into_iter().map(|g| g.id).filter(|g| self.on(g, integrations::MODULE)).collect();
+        crate::mcbridge::watched(&self.settings, &guilds)
+    }
+    /// New lines in a bridged server's log.
+    pub fn on_mc_lines(&self, guild: &str, lines: &[String]) -> Vec<Action> {
+        if !self.on(guild, integrations::MODULE) { return Vec::new(); }
+        crate::mcbridge::from_game(&self.settings, guild, lines)
+    }
     /// A private message to this member could not be sent (their DMs from this server are closed). The next
     /// private answer they get in the server says so once, with how to open them.
     pub fn on_dm_failed(&self, guild: &str, user: &str) {

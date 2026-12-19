@@ -1841,6 +1841,11 @@
         onChange: (list) => save(list) });
     } else {
       // messages and other long text get a box that grows, a letter count and buttons for their {placeholders}
+      // passwords are typed into a hidden box and never shown again
+      if (/Password$/.test(d.key)) {
+        input = h('input', { type: 'password', id, autocomplete: 'off', spellcheck: 'false', placeholder: d.value ? 'Saved. Type a new one to change it' : 'Type the password', onchange: (e) => { const v = e.target.value; e.target.value = ''; e.target.placeholder = v ? 'Saved. Type a new one to change it' : 'Type the password'; save(v || null); } });
+        return h('div', { class: 'setting field' }, h('div', { class: 'row tight' }, h('label', { for: id }, d.label, helpTip(window.GBHelp?.[`${module}.${d.key}`] || kindHelp(d), d.label)), note), input);
+      }
       const t = typeBox({ id, value: d.value, max: d.max, long: (d.max || 0) > 120, label: d.label, save: (v, el) => save(v, el) });
       input = t.box; extra = t.extra;
     }

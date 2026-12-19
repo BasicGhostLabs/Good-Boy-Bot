@@ -37,6 +37,7 @@ mod voice;
 pub use lookup::{find_ytdlp, search_songs};
 mod links;
 mod servermove;
+mod rcon;
 
 /// A card as Discord's own component types. This is also the check that the core's layout is one Discord's
 /// library accepts.
@@ -578,6 +579,9 @@ impl Link {
                     F::Poll { key, provider, target } => {
                         let found = feeds::items(&self.web, &provider, &target).await;
                         for a in self.bot.feed_polled(&g, &key, found, now_ms()) { Box::pin(self.perform(guild, a)).await?; }
+                    }
+                    F::McSay { address, password, command } => {
+                        if let Err(why) = rcon::run(&address, &password, &command).await { eprintln!("Minecraft chat bridge: {why}"); }
                     }
                     other => eprintln!("A lookup was asked for outside a command: {other:?}"),
                 }
@@ -2303,7 +2307,7 @@ impl Link {
                     Ok(t) => gb_core::backup::load_settings(&self.bot.settings, &g, &by, &t, now_ms()),
                     Err(e) => Card::new(gb_core::Area::General).line(e).private(),
                 },
-                F::Poll { .. } => Card::new(gb_core::Area::General).line("Checking."),
+                F::Poll { .. } | F::McSay { .. } => Card::new(gb_core::Area::General).line("Checking."),
             };
             if let Ok(parts) = components(&card) { let _ = self.http.interaction(self.app).update_response(&i.token).flags(MessageFlags::IS_COMPONENTS_V2).components(Some(&parts)).await; }
             return;
@@ -2633,6 +2637,36 @@ pub async fn identify(token: &str) -> Result<Identity, String> {
 
 /// One helper music bot: it only listens for what its own sound needs (which servers it is in, and the voice
 /// connection details) and plays what the main bot's music module asks of it.
+/// Reads what was added to each bridged Minecraft server's log every few seconds. A log seen for the first time
+/// is read from its end (old chat is never posted); a log that got shorter was started fresh by the server.
+async fn watch_minecraft_logs(link: Arc<Link>, mut stop: tokio::sync::watch::Receiver<bool>) {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut at: HashMap<(String, String), u64> = HashMap::new();
+    let mut clock = tokio::time::interval(std::time::Duration::from_secs(3));
+    clock.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        tokio::select! { _ = stop.changed() => return, _ = clock.tick() => {} }
+        let watched = link.bot.mc_logs();
+        at.retain(|k, _| watched.iter().any(|(g, p, _)| (g, p) == (&k.0, &k.1)));
+        for (guild, path, _) in watched {
+            let Ok(len) = std::fs::metadata(&path).map(|m| m.len()) else { continue };
+            let key = (guild.clone(), path.clone());
+            let from = match at.get(&key) { None => { at.insert(key, len); continue } Some(&f) if f > len => 0, Some(&f) => f };
+            if from == len { continue; }
+            // at most 64 KB at a time; the rest is read next time
+            let upto = len.min(from + 65_536);
+            let mut bytes = vec![0u8; (upto - from) as usize];
+            let read = std::fs::File::open(&path).and_then(|mut f| { f.seek(SeekFrom::Start(from))?; f.read_exact(&mut bytes) });
+            if read.is_err() { continue; }
+            // only whole lines; a half-written one waits
+            let Some(end) = bytes.iter().rposition(|b| *b == b'\n') else { if upto == len { continue } else { at.insert(key, upto); continue } };
+            at.insert(key, from + end as u64 + 1);
+            let lines: Vec<String> = String::from_utf8_lossy(&bytes[..end]).lines().map(str::to_string).collect();
+            let Ok(gid) = guild.parse::<Id<GuildMarker>>() else { continue };
+            for a in link.bot.on_mc_lines(&guild, &lines) { link.spawn(gid, a); }
+        }
+    }
+}
 async fn run_helper(link: Arc<Link>, slot: usize, token: String, me: Id<UserMarker>, voice: Arc<voice::Voice>, mut stop: tokio::sync::watch::Receiver<bool>) {
     let config = twilight_gateway::ConfigBuilder::new(token, Intents::GUILDS | Intents::GUILD_VOICE_STATES).build();
     let mut shard = Shard::with_config(ShardId::ONE, config);
@@ -2738,6 +2772,8 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
         let (link, stop) = (link.clone(), ctl.stop.clone());
         tokio::spawn(async move { run_helper(link, slot, helper_token, id, v, stop).await });
     }
+    // the Minecraft chat bridge: new lines in each bridged server's log
+    { let (link, stop) = (link.clone(), ctl.stop.clone()); tokio::spawn(async move { watch_minecraft_logs(link, stop).await }); }
     let mut clock = tokio::time::interval(std::time::Duration::from_secs(30));
     clock.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     // the music player's progress bar, and leaving voice when nothing has played for a while

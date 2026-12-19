@@ -13,7 +13,14 @@ use serde_json::{json, Value};
 pub const MODULE: &str = "integrations";
 pub const MANAGE: Perm = Perm { key: "integrations.manage", level: Level::Admin };
 pub const USE: Perm = Perm { key: "integrations.use", level: Level::Everyone };
-pub static SETTINGS: &[Def] = &[Def { key: "pollMinutes", label: "Check feeds every N minutes", kind: Kind::Number { min: 5, max: 120 }, default: Fallback::Int(10) }];
+pub static SETTINGS: &[Def] = &[
+    Def { key: "pollMinutes", label: "Check feeds every N minutes", kind: Kind::Number { min: 5, max: 120 }, default: Fallback::Int(10) },
+    Def { key: "mcChatChannel", label: "Minecraft chat channel (messages here go to the game, and the game's chat comes here)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "mcRcon", label: "Minecraft server RCON address, like play.example.com:25575", kind: Kind::Text { max_len: 120 }, default: Fallback::None },
+    Def { key: "mcRconPassword", label: "RCON password (rcon.password in server.properties)", kind: Kind::Text { max_len: 120 }, default: Fallback::None },
+    Def { key: "mcLogFile", label: "Server log file on this computer, like C:\\Servers\\Survival\\logs\\latest.log", kind: Kind::Text { max_len: 400 }, default: Fallback::None },
+    Def { key: "mcShowJoins", label: "Show players joining and leaving", kind: Kind::Toggle, default: Fallback::Bool(true) },
+];
 const MAX_SUBS: usize = 15;
 const MAX_HOOKS: usize = 10;
 /// (provider, what it follows)
@@ -431,6 +438,8 @@ pub enum Fetch {
     LevelsImport { file: Option<(String, String, u64)>, replace: bool },
     /// `/backup load-settings`: the uploaded settings file, then `backup::load_settings`.
     SettingsImport { url: String, by: String },
+    /// The Minecraft chat bridge: one game command sent through the server's RCON. Nothing is answered.
+    McSay { address: String, password: String, command: String },
 }
 /// The `/minecraft` answer (Good Boy 3's wording).
 pub fn minecraft_card(address: &str, status: Result<Value, String>) -> Card {

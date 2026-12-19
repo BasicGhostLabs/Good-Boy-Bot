@@ -98,6 +98,11 @@ window.GBHelp = {
   'family.pictures': 'Shows family trees as a picture instead of text.',
   'family.pixelPictures': 'Draws profile pictures in family trees as pixel art.',
   // feeds
+  'integrations.mcChatChannel': 'Pick a channel to link with your Minecraft server. Messages sent here show up in the game, and the game\'s chat shows up here. Leave it empty to turn the bridge off.',
+  'integrations.mcRcon': 'Where the bot sends Discord messages into the game. In server.properties set enable-rcon=true; the port is rcon.port (25575 unless you changed it).',
+  'integrations.mcRconPassword': 'The rcon.password from server.properties. It stays on this computer and is left out of settings files.',
+  'integrations.mcLogFile': 'To bring the game\'s chat into Discord, the bot reads the server\'s logs/latest.log. This only works when the bot runs on the same computer as the server (our hosting does this for you).',
+  'integrations.mcShowJoins': 'Also post when players join or leave the server. Chat and advancements are always shown.',
   'integrations.pollMinutes': 'How often the bot checks your feeds (YouTube, Twitch, RSS) for something new.',
   // invites
   'invites.logChannel': 'Posts who invited each new member here. Leave empty to only track it without posting.',

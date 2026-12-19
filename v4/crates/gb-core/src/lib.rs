@@ -35,6 +35,7 @@ pub mod event;
 pub mod folds;
 pub mod forms;
 pub mod integrations;
+pub mod mcbridge;
 pub mod invites;
 pub mod fish;
 pub mod fishchallenges;
