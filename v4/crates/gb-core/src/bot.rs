@@ -1532,6 +1532,13 @@ impl Bot {
             let cmd = CommandEvent { guild: ev.guild.clone(), place: ev.place.clone(), member: ev.member.clone(), name: "warn".into(), target: Some(who), args, at_ms: ev.at_ms, from_form: true, ..Default::default() };
             return self.on_command(&cmd, name_of, roll);
         }
+        if ev.id == "bkset:load" {
+            if let Some(no) = self.refused(&ev.guild, backup::MODULE, &ev.place, &ev.member) { return vec![no]; }
+            if !crate::perms::allowed(&self.db, &ev.guild, &ev.member, backup::MANAGE) { return vec![private("You don't have permission for that (`backup.manage`).")]; }
+            let Some((_, url, size)) = ev.files.get("file").and_then(|f| f.first()).cloned() else { return vec![private("Add the settings file.")] };
+            if !crate::levelimport::from_discord(&url) || size > 2_000_000 { return vec![private("That file can't be read (it must be a settings file uploaded here, under 2 MB).")]; }
+            return vec![Action::Fetch(Box::new(crate::integrations::Fetch::SettingsImport { url, by: ev.member.id.clone() }))];
+        }
         if ev.id == "lvimport" {
             if let Some(no) = self.refused(&ev.guild, levels::MODULE, &ev.place, &ev.member) { return vec![no]; }
             if !crate::perms::allowed(&self.db, &ev.guild, &ev.member, community::MANAGE) { return vec![community::denied(community::MANAGE)]; }
@@ -1826,7 +1833,7 @@ impl Bot {
                 return self.music_for(&ev.guild, &ev.member.id, 0, sub.unwrap_or("play")).command(ev);
             }
             ("invites", _) => return invites::command(&self.db, ev),
-            ("backup", _) => return backup::command(&self.db, ev),
+            ("backup", _) => return backup::command(&self.db, &self.settings, ev),
             ("say" | "sticky", _) => return messages::command(&self.db, ev),
             ("deadchat", _) => return self.deadchat(&ev.guild).command(ev),
             ("timezone" | "time", _) => return self.timezones(&ev.guild).command(ev),
@@ -2134,7 +2141,7 @@ impl Bot {
             "verify" => welcome::MODULE,
             "rp" => roleplay::MODULE,
             "mmail" => modmail::MODULE,
-            "backup" => backup::MODULE,
+            "backup" | "bkset" => backup::MODULE,
             "deadchat" => deadchat::MODULE,
             "fam" => family::MODULE,
             "botnews" => botnews::MODULE,
@@ -2231,6 +2238,7 @@ impl Bot {
                 return out;
             }
             ("rp", _) => return roleplay::button(&self.settings, &self.directory, ev),
+            ("bkset", _) => return backup::undo_press(&self.db, &self.settings, ev),
             ("backup", _) => return backup::press(&self.db, ev),
             ("deadchat", _) => return self.deadchat(&ev.guild).press(ev),
             ("fam", _) => return self.family(&ev.guild).press(ev),

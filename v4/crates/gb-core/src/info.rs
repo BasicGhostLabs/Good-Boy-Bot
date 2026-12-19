@@ -151,7 +151,7 @@ impl Bot {
                     let Some(def) = defs.iter().find(|d| norm(d.key) == norm(key) || norm(d.label) == norm(key)) else { return private(format!("**{}** has no setting called `{}`. `/config module:{}` lists them.", m.name, key.chars().take(40).collect::<String>(), m.id)); };
                     let Some(value) = ev.args.get("value") else { return private(format!("**{}** is {}. Give a `value` to change it.", def.label, shown(&self.settings.get(g, m.id, def.key), def.kind))); };
                     let raw = match def.kind { Kind::List => json!(value.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).collect::<Vec<_>>()), _ => json!(value.trim()) };
-                    return match self.settings.set(g, m.id, def.key, &raw) {
+                    return match self.settings.set_by(g, m.id, def.key, &raw, Some(&ev.member.id), ev.at_ms) {
                         Ok(v) => private(format!("✅ **{}** is now {}.", def.label, shown(&v, def.kind))),
                         Err(e) => private(format!("❌ {e}")),
                     };

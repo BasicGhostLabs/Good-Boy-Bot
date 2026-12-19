@@ -2296,6 +2296,10 @@ impl Link {
                     };
                     li::card(&self.bot.db, &g, from, got, replace)
                 }
+                F::SettingsImport { url, by } => match feeds::text(&self.web, &url, 2_000_000).await {
+                    Ok(t) => gb_core::backup::load_settings(&self.bot.settings, &g, &by, &t, now_ms()),
+                    Err(e) => Card::new(gb_core::Area::General).line(e).private(),
+                },
                 F::Poll { .. } => Card::new(gb_core::Area::General).line("Checking."),
             };
             if let Ok(parts) = components(&card) { let _ = self.http.interaction(self.app).update_response(&i.token).flags(MessageFlags::IS_COMPONENTS_V2).components(Some(&parts)).await; }

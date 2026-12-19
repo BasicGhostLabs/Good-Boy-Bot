@@ -129,6 +129,9 @@ fn is_snowflake(s: &str) -> bool {
 }
 
 type Key = (String, String); // (server, module)
+/// Where the settings history is kept (module_data), and how many changes.
+pub const HISTORY_MODULE: &str = "settings";
+const HISTORY_KEEP: usize = 50;
 
 pub struct Settings {
     db: Db,
@@ -188,11 +191,50 @@ impl Settings {
 
     /// Checks a new value against the setting's rules, saves it, and makes the next read see it.
     pub fn set(&self, guild: &str, module: &str, key: &str, raw: &Value) -> Result<Value, SettingsError> {
+        self.set_by(guild, module, key, raw, None, 0)
+    }
+    /// Like `set`, and keeps the change in the server's settings history (who, when, what it was), so it can be undone.
+    pub fn set_by(&self, guild: &str, module: &str, key: &str, raw: &Value, by: Option<&str>, now: i64) -> Result<Value, SettingsError> {
         let def = self.defs(module).iter().find(|d| d.key == key).ok_or_else(|| SettingsError::Unknown(module.to_string(), key.to_string()))?;
         let value = check(def, raw)?;
+        let old = self.stored(guild, module).get(key).cloned();
         self.db.get().config_set(guild, module, key, &value).map_err(|e| SettingsError::Save(e.to_string()))?;
         self.forget(guild, module);
+        if old.as_ref() != Some(&value) && now > 0 {
+            let store = self.db.get();
+            let mut list = store.data_get(guild, HISTORY_MODULE, "history").ok().flatten().and_then(|v| v.as_array().cloned()).unwrap_or_default();
+            list.push(serde_json::json!({ "module": module, "key": key, "label": def.label, "old": old, "new": value, "by": by, "at": now }));
+            if list.len() > HISTORY_KEEP { list.drain(..list.len() - HISTORY_KEEP); }
+            let _ = store.data_set(guild, HISTORY_MODULE, "history", &Value::Array(list));
+        }
         Ok(value)
+    }
+    /// The last settings changes, newest last.
+    pub fn history(&self, guild: &str) -> Vec<Value> {
+        self.db.get().data_get(guild, HISTORY_MODULE, "history").ok().flatten().and_then(|v| v.as_array().cloned()).unwrap_or_default()
+    }
+    /// Puts back what the newest change replaced. Gives the change that was undone.
+    pub fn undo(&self, guild: &str) -> Option<Value> {
+        let mut list = self.history(guild);
+        let last = list.pop()?;
+        let (module, key) = (last["module"].as_str()?.to_string(), last["key"].as_str()?.to_string());
+        {
+            let store = self.db.get();
+            let done = match &last["old"] { Value::Null => store.config_delete(guild, &module, &key), old => store.config_set(guild, &module, &key, old) };
+            if done.is_err() { return None; }
+            let _ = store.data_set(guild, HISTORY_MODULE, "history", &Value::Array(list));
+        }
+        self.forget(guild, &module);
+        Some(last)
+    }
+    /// Every value this server chose, by module (defaults are left out).
+    pub fn saved_all(&self, guild: &str) -> BTreeMap<String, BTreeMap<String, Value>> {
+        let mut out = BTreeMap::new();
+        for module in self.defs.keys() {
+            let mine: BTreeMap<String, Value> = self.stored(guild, module).iter().filter(|(k, _)| !k.starts_with("__")).map(|(k, v)| (k.clone(), v.clone())).collect();
+            if !mine.is_empty() { out.insert(module.to_string(), mine); }
+        }
+        out
     }
     /// Switches a module off in these channels or categories (everywhere else it keeps working).
     pub fn set_off_channels(&self, guild: &str, module: &str, channels: &[String]) -> Result<(), SettingsError> {

@@ -333,6 +333,10 @@ impl Store {
         }
         Ok(out)
     }
+    pub fn config_delete(&self, guild: &str, module: &str, key: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM module_config WHERE guild_id = ? AND module = ? AND key = ?", [guild, module, key])?;
+        Ok(())
+    }
     pub fn config_set(&self, guild: &str, module: &str, key: &str, value: &Value) -> Result<()> {
         self.conn.execute(
             "INSERT INTO module_config (guild_id, module, key, value) VALUES (?, ?, ?, ?)

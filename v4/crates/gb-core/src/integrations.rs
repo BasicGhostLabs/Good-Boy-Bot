@@ -429,6 +429,8 @@ pub enum Fetch {
     TwitchKeys { id: String, secret: String },
     /// `/xp import`: MEE6's public leaderboard (no `file`) or an uploaded export file, then `levelimport::card`.
     LevelsImport { file: Option<(String, String, u64)>, replace: bool },
+    /// `/backup load-settings`: the uploaded settings file, then `backup::load_settings`.
+    SettingsImport { url: String, by: String },
 }
 /// The `/minecraft` answer (Good Boy 3's wording).
 pub fn minecraft_card(address: &str, status: Result<Value, String>) -> Card {

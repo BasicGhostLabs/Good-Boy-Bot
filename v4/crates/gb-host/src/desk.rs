@@ -936,7 +936,8 @@ impl Desk {
         Ok(bot.settings.off_channels(guild, module))
     }
     pub fn setting_set(&self, guild: &str, module: &str, key: &str, value: &Value) -> Result<Value, String> {
-        self.bot()?.settings.set(guild, module, key, value).map_err(text)
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(1);
+        self.bot()?.settings.set_by(guild, module, key, value, Some("dashboard"), now).map_err(text)
     }
 
     // ---- ticket staff who sign in on the web

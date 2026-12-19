@@ -17,6 +17,9 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec { name: "backup", about: "Ser
     Sub { name: "list", about: "The saved backups", options: &[] },
     Sub { name: "restore", about: "Put back what is missing (shows you first)", options: &[ID] },
     Sub { name: "download", about: "Get a backup as a file", options: &[ID] },
+    Sub { name: "settings", about: "Download every Good Boy setting for this server as a file", options: &[] },
+    Sub { name: "load-settings", about: "Load Good Boy settings from a file made with /backup settings", options: &[] },
+    Sub { name: "history", about: "The last settings changes, with an Undo button", options: &[] },
 ] }];
 /// Category, text, voice, announcement, stage, forum.
 pub const KINDS: &[i64] = &[4, 0, 2, 5, 13, 15];
@@ -46,8 +49,58 @@ pub fn plan(data: &Value, now: &Value) -> (Vec<Value>, Vec<Value>) {
     (roles, channels)
 }
 
-pub fn command(db: &Db, ev: &CommandEvent) -> Vec<Action> {
+/// The settings file: every value this server chose, and which server it came from.
+pub fn settings_file(settings: &Settings, guild: &str, now: i64) -> Vec<u8> {
+    let body = serde_json::json!({ "goodBoySettings": 1, "server": guild, "madeAt": now, "modules": settings.saved_all(guild) });
+    serde_json::to_vec_pretty(&body).unwrap_or_default()
+}
+/// Loads a settings file. Channels and roles only make sense in the server they came from, so they are skipped
+/// when the file is from another server. Every value is checked like a change on the dashboard.
+pub fn load_settings(settings: &Settings, guild: &str, by: &str, text: &str, now: i64) -> Card {
+    let Ok(v) = serde_json::from_str::<Value>(text) else { return Card::new(Area::General).line("That file isn't a Good Boy settings file.").private() };
+    if v["goodBoySettings"].as_i64().is_none() { return Card::new(Area::General).line("That file isn't a Good Boy settings file. Make one with `/backup settings`.").private(); }
+    let same = v["server"].as_str() == Some(guild);
+    let (mut loaded, mut skipped, mut bad) = (0, 0, 0);
+    for (module, keys) in v["modules"].as_object().into_iter().flatten() {
+        for (key, value) in keys.as_object().into_iter().flatten() {
+            let Some(def) = settings.defs(module).iter().find(|d| d.key == key) else { bad += 1; continue };
+            let server_specific = matches!(def.kind, Kind::Channel | Kind::Role | Kind::Category) || (def.kind == Kind::List && value.as_array().is_some_and(|a| a.iter().any(|x| x.as_str().is_some_and(|s| s.len() >= 17 && s.chars().all(|c| c.is_ascii_digit())))));
+            if !same && server_specific { skipped += 1; continue; }
+            match settings.set_by(guild, module, key, value, Some(by), now) { Ok(_) => loaded += 1, Err(_) => bad += 1 }
+        }
+    }
+    let mut lines = vec![format!("✅ Loaded **{loaded}** setting{}.", if loaded == 1 { "" } else { "s" })];
+    if skipped > 0 { lines.push(format!("Skipped {skipped} channel and role choices because the file came from another server. Pick those again on the dashboard.")); }
+    if bad > 0 { lines.push(format!("{bad} couldn't be used (from an older version, or not allowed any more).")); }
+    lines.push("Changed your mind? `/backup history` has an Undo button.".into());
+    Card::new(Area::General).title("💾 Settings loaded").line(lines.join("\n")).private()
+}
+fn history_card(settings: &Settings, guild: &str) -> Card {
+    let list = settings.history(guild);
+    let shown = |v: &Value| match v { Value::Null => "default".to_string(), Value::String(s) if s.is_empty() => "empty".into(), Value::String(s) => short(s, 40), Value::Array(a) => format!("{} item{}", a.len(), if a.len() == 1 { "" } else { "s" }), other => short(&other.to_string(), 40) };
+    let lines: Vec<String> = list.iter().rev().take(10).map(|h| format!("**{}** ({}) · {} → {} · {} · {}", short(h["label"].as_str().unwrap_or(""), 60), h["module"].as_str().unwrap_or(""), shown(&h["old"]), shown(&h["new"]), match h["by"].as_str() { Some("dashboard") => "dashboard".to_string(), Some(b) => format!("<@{b}>"), None => "someone".into() }, stamp(h["at"].as_i64().unwrap_or(0)))).collect();
+    let card = Card::new(Area::General).title("🕘 Settings history").line(if lines.is_empty() { "No settings changes saved yet.".to_string() } else { lines.join("\n") }).private();
+    if list.is_empty() { card } else { card.button("bkset:undo", "Undo the newest change", ButtonStyle::Danger) }
+}
+/// The Undo button on `/backup history`.
+pub fn undo_press(db: &Db, settings: &Settings, ev: &ButtonEvent) -> Vec<Action> {
     if !perms::allowed(db, &ev.guild, &ev.member, MANAGE) { return private(format!("You don't have permission for that (`{}`).", MANAGE.key)); }
+    match settings.undo(&ev.guild) {
+        Some(h) => vec![Action::Update { card: history_card(settings, &ev.guild).line(format!("↩️ Undid **{}**.", short(h["label"].as_str().unwrap_or(""), 80))) }],
+        None => private("There's nothing to undo."),
+    }
+}
+pub fn load_form() -> Action {
+    Action::Form { id: "bkset:load".into(), title: "Load settings".into(), fields: vec![crate::Field { id: "file".into(), label: "The settings file (.json)".into(), kind: crate::FieldKind::Files { most: 1 }, required: true, ..Default::default() }] }
+}
+pub fn command(db: &Db, settings: &Settings, ev: &CommandEvent) -> Vec<Action> {
+    if !perms::allowed(db, &ev.guild, &ev.member, MANAGE) { return private(format!("You don't have permission for that (`{}`).", MANAGE.key)); }
+    match ev.sub.as_deref() {
+        Some("settings") => return vec![Action::Reply { card: Card::new(Area::General).line("Every Good Boy setting for this server. Load it here or in another server with `/backup load-settings`.").file("good-boy-settings.json", settings_file(settings, &ev.guild, ev.at_ms)).private() }],
+        Some("load-settings") => return vec![load_form()],
+        Some("history") => return vec![Action::Reply { card: history_card(settings, &ev.guild) }],
+        _ => {}
+    }
     let id = ev.args.get("id").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
     match ev.sub.as_deref().unwrap_or("list") {
         "create" => vec![Action::Backup { id: None, by: ev.member.id.clone(), restore: false }],

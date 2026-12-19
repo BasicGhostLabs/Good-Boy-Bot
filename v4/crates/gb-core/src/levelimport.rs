@@ -148,7 +148,7 @@ pub fn card(db: &Db, guild: &str, from: &str, got: Result<Vec<Row>, String>, rep
 }
 
 /// Only a file Discord itself holds may be read.
-fn from_discord(url: &str) -> bool {
+pub fn from_discord(url: &str) -> bool {
     (url.starts_with("https://cdn.discordapp.com/") || url.starts_with("https://media.discordapp.net/")) && url.len() <= 2000 && !url.contains(char::is_whitespace)
 }
 
