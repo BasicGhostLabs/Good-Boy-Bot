@@ -310,7 +310,7 @@ fn tickets_work_the_way_good_boy_3_does() {
     assert!(all.contains("Ticket #001 · background") && all.contains("Warnings **0**"), "{all}");
     assert!(out.iter().any(|a| matches!(a, Action::KeepFiles { files, post: Some(_), .. } if files[0].stored == "evidence-0-shot.png")));
     let Action::Post { card, .. } = out.iter().find(|a| matches!(a, Action::Post { .. })).unwrap() else { unreachable!() };
-    assert_eq!(card.buttons.iter().map(|b| b.label.as_str()).collect::<Vec<_>>(), vec!["Claim", "Close", "Priority", "Transcript"]);
+    assert_eq!(card.buttons.iter().map(|b| b.label.as_str()).collect::<Vec<_>>(), vec!["Claim", "Close", "Priority", "Transcript", "Reply"]);
     bot.on_posted(G, &format!("ticket-control:{tch}"), "830000000000000001");
     // the report went on the watch log
     let watch = run(&bot, cmd(&admin, "ticket", Some("watch list"), None, &[], NOW));
@@ -1481,7 +1481,7 @@ fn modmail_like_good_boy_3() {
     assert_eq!((channel.as_str(), name.as_str()), ("800000000000000050", "📬 Kai"));
     let head = card.to_discord().unwrap().to_string();
     assert!(head.contains("📬 Modmail from Kai") && head.contains("Start a line with // for a note only staff see."), "{head}");
-    assert_eq!(card.buttons.iter().map(|b| b.label.as_str()).collect::<Vec<_>>(), ["Close", "Block"]);
+    assert_eq!(card.buttons.iter().map(|b| b.label.as_str()).collect::<Vec<_>>(), ["Close", "Block", "Saved reply"]);
     let made = bot.on_thread_made(G, note, "800000000000000099", NOW);
     assert!(matches!(&made[0], Action::Send { channel, card, .. } if channel == "800000000000000099" && card.to_discord().unwrap().to_string().contains("Someone is spamming me")));
     assert!(matches!(&made[1], Action::Send { channel, card, .. } if channel == "777" && card.to_discord().unwrap().to_string().contains("Thanks for your message! It went to the staff of **Ghost Town**. They'll answer here.")));

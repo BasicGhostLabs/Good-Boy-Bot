@@ -81,7 +81,8 @@ impl Modmail<'_> {
             .line(format!("<@{}> (`{}`)\nAccount made <t:{}:R>{joined}", dm.member.id, dm.member.id, created / 1000))
             .line("-# Write here to answer them. Start a line with // for a note only staff see.")
             .button_with(format!("mmail:close:{}", dm.member.id), "Close", ButtonStyle::Good, Some("✅".into()))
-            .button_with(format!("mmail:block:{}", dm.member.id), "Block", ButtonStyle::Danger, Some("⛔".into()));
+            .button_with(format!("mmail:block:{}", dm.member.id), "Block", ButtonStyle::Danger, Some("⛔".into()))
+            .button_with(format!("mmail:saved:{}", dm.member.id), "Saved reply", ButtonStyle::Plain, Some("💬".into()));
         if let Some(r) = &role { head = head.line(format!("<@&{r}>")); }
         // the member's message and the greeting follow once the thread exists (`thread_made`)
         d.set(&format!("pending:{}", dm.member.id), &json!({ "body": Self::body(dm.text, dm.files), "name": dm.member.name, "avatar": dm.member.avatar, "dm": dm.dm_channel }));
@@ -140,6 +141,25 @@ impl Modmail<'_> {
                 let blocked = d.get(&key).is_none();
                 if blocked { d.set(&key, &json!({ "by": ev.member.id, "at": ev.at_ms })); } else { d.delete(&key); }
                 vec![Action::Reply { card: Card::new(Area::General).line(if blocked { format!("⛔ <@{user}> can no longer message staff through me. Press Block again to undo.") } else { format!("<@{user}> can message staff again.") }) }]
+            }
+            "saved" => {
+                let saved = crate::tickets::saved_replies(self.settings, self.guild);
+                if saved.is_empty() { return private("No saved replies yet. Add them in the dashboard under Support (they are shared with tickets).".into()); }
+                let mut card = Card::new(Area::General).line("Pick a reply to send them.").private();
+                card.select = Some(crate::card::Select { id: format!("mmail:pick:{user}"), placeholder: "Pick a reply".into(), min: 1, max: 1, options: saved.iter().take(25).map(|(n, _)| (short(n, 100), n.clone(), Some("💬".into()))).collect() });
+                vec![Action::Reply { card }]
+            }
+            "pick" => {
+                let pick = ev.values.first().map(String::as_str).unwrap_or("");
+                let Some((_, text)) = crate::tickets::saved_replies(self.settings, self.guild).into_iter().find(|(n, _)| n == pick) else { return private("That saved reply was removed.".into()) };
+                let Some(thread) = d.get(&format!("open:{user}")).and_then(|v| v.as_str().map(str::to_string)) else { return private("This conversation is closed.".into()) };
+                let from = if self.settings.bool(self.guild, MODULE, "showStaffNames") { ev.member.name.clone() } else { "Staff".into() };
+                let body = short(&text.replace("{user}", &format!("<@{user}>")).replace("{staff}", &from), 3800);
+                vec![
+                    Action::Update { card: Card::new(Area::General).line("✅ Sent.") },
+                    Action::Dm { user: user.into(), card: Card::new(Area::General).title(format!("{from} · {}", short(self.server, 60))).line(body.clone()), or_in: None },
+                    Action::Send { channel: thread, card: Card::new(Area::General).line(format!("📨 **{}** sent a saved reply:\n{body}", ev.member.name)), ping: Vec::new(), roles: Vec::new() },
+                ]
             }
             _ => private("Unknown button.".into()),
         }

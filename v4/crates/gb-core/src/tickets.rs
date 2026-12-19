@@ -28,13 +28,16 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "hiddenCategories", label: "Ticket buttons to switch off (ids: scam, safety, report, appeal, bot, access, partner, other, or your own; /staff ticket buttons does this too)", kind: Kind::List, default: Fallback::None },
     Def { key: "reportReasons", label: "Reasons members pick from when they report someone (empty = Spam or scam links, Harassment or bullying, NSFW or gross content, Hate speech, Breaking another rule)", kind: Kind::List, default: Fallback::None },
     Def { key: "panelStyle", label: "Ticket panel: one \"Make a ticket\" button with a menu, or a button for each kind of ticket", kind: Kind::Select(&["menu", "buttons"]), default: Fallback::Str("menu") },
-    Def { key: "hiddenStaffButtons", label: "Buttons to leave off inside tickets (claim, priority, transcript; Close always stays)", kind: Kind::List, default: Fallback::None },
+    Def { key: "hiddenStaffButtons", label: "Buttons to leave off inside tickets (claim, priority, transcript, reply; Close always stays)", kind: Kind::List, default: Fallback::None },
     Def { key: "watchRetentionDays", label: "Keep watch-log entries for N days (0 = forever)", kind: Kind::Number { min: 0, max: 3650 }, default: Fallback::Int(365) },
     Def { key: "unfoundedRetentionDays", label: "Delete entries marked unfounded after N days (0 = same as above)", kind: Kind::Number { min: 0, max: 3650 }, default: Fallback::Int(30) },
     Def { key: "transcriptFormat", label: "Transcript format", kind: Kind::Select(&["txt", "html"]), default: Fallback::Str("txt") },
     Def { key: "dmTranscript", label: "DM the transcript to the ticket owner", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "askRating", label: "Ask the ticket owner for a 1-5 star rating when staff close their ticket", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "deleteDelaySeconds", label: "Seconds before a deleted ticket vanishes", kind: Kind::Number { min: 1, max: 60 }, default: Fallback::Int(5) },
+    Def { key: "savedReplies", label: "Saved replies staff can send with one click, one per line as Name | message ({user} = the member)", kind: Kind::List, default: Fallback::None },
+    Def { key: "replyShowsName", label: "Replies sent with the Reply button show the staff member's name (otherwise \"Staff\")", kind: Kind::Toggle, default: Fallback::Bool(false) },
+    Def { key: "staffPingMinutes", label: "Ping the staff role when a member has waited this many minutes for an answer (0 = never)", kind: Kind::Number { min: 0, max: 1440 }, default: Fallback::Int(0) },
     Def { key: "archiveTickets", label: "Keep every ticket message and file in the archive on this computer", kind: Kind::Toggle, default: Fallback::Bool(true) },
 ];
 pub const STAFF: Perm = Perm { key: "support.staff", level: Level::Moderator(None) };
@@ -77,6 +80,7 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec { name: "ticket", about: "Sup
     Sub { name: "priority", about: "Set priority (asks for a reason)", options: &[o("level", "Level", Takes::Choice(&[("urgent", "urgent"), ("high", "high"), ("normal", "normal"), ("low", "low")]), true)] },
     Sub { name: "info", about: "Staff view: reported person, priority changes, watch-log matches", options: &[] },
     Sub { name: "transcript", about: "Get a transcript of this ticket", options: &[] },
+    Sub { name: "reply", about: "(Staff) Send a saved reply, or write one that's sent as Staff", options: &[] },
     Sub { name: "stats", about: "Ticket statistics", options: &[o("days", "Look back this many days (default 30)", Takes::Whole { min: 1, max: 365 }, false)] },
 ] }];
 
@@ -160,6 +164,36 @@ impl Tickets<'_> {
     }
     fn is_staff(&self, m: &Member) -> bool {
         perms::allowed(self.db, self.guild, m, STAFF) || self.set("staffRole").is_some_and(|r| m.roles.contains(&r))
+    }
+    /// The server's saved replies: (name, message).
+    pub fn saved_replies(&self) -> Vec<(String, String)> {
+        saved_replies(self.settings, self.guild)
+    }
+    /// The Reply menu: the saved replies, and writing your own.
+    fn reply_menu(&self) -> Vec<Action> {
+        let saved = self.saved_replies();
+        let mut card = Card::new(Area::General).line(if saved.is_empty() { "No saved replies yet. Add them in the dashboard under Support, or write one now." } else { "Pick a saved reply, or write your own." }).private();
+        let mut options: Vec<(String, String, Option<String>)> = saved.iter().take(24).map(|(n, _)| (short(n, 100), n.clone(), Some("💬".into()))).collect();
+        options.push(("Write my own…".into(), "__write".into(), Some("✍️".into())));
+        card.select = Some(crate::card::Select { id: "ticket:sreplypick".into(), placeholder: "Pick a reply".into(), min: 1, max: 1, options });
+        vec![Action::Reply { card }]
+    }
+    /// Posts a reply in the ticket as the bot (signed "Staff" unless names are shown), pinging the member.
+    fn send_reply(&self, here: &str, t: &mut Value, by: &Member, text: &str, now: i64) -> Vec<Action> {
+        let text = text.trim();
+        if text.is_empty() { return private("Write something first."); }
+        let opener = t["opener"].as_str().unwrap_or("").to_string();
+        let from = if self.settings.bool(self.guild, MODULE, "replyShowsName") { by.name.clone() } else { "Staff".into() };
+        let body = short(&text.replace("{user}", &format!("<@{opener}>")).replace("{staff}", &from), 3800);
+        if !t["firstResponseAt"].is_i64() { t["firstResponseAt"] = json!(now); }
+        t["waitingSince"] = Value::Null;
+        t["waitPinged"] = json!(false);
+        t["lastActivity"] = json!(now);
+        self.save(here, t);
+        vec![
+            Action::Update { card: Card::new(Area::General).line("✅ Sent.") },
+            Action::Send { channel: here.into(), card: Card::new(Area::General).title(format!("💬 {from}")).line(body), ping: vec![opener], roles: Vec::new() },
+        ]
     }
     fn need(&self, m: &Member, p: Perm) -> Option<Vec<Action>> {
         (!perms::allowed(self.db, self.guild, m, p)).then(|| private(format!("You don't have permission for that (`{}`).", p.key)))
@@ -268,6 +302,7 @@ impl Tickets<'_> {
         card = card.button_with("ticket:close", "Close", ButtonStyle::Danger, Some("🔒".into()));
         if !off.iter().any(|o| o == "priority") { card = card.button_with("ticket:prio", "Priority", ButtonStyle::Plain, Some("🚦".into())); }
         if !off.iter().any(|o| o == "transcript") { card = card.button_with("ticket:transcript", "Transcript", ButtonStyle::Plain, Some("📄".into())); }
+        if !off.iter().any(|o| o == "reply") { card = card.button_with("ticket:sreply", "Reply", ButtonStyle::Plain, Some("💬".into())); }
         if decides(cat.as_ref()) && !t["decision"].is_object() {
             let app = cat.as_ref().is_some_and(|c| c.application);
             card = card.button_with("ticket:appeal:approve", if app { "Accept application" } else { "Approve appeal" }, ButtonStyle::Good, Some("✅".into()))
@@ -353,6 +388,7 @@ impl Tickets<'_> {
         }
         if !staff { return private("Staff only."); }
         match sub {
+            "reply" => self.reply_menu(),
             "add" | "remove" => {
                 let Some(who) = ev.target.as_ref() else { return private("Pick someone.") };
                 if t["opener"].as_str() == Some(who.id.as_str()) { return private("That's the ticket owner."); }
@@ -563,7 +599,7 @@ impl Tickets<'_> {
         let off = self.settings.list(self.guild, MODULE, "hiddenStaffButtons");
         let mark = |k: &str| if off.iter().any(|o| o == k) { "🚫" } else { "✅" };
         let mut card = Card::new(Area::General).title("🎫 Ticket buttons").line(rows)
-            .line(format!("-# Inside tickets: Claim {} · Priority {} · Transcript {} · Close (always on)", mark("claim"), mark("priority"), mark("transcript")))
+            .line(format!("-# Inside tickets: Claim {} · Priority {} · Transcript {} · Reply {} · Close (always on)", mark("claim"), mark("priority"), mark("transcript"), mark("reply")))
             .private();
         let pick = picked.and_then(|p| all.iter().find(|c| c.id == p)).or(all.first());
         card.select = Some(crate::card::Select { id: "ticket:bpick".into(), placeholder: "Pick a button to change".into(), min: 1, max: 1,
@@ -640,12 +676,12 @@ impl Tickets<'_> {
                 let off = self.settings.list(self.guild, MODULE, "hiddenStaffButtons");
                 let b = |k: &str, label: &str| (format!("ticket:bstafft:{k}"), format!("{label}: {}", if off.iter().any(|o| o == k) { "off" } else { "on" }));
                 let mut card = Card::new(Area::General).title("🧰 Buttons inside tickets").line("Press one to turn it on or off. **Close** always stays, so tickets can be closed.").private();
-                for (id, label) in [b("claim", "Claim"), b("priority", "Priority"), b("transcript", "Transcript")] { card = card.button(id, label, ButtonStyle::Plain); }
+                for (id, label) in [b("claim", "Claim"), b("priority", "Priority"), b("transcript", "Transcript"), b("reply", "Reply")] { card = card.button(id, label, ButtonStyle::Plain); }
                 vec![Action::Update { card: card.button("ticket:bpick", "Back", ButtonStyle::Primary) }]
             }
             "bstafft" => {
                 let mut off = self.settings.list(self.guild, MODULE, "hiddenStaffButtons");
-                if off.iter().any(|o| o == arg) { off.retain(|o| o != arg); } else if ["claim", "priority", "transcript"].contains(&arg) { off.push(arg.to_string()); }
+                if off.iter().any(|o| o == arg) { off.retain(|o| o != arg); } else if ["claim", "priority", "transcript", "reply"].contains(&arg) { off.push(arg.to_string()); }
                 let _ = self.settings.set(self.guild, MODULE, "hiddenStaffButtons", &json!(off));
                 return self.manager_press(ev, "bstaff", "");
             }
@@ -806,6 +842,16 @@ impl Tickets<'_> {
             .line(format!("**Last {days} days**\n{} ticket(s) · first reply {} · to close {}\n{} auto-closed · {} closed without notes", sum.total, dur(sum.avg_first_response_ms), dur(sum.avg_resolution_ms), sum.auto_closed, sum.without_notes));
         if rn > 0 { card = card.line(format!("**Ratings**\n⭐ **{}** out of 5 from {rn} member{}", ravg.map(|a| if a.fract() == 0.0 { format!("{a:.0}") } else { format!("{a}") }).unwrap_or_default(), if rn == 1 { "" } else { "s" })); }
         if !cats.is_empty() { card = card.line(format!("**By category**\n{}", short(&cats, 900))); }
+        // who handled the most (claimed) tickets lately
+        let since = now - days * 86_400_000;
+        let mut by: Vec<(String, usize)> = Vec::new();
+        for r in self.db.get().history_rows(self.guild).unwrap_or_default().iter().filter(|r| r.opened_at >= since) {
+            if let Some(c) = &r.claimed_by { match by.iter_mut().find(|(k, _)| k == c) { Some(x) => x.1 += 1, None => by.push((c.clone(), 1)) } }
+        }
+        by.sort_by_key(|b| std::cmp::Reverse(b.1));
+        if !by.is_empty() { card = card.line(format!("**Handled by**\n{}", by.iter().take(10).map(|(id, n)| format!("<@{id}> · {n}")).collect::<Vec<_>>().join("\n"))); }
+        let waiting = self.data().list("ticket:").iter().filter(|(_, t)| t["status"] == "open" && t["waitingSince"].is_i64()).count();
+        if waiting > 0 { card = card.line(format!("⏰ **{waiting}** open ticket{} waiting for a staff answer now.", if waiting == 1 { "" } else { "s" })); }
         vec![Action::Reply { card: card.private() }]
     }
 
@@ -902,6 +948,17 @@ impl Tickets<'_> {
                 let _ = self.db.get().history_ensure(self.guild, &t, here);
                 self.data().delete(&format!("ticket:{here}"));
                 vec![Action::Update { card: Card::new(Area::Moderation).title("Ticket closed").line(format!("🗑️ Deleting this channel in {secs} seconds.")) }, Action::DeleteChannel { channel: here.into(), after_secs: secs as u32 }]
+            }
+            "sreply" => {
+                if !staff { return private("Only staff can send replies."); }
+                self.reply_menu()
+            }
+            "sreplypick" => {
+                if !staff { return private("Only staff can send replies."); }
+                let pick = ev.values.first().map(String::as_str).unwrap_or("");
+                if pick == "__write" { return vec![Action::Form { id: "ticket:sreplyform".into(), title: "Reply".into(), fields: vec![Field { id: "text".into(), label: "Your reply".into(), long: true, required: true, max: 2000, ..Default::default() }] }]; }
+                let Some((_, text)) = self.saved_replies().into_iter().find(|(n, _)| n == pick) else { return private("That saved reply was removed. Press Reply again.") };
+                self.send_reply(here, &mut t, &ev.member, &text, ev.at_ms)
             }
             "transcript" => {
                 if !staff { return private("Only staff can pull transcripts."); }
@@ -1072,6 +1129,10 @@ impl Tickets<'_> {
         let Some(mut t) = self.ticket(here) else { return private("This isn't a ticket channel anymore.") };
         let staff = self.is_staff(&ev.member);
         match action {
+            "sreplyform" => {
+                if !staff { return private("Only staff can send replies."); }
+                self.send_reply(here, &mut t, &ev.member, v("text").unwrap_or(""), ev.at_ms)
+            }
             "cf" => {
                 if !staff { return private("Only staff can close tickets."); }
                 if t["status"] != "open" { return private("This ticket is already closed."); }
@@ -1181,7 +1242,7 @@ impl Tickets<'_> {
         let report = reported.as_ref().filter(|(id, name)| id.is_some() || name.is_some()).map(|(id, name)| json!({ "id": id, "name": name }));
         let t = json!({
             "number": number, "opener": ev.member.id, "openerTag": ev.member.name, "type": cat.id, "category": cat.id, "typeLabel": cat.label, "reason": ev.values.get("reason").filter(|r| !r.trim().is_empty()), "status": "open",
-            "claimedBy": null, "priority": cat.urgency, "createdAt": ev.at_ms, "lastActivity": ev.at_ms, "answers": answers, "report": report, "files": files,
+            "claimedBy": null, "priority": cat.urgency, "createdAt": ev.at_ms, "lastActivity": ev.at_ms, "waitingSince": ev.at_ms, "answers": answers, "report": report, "files": files,
             "openerMember": serde_json::to_value(MemberCard::from(&ev.member)).unwrap_or(Value::Null),
             "aboutMember": reported.as_ref().and_then(|(id, _)| id.as_ref()).and_then(|id| ev.members.iter().find(|m| &m.id == id)).map(|m| serde_json::to_value(MemberCard::from(m)).unwrap_or(Value::Null)),
         });
@@ -1405,7 +1466,11 @@ impl Tickets<'_> {
         if ev.author.bot || t["status"] != "open" { return out; }
         let mut changed = false;
         if ev.at_ms - t["lastActivity"].as_i64().unwrap_or(0) > 60_000 { t["lastActivity"] = json!(ev.at_ms); changed = true; }
-        if !t["firstResponseAt"].is_i64() && t["opener"].as_str() != Some(ev.author.id.as_str()) && self.is_staff(&ev.author) { t["firstResponseAt"] = json!(ev.at_ms); changed = true; }
+        let staff = t["opener"].as_str() != Some(ev.author.id.as_str()) && self.is_staff(&ev.author);
+        if !t["firstResponseAt"].is_i64() && staff { t["firstResponseAt"] = json!(ev.at_ms); changed = true; }
+        // who is waiting: a member's message starts the wait for staff, a staff message ends it
+        if staff && t.get("waitingSince").is_some_and(|w| !w.is_null()) { t["waitingSince"] = Value::Null; t["waitPinged"] = json!(false); changed = true; }
+        if !staff && !t["waitingSince"].is_i64() { t["waitingSince"] = json!(ev.at_ms); t["waitPinged"] = json!(false); changed = true; }
         if changed { self.save(&ev.place.channel, &t); }
         out
     }
@@ -1456,10 +1521,32 @@ pub fn panel_fields(channel: &str) -> Vec<Field> {
 
 /// The clock (every half minute, Good Boy 3 every ten minutes): inactive tickets auto-close, and once a day the
 /// watch log keeps to its retention.
+/// Saved replies (shared by tickets and modmail): "Name | message" lines; `\n` in a message is a new line.
+pub fn saved_replies(settings: &Settings, guild: &str) -> Vec<(String, String)> {
+    settings.list(guild, MODULE, "savedReplies").iter().filter_map(|l| {
+        let (n, m) = l.split_once('|')?;
+        let (n, m) = (n.trim(), m.trim().replace("\\n", "\n"));
+        (!n.is_empty() && !m.is_empty()).then(|| (n.to_string(), m))
+    }).collect()
+}
+
 pub fn due(db: &Db, settings: &Settings, now: i64) -> Vec<(String, Action)> {
     let rows = db.get().data_everywhere(MODULE, "ticket:").unwrap_or_default();
     let mut out = Vec::new();
     for (guild, key, mut t) in rows {
+        // a member waiting too long for staff: the staff role is pinged once
+        let wait = settings.int(&guild, MODULE, "staffPingMinutes");
+        if wait > 0 && t["status"] == "open" && !t["waitPinged"].as_bool().unwrap_or(false) {
+            if let Some(since) = t["waitingSince"].as_i64().filter(|s| now - s >= wait * 60_000) {
+                let channel = key["ticket:".len()..].to_string();
+                t["waitPinged"] = json!(true);
+                let _ = db.get().data_set(&guild, MODULE, &key, &t);
+                let role = settings.text(&guild, MODULE, "staffRole").filter(|r| !r.is_empty());
+                let mins = (now - since) / 60_000;
+                let line = format!("⏰ {}<@{}> has been waiting {} for an answer.", role.as_ref().map(|r| format!("<@&{r}> ")).unwrap_or_default(), t["opener"].as_str().unwrap_or(""), if mins >= 120 { format!("{} hours", mins / 60) } else { format!("{mins} minutes") });
+                out.push((guild.clone(), Action::Send { channel, card: Card::new(Area::General).line(line), ping: Vec::new(), roles: role.into_iter().collect() }));
+            }
+        }
         let hours = settings.int(&guild, MODULE, "autoCloseHours");
         if !R::inactive(&t, now, hours) { continue; }
         let tickets = Tickets { db, settings, guild: &guild };
