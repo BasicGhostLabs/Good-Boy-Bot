@@ -452,6 +452,22 @@ impl Store {
         self.conn().execute("INSERT INTO economy_items (guild_id, user_id, item_id, qty) VALUES (?, ?, ?, 1) ON CONFLICT(guild_id, user_id, item_id) DO UPDATE SET qty = qty + 1", [guild, user, item])?;
         Ok(())
     }
+    /// Moves items from one member to another, with the buyer paying the seller (price 0 is a gift), as one step:
+    /// all of it happens or none does. The inner error says what stopped it.
+    pub fn item_trade(&self, guild: &str, from: &str, to: &str, item: &str, qty: i64, price: i64) -> Result<std::result::Result<(), String>> {
+        self.batch(|s| {
+            let held: i64 = s.conn().query_row("SELECT qty FROM economy_items WHERE guild_id = ? AND user_id = ? AND item_id = ?", [guild, from, item], |r| r.get(0)).optional()?.unwrap_or(0);
+            if qty < 1 || held < qty { return Ok(Err("The seller no longer has that many.".into())); }
+            if price > 0 {
+                if let Err(Short::Only(have)) = s.debit(guild, to, price, &format!("bought {item} from {from}"))? { return Ok(Err(format!("Not enough coins: the price is {price} and the buyer has {have}."))); }
+                s.conn().execute("UPDATE economy_wallets SET coins = coins + ? WHERE guild_id = ? AND user_id = ?", params![price, guild, from])?;
+                s.ledger(guild, from, price, &format!("sold {item} to {to}"))?;
+            }
+            s.conn().execute("UPDATE economy_items SET qty = qty - ? WHERE guild_id = ? AND user_id = ? AND item_id = ?", params![qty, guild, from, item])?;
+            s.conn().execute("INSERT INTO economy_items (guild_id, user_id, item_id, qty) VALUES (?, ?, ?, ?) ON CONFLICT(guild_id, user_id, item_id) DO UPDATE SET qty = qty + excluded.qty", params![guild, to, item, qty])?;
+            Ok(Ok(()))
+        })
+    }
     pub fn item_use(&self, guild: &str, user: &str, item: &str) -> Result<()> {
         self.conn().execute("UPDATE economy_items SET qty = qty - 1 WHERE guild_id = ? AND user_id = ? AND item_id = ?", [guild, user, item])?;
         Ok(())

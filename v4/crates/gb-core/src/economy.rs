@@ -410,8 +410,65 @@ impl Economy<'_> {
         };
         let mut card = Card::new(Area::Money).title("🎒 Inventory").line(note.into_iter().chain(std::iter::once(list)).collect::<Vec<_>>().join("\n\n")).private();
         let usable: Vec<_> = inv.iter().filter(|x| x.2.is_some()).take(25).map(|(id, qty, name, _, _, _)| (short(&format!("{} × {qty}", name.clone().unwrap_or_default()), 100), id.clone(), None)).collect();
-        if !usable.is_empty() { card = card.select(Select { id: format!("econ:use:{}", me.id), placeholder: "Use an item...".into(), min: 1, max: 1, options: usable }); }
+        let has = !usable.is_empty();
+        if has { card = card.select(Select { id: format!("econ:use:{}", me.id), placeholder: "Use an item...".into(), min: 1, max: 1, options: usable }); }
+        if has { card = card.button_with(format!("mpx:trade:{}:-", me.id), "Give or sell", ButtonStyle::Primary, Some("🤝".into())); }
         card.button_with(format!("econ:shop:{}", me.id), "Shop", ButtonStyle::Plain, Some("🛍️".into()))
+    }
+    // ------------------------------------------------------------------ trading
+    /// A gift goes over at once; a sale waits for the buyer to accept (offers last a day).
+    fn offer(&self, ev: &FormEvent, to: String, item: &str, qty: &str, price: &str, now: i64) -> Vec<Action> {
+        let me = &ev.member;
+        if to.is_empty() { return private("Pick who gets it."); }
+        if to == me.id { return private("Pick someone other than yourself."); }
+        let them = ev.members.iter().find(|m| m.id == to).cloned().unwrap_or(Member { id: to.clone(), ..Default::default() });
+        if them.bot { return private("Bots can't hold items."); }
+        let Some((_, held, Some(name), emoji, _, _)) = self.inventory(&me.id).into_iter().find(|x| x.0 == item) else { return private("You don't have that item.") };
+        let qty = match qty.trim() { "" => 1, q => match q.parse::<i64>() { Ok(n) if n >= 1 => n, _ => return private("Type how many as a whole number, like 1 or 3.") } };
+        if qty > held { return private(format!("You only have {held}.")); }
+        let price = match price.trim() { "" | "0" | "free" => 0, p => match parse_amount(p, None, 1, 1_000_000_000_000) { Ok(n) => n, Err(no) => return private(no) } };
+        let what = format!("{} **{name}**{}", emoji.as_deref().unwrap_or("🎁"), if qty > 1 { format!(" × {qty}") } else { String::new() });
+        self.wallet(&them);
+        if price == 0 {
+            let done = self.db.get().item_trade(self.guild, &me.id, &to, item, qty, 0);
+            return match done {
+                Ok(Ok(())) => vec![Action::Reply { card: Card::new(Area::Money).line(format!("Sent {what}.")).private() }, Action::Send { channel: ev.place.base().to_string(), card: Card::new(Area::Money).line(format!("🎁 <@{}> gave <@{to}> {what}.", me.id)), ping: vec![to.clone()], roles: Vec::new() }],
+                Ok(Err(no)) => private(no),
+                Err(_) => private("Something went wrong. Nothing was moved."),
+            };
+        }
+        let id = format!("{:x}", now);
+        self.data().set(&format!("offer:{id}"), &json!({ "from": me.id, "to": to, "item": item, "qty": qty, "price": price, "at": now, "what": what }));
+        let card = Card::new(Area::Money).title("🤝 Trade offer")
+            .line(format!("<@{}> offers <@{to}> {what} for {}.", me.id, self.money(price)))
+            .line("-# The offer lasts a day. Coins and the item swap only when it is accepted.")
+            .button_with(format!("econ:trok:{id}"), "Accept", ButtonStyle::Good, Some("✅".into()))
+            .button_with(format!("econ:trno:{id}"), "No thanks", ButtonStyle::Plain, None);
+        vec![Action::Reply { card: Card::new(Area::Money).line(format!("Offer sent. They pay you {} if they accept.", self.money(price))).private() }, Action::Send { channel: ev.place.base().to_string(), card, ping: vec![to], roles: Vec::new() }]
+    }
+    fn offer_press(&self, me: &Member, accept: bool, id: &str, now: i64) -> Vec<Action> {
+        let key = format!("offer:{id}");
+        let Some(o) = self.data().get(&key) else { return vec![Action::Update { card: Card::new(Area::Money).line("This offer is over.") }] };
+        let s = |k: &str| o[k].as_str().unwrap_or_default().to_string();
+        let (from, to, what) = (s("from"), s("to"), s("what"));
+        if me.id != from && me.id != to { return private("This offer is for someone else."); }
+        if !accept {
+            self.data().delete(&key);
+            let who = if me.id == from { "took the offer back" } else { "said no thanks" };
+            return vec![Action::Update { card: Card::new(Area::Money).line(format!("<@{}> {who}: {what}.", me.id)) }];
+        }
+        if me.id != to { return private("Only the person it was offered to can accept it."); }
+        if now - o["at"].as_i64().unwrap_or(0) > 86_400_000 { self.data().delete(&key); return vec![Action::Update { card: Card::new(Area::Money).line(format!("This offer of {what} ran out.")) }]; }
+        let price = o["price"].as_i64().unwrap_or(0);
+        let done = self.db.get().item_trade(self.guild, &from, &to, &s("item"), o["qty"].as_i64().unwrap_or(1), price);
+        match done {
+            Ok(Ok(())) => {
+                self.data().delete(&key);
+                vec![Action::Update { card: Card::new(Area::Money).line(format!("✅ <@{to}> bought {what} from <@{from}> for {}.", self.money(price))) }]
+            }
+            Ok(Err(no)) => private(no),
+            Err(_) => private("Something went wrong. Nothing was moved."),
+        }
     }
     /// Pays any interest owed (into the bank) and gives the wallet and the interest just paid.
     fn settle_bank(&self, user: &str, now: i64) -> (Wallet, i64) {
@@ -685,6 +742,7 @@ impl Economy<'_> {
                     Err(no) => private(no),
                 }
             }
+            "trok" | "trno" => self.offer_press(me, what == "trok", owner, now),
             "inv" => { if owner != me.id { return not_yours(); } vec![Action::Update { card: self.inventory_card(me, None) }] }
             "shop" => { if owner != me.id { return not_yours(); } vec![Action::Update { card: self.shop_card(me, None, now) }] }
             "use" => {
@@ -852,6 +910,16 @@ impl Economy<'_> {
                 if !self.on("gemsEnabled") { return private("This server has no second currency."); }
                 ("Second currency into coins", vec![Field { id: "amount".into(), label: "How many to sell".into(), placeholder: Some("e.g. 5 or all".into()), required: true, max: 20, ..Default::default() }])
             }
+            "trade" => {
+                let inv: Vec<(String, String)> = self.inventory(&ev.member.id).into_iter().filter(|x| x.2.is_some()).take(25).map(|(id, qty, name, _, _, _)| (short(&format!("{} (you have {qty})", name.unwrap_or_default()), 100), id)).collect();
+                if inv.is_empty() { return private("You have nothing to give or sell yet."); }
+                let mut f = Vec::new();
+                if target == "-" { f.push(Field { id: "to".into(), label: "Who gets it".into(), kind: FieldKind::User { most: 1 }, required: true, ..Default::default() }); }
+                f.push(Field { id: "item".into(), label: "Item".into(), kind: FieldKind::Select(inv), required: true, ..Default::default() });
+                f.push(Field { id: "qty".into(), label: "How many".into(), placeholder: Some("1".into()), max: 6, ..Default::default() });
+                f.push(Field { id: "price".into(), label: "Price in coins (empty for a gift)".into(), placeholder: Some("e.g. 500 or 2k".into()), max: 20, ..Default::default() });
+                ("Give or sell an item", f)
+            }
             "deposit" => ("Put coins in the bank", vec![amount()]),
             "goal" => match self.goal() { Some((name, _)) => ("Chip in", vec![Field { label: format!("Coins toward {name}").chars().take(45).collect(), ..amount() }]), None => return private("This server has no goal right now.") },
             "withdraw" => ("Take coins out of the bank", vec![amount()]),
@@ -885,6 +953,7 @@ impl Economy<'_> {
         let (form, target) = (p.get(1).copied().unwrap_or(""), p.get(2).copied().unwrap_or("-"));
         match form {
             "goal" => self.chip_in(me, &v("amount"), now),
+            "trade" => self.offer(ev, if target != "-" { target.to_string() } else { v("to") }, &v("item"), &v("qty"), &v("price"), now),
             "pay" => {
                 let to = if target != "-" { target.to_string() } else { v("to") };
                 if to.is_empty() { return private("Pick who to pay."); }
