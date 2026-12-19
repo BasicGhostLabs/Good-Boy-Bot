@@ -13,16 +13,17 @@ use serde_json::{json, Value};
 
 pub const MODULE: &str = "events";
 pub const MANAGE: Perm = Perm { key: "events.manage", level: Level::Moderator(None) };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "channel",
-        label: "Where new events are posted (empty = where the command is used)",
+        label: "Where new events are posted",
         kind: Kind::Channel,
         default: Fallback::None,
     },
     Def {
         key: "remindMinutes",
-        label: "Minutes before an event that everyone going is reminded (0 = only when it starts)",
+        label: "Remind people going this many minutes before",
         kind: Kind::Number { min: 0, max: 1440 },
         default: Fallback::Int(15),
     },

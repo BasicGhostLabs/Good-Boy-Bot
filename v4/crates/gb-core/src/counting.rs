@@ -8,6 +8,7 @@ use crate::{Action, Area, Card, CommandEvent, Db, Def, Kind, MessageEvent, Setti
 use serde_json::{json, Value};
 
 pub const MODULE: &str = "counting";
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def { key: "oneAtATime", label: "Nobody can go twice in a row", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def {
@@ -18,7 +19,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "saveEvery",
-        label: "Right numbers a member needs to earn a save (0 = no saves)",
+        label: "Right numbers needed to earn a save",
         kind: Kind::Number { min: 0, max: 1000 },
         default: Fallback::Int(50),
     },

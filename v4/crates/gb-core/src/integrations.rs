@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 pub const MODULE: &str = "integrations";
 pub const MANAGE: Perm = Perm { key: "integrations.manage", level: Level::Admin };
 pub const USE: Perm = Perm { key: "integrations.use", level: Level::Everyone };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "pollMinutes",
@@ -22,7 +23,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "mcChatChannel",
-        label: "Minecraft chat channel (messages here go to the game, and the game's chat comes here)",
+        label: "Minecraft chat channel",
         kind: Kind::Channel,
         default: Fallback::None,
     },
@@ -34,7 +35,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "mcRconPassword",
-        label: "RCON password (rcon.password in server.properties)",
+        label: "RCON password",
         kind: Kind::Text { max_len: 120 },
         default: Fallback::None,
     },

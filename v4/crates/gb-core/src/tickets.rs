@@ -21,27 +21,28 @@ use gb_data::support::Closing;
 use serde_json::{json, Value};
 
 pub const MODULE: &str = "support";
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def { key: "ticketCategory", label: "Category for ticket channels", kind: Kind::Category, default: Fallback::None },
-    Def { key: "staffRole", label: "Staff role (more can be added with /permissions on support.staff)", kind: Kind::Role, default: Fallback::None },
-    Def { key: "logChannel", label: "Ticket log channel (transcripts and close notes go here - staff only!)", kind: Kind::Channel, default: Fallback::None },
-    Def { key: "watchChannel", label: "Staff-only channel for watch-log flags (empty = the ticket log)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "staffRole", label: "Staff role", kind: Kind::Role, default: Fallback::None },
+    Def { key: "logChannel", label: "Ticket log channel", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "watchChannel", label: "Staff-only channel for watch-log flags", kind: Kind::Channel, default: Fallback::None },
     Def { key: "maxOpenPerUser", label: "Max open tickets per member", kind: Kind::Number { min: 1, max: 10 }, default: Fallback::Int(2) },
-    Def { key: "autoCloseHours", label: "Auto-close tickets after N hours without a message (0 = never)", kind: Kind::Number { min: 0, max: 720 }, default: Fallback::Int(0) },
+    Def { key: "autoCloseHours", label: "Auto-close tickets after this many quiet hours", kind: Kind::Number { min: 0, max: 720 }, default: Fallback::Int(0) },
     Def { key: "hiddenCategories", label: "Ticket kinds hidden from the ticket panel", kind: Kind::List, default: Fallback::None },
-    Def { key: "reportReasons", label: "Reasons members pick from when they report someone (empty = Spam or scam links, Harassment or bullying, NSFW or gross content, Hate speech, Breaking another rule)", kind: Kind::List, default: Fallback::None },
+    Def { key: "reportReasons", label: "Reasons members pick from when they report someone", kind: Kind::List, default: Fallback::None },
     Def { key: "panelStyle", label: "Ticket panel: one \"Make a ticket\" button with a menu, or a button for each kind of ticket", kind: Kind::Select(&["menu", "buttons"]), default: Fallback::Str("menu") },
-    Def { key: "hiddenStaffButtons", label: "Buttons left out inside tickets (Close always stays)", kind: Kind::List, default: Fallback::None },
-    Def { key: "watchRetentionDays", label: "Keep watch-log entries for N days (0 = forever)", kind: Kind::Number { min: 0, max: 3650 }, default: Fallback::Int(365) },
-    Def { key: "unfoundedRetentionDays", label: "Delete entries marked unfounded after N days (0 = same as above)", kind: Kind::Number { min: 0, max: 3650 }, default: Fallback::Int(30) },
+    Def { key: "hiddenStaffButtons", label: "Buttons left out inside tickets", kind: Kind::List, default: Fallback::None },
+    Def { key: "watchRetentionDays", label: "Keep watch-log entries for this many days", kind: Kind::Number { min: 0, max: 3650 }, default: Fallback::Int(365) },
+    Def { key: "unfoundedRetentionDays", label: "Delete unfounded entries after this many days", kind: Kind::Number { min: 0, max: 3650 }, default: Fallback::Int(30) },
     Def { key: "transcriptFormat", label: "Transcript format", kind: Kind::Select(&["txt", "html"]), default: Fallback::Str("txt") },
     Def { key: "dmTranscript", label: "DM the transcript to the ticket owner", kind: Kind::Toggle, default: Fallback::Bool(true) },
-    Def { key: "askRating", label: "Ask the ticket owner for a 1-5 star rating when staff close their ticket", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "askRating", label: "Ask for a star rating when a ticket closes", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "deleteDelaySeconds", label: "Seconds before a deleted ticket vanishes", kind: Kind::Number { min: 1, max: 60 }, default: Fallback::Int(5) },
-    Def { key: "savedReplies", label: "Saved replies staff can send with one click, one per line as Name | message ({user} = the member)", kind: Kind::List, default: Fallback::None },
+    Def { key: "savedReplies", label: "Saved replies", kind: Kind::List, default: Fallback::None },
     Def { key: "replyShowsName", label: "Replies sent with the Reply button show the staff member's name (otherwise \"Staff\")", kind: Kind::Toggle, default: Fallback::Bool(false) },
-    Def { key: "staffPingMinutes", label: "Ping the staff role when a member has waited this many minutes for an answer (0 = never)", kind: Kind::Number { min: 0, max: 1440 }, default: Fallback::Int(0) },
-    Def { key: "archiveTickets", label: "Keep every ticket message and file in the archive on this computer", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "staffPingMinutes", label: "Ping staff after a member waits this many minutes", kind: Kind::Number { min: 0, max: 1440 }, default: Fallback::Int(0) },
+    Def { key: "archiveTickets", label: "Keep an archive of every ticket", kind: Kind::Toggle, default: Fallback::Bool(true) },
 ];
 pub const STAFF: Perm = Perm { key: "support.staff", level: Level::Moderator(None) };
 pub const WATCH: Perm = Perm { key: "support.watch", level: Level::Moderator(None) };

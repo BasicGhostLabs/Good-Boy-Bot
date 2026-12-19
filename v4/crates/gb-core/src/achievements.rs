@@ -15,6 +15,7 @@ use std::sync::{Mutex, OnceLock};
 pub const MODULE: &str = "achievements";
 pub const USE: Perm = Perm { key: "achievements.use", level: Level::Everyone };
 pub const MANAGE: Perm = Perm { key: "achievements.manage", level: Level::Admin };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "announce",
@@ -30,7 +31,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "timezoneOffset",
-        label: "Server timezone offset from UTC, in hours (decides when a day starts for streaks)",
+        label: "Server time zone",
         kind: Kind::Number { min: -12, max: 14 },
         default: Fallback::Int(0),
     },

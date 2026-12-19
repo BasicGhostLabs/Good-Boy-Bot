@@ -20,12 +20,13 @@ pub const MANAGE: Perm = Perm { key: "deadchat.manage", level: Level::Admin };
 pub const ROLE_NAME: &str = "deadchat";
 const MIN: i64 = 60_000;
 const SAVE_EVERY: i64 = 30_000;
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def { key: "enabled", label: "Dead chat ping on", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "channel", label: "Channel to watch", kind: Kind::Channel, default: Fallback::None },
     Def {
         key: "role",
-        label: "Role to ping (members opt in with a button; /deadchat can create @deadchat)",
+        label: "Role to ping",
         kind: Kind::Role,
         default: Fallback::None,
     },
@@ -43,7 +44,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "starters",
-        label: "Conversation starters (one picked at random)",
+        label: "Conversation starters",
         kind: Kind::List,
         default: Fallback::None,
     },

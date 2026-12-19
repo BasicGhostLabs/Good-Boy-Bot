@@ -17,39 +17,40 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 pub const MODULE: &str = "games";
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def { key: "slotsEnabled", label: "Slots", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "blackjackEnabled", label: "Blackjack", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "coinflipEnabled", label: "Coin flip", kind: Kind::Toggle, default: Fallback::Bool(true) },
-    Def { key: "towerEnabled", label: "Treasure Climb (tower)", kind: Kind::Toggle, default: Fallback::Bool(true) },
-    Def { key: "wiresEnabled", label: "Bomb Squad (wires)", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "towerEnabled", label: "Treasure Climb", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "wiresEnabled", label: "Bomb Squad", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "bingoEnabled", label: "Bingo", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "memoryEnabled", label: "Memory", kind: Kind::Toggle, default: Fallback::Bool(true) },
-    Def { key: "hangmanEnabled", label: "Balloon Rescue (hangman)", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "hangmanEnabled", label: "Balloon Rescue", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "triviaEnabled", label: "Trivia", kind: Kind::Toggle, default: Fallback::Bool(true) },
-    Def { key: "pongEnabled", label: "Paddle Duel (pong)", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "pongEnabled", label: "Paddle Duel", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "fishingEnabled", label: "Fishing", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def {
         key: "fishChallenges",
-        label: "Fishing challenges (3 daily and 1 weekly, with coin and XP rewards)",
+        label: "Fishing challenges",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },
     Def {
         key: "announceBigWins",
-        label: "Announce big wins publicly (no pings, at most one per member every 10 minutes)",
+        label: "Announce big wins publicly",
         kind: Kind::Toggle,
         default: Fallback::Bool(false),
     },
     Def {
         key: "bigWinLevel",
-        label: "Which wins are announced (jackpots, mythical, rare)",
+        label: "Which wins are announced",
         kind: Kind::Select(&["jackpots", "mythical", "rare"]),
         default: Fallback::Str("mythical"),
     },
     Def {
         key: "bigWinChannel",
-        label: "Channel for big-win announcements (empty = where they played)",
+        label: "Channel for big-win announcements",
         kind: Kind::Channel,
         default: Fallback::None,
     },
@@ -67,19 +68,19 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "gamePictures",
-        label: "Pictures for the games (text otherwise)",
+        label: "Pictures for the games",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },
     Def {
         key: "gameAnimations",
-        label: "Animate the pictures (spinning reels, cards being dealt, balloons popping, balls dropping)",
+        label: "Animate the pictures",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },
     Def {
         key: "privateGames",
-        label: "Only the player sees their game (keeps the channel quiet)",
+        label: "Only the player sees their game",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },
@@ -91,13 +92,13 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "jackpotLossPercent",
-        label: "Share of every lost bet (all games) that goes into the jackpot (%)",
+        label: "Share of every lost bet added to the jackpot (%)",
         kind: Kind::Number { min: 0, max: 100 },
         default: Fallback::Int(100),
     },
     Def {
         key: "allowAllIn",
-        label: "Let players go all in (bet everything, even above the biggest bet)",
+        label: "Let players go all in",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },

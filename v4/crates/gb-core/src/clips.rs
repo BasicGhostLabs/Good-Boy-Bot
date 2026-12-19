@@ -15,16 +15,17 @@ use serde_json::json;
 pub const MODULE: &str = "clips";
 pub const VIEW: Perm = Perm { key: "clips.view", level: Level::Everyone };
 pub const MANAGE: Perm = Perm { key: "clips.manage", level: Level::Admin };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "clipsChannel",
-        label: "Clips channel (where Medal and members post clips)",
+        label: "Clips channel",
         kind: Kind::Channel,
         default: Fallback::None,
     },
     Def {
         key: "bestChannel",
-        label: "Best clips channel (top clips and clip of the week are reposted here)",
+        label: "Best clips channel",
         kind: Kind::Channel,
         default: Fallback::None,
     },
@@ -37,7 +38,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "coinsPerClip",
-        label: "Coins for sharing a clip (needs economy, 0 = off)",
+        label: "Coins for sharing a clip",
         kind: Kind::Number { min: 0, max: 100_000 },
         default: Fallback::Int(25),
     },
@@ -49,7 +50,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "weeklyPrize",
-        label: "Coins for clip of the week (needs economy, 0 = off)",
+        label: "Coins for clip of the week",
         kind: Kind::Number { min: 0, max: 10_000_000 },
         default: Fallback::Int(1000),
     },

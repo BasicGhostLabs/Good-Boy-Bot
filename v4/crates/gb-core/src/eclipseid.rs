@@ -12,9 +12,10 @@ use serde_json::{json, Value};
 pub const MODULE: &str = "eclipseid";
 pub const USE: Perm = Perm { key: "eclipseid.use", level: Level::Everyone };
 pub const STAFF: Perm = Perm { key: "eclipseid.staff", level: Level::Moderator(None) };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
-    Def { key: "autoDetect", label: "Pick up the games and platforms members play from their Discord status (members can switch it off for themselves with /id auto)", kind: Kind::Toggle, default: Fallback::Bool(true) },
-    Def { key: "robloxLookup", label: "Let /id roblox check that a Roblox username exists (contacts Roblox)", kind: Kind::Toggle, default: Fallback::Bool(false) },
+    Def { key: "autoDetect", label: "Pick up games from members' Discord status", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "robloxLookup", label: "Check that Roblox usernames exist", kind: Kind::Toggle, default: Fallback::Bool(false) },
 ];
 /// (id, label, most characters, who sees it at first)
 pub const FIELDS: &[(&str, &str, usize, &str)] = &[

@@ -12,18 +12,19 @@ pub const MODULE: &str = "altwatch";
 pub const MANAGE: Perm = Perm { key: "altwatch.manage", level: Level::Moderator(None) };
 const DAY: i64 = 86_400_000;
 
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def { key: "enabled", label: "Alt detection on", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "channel", label: "Channel staff are told in", kind: Kind::Channel, default: Fallback::None },
     Def {
         key: "threshold",
-        label: "Tell staff at this score (60 = a matching profile picture alone)",
+        label: "Tell staff at this score",
         kind: Kind::Number { min: 30, max: 150 },
         default: Fallback::Int(60),
     },
     Def {
         key: "includeKicks",
-        label: "Compare with kicked members too (not only banned)",
+        label: "Compare with kicked members too",
         kind: Kind::Toggle,
         default: Fallback::Bool(false),
     },

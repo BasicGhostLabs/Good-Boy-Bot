@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 
 pub const MODULE: &str = "family";
 pub const USE: Perm = Perm { key: "family.use", level: Level::Everyone };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "maxPartners",
@@ -28,7 +29,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "pictures",
-        label: "Show family trees as pictures (text otherwise)",
+        label: "Show family trees as pictures",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },

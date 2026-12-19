@@ -26,8 +26,9 @@ pub fn add_form_label() -> &'static str {
     ADD_LABEL
 }
 pub const MODULE: &str = "music";
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
-    Def { key: "volume", label: "Volume (%)", kind: Kind::Number { min: 0, max: 100 }, default: Fallback::Int(70) },
+    Def { key: "volume", label: "Volume", kind: Kind::Number { min: 0, max: 100 }, default: Fallback::Int(70) },
     Def {
         key: "djRole",
         label: "DJ role: can skip and stop anyone's songs",
@@ -48,7 +49,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "autoplay",
-        label: "Autoplay: when the queue runs out, play something from the songs played earlier",
+        label: "Autoplay when the queue runs out",
         kind: Kind::Toggle,
         default: Fallback::Bool(false),
     },
@@ -60,49 +61,49 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "smooth",
-        label: "Download each song before it plays (smoother sound; the first song takes a few seconds to start)",
+        label: "Download each song before it plays",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },
     Def {
         key: "stations",
-        label: "Radio stations (Name | stream link). Only add stations that allow it.",
+        label: "Radio stations",
         kind: Kind::List,
         default: Fallback::None,
     },
     Def {
         key: "filter",
-        label: "Sound filter for downloaded songs (not radio): off, bass boost, nightcore or slowed",
+        label: "Sound filter",
         kind: Kind::Select(&["off", "bassboost", "nightcore", "slowed"]),
         default: Fallback::Str("off"),
     },
     Def {
         key: "stay",
-        label: "Stay in voice when nothing is playing (24/7)",
+        label: "Stay in voice when nothing is playing",
         kind: Kind::Toggle,
         default: Fallback::Bool(false),
     },
     Def {
         key: "voteSkip",
-        label: "Vote skip: listeners can vote to skip a song they did not add",
+        label: "Vote skip",
         kind: Kind::Toggle,
         default: Fallback::Bool(false),
     },
     Def {
         key: "voteSkipPercent",
-        label: "Share of the people in voice that must vote to skip (%)",
+        label: "Share of the people in voice that must vote to skip",
         kind: Kind::Number { min: 10, max: 100 },
         default: Fallback::Int(50),
     },
     Def {
         key: "requestChannel",
-        label: "Song request channel: a song name or link typed here is added to the queue, no command needed",
+        label: "Song request channel",
         kind: Kind::Channel,
         default: Fallback::None,
     },
     Def {
         key: "resumeAfterRestart",
-        label: "After a restart or update, carry on with the music where it stopped",
+        label: "Carry on playing after a restart",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },

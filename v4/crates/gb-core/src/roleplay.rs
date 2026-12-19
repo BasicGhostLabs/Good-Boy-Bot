@@ -13,6 +13,7 @@ use crate::{Action, Area, ButtonEvent, ButtonStyle, Card, CommandEvent, Db, Def,
 
 pub const MODULE: &str = "roleplay";
 pub const USE: Perm = Perm { key: "roleplay.use", level: Level::Everyone };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "pictures",
@@ -28,7 +29,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "gifStyle",
-        label: "GIF style (anime, animals and cartoon need a supporter license)",
+        label: "GIF style",
         kind: Kind::Select(STYLES),
         default: Fallback::Str("furry"),
     },

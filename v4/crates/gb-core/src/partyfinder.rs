@@ -20,16 +20,17 @@ pub const MANAGE: Perm = Perm { key: "partyfinder.manage", level: Level::Moderat
 pub const MIN_SLOTS: i64 = 2;
 pub const MAX_SLOTS: i64 = 99;
 const MIN: i64 = 60_000;
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "partyChannel",
-        label: "Channel for party posts (default: where /party create is used)",
+        label: "Channel for party posts",
         kind: Kind::Channel,
         default: Fallback::None,
     },
     Def {
         key: "pingRole",
-        label: "Role pinged when a party is posted (optional)",
+        label: "Role pinged when a party is posted",
         kind: Kind::Role,
         default: Fallback::None,
     },

@@ -512,7 +512,7 @@ fn settings_are_checked_held_in_memory_and_stored_the_way_good_boy_3_stores_them
     assert_eq!(s.set(g, levels::MODULE, "xpMin", &json!("40")).unwrap(), json!(40));
     assert_eq!(
         s.set(g, levels::MODULE, "xpMin", &json!(9999)),
-        Err(SettingsError::NotNumber { label: "XP per message (min)", min: 1, max: 500 })
+        Err(SettingsError::NotNumber { label: "Least XP per message", min: 1, max: 500 })
     );
     assert_eq!(
         s.set(g, levels::MODULE, "levelUpEnabled", &json!("maybe")),

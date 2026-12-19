@@ -7,10 +7,11 @@ use crate::{Action, Area, ButtonStyle, Card, Db, Member, Settings};
 
 pub const MODULE: &str = "economy";
 
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "privateReplies",
-        label: "Only the member sees /daily, /balance and /top (keeps the channel quiet)",
+        label: "Only the member sees /daily, /balance and /top",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },
@@ -34,7 +35,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "dailyBase",
-        label: "Daily reward (before streak bonus)",
+        label: "Daily reward",
         kind: Kind::Number { min: 1, max: 1_000_000 },
         default: Fallback::Int(250),
     },
@@ -64,25 +65,25 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "bankInterest",
-        label: "Bank interest per day (%)",
+        label: "Bank interest per day",
         kind: Kind::Number { min: 0, max: 10 },
         default: Fallback::Int(1),
     },
     Def {
         key: "bankInterestCap",
-        label: "Most interest one member earns per day (0 = no limit)",
+        label: "Most interest one member earns per day",
         kind: Kind::Number { min: 0, max: 100_000_000 },
         default: Fallback::Int(1000),
     },
     Def {
         key: "lotteryChannel",
-        label: "Announce the weekly lottery winner here (optional)",
+        label: "Announce the weekly lottery winner here",
         kind: Kind::Channel,
         default: Fallback::None,
     },
     Def {
         key: "robbing",
-        label: "Members can /rob each other (coins in the bank are safe; padlocks protect)",
+        label: "Members can /rob each other",
         kind: Kind::Toggle,
         default: Fallback::Bool(false),
     },
@@ -94,7 +95,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "events",
-        label: "Coin events now and then while people chat (grab a bag, share a chest)",
+        label: "Coin events now and then while people chat",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },
@@ -106,37 +107,37 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "taxPay",
-        label: "Tax on /pay (%): comes off what the receiver gets and goes to the server treasury",
+        label: "Tax on /pay (%)",
         kind: Kind::Number { min: 0, max: 50 },
         default: Fallback::Int(0),
     },
     Def {
         key: "taxIncome",
-        label: "Tax on /daily and /work (%): goes to the server treasury",
+        label: "Tax on /daily and /work (%)",
         kind: Kind::Number { min: 0, max: 50 },
         default: Fallback::Int(0),
     },
     Def {
         key: "taxWithdraw",
-        label: "Fee for taking coins out of the bank (%): goes to the server treasury",
+        label: "Bank withdrawal fee (%)",
         kind: Kind::Number { min: 0, max: 50 },
         default: Fallback::Int(0),
     },
     Def {
         key: "taxWinnings",
-        label: "Tax on game winnings (%): taken from the profit after a game, goes to the server treasury",
+        label: "Tax on game winnings (%)",
         kind: Kind::Number { min: 0, max: 50 },
         default: Fallback::Int(0),
     },
     Def {
         key: "shopToTreasury",
-        label: "Shop sales go to the server treasury (otherwise the coins just disappear)",
+        label: "Shop sales go to the server treasury",
         kind: Kind::Toggle,
         default: Fallback::Bool(false),
     },
     Def {
         key: "gemsEnabled",
-        label: "A second currency members can exchange coins for (/exchange)",
+        label: "Second currency (gems)",
         kind: Kind::Toggle,
         default: Fallback::Bool(false),
     },
@@ -160,19 +161,19 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "exchangeFee",
-        label: "Exchange fee (%), either way: goes to the server treasury",
+        label: "Exchange fee (%)",
         kind: Kind::Number { min: 0, max: 50 },
         default: Fallback::Int(5),
     },
     Def {
         key: "questReward",
-        label: "Coins for each daily quest (0 = no daily quests)",
+        label: "Coins for each daily quest",
         kind: Kind::Number { min: 0, max: 1_000_000 },
         default: Fallback::Int(100),
     },
     Def {
         key: "goalName",
-        label: "Server goal everyone chips in coins for (empty = no goal)",
+        label: "Server goal",
         kind: Kind::Text { max_len: 60 },
         default: Fallback::Str(""),
     },

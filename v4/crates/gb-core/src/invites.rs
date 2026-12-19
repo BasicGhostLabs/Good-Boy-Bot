@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 pub const MODULE: &str = "invites";
 pub const VIEW: Perm = Perm { key: "invites.view", level: Level::Everyone };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "logChannel",
@@ -19,7 +20,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "rewardRole",
-        label: "Reward role: given to members once enough people they invited are still here",
+        label: "Reward role for inviting people",
         kind: Kind::Role,
         default: Fallback::None,
     },
@@ -31,7 +32,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "rewardCoins",
-        label: "Coins for each person someone invites (brand-new accounts don't count, 0 = none)",
+        label: "Coins for each person someone invites",
         kind: Kind::Number { min: 0, max: 100_000 },
         default: Fallback::Int(0),
     },

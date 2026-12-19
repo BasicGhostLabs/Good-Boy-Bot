@@ -11,10 +11,11 @@ use serde_json::json;
 
 pub const MODULE: &str = "confessions";
 pub const MANAGE: Perm = Perm { key: "confessions.manage", level: Level::Moderator(None) };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def { key: "channel", label: "Where confessions are posted", kind: Kind::Channel, default: Fallback::None },
-    Def { key: "staffChannel", label: "Staff channel: confessions waiting for approval, and who sent each one (leave empty to keep senders unknown)", kind: Kind::Channel, default: Fallback::None },
-    Def { key: "approveFirst", label: "Staff approve each confession before it is posted (needs the staff channel)", kind: Kind::Toggle, default: Fallback::Bool(false) },
+    Def { key: "staffChannel", label: "Staff channel for confessions", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "approveFirst", label: "Staff approve each confession before it is posted", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "cooldownMinutes", label: "Minutes between a member's confessions", kind: Kind::Number { min: 0, max: 1440 }, default: Fallback::Int(5) },
 ];
 pub const COMMANDS: &[CommandSpec] = &[CommandSpec {

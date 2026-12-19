@@ -13,10 +13,11 @@ use serde_json::json;
 pub const MODULE: &str = "plural";
 const MAX_NAME: usize = 80;
 
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "channels",
-        label: "Only proxy in these channels (IDs; empty means everywhere)",
+        label: "Only proxy in these channels",
         kind: Kind::List,
         default: Fallback::None,
     },

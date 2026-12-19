@@ -19,6 +19,7 @@ pub const ANNOUNCE: Perm = Perm { key: "engagement.announce", level: Level::Admi
 pub const POLL: Perm = Perm { key: "engagement.poll", level: Level::Moderator(None) };
 pub const SUGGESTIONS: Perm = Perm { key: "engagement.suggestions", level: Level::Moderator(None) };
 pub const MANAGE: Perm = Perm { key: "engagement.manage", level: Level::Admin };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def { key: "starEnabled", label: "Starboard on", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "starboardChannel", label: "Starboard channel", kind: Kind::Channel, default: Fallback::None },
@@ -50,7 +51,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "starIgnoreChannels",
-        label: "Channels (or categories) the starboard ignores - IDs",
+        label: "Channels the starboard ignores",
         kind: Kind::List,
         default: Fallback::None,
     },
@@ -75,13 +76,13 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "suggestionDoneChannel",
-        label: "Where decided suggestions are announced (approved, implemented or denied)",
+        label: "Where decided suggestions are announced",
         kind: Kind::Channel,
         default: Fallback::None,
     },
     Def {
         key: "timezoneOffset",
-        label: "Timezone offset from UTC for scheduled dates (hours)",
+        label: "Server time zone",
         kind: Kind::Number { min: -12, max: 14 },
         default: Fallback::Int(0),
     },

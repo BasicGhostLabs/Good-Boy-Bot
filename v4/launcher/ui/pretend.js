@@ -260,12 +260,12 @@
     }));
   const DEFS = {
     community: [
-      { key: 'xpMin', label: 'XP per message (min)', kind: 'number', min: 1, max: 500, default: 15 },
-      { key: 'xpMax', label: 'XP per message (max)', kind: 'number', min: 1, max: 500, default: 25 },
+      { key: 'xpMin', label: 'Least XP per message', kind: 'number', min: 1, max: 500, default: 15 },
+      { key: 'xpMax', label: 'Most XP per message', kind: 'number', min: 1, max: 500, default: 25 },
       { key: 'xpCooldownSeconds', label: 'Seconds between XP gains', kind: 'number', min: 5, max: 3600, default: 60 },
       { key: 'noXpChannels', label: 'No XP in these channels or categories', kind: 'list', default: [] },
       { key: 'levelUpEnabled', label: 'Announce level-ups', kind: 'toggle', default: true },
-      { key: 'levelUpChannel', label: 'Level-up channel (empty = where they chatted)', kind: 'channel', default: null },
+      { key: 'levelUpChannel', label: 'Level-up channel', kind: 'channel', default: null },
       {
         key: 'levelUpMessage',
         label: 'Level-up message',
@@ -325,7 +325,7 @@
   };
   DEFS.moderation = [
     { key: 'logChannel', label: 'Mod log channel', kind: 'channel', default: null },
-    { key: 'dmOnAction', label: 'DM users when action is taken', kind: 'toggle', default: true },
+    { key: 'dmOnAction', label: 'Message members when action is taken', kind: 'toggle', default: true },
     { key: 'logMessages', label: 'Log message edits & deletes', kind: 'toggle', default: true },
     {
       key: 'serverLogChannel',
@@ -450,7 +450,7 @@
     ],
   };
   DEFS.music = [
-    { key: 'volume', label: 'Volume (%)', kind: 'number', min: 0, max: 100, default: 70 },
+    { key: 'volume', label: 'Volume', kind: 'number', min: 0, max: 100, default: 70 },
     { key: 'djRole', label: "DJ role: can skip and stop anyone's songs", kind: 'role', default: null },
     { key: 'maxQueue', label: 'Most songs in the queue', kind: 'number', min: 5, max: 200, default: 50 },
     { key: 'maxPerMember', label: 'Most songs one member can queue', kind: 'number', min: 1, max: 50, default: 10 },
@@ -559,7 +559,7 @@
       default: '**{username}** has left the server.',
     },
     { key: 'verificationRole', label: 'Role given after verifying', kind: 'role', default: null },
-    { key: 'unverifiedRole', label: 'Role new members get until verified (optional)', kind: 'role', default: null },
+    { key: 'unverifiedRole', label: 'Role new members get until verified', kind: 'role', default: null },
   ];
   DEFS.tags = [{ key: 'prefixes', label: 'Command prefixes', kind: 'list', default: [] }];
   DEFS.support = [

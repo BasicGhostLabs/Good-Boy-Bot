@@ -13,22 +13,23 @@ use serde_json::json;
 
 pub const MODULE: &str = "botnews";
 pub const MANAGE: Perm = Perm { key: "botnews.manage", level: Level::Admin };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "adminChannel",
-        label: "Admin channel (full update notes, modules on/off)",
+        label: "Admin channel",
         kind: Kind::Channel,
         default: Fallback::None,
     },
     Def {
         key: "announceChannel",
-        label: "Announcements channel (news for members only)",
+        label: "Announcements channel",
         kind: Kind::Channel,
         default: Fallback::None,
     },
     Def {
         key: "pingRole",
-        label: "Role to ping with member news (optional)",
+        label: "Role to ping with member news",
         kind: Kind::Role,
         default: Fallback::None,
     },
@@ -52,7 +53,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "reviewAnnouncements",
-        label: "Announcements: send each one to the admin channel first, to check and reword before it goes out",
+        label: "Check member announcements in the admin channel first",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },
@@ -64,7 +65,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "communityModules",
-        label: "Announcements: introduce member features when first turned on",
+        label: "Introduce member features when they are first turned on",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },

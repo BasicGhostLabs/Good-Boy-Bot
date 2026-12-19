@@ -12,10 +12,11 @@ use std::sync::{Mutex, OnceLock};
 
 pub const MODULE: &str = "quotes";
 pub const USE: Perm = Perm { key: "quotes.use", level: Level::Everyone };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "motionQuotes",
-        label: "Make every quote a GIF (normal profile pictures get a slow zoom and a shine)",
+        label: "Make every quote a GIF",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },
@@ -27,13 +28,13 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "quoteStyle",
-        label: "Look of image quotes: classic, midnight, paper, sunset, forest, pixel, or custom (needs a license)",
+        label: "Image quote look",
         kind: Kind::Select(&["classic", "midnight", "paper", "sunset", "forest", "pixel", "custom"]),
         default: Fallback::Str("classic"),
     },
     Def {
         key: "pixelPictures",
-        label: "Draw profile pictures as pixel art on rank cards and family trees (and on pixel quotes)",
+        label: "Pixel-art profile pictures on cards",
         kind: Kind::Toggle,
         default: Fallback::Bool(true),
     },
@@ -57,13 +58,13 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "quoteFont",
-        label: "Custom quote: font (sans, serif or mono)",
+        label: "Custom quote: font",
         kind: Kind::Select(&["sans", "serif", "mono"]),
         default: Fallback::Str("sans"),
     },
     Def {
         key: "selfQuotes",
-        label: "Let members quote their own messages (off = only other people's)",
+        label: "Let members quote their own messages",
         kind: Kind::Toggle,
         default: Fallback::Bool(false),
     },

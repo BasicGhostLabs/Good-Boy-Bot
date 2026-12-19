@@ -21,24 +21,25 @@ pub const MODULE: &str = "stats";
 pub const VIEW: Perm = Perm { key: "stats.view", level: Level::Everyone };
 pub const MANAGE: Perm = Perm { key: "stats.manage", level: Level::Admin };
 pub const PRUNE: Perm = Perm { key: "stats.prune", level: Level::Moderator(Some(1 << 1)) };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def { key: "trackVoice", label: "Count time connected to voice channels", kind: Kind::Toggle, default: Fallback::Bool(true) },
-    Def { key: "ignoredChannels", label: "Channels or categories that are not counted - IDs", kind: Kind::List, default: Fallback::None },
-    Def { key: "recapChannel", label: "Where the weekly recap is posted (leave empty for none)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "ignoredChannels", label: "Channels or categories that are not counted", kind: Kind::List, default: Fallback::None },
+    Def { key: "recapChannel", label: "Where the weekly recap is posted", kind: Kind::Channel, default: Fallback::None },
     Def { key: "inactiveDays", label: "Inactive members: no activity for this many days", kind: Kind::Number { min: 7, max: 365 }, default: Fallback::Int(30) },
-    Def { key: "inactiveExemptRoles", label: "Inactive members: roles that are never listed (role IDs, one per line)", kind: Kind::List, default: Fallback::None },
-    Def { key: "inactiveGhostDays", label: "Inactive members: members who never sent a message are listed after this many days in the server (0 = same as above)", kind: Kind::Number { min: 0, max: 365 }, default: Fallback::Int(0) },
-    Def { key: "inactiveProtectMessages", label: "Inactive members: members with at least this many messages in all are only listed after twice the days (0 = off)", kind: Kind::Number { min: 0, max: 100_000 }, default: Fallback::Int(0) },
-    Def { key: "inactiveUnverifiedDays", label: "Inactive members: members still holding the unverified role this many days after joining are listed (0 = off)", kind: Kind::Number { min: 0, max: 365 }, default: Fallback::Int(0) },
+    Def { key: "inactiveExemptRoles", label: "Roles never listed as inactive", kind: Kind::List, default: Fallback::None },
+    Def { key: "inactiveGhostDays", label: "List members who never posted after this many days", kind: Kind::Number { min: 0, max: 365 }, default: Fallback::Int(0) },
+    Def { key: "inactiveProtectMessages", label: "Active-member protection: message count", kind: Kind::Number { min: 0, max: 100_000 }, default: Fallback::Int(0) },
+    Def { key: "inactiveUnverifiedDays", label: "List members still unverified after this many days", kind: Kind::Number { min: 0, max: 365 }, default: Fallback::Int(0) },
     Def { key: "inactiveAuto", label: "Monthly review: remove quiet members by itself (only ones already sent the \"we miss you\" message, never staff or kept members)", kind: Kind::Select(&["off", "kick"]), default: Fallback::Str("off") },
     Def { key: "inactiveAutoMax", label: "Most members the monthly review may remove by itself", kind: Kind::Number { min: 1, max: 500 }, default: Fallback::Int(25) },
     Def { key: "inactiveGrace", label: "Days someone must have had since the \"we miss you\" message before they can be removed by itself", kind: Kind::Number { min: 0, max: 30 }, default: Fallback::Int(6) },
     Def { key: "inactiveWarn", label: "Inactive members: send a \"we miss you\" message a week before the monthly review", kind: Kind::Toggle, default: Fallback::Bool(false) },
-    Def { key: "inactiveWarnText", label: "Warning sent to quiet members ({server}, {days})", kind: Kind::Text { max_len: 500 }, default: Fallback::Str("Hey! We haven't seen you in {server} for a while. Come say hi, members who stay quiet for {days} days are removed at the start of next month (you can always rejoin).") },
-    Def { key: "reviewChannel", label: "Staff channel for the monthly activity review (leave empty for none)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "inactiveWarnText", label: "Warning sent to quiet members", kind: Kind::Text { max_len: 500 }, default: Fallback::Str("Hey! We haven't seen you in {server} for a while. Come say hi, members who stay quiet for {days} days are removed at the start of next month (you can always rejoin).") },
+    Def { key: "reviewChannel", label: "Staff channel for the monthly activity review", kind: Kind::Channel, default: Fallback::None },
     Def { key: "inactiveDm", label: "Inactive members: send a message before kicking", kind: Kind::Toggle, default: Fallback::Bool(true) },
-    Def { key: "inactiveDmText", label: "Message sent to members who were removed ({server}, {days})", kind: Kind::Text { max_len: 500 }, default: Fallback::Str("You were removed from {server} because you haven't been active for {days} days. You're welcome back any time!") },
-    Def { key: "timezoneOffset", label: "Server timezone offset from UTC, in hours (decides where a day and a week start)", kind: Kind::Number { min: -12, max: 14 }, default: Fallback::Int(0) },
+    Def { key: "inactiveDmText", label: "Message sent to members who were removed", kind: Kind::Text { max_len: 500 }, default: Fallback::Str("You were removed from {server} because you haven't been active for {days} days. You're welcome back any time!") },
+    Def { key: "timezoneOffset", label: "Server time zone", kind: Kind::Number { min: -12, max: 14 }, default: Fallback::Int(0) },
 ];
 const PERIODS: &[(&str, &str)] = &[
     ("this month", "month"),

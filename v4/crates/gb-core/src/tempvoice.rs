@@ -20,14 +20,15 @@ use std::sync::{Mutex, OnceLock};
 pub const MODULE: &str = "tempvoice";
 pub const USE: Perm = Perm { key: "tempvoice.use", level: Level::Everyone };
 pub const MANAGE: Perm = Perm { key: "tempvoice.manage", level: Level::Admin };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
-    Def { key: "nameTemplate", label: "Room name ({user} = creator, {n} = number)", kind: Kind::Text { max_len: 80 }, default: Fallback::Str("{user}'s room") },
-    Def { key: "defaultLimit", label: "Default member limit (0 = none)", kind: Kind::Number { min: 0, max: 99 }, default: Fallback::Int(0) },
+    Def { key: "nameTemplate", label: "Room name", kind: Kind::Text { max_len: 80 }, default: Fallback::Str("{user}'s room") },
+    Def { key: "defaultLimit", label: "Default member limit", kind: Kind::Number { min: 0, max: 99 }, default: Fallback::Int(0) },
     Def { key: "maxRooms", label: "Most temporary rooms at once", kind: Kind::Number { min: 1, max: 100 }, default: Fallback::Int(40) },
     Def { key: "emptyDelaySeconds", label: "Seconds an empty room stays before it is deleted", kind: Kind::Number { min: 0, max: 600 }, default: Fallback::Int(5) },
     Def { key: "eventGraceSeconds", label: "Event hubs: seconds a new team room waits for its team", kind: Kind::Number { min: 30, max: 1800 }, default: Fallback::Int(180) },
-    Def { key: "rememberRooms", label: "Remember each member's room name, limit, privacy and invited friends for next time", kind: Kind::Toggle, default: Fallback::Bool(true) },
-    Def { key: "ownerLeaves", label: "When the owner leaves a room others are in (transfer = to who was there longest, claim = wait for /room claim)", kind: Kind::Select(&["transfer", "claim"]), default: Fallback::Str("transfer") },
+    Def { key: "rememberRooms", label: "Remember each member's room for next time", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "ownerLeaves", label: "When the owner leaves a room others are in", kind: Kind::Select(&["transfer", "claim"]), default: Fallback::Str("transfer") },
 ];
 const WHO: Opt = Opt { name: "member", about: "Who", takes: Takes::Member, required: true };
 const LOBBY: Opt =

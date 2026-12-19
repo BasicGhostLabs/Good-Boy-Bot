@@ -10,10 +10,11 @@ use crate::{Action, Area, Card, CommandEvent, Db, Def, Kind, Settings};
 use serde_json::{json, Value};
 
 pub const MODULE: &str = "reminders";
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "timezoneOffset",
-        label: "Server timezone offset from UTC, in hours (for dates like 2026-12-31 18:30)",
+        label: "Server time zone",
         kind: Kind::Number { min: -12, max: 14 },
         default: Fallback::Int(0),
     },

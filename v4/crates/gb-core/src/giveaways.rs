@@ -13,10 +13,11 @@ use gb_data::Giveaway;
 use serde_json::json;
 
 pub const MODULE: &str = "giveaways";
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "bonusRole",
-        label: "Bonus role: members with it get extra entries (pick your Server Booster role to reward boosters)",
+        label: "Bonus role for extra entries",
         kind: Kind::Role,
         default: Fallback::None,
     },

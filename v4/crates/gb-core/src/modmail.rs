@@ -12,16 +12,17 @@ use serde_json::json;
 
 pub const MODULE: &str = "modmail";
 pub const REPLY: Perm = Perm { key: "modmail.reply", level: Level::Moderator(None) };
+#[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "channel",
-        label: "Staff channel where modmail threads open (a text or forum channel staff can see)",
+        label: "Staff channel where modmail threads open",
         kind: Kind::Channel,
         default: Fallback::None,
     },
     Def {
         key: "pingRole",
-        label: "Ping this role when a new conversation starts (optional)",
+        label: "Ping this role when a new conversation starts",
         kind: Kind::Role,
         default: Fallback::None,
     },
@@ -33,7 +34,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "greeting",
-        label: "First reply members get (optional)",
+        label: "First reply members get",
         kind: Kind::Text { max_len: 1000 },
         default: Fallback::Str(""),
     },
