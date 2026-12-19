@@ -1463,9 +1463,16 @@ fn invite_tracking_like_good_boy_3() {
     bot.db.get().set_module_enabled(G, "invites", true).unwrap();
     bot.settings.set(G, "invites", "logChannel", &json!("800000000000000033")).unwrap();
     let (kai, rowan, tess) = (member("900000000000000001", "Kai", 0), member("1100000000000000002", "Rowan", 0), member("1100000000000000003", "Tess", 0));
+    bot.settings.set(G, "invites", "rewardCoins", &json!(50)).unwrap();
+    bot.settings.set(G, "invites", "rewardRole", &json!("600000000000000077")).unwrap();
+    bot.settings.set(G, "invites", "rewardInvites", &json!(2)).unwrap();
     let said = bot.on_invite_join(G, &rowan, Some(("xyz".into(), Some(kai.id.clone()), false)), NOW);
+    assert!(!said.iter().any(|a| matches!(a, Action::Roles { .. })), "not enough invites yet");
+    let said: Vec<Action> = said.into_iter().filter(|a| !matches!(a, Action::Roles { .. })).collect();
     assert!(text(&said[0]).contains("👋 <@1100000000000000002> joined, invited by <@900000000000000001> (1 invite)"), "{}", text(&said[0]));
-    bot.on_invite_join(G, &tess, Some(("xyz".into(), Some(kai.id.clone()), false)), NOW);
+    let second = bot.on_invite_join(G, &tess, Some(("xyz".into(), Some(kai.id.clone()), false)), NOW);
+    assert!(second.iter().any(|a| matches!(a, Action::Roles { user, add, .. } if *user == kai.id && add == &vec!["600000000000000077".to_string()])), "{second:?}");
+    assert_eq!(bot.db.get().coins(G, &kai.id).unwrap(), Some(100), "50 coins for each invite");
     assert!(text(&bot.on_invite_join(G, &member("1100000000000000004", "Sam", 0), Some(("ghosts".into(), None, true)), NOW)[0]).contains("joined with the server's custom link (discord.gg/ghosts)"));
     bot.on_member(G, &tess, false);
     let mine = text(&run(&bot, cmd(&kai, "invites", Some("user"), None, &[], NOW))[0]);

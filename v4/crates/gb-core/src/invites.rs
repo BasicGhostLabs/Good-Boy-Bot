@@ -12,6 +12,9 @@ pub const MODULE: &str = "invites";
 pub const VIEW: Perm = Perm { key: "invites.view", level: Level::Everyone };
 pub static SETTINGS: &[Def] = &[
     Def { key: "logChannel", label: "Post \"joined, invited by…\" here (optional)", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "rewardRole", label: "Reward role: given to members once enough people they invited are still here", kind: Kind::Role, default: Fallback::None },
+    Def { key: "rewardInvites", label: "Invites still here needed for the reward role", kind: Kind::Number { min: 1, max: 1000 }, default: Fallback::Int(5) },
+    Def { key: "rewardCoins", label: "Coins for each person someone invites (brand-new accounts don't count, 0 = none)", kind: Kind::Number { min: 0, max: 100_000 }, default: Fallback::Int(0) },
     Def { key: "newAccountDays", label: "Count accounts younger than this many days as new", kind: Kind::Number { min: 0, max: 90 }, default: Fallback::Int(7) },
 ];
 pub const COMMANDS: &[CommandSpec] = &[CommandSpec { name: "invites", about: "Who invited whom", module: MODULE, options: &[], subs: &[
@@ -40,13 +43,32 @@ fn plural(n: i64, one: &str) -> String {
 }
 
 /// Someone joined: who invited them is saved, and the line posted. `used`: (code, inviter, the server's custom link).
-pub fn joined(db: &Db, settings: &Settings, guild: &str, member: &Member, used: Option<(String, Option<String>, bool)>, now: i64) -> Vec<Action> {
+pub fn joined(db: &Db, settings: &Settings, guild: &str, member: &Member, used: Option<(String, Option<String>, bool)>, pay: bool, now: i64) -> Vec<Action> {
     if member.bot { return Vec::new(); }
     let created = crate::ticketrules::account_created(&member.id).unwrap_or(now);
     let fresh = ((now - created) as f64 / 86_400_000.0) < settings.int(guild, MODULE, "newAccountDays") as f64;
     let (code, inviter, vanity) = match &used { Some((c, i, v)) => (Some(c.as_str()), i.as_deref(), *v), None => (None, None, false) };
     let _ = db.get().invite_join(guild, &member.id, inviter, code, now, fresh);
-    let Some(channel) = settings.text(guild, MODULE, "logChannel") else { return Vec::new() };
+    let mut out = Vec::new();
+    if let Some(by) = inviter.filter(|by| *by != member.id) {
+        let coins = settings.int(guild, MODULE, "rewardCoins");
+        // a returning member (seen before) doesn't pay again
+        let seen_before = db.get().roster_history(guild, &member.id).map(|h| h.len() > 1).unwrap_or(false);
+        if pay && coins > 0 && !fresh && !seen_before {
+            let store = db.get();
+            if store.module_migrate(crate::money::MODULE, gb_data::economy::MIGRATIONS).is_ok() {
+                let _ = store.wallet(guild, by, None, 0);
+                let _ = store.credit(guild, by, coins, &format!("invited {}", member.id));
+            }
+        }
+        if let Some(role) = settings.text(guild, MODULE, "rewardRole").filter(|r| !r.is_empty()) {
+            let here = db.get().invite_stats(guild, by).map(|s| s.here).unwrap_or(0);
+            if here >= settings.int(guild, MODULE, "rewardInvites") {
+                out.push(Action::Roles { user: by.to_string(), add: vec![role], remove: Vec::new(), reason: format!("Invite reward ({here} invites)") });
+            }
+        }
+    }
+    let Some(channel) = settings.text(guild, MODULE, "logChannel") else { return out };
     let line = match (inviter, vanity) {
         (Some(by), _) => {
             let here = db.get().invite_stats(guild, by).map(|s| s.here).unwrap_or(0);
@@ -55,7 +77,8 @@ pub fn joined(db: &Db, settings: &Settings, guild: &str, member: &Member, used: 
         (None, true) => format!("👋 <@{}> joined with the server's custom link (discord.gg/{})", member.id, code.unwrap_or("")),
         _ => format!("👋 <@{}> joined (couldn't tell which invite)", member.id),
     };
-    vec![Action::Send { channel, card: Card::new(Area::General).line(line), ping: Vec::new(), roles: Vec::new() }]
+    out.push(Action::Send { channel, card: Card::new(Area::General).line(line), ping: Vec::new(), roles: Vec::new() });
+    out
 }
 pub fn left(db: &Db, guild: &str, member: &Member, now: i64) {
     let _ = db.get().invite_left(guild, &member.id, now);

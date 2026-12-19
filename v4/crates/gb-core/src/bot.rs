@@ -1195,7 +1195,7 @@ impl Bot {
     /// Someone joined and the invite they used was worked out (see `invites::used_invite`).
     pub fn on_invite_join(&self, guild: &str, member: &Member, used: Option<(String, Option<String>, bool)>, now: i64) -> Vec<Action> {
         if !self.on(guild, invites::MODULE) { return Vec::new(); }
-        invites::joined(&self.db, &self.settings, guild, member, used, now)
+        invites::joined(&self.db, &self.settings, guild, member, used, self.on(guild, money::MODULE), now)
     }
     /// Whether invite tracking is on in a server (the Discord layer then keeps the invite counts).
     pub fn tracks_invites(&self, guild: &str) -> bool {
