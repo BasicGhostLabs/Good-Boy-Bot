@@ -283,7 +283,7 @@ impl Voice {
                 Job::Tts(gb_core::tts::TtsCmd::Join { voice }) => {
                     if let Err(why) = self.join(guild, &mut driver, &mut joined, &voice).await { eprintln!("voice (tts): {why}"); }
                 }
-                Job::Tts(gb_core::tts::TtsCmd::Speak { id, voice, text, lang, voice_name, provider, rate, volume, slow }) => {
+                Job::Tts(gb_core::tts::TtsCmd::Speak { id, voice, text, lang, voice_name, natural, provider, rate, volume, slow }) => {
                     if let Err(why) = self.join(guild, &mut driver, &mut joined, &voice).await {
                         self.tell(guild, Heard::TtsFailed(id, why));
                         continue;
@@ -292,7 +292,7 @@ impl Voice {
                     let own = own.clone();
                     let cache = self.cache.clone();
                     tokio::spawn(async move {
-                        let got = super::speech::synth(&me.web, &cache, &provider, &text, &lang, voice_name.as_deref(), rate, slow).await.map(|r| r.0);
+                        let got = super::speech::synth(&me.web, &cache, &provider, &text, &lang, voice_name.as_deref(), &natural, rate, slow).await.map(|r| r.0);
                         own.send(Job::TtsReady { id, got, volume: f32::from(volume) / 100.0 }).ok();
                     });
                 }

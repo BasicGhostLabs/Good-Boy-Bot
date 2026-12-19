@@ -277,7 +277,7 @@ pub enum Action {
     /// Text-to-speech work for the Discord layer (join, say one message, stop, leave).
     Tts(crate::tts::TtsCmd),
     /// `/tts voices` (the voices on the bot's computer) or `/tts diagnose` (test every step of speech).
-    TtsInfo { diagnose: bool, provider: String, voice: Option<String>, lang: String },
+    TtsInfo { diagnose: bool, provider: String, voice: Option<String>, lang: String, natural: String },
     /// Look something up on the internet for the integrations module (feeds, Minecraft, Twitch keys).
     Fetch(Box<crate::integrations::Fetch>),
     /// Ask Roblox whether a username exists (`/id roblox`), and answer privately.

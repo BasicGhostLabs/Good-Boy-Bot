@@ -2227,12 +2227,12 @@ impl Link {
             return;
         }
         // /tts voices and /tts diagnose: "thinking…" first, then what the computer says
-        if let (None, Some(Action::TtsInfo { diagnose, provider, voice, lang })) = (&failed, &answer) {
+        if let (None, Some(Action::TtsInfo { diagnose, provider, voice, lang, natural })) = (&failed, &answer) {
             let defer = InteractionResponse { kind: twilight_model::http::interaction::InteractionResponseType::DeferredChannelMessageWithSource, data: Some(twilight_model::http::interaction::InteractionResponseData { flags: Some(MessageFlags::EPHEMERAL), ..Default::default() }) };
             let _ = self.http.interaction(self.app).create_response(i.id, &i.token, &defer).await;
             self.dismiss_answer(i, true);
             let text = if *diagnose {
-                speech::diagnose(&self.web, &self.voice.cache_dir(), provider, voice.as_deref(), lang).await
+                speech::diagnose(&self.web, &self.voice.cache_dir(), provider, voice.as_deref(), lang, natural).await
             } else if !cfg!(windows) {
                 "Named voices are only available when the bot runs on Windows. Use `/tts voice language:…` instead.".to_string()
             } else {
@@ -3184,7 +3184,7 @@ mod tests {
         let parts = components(&music.card(60_000)).unwrap();
         let Component::Container(c) = &parts[0] else { panic!("one container") };
         let buttons: usize = c.components.iter().map(|x| if let Component::ActionRow(r) = x { r.components.len() } else { 0 }).sum();
-        assert_eq!(buttons, 14, "back, pause, skip, stop, add, start mine, quieter, louder, repeat, shuffle, queue, playlists, lyrics, media links");
+        assert_eq!(buttons, 13, "back, pause, skip, stop, add, quieter, louder, repeat, shuffle, queue, playlists, lyrics, media links");
         let _ = std::fs::remove_dir_all(dir);
     }
     fn names_all(list: &[Command]) -> Vec<String> { list.iter().map(|c| c.name.clone()).collect() }

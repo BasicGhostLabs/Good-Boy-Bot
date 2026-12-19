@@ -751,6 +751,10 @@ impl Bot {
             return Vec::new();
         }
         let mut out = Vec::new();
+        if self.on(guild, tts::MODULE) {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+            out.extend(self.tts(guild).on_voice(member, before.as_deref(), channel, now));
+        }
         if self.on(guild, stats::MODULE) {
             let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
             self.stats(guild, "").on_voice(member, before.as_deref(), channel, self.directory.afk_channel(guild).as_deref(), now);

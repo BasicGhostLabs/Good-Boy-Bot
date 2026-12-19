@@ -421,13 +421,7 @@ impl Music<'_> {
         let q = query.trim();
         if q.is_empty() { return private("Type a link, a radio station's name, or a song's name."); }
         let Some(voice) = self.dir.voice_of(self.guild, &member.id) else { return private("Join a voice channel first, then add a song.") };
-        if let Some(busy) = self.players.with(&self.key(), |p| p.voice.clone()).filter(|v| *v != voice && self.players.with(&self.key(), |p| p.now.is_some())) {
-            return private(if self.dir.slots(self.guild).len() > 1 {
-                format!("Every music bot is busy in another call right now (this one is in <#{busy}>). Join that channel to add songs, or try again when one finishes.")
-            } else {
-                format!("I'm already playing in <#{busy}>. Join that channel to add songs. For music in two calls at once, the bot's owner can add another music bot under **Music bots** in the Good Boy app.")
-            });
-        }
+        if let Some(no) = self.busy_elsewhere(member) { return no; }
         let lower = q.to_lowercase();
         let station = stations(&self.settings.list(self.guild, MODULE, "stations")).into_iter().find(|(n, _)| n.to_lowercase() == lower);
         if !audio_file_link(q) && station.is_none() && !self.media_on() {
@@ -448,6 +442,16 @@ impl Music<'_> {
         out
     }
 
+    /// When this bot is playing in another call than the member's (and so no bot is free for them), what to tell them.
+    fn busy_elsewhere(&self, member: &Member) -> Option<Vec<Action>> {
+        let voice = self.dir.voice_of(self.guild, &member.id)?;
+        let busy = self.players.with(&self.key(), |p| p.voice.clone().filter(|v| *v != voice && (p.now.is_some() || !p.queue.is_empty())))?;
+        Some(private(if self.dir.slots(self.guild).len() > 1 {
+            format!("Every music bot is busy in another call right now (this one is in <#{busy}>). Join that channel to add songs, or try again when one finishes.")
+        } else {
+            format!("I'm already playing in <#{busy}>. Join that channel to add songs. For music in two calls at once, the bot's owner can add another music bot under **Music bots** in the Good Boy app.")
+        }))
+    }
     /// What a lookup found (or why it found nothing). The first action is for the person who asked.
     pub fn found(&self, by: &str, result: Result<Vec<Track>, String>, now_ms: i64) -> Vec<Action> {
         let tracks = match result { Ok(t) if !t.is_empty() => t, Ok(_) => return private("Nothing was found for that."), Err(why) => return private(why) };
@@ -552,9 +556,11 @@ impl Music<'_> {
             if from_card { vec![Action::Update { card: self.shown_card(now) }, Action::FollowUp { card: Card::new(Area::Music).line(text).private() }] } else { private(text) }
         };
         match what {
-            "add" => vec![add_form(self.mu("add"), "Add music")],
             // "Start mine" on older player messages: the press was already sent to a free bot, so it is the same as Add
-            "start" => vec![add_form(self.mu("add"), "Add music")],
+            "add" | "start" => {
+                if let Some(no) = self.busy_elsewhere(m) { return no; }
+                vec![add_form(self.mu("add"), "Add music")]
+            }
             "queue" => {
                 let text = self.players.with(&self.key(), |p| {
                     let mut lines = Vec::new();

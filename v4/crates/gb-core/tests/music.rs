@@ -165,7 +165,7 @@ fn more_music_bots_move_seek_and_the_extra_commands() {
     // a third person with no free bot is told so, not given someone else's music
     let third = member("3");
     bot.on_voice(G, &third, Some(vc3), true);
-    assert!(said(&play(&bot, &third, "https://example.com/c.mp3", NOW + 3000)[0]).contains("already playing"));
+    assert!(said(&play(&bot, &third, "https://example.com/c.mp3", NOW + 3000)[0]).contains("busy"));
     // the bots list names both
     let list = said(&sub(&bot, &kai, "voice bots", &[], NOW + 3500)[0]);
     assert!(list.contains("The main bot") && list.contains("Music Two"), "{list}");
@@ -488,7 +488,7 @@ fn form_id(out: &[Action]) -> Option<String> {
 }
 
 #[test]
-fn someone_in_another_call_starts_their_own_queue_instead_of_touching_the_others() {
+fn one_player_for_every_music_bot_reads_who_pressed_and_sends_a_free_bot_to_them() {
     let (_tmp, bot) = bot();
     let (kai, rowan, third, nobody) = (member("1"), member("2"), member("3"), member("4"));
     let (vc2, vc3) = ("800000000000000098", "800000000000000097");
@@ -499,33 +499,44 @@ fn someone_in_another_call_starts_their_own_queue_instead_of_touching_the_others
     bot.on_voice(G, &third, Some(vc3), true);
     // Kai is alone in the call with the main bot, and it is playing his song
     assert_eq!(slot_of(&play(&bot, &kai, "https://example.com/a.mp3", NOW)), Some(0));
-    // Rowan, in a different call, cannot stop it, even though Kai is the only one listening; he is told what to do instead
+    // Rowan, in a different call, cannot stop it; he is told to press Add for his own music
     let no = said(&press(&bot, &rowan, "mu:stop", NOW + 1000)[0]);
-    assert!(no.contains("different voice channel") && no.contains("Start mine"), "{no}");
+    assert!(no.contains("No music is playing in your voice channel") && no.contains("Add"), "{no}");
     assert!(bot.players.with(&gb_core::music::slot_key(G, 0), |p| p.now.is_some() || !p.queue.is_empty()), "Kai's queue is untouched");
     // Kai can still control his own
     assert!(matches!(press(&bot, &kai, "mu:pause", NOW + 1500)[0], Action::Update { .. }), "Kai can pause his own player");
-    // Start mine opens the Add popup for the FREE helper, so Rowan's songs play in Rowan's call
-    assert_eq!(form_id(&press(&bot, &rowan, "mu:start", NOW + 2000)).as_deref(), Some("mu~1:add"));
-    // once the helper is playing for Rowan, a third person with no free bot is told why, not given someone else's music
+    // Add on the same (main) player opens the popup for the FREE helper, so Rowan's songs play in Rowan's call
+    assert_eq!(form_id(&press(&bot, &rowan, "mu:add", NOW + 2000)).as_deref(), Some("mu~1:add"));
     assert_eq!(slot_of(&play(&bot, &rowan, "https://example.com/b.mp3", NOW + 3000)), Some(1));
-    let busy = said(&press(&bot, &third, "mu:start", NOW + 4000)[0]);
+    // the main player's buttons now work on the helper for Rowan: his Pause pauses his music, not Kai's
+    press(&bot, &kai, "mu:pause", NOW + 3200); // Kai plays again
+    let out = press(&bot, &rowan, "mu:pause", NOW + 3500);
+    assert!(matches!(out[0], Action::Update { .. }), "{out:?}");
+    assert!(bot.players.with(&gb_core::music::slot_key(G, 1), |p| p.paused_at.is_some()), "Rowan's music paused");
+    assert!(bot.players.with(&gb_core::music::slot_key(G, 0), |p| p.paused_at.is_none()), "Kai's music keeps playing");
+    // the pressed message keeps the main card, which lists what the helper plays and where
+    let Action::Update { card } = &out[0] else { unreachable!() };
+    let main = card.to_discord().unwrap().to_string();
+    assert!(main.contains("Also playing") && main.contains(vc2) && main.contains("mu:skip") && !main.contains("mu~1:"), "{main}");
+    assert!(!main.contains("mu:start"), "no Start mine button any more");
+    // a third person with no free bot is told so straight away, not given someone else's music
+    let busy = said(&press(&bot, &third, "mu:add", NOW + 4000)[0]);
     assert!(busy.contains("busy"), "{busy}");
-    // someone who is already in a call with a bot is pointed at it
-    assert!(said(&press(&bot, &kai, "mu:start", NOW + 5000)[0]).contains("already in"));
-    // someone who is not in any voice channel is asked to join one
-    assert!(said(&press(&bot, &nobody, "mu:start", NOW + 6000)[0]).contains("Join a voice channel"));
-    // the player card now offers it
-    assert!(said(&sub(&bot, &kai, "now", &[], NOW + 7000)[0]).contains("mu:start"));
+    // a Start mine button on an older message works like Add
+    assert_eq!(form_id(&press(&bot, &rowan, "mu:start", NOW + 5000)).as_deref(), Some("mu~1:add"));
+    // someone who is not in any voice channel is asked to join one when they try to add a song
+    let out = press(&bot, &nobody, "mu:add", NOW + 6000);
+    let ev = gb_core::FormEvent { guild: G.into(), place: Place::channel(CH), member: nobody.clone(), id: form_id(&out).unwrap(), values: [("song".to_string(), "https://example.com/c.mp3".to_string())].into(), at_ms: NOW + 6100, ..Default::default() };
+    assert!(said(&bot.on_form(&ev, &|_| None, &mut |lo, _| lo)[0]).contains("Join a voice channel"));
 }
 
 #[test]
-fn with_no_helper_bot_start_mine_explains_that_a_second_bot_is_needed() {
+fn with_no_helper_bot_add_from_another_call_explains_that_a_second_bot_is_needed() {
     let (_tmp, bot) = bot();
     let (kai, rowan) = (member("1"), member("2"));
     bot.on_voice(G, &kai, Some(VC), true);
     bot.on_voice(G, &rowan, Some("800000000000000098"), true);
     play(&bot, &kai, "https://example.com/a.mp3", NOW);
-    let said_ = said(&press(&bot, &rowan, "mu:start", NOW + 1000)[0]);
-    assert!(said_.contains("one channel at a time") && said_.contains("Music bots"), "{said_}");
+    let said_ = said(&press(&bot, &rowan, "mu:add", NOW + 1000)[0]);
+    assert!(said_.contains("already playing") && said_.contains("Music bots"), "{said_}");
 }
