@@ -19,32 +19,68 @@ fn bot() -> (tempfile::TempDir, Bot) {
     (tmp, bot)
 }
 fn text(a: &Action) -> String {
-    let (Action::Reply { card } | Action::Update { card } | Action::Send { card, .. } | Action::Dm { card, .. }) = a else { panic!("not a card: {a:?}") };
+    let (Action::Reply { card } | Action::Update { card } | Action::Send { card, .. } | Action::Dm { card, .. }) = a
+    else {
+        panic!("not a card: {a:?}")
+    };
     card.to_discord().unwrap().to_string().replace("\\n", "\n")
 }
 fn press(bot: &Bot, who: &Member, id: &str, values: &[&str]) -> Vec<Action> {
-    bot.on_button(&ButtonEvent { guild: G.into(), place: Place::channel(TICKET), member: who.clone(), id: id.into(), values: values.iter().map(|v| v.to_string()).collect(), at_ms: NOW + 1000, ..Default::default() }, &|_| None, &mut |lo, _| lo)
+    bot.on_button(
+        &ButtonEvent {
+            guild: G.into(),
+            place: Place::channel(TICKET),
+            member: who.clone(),
+            id: id.into(),
+            values: values.iter().map(|v| v.to_string()).collect(),
+            at_ms: NOW + 1000,
+            ..Default::default()
+        },
+        &|_| None,
+        &mut |lo, _| lo,
+    )
 }
-fn staff() -> Member { Member { id: "900000000000000001".into(), name: "Ari".into(), perms: ADMINISTRATOR, ..Default::default() } }
-fn ticket(bot: &Bot) -> serde_json::Value { bot.db.get().data_get(G, "support", &format!("ticket:{TICKET}")).unwrap().unwrap() }
+fn staff() -> Member {
+    Member { id: "900000000000000001".into(), name: "Ari".into(), perms: ADMINISTRATOR, ..Default::default() }
+}
+fn ticket(bot: &Bot) -> serde_json::Value {
+    bot.db.get().data_get(G, "support", &format!("ticket:{TICKET}")).unwrap().unwrap()
+}
 
 #[test]
 fn saved_replies_are_sent_as_staff() {
     let (_t, bot) = bot();
-    bot.settings.set(G, "support", "savedReplies", &json!(["Thanks | Thanks {user}, we're looking into it.", "broken line"])).unwrap();
+    bot.settings
+        .set(G, "support", "savedReplies", &json!(["Thanks | Thanks {user}, we're looking into it.", "broken line"]))
+        .unwrap();
     let member = Member { id: "123456789012345678".into(), name: "Kai".into(), ..Default::default() };
     assert!(text(&press(&bot, &member, "ticket:sreply", &[])[0]).contains("Only staff"));
     let menu = text(&press(&bot, &staff(), "ticket:sreply", &[])[0]);
     assert!(menu.contains("Thanks") && menu.contains("__write") && !menu.contains("broken"), "{menu}");
     let sent = press(&bot, &staff(), "ticket:sreplypick", &["Thanks"]);
     let posted = text(&sent[1]);
-    assert!(posted.contains("💬 Staff") && posted.contains("Thanks <@123456789012345678>, we're looking into it.") && !posted.contains("Ari"), "{posted}");
+    assert!(
+        posted.contains("💬 Staff")
+            && posted.contains("Thanks <@123456789012345678>, we're looking into it.")
+            && !posted.contains("Ari"),
+        "{posted}"
+    );
     let t = ticket(&bot);
     assert!(t["waitingSince"].is_null() && t["firstResponseAt"].is_i64());
     // writing your own opens a popup; with names shown, it is signed
-    assert!(matches!(&press(&bot, &staff(), "ticket:sreplypick", &["__write"])[0], Action::Form { id, .. } if id == "ticket:sreplyform"));
+    assert!(
+        matches!(&press(&bot, &staff(), "ticket:sreplypick", &["__write"])[0], Action::Form { id, .. } if id == "ticket:sreplyform")
+    );
     bot.settings.set(G, "support", "replyShowsName", &json!(true)).unwrap();
-    let form = FormEvent { guild: G.into(), place: Place::channel(TICKET), member: staff(), id: "ticket:sreplyform".into(), values: [("text".to_string(), "On it!".to_string())].into_iter().collect(), at_ms: NOW, ..Default::default() };
+    let form = FormEvent {
+        guild: G.into(),
+        place: Place::channel(TICKET),
+        member: staff(),
+        id: "ticket:sreplyform".into(),
+        values: [("text".to_string(), "On it!".to_string())].into_iter().collect(),
+        at_ms: NOW,
+        ..Default::default()
+    };
     let out = bot.on_form(&form, &|_| None, &mut |lo, _| lo);
     assert!(text(&out[1]).contains("💬 Ari") && text(&out[1]).contains("On it!"));
 }
@@ -53,19 +89,45 @@ fn saved_replies_are_sent_as_staff() {
 fn staff_are_pinged_when_a_member_waits_too_long() {
     let (_t, bot) = bot();
     // off by default
-    assert!(!bot.on_tick(NOW + 3_600_000, &mut |lo, _| lo).iter().any(|(_, a)| matches!(a, Action::Send { channel, .. } if channel == TICKET)));
+    assert!(!bot
+        .on_tick(NOW + 3_600_000, &mut |lo, _| lo)
+        .iter()
+        .any(|(_, a)| matches!(a, Action::Send { channel, .. } if channel == TICKET)));
     bot.settings.set(G, "support", "staffPingMinutes", &json!(30)).unwrap();
-    assert!(!bot.on_tick(NOW + 10 * 60_000, &mut |lo, _| lo).iter().any(|(_, a)| matches!(a, Action::Send { channel, .. } if channel == TICKET)));
-    let pings: Vec<_> = bot.on_tick(NOW + 45 * 60_000, &mut |lo, _| lo).into_iter().filter(|(_, a)| matches!(a, Action::Send { channel, .. } if channel == TICKET)).collect();
+    assert!(!bot
+        .on_tick(NOW + 10 * 60_000, &mut |lo, _| lo)
+        .iter()
+        .any(|(_, a)| matches!(a, Action::Send { channel, .. } if channel == TICKET)));
+    let pings: Vec<_> = bot
+        .on_tick(NOW + 45 * 60_000, &mut |lo, _| lo)
+        .into_iter()
+        .filter(|(_, a)| matches!(a, Action::Send { channel, .. } if channel == TICKET))
+        .collect();
     assert_eq!(pings.len(), 1);
     assert!(matches!(&pings[0].1, Action::Send { roles, .. } if roles == &vec![ROLE.to_string()]));
     assert!(text(&pings[0].1).contains("waiting 45 minutes"));
     // only once
-    assert!(!bot.on_tick(NOW + 50 * 60_000, &mut |lo, _| lo).iter().any(|(_, a)| matches!(a, Action::Send { channel, .. } if channel == TICKET)));
+    assert!(!bot
+        .on_tick(NOW + 50 * 60_000, &mut |lo, _| lo)
+        .iter()
+        .any(|(_, a)| matches!(a, Action::Send { channel, .. } if channel == TICKET)));
     // a staff message ends the wait; the member's next message starts a new one
-    let says = |who: Member, at: i64| MessageEvent { guild: G.into(), place: Place::channel(TICKET), author: who, id: format!("{at}"), text: "hi".into(), mentions: 0, mentioned: Vec::new(), files: Vec::new(), at_ms: at };
+    let says = |who: Member, at: i64| MessageEvent {
+        guild: G.into(),
+        place: Place::channel(TICKET),
+        author: who,
+        id: format!("{at}"),
+        text: "hi".into(),
+        mentions: 0,
+        mentioned: Vec::new(),
+        files: Vec::new(),
+        at_ms: at,
+    };
     bot.on_message(&says(Member { roles: vec![ROLE.into()], ..staff() }, NOW + 51 * 60_000), &mut |lo, _| lo);
     assert!(ticket(&bot)["waitingSince"].is_null());
-    bot.on_message(&says(Member { id: "123456789012345678".into(), name: "Kai".into(), ..Default::default() }, NOW + 52 * 60_000), &mut |lo, _| lo);
+    bot.on_message(
+        &says(Member { id: "123456789012345678".into(), name: "Kai".into(), ..Default::default() }, NOW + 52 * 60_000),
+        &mut |lo, _| lo,
+    );
     assert_eq!(ticket(&bot)["waitingSince"], NOW + 52 * 60_000);
 }

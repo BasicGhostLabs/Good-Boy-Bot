@@ -21,7 +21,9 @@ async fn read(s: &mut TcpStream) -> Result<(i32, String), String> {
     let mut len = [0u8; 4];
     s.read_exact(&mut len).await.map_err(|e| e.to_string())?;
     let len = i32::from_le_bytes(len);
-    if !(10..=4110).contains(&len) { return Err("The server sent something that isn't RCON.".into()); }
+    if !(10..=4110).contains(&len) {
+        return Err("The server sent something that isn't RCON.".into());
+    }
     let mut rest = vec![0u8; len as usize];
     s.read_exact(&mut rest).await.map_err(|e| e.to_string())?;
     let id = i32::from_le_bytes([rest[0], rest[1], rest[2], rest[3]]);
@@ -35,12 +37,18 @@ pub async fn run(address: &str, password: &str, command: &str) -> Result<String,
         s.write_all(&packet(1, LOGIN, password)).await.map_err(|e| e.to_string())?;
         // some servers send an empty answer before the login result
         let mut who = read(&mut s).await?;
-        if who.0 != -1 && who.0 != 1 { who = read(&mut s).await?; }
-        if who.0 == -1 { return Err("The RCON password is wrong (rcon.password in server.properties).".to_string()); }
+        if who.0 != -1 && who.0 != 1 {
+            who = read(&mut s).await?;
+        }
+        if who.0 == -1 {
+            return Err("The RCON password is wrong (rcon.password in server.properties).".to_string());
+        }
         s.write_all(&packet(2, COMMAND, command)).await.map_err(|e| e.to_string())?;
         Ok(read(&mut s).await?.1)
     };
-    tokio::time::timeout(Duration::from_secs(6), work).await.map_err(|_| format!("The server at {address} didn't answer."))?
+    tokio::time::timeout(Duration::from_secs(6), work)
+        .await
+        .map_err(|_| format!("The server at {address} didn't answer."))?
 }
 
 #[cfg(test)]

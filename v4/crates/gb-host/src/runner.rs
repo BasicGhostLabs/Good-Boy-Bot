@@ -31,7 +31,15 @@ pub struct Live {
 }
 impl Live {
     fn stopped() -> Live {
-        Live { phase: Phase::Stopped, name: None, servers: 0, online_since_ms: None, start_took_ms: None, problem: None, notice: None }
+        Live {
+            phase: Phase::Stopped,
+            name: None,
+            servers: 0,
+            online_since_ms: None,
+            start_took_ms: None,
+            problem: None,
+            notice: None,
+        }
     }
 }
 fn now_ms() -> i64 {
@@ -88,13 +96,20 @@ impl Runner {
                     l.problem = None;
                 }
                 Status::Notice(what) => l.notice = Some(what),
-                Status::Hiccup(why) => l.problem = Some(format!("The connection dropped for a moment and is being restored ({why}).")),
+                Status::Hiccup(why) => {
+                    l.problem = Some(format!("The connection dropped for a moment and is being restored ({why})."))
+                }
             }
         });
         let (act_tx, act_rx) = tokio::sync::mpsc::unbounded_channel();
         *self.act.lock().unwrap_or_else(|p| p.into_inner()) = Some(act_tx);
         let task = tokio::spawn(async move {
-            let result = gb_discord::run(token, bot, Control { stop: stop_rx, report, act: Some(act_rx), helpers, dashboard_url }).await;
+            let result = gb_discord::run(
+                token,
+                bot,
+                Control { stop: stop_rx, report, act: Some(act_rx), helpers, dashboard_url },
+            )
+            .await;
             let mut l = live.lock().unwrap_or_else(|p| p.into_inner());
             *l = match result {
                 Ok(()) => Live::stopped(),
@@ -105,10 +120,14 @@ impl Runner {
     }
     /// Hands the running bot things to do in a server. Err when it is not running.
     pub fn act(&self, guild: &str, actions: Vec<gb_core::Action>) -> Result<(), String> {
-        if !self.is_running() { return Err("Start the bot first: it posts this in Discord.".into()); }
+        if !self.is_running() {
+            return Err("Start the bot first: it posts this in Discord.".into());
+        }
         let held = self.act.lock().unwrap_or_else(|p| p.into_inner());
         let tx = held.as_ref().ok_or("Start the bot first: it posts this in Discord.")?;
-        for a in actions { tx.send((guild.to_string(), a)).map_err(|_| "The bot is not running.".to_string())?; }
+        for a in actions {
+            tx.send((guild.to_string(), a)).map_err(|_| "The bot is not running.".to_string())?;
+        }
         Ok(())
     }
     /// Stops the bot and waits until it has let go of Discord (a few seconds at most).
@@ -140,7 +159,9 @@ mod tests {
         std::env::set_var("HTTPS_PROXY", "http://127.0.0.1:1");
         runner.start("not.a.token".into(), Vec::new(), bot.clone(), None);
         for _ in 0..200 {
-            if runner.live().phase == Phase::Problem { break; }
+            if runner.live().phase == Phase::Problem {
+                break;
+            }
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
         let live = runner.live();

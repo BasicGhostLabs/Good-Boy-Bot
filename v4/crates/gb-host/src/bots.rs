@@ -50,10 +50,15 @@ impl Bots {
     /// Opens the first bot (always there) and every extra bot that was added.
     pub fn open(folders: Folders) -> Bots {
         let first_data = folders.data.clone();
-        let saved: Saved = std::fs::read_to_string(first_data.join("bots.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let saved: Saved = std::fs::read_to_string(first_data.join("bots.json"))
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
         let mut list = vec![(Entry { id: String::new(), label: String::new() }, Arc::new(Desk::new(folders)))];
         for e in saved.bots.into_iter().filter(|e| valid_id(&e.id)) {
-            if list.iter().any(|(x, _)| x.id == e.id) { continue; }
+            if list.iter().any(|(x, _)| x.id == e.id) {
+                continue;
+            }
             let desk = Desk::for_bot(Folders { data: folder_of(&first_data, &e.id), old_app_data: None }, &e.id);
             list.push((e, Arc::new(desk)));
         }
@@ -62,9 +67,16 @@ impl Bots {
     }
     fn save(&self) -> Result<(), String> {
         let list = self.list.lock().unwrap_or_else(|p| p.into_inner());
-        let saved = Saved { bots: list.iter().skip(1).map(|(e, _)| e.clone()).collect(), showing: self.showing.lock().unwrap_or_else(|p| p.into_inner()).clone() };
+        let saved = Saved {
+            bots: list.iter().skip(1).map(|(e, _)| e.clone()).collect(),
+            showing: self.showing.lock().unwrap_or_else(|p| p.into_inner()).clone(),
+        };
         std::fs::create_dir_all(&self.first_data).map_err(|e| e.to_string())?;
-        std::fs::write(self.first_data.join("bots.json"), serde_json::to_string_pretty(&saved).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+        std::fs::write(
+            self.first_data.join("bots.json"),
+            serde_json::to_string_pretty(&saved).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())
     }
     /// The first bot (the one updates and the program's own choices belong to).
     pub fn first(&self) -> Arc<Desk> {
@@ -95,7 +107,9 @@ impl Bots {
     }
     /// Shows another bot in the app.
     pub fn switch(&self, id: &str) -> Result<Value, String> {
-        if self.get(id).is_none() { return Err("That bot is not in this app any more.".into()); }
+        if self.get(id).is_none() {
+            return Err("That bot is not in this app any more.".into());
+        }
         *self.showing.lock().unwrap_or_else(|p| p.into_inner()) = id.to_string();
         self.save()?;
         Ok(self.view())
@@ -105,8 +119,13 @@ impl Bots {
         let label = clean_label(label);
         let desk = {
             let mut list = self.list.lock().unwrap_or_else(|p| p.into_inner());
-            if list.len() >= MOST_BOTS { return Err(format!("One app runs up to {MOST_BOTS} bots.")); }
-            let id = (2..).map(|n| format!("b{n}")).find(|id| !list.iter().any(|(e, _)| &e.id == id) && !folder_of(&self.first_data, id).exists()).unwrap_or_default();
+            if list.len() >= MOST_BOTS {
+                return Err(format!("One app runs up to {MOST_BOTS} bots."));
+            }
+            let id = (2..)
+                .map(|n| format!("b{n}"))
+                .find(|id| !list.iter().any(|(e, _)| &e.id == id) && !folder_of(&self.first_data, id).exists())
+                .unwrap_or_default();
             let data = folder_of(&self.first_data, &id);
             std::fs::create_dir_all(&data).map_err(|e| format!("The new bot's folder could not be made: {e}"))?;
             let desk = Arc::new(Desk::for_bot(Folders { data, old_app_data: None }, &id));
@@ -136,19 +155,25 @@ impl Bots {
     /// Takes an extra bot out of the app: it is stopped and its token and client secret are removed from this
     /// computer. Its data folder is kept (renamed), so nothing is lost by a wrong press. The first bot stays.
     pub async fn remove(&self, id: &str) -> Result<Value, String> {
-        if id.is_empty() { return Err("The first bot stays. Remove its token on its Bot page instead.".into()); }
+        if id.is_empty() {
+            return Err("The first bot stays. Remove its token on its Bot page instead.".into());
+        }
         let desk = self.get(id).ok_or("That bot is not in this app any more.")?;
         desk.stop().await;
         let _ = desk.token_forget().await;
         let _ = desk.secret_forget();
-        for slot in 1..=crate::secrets::MOST_HELPERS as usize { let _ = desk.helper_remove(slot).await; }
+        for slot in 1..=crate::secrets::MOST_HELPERS as usize {
+            let _ = desk.helper_remove(slot).await;
+        }
         desk.web_off();
         self.list.lock().unwrap_or_else(|p| p.into_inner()).retain(|(e, _)| e.id != id);
         let kept = folder_of(&self.first_data, &format!("removed-{id}-{}", now_ms() / 1000));
         let _ = std::fs::rename(&desk.folders.data, &kept);
         {
             let mut showing = self.showing.lock().unwrap_or_else(|p| p.into_inner());
-            if showing.as_str() == id { showing.clear(); }
+            if showing.as_str() == id {
+                showing.clear();
+            }
         }
         self.save()?;
         let mut v = self.view();
@@ -161,13 +186,23 @@ impl Bots {
     pub fn move_targets(&self, from: &str, guild: &str) -> Value {
         let list = self.list.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let view = self.view();
-        let names: Vec<(String, String)> = view["bots"].as_array().cloned().unwrap_or_default().iter().map(|b| (b["id"].as_str().unwrap_or("").to_string(), b["name"].as_str().unwrap_or("").to_string())).collect();
-        let out: Vec<Value> = list.iter().filter(|(e, _)| e.id != from).map(|(e, d)| {
-            let online = d.runner.live().phase == crate::Phase::Online;
-            let here = d.guild_ids().iter().any(|g| g == guild);
-            let name = names.iter().find(|(i, _)| i == &e.id).map(|x| x.1.clone()).unwrap_or_default();
-            json!({ "id": e.id, "name": name, "online": online, "in_server": here, "set_up": d.prefs().setup_done })
-        }).collect();
+        let names: Vec<(String, String)> = view["bots"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .map(|b| (b["id"].as_str().unwrap_or("").to_string(), b["name"].as_str().unwrap_or("").to_string()))
+            .collect();
+        let out: Vec<Value> = list
+            .iter()
+            .filter(|(e, _)| e.id != from)
+            .map(|(e, d)| {
+                let online = d.runner.live().phase == crate::Phase::Online;
+                let here = d.guild_ids().iter().any(|g| g == guild);
+                let name = names.iter().find(|(i, _)| i == &e.id).map(|x| x.1.clone()).unwrap_or_default();
+                json!({ "id": e.id, "name": name, "online": online, "in_server": here, "set_up": d.prefs().setup_done })
+            })
+            .collect();
         json!(out)
     }
 
@@ -175,19 +210,33 @@ impl Bots {
     /// sent anywhere), the new bot posts the ticket panels again, and the old bot deletes its copy and leaves.
     /// Both bots must be online and the new one already in the server.
     pub fn move_server(&self, from: &str, to: &str, guild: &str) -> Result<Value, String> {
-        if from == to { return Err("Pick a different bot to move this server to.".into()); }
-        let (Some(old), Some(new)) = (self.get(from), self.get(to)) else { return Err("That bot is not in this app any more.".into()) };
-        if !old.guild_ids().iter().any(|g| g == guild) { return Err("This bot is not in that server any more.".into()); }
-        if old.runner.live().phase != crate::Phase::Online { return Err("Start this bot first: it has to leave the server once the move is done.".into()); }
-        if new.runner.live().phase != crate::Phase::Online { return Err("Start the bot you're moving to first.".into()); }
-        if !new.guild_ids().iter().any(|g| g == guild) { return Err("Add the other bot to this server first (press Add it to the server), then try again.".into()); }
+        if from == to {
+            return Err("Pick a different bot to move this server to.".into());
+        }
+        let (Some(old), Some(new)) = (self.get(from), self.get(to)) else {
+            return Err("That bot is not in this app any more.".into());
+        };
+        if !old.guild_ids().iter().any(|g| g == guild) {
+            return Err("This bot is not in that server any more.".into());
+        }
+        if old.runner.live().phase != crate::Phase::Online {
+            return Err("Start this bot first: it has to leave the server once the move is done.".into());
+        }
+        if new.runner.live().phase != crate::Phase::Online {
+            return Err("Start the bot you're moving to first.".into());
+        }
+        if !new.guild_ids().iter().any(|g| g == guild) {
+            return Err("Add the other bot to this server first (press Add it to the server), then try again.".into());
+        }
         let old_bot = old.bot()?;
         let new_bot = new.bot()?;
         let package = old_bot.db.get().export_server(guild, now_ms()).map_err(|e| e.to_string())?;
         let moved = new_bot.db.get().import_server(guild, &package)?;
         let (_, actions) = new_bot.moved_in(guild, moved.rows);
         let reposted = actions.len();
-        if !actions.is_empty() { new.runner.act(guild, actions)?; }
+        if !actions.is_empty() {
+            new.runner.act(guild, actions)?;
+        }
         // the copy reached the new bot, so the old one lets go of it and leaves
         old_bot.moved_out(guild)?;
         old.runner.act(guild, vec![gb_core::Action::LeaveServer])?;
@@ -197,8 +246,13 @@ impl Bots {
     pub async fn invite(&self, id: &str, guild: &str) -> Result<String, String> {
         let desk = self.get(id).ok_or("That bot is not in this app any more.")?;
         let who = desk.token_test(None).await?;
-        let app = who["id"].as_str().filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())).ok_or("Discord did not say which bot this is.")?;
-        if !guild.bytes().all(|b| b.is_ascii_digit()) { return Err("That is not a server.".into()); }
+        let app = who["id"]
+            .as_str()
+            .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+            .ok_or("Discord did not say which bot this is.")?;
+        if !guild.bytes().all(|b| b.is_ascii_digit()) {
+            return Err("That is not a server.".into());
+        }
         Ok(format!("https://discord.com/oauth2/authorize?client_id={app}&scope=bot+applications.commands&permissions={}&guild_id={guild}&disable_guild_select=true", crate::desk::INVITE_PERMISSIONS))
     }
 }
@@ -270,6 +324,8 @@ mod tests {
     #[test]
     fn only_short_bot_ids_are_read_back() {
         assert!(valid_id("b2") && valid_id("b10"));
-        for bad in ["", "b", "../x", "b2/..", "c2", "b2x"] { assert!(!valid_id(bad), "{bad}"); }
+        for bad in ["", "b", "../x", "b2/..", "c2", "b2x"] {
+            assert!(!valid_id(bad), "{bad}");
+        }
     }
 }

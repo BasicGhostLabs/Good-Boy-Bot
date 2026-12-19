@@ -1,5 +1,3 @@
-//! Basic Ghost Labs - Good Boy. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
-//!
 //! The data layer. Good Boy 4 opens the very same SQLite file Good Boy 3 wrote (`eclipse.db`), with the same
 //! tables and the same JSON values, so nothing has to be converted and a server's levels, coins, tickets,
 //! playlists and settings are simply there. This crate never changes a 3.x table's shape: anything v4 needs
@@ -11,23 +9,23 @@ pub mod clips;
 pub mod community;
 pub mod critters;
 pub mod eclipseid;
-pub mod fishing;
 pub mod economy;
 pub mod family;
-pub mod notify;
-pub mod stats;
+pub mod fishing;
 pub mod giveaways;
+mod handover;
 pub mod invites;
+mod levels;
 pub mod messages;
 pub mod moving;
+pub mod notify;
 pub mod roster;
+pub mod stats;
 pub mod support;
-mod handover;
-mod levels;
 
-pub use handover::{find_3x_data, import_3x, ImportReport};
-pub use economy::{Short, Wallet, Pet, ShopItem, WalletMore, Supply};
+pub use economy::{Pet, ShopItem, Short, Supply, Wallet, WalletMore};
 pub use giveaways::Giveaway;
+pub use handover::{find_3x_data, import_3x, ImportReport};
 pub use levels::{level_of, xp_for_level, Level};
 
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
@@ -144,7 +142,10 @@ impl Store {
     pub fn create(path: impl AsRef<Path>) -> Result<Store> {
         let path = path.as_ref();
         if path.exists() {
-            return Err(DataError::Damaged(format!("{} already exists, so a new database was not made over it", path.display())));
+            return Err(DataError::Damaged(format!(
+                "{} already exists, so a new database was not made over it",
+                path.display()
+            )));
         }
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
@@ -180,7 +181,13 @@ impl Store {
             .conn
             .query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'module_config'", [], |_| Ok(true))
             .optional()
-            .map_err(|e| if e.to_string().contains("not a database") { DataError::NotGoodBoy(path.to_path_buf()) } else { DataError::Damaged(e.to_string()) })?
+            .map_err(|e| {
+                if e.to_string().contains("not a database") {
+                    DataError::NotGoodBoy(path.to_path_buf())
+                } else {
+                    DataError::Damaged(e.to_string())
+                }
+            })?
             .unwrap_or(false);
         if !has_config {
             return Err(DataError::NotGoodBoy(path.to_path_buf()));
@@ -228,7 +235,11 @@ impl Store {
     /// SQLite's own check that the file is sound.
     pub fn integrity_ok(&self) -> Result<()> {
         let answer: String = self.conn.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
-        if answer == "ok" { Ok(()) } else { Err(DataError::Damaged(answer)) }
+        if answer == "ok" {
+            Ok(())
+        } else {
+            Err(DataError::Damaged(answer))
+        }
     }
 
     /// A consistent copy of the whole database in a new file, safe to take while the bot is running.
@@ -245,17 +256,23 @@ impl Store {
         Ok(())
     }
 
-    // ---- servers and modules
+    // Servers and modules
     /// The servers the bot is in (ones it was removed from, or that were deleted, are left out).
     pub fn guilds(&self) -> Result<Vec<Guild>> {
-        let has_left: bool = self.conn.query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'v4_left'", [], |_| Ok(true)).optional()?.unwrap_or(false);
+        let has_left: bool = self
+            .conn
+            .query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'v4_left'", [], |_| Ok(true))
+            .optional()?
+            .unwrap_or(false);
         let sql = if has_left {
             "SELECT id, name, joined_at FROM guilds WHERE id NOT IN (SELECT guild_id FROM v4_left) ORDER BY joined_at, id"
         } else {
             "SELECT id, name, joined_at FROM guilds ORDER BY joined_at, id"
         };
         let mut st = self.conn.prepare(sql)?;
-        let rows = st.query_map([], |r| Ok(Guild { id: r.get(0)?, name: r.get::<_, Option<String>>(1)?.unwrap_or_default(), joined_at: r.get(2)? }))?;
+        let rows = st.query_map([], |r| {
+            Ok(Guild { id: r.get(0)?, name: r.get::<_, Option<String>>(1)?.unwrap_or_default(), joined_at: r.get(2)? })
+        })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     /// Records a server the bot is in (and its current name). A server it had left shows again.
@@ -286,8 +303,12 @@ impl Store {
         Ok(gone)
     }
     pub fn module_states(&self, guild: &str) -> Result<Vec<ModuleState>> {
-        let mut st = self.conn.prepare("SELECT module, enabled, version FROM module_state WHERE guild_id = ? ORDER BY module")?;
-        let rows = st.query_map([guild], |r| Ok(ModuleState { module: r.get(0)?, enabled: r.get::<_, i64>(1)? != 0, version: r.get(2)? }))?;
+        let mut st = self
+            .conn
+            .prepare("SELECT module, enabled, version FROM module_state WHERE guild_id = ? ORDER BY module")?;
+        let rows = st.query_map([guild], |r| {
+            Ok(ModuleState { module: r.get(0)?, enabled: r.get::<_, i64>(1)? != 0, version: r.get(2)? })
+        })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     /// Turns a module on or off for a server (what the dashboard's module switch does).
@@ -301,23 +322,32 @@ impl Store {
     }
     /// For a server the bot has just met: turns a module on unless the server already has a choice recorded.
     pub fn default_module(&self, guild: &str, module: &str, enabled: bool) -> Result<()> {
-        self.conn.execute("INSERT OR IGNORE INTO module_state (guild_id, module, enabled) VALUES (?, ?, ?)", params![guild, module, enabled as i64])?;
+        self.conn.execute(
+            "INSERT OR IGNORE INTO module_state (guild_id, module, enabled) VALUES (?, ?, ?)",
+            params![guild, module, enabled as i64],
+        )?;
         Ok(())
     }
     pub fn module_enabled(&self, guild: &str, module: &str) -> Result<bool> {
         Ok(self
             .conn
-            .query_row("SELECT enabled FROM module_state WHERE guild_id = ? AND module = ?", [guild, module], |r| r.get::<_, i64>(0))
+            .query_row("SELECT enabled FROM module_state WHERE guild_id = ? AND module = ?", [guild, module], |r| {
+                r.get::<_, i64>(0)
+            })
             .optional()?
             .unwrap_or(0)
             != 0)
     }
 
-    // ---- settings (what the dashboard edits). Values are JSON, exactly as 3.x stores them.
+    // Settings (what the dashboard edits). Values are JSON, exactly as 3.x stores them.
     pub fn config_get(&self, guild: &str, module: &str, key: &str) -> Result<Option<Value>> {
         let v: Option<Option<String>> = self
             .conn
-            .query_row("SELECT value FROM module_config WHERE guild_id = ? AND module = ? AND key = ?", [guild, module, key], |r| r.get(0))
+            .query_row(
+                "SELECT value FROM module_config WHERE guild_id = ? AND module = ? AND key = ?",
+                [guild, module, key],
+                |r| r.get(0),
+            )
             .optional()?;
         Ok(parse(v.flatten()))
     }
@@ -334,7 +364,8 @@ impl Store {
         Ok(out)
     }
     pub fn config_delete(&self, guild: &str, module: &str, key: &str) -> Result<()> {
-        self.conn.execute("DELETE FROM module_config WHERE guild_id = ? AND module = ? AND key = ?", [guild, module, key])?;
+        self.conn
+            .execute("DELETE FROM module_config WHERE guild_id = ? AND module = ? AND key = ?", [guild, module, key])?;
         Ok(())
     }
     pub fn config_set(&self, guild: &str, module: &str, key: &str, value: &Value) -> Result<()> {
@@ -346,11 +377,15 @@ impl Store {
         Ok(())
     }
 
-    // ---- a module's own records (levels, playlists, tickets...). A module only ever addresses its own rows.
+    // A module's own records (levels, playlists, tickets...). A module only ever addresses its own rows.
     pub fn data_get(&self, guild: &str, module: &str, key: &str) -> Result<Option<Value>> {
         let v: Option<Option<String>> = self
             .conn
-            .query_row("SELECT value FROM module_data WHERE guild_id = ? AND module = ? AND key = ?", [guild, module, key], |r| r.get(0))
+            .query_row(
+                "SELECT value FROM module_data WHERE guild_id = ? AND module = ? AND key = ?",
+                [guild, module, key],
+                |r| r.get(0),
+            )
             .optional()?;
         Ok(parse(v.flatten()))
     }
@@ -363,7 +398,8 @@ impl Store {
         Ok(())
     }
     pub fn data_delete(&self, guild: &str, module: &str, key: &str) -> Result<()> {
-        self.conn.execute("DELETE FROM module_data WHERE guild_id = ? AND module = ? AND key = ?", [guild, module, key])?;
+        self.conn
+            .execute("DELETE FROM module_data WHERE guild_id = ? AND module = ? AND key = ?", [guild, module, key])?;
         Ok(())
     }
     /// Every record whose key starts with `prefix`, in key order.
@@ -372,7 +408,9 @@ impl Store {
             "SELECT key, value FROM module_data WHERE guild_id = ? AND module = ? AND key LIKE ? ESCAPE '\\' ORDER BY key LIMIT ?",
         )?;
         let pattern = format!("{}%", like_escape(prefix));
-        let rows = st.query_map(params![guild, module, pattern, limit as i64], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?;
+        let rows = st.query_map(params![guild, module, pattern, limit as i64], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+        })?;
         let mut out = Vec::new();
         for row in rows {
             let (k, v) = row?;
@@ -383,31 +421,40 @@ impl Store {
         Ok(out)
     }
 
-    // ---- who may do what
+    // Who may do what
     /// One module's records whose key starts with `prefix`, in every server: (server, key, value).
     /// For things that come due by the clock (reminders, timed bans).
     pub fn data_everywhere(&self, module: &str, prefix: &str) -> Result<Vec<(String, String, Value)>> {
         let mut st = self.conn.prepare("SELECT guild_id, key, value FROM module_data WHERE module = ?1 AND substr(key, 1, ?3) = ?2 ORDER BY guild_id, key")?;
-        let rows = st.query_map(params![module, prefix, prefix.len() as i64], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?)))?;
+        let rows = st.query_map(params![module, prefix, prefix.len() as i64], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?))
+        })?;
         Ok(rows.filter_map(|r| r.ok()).filter_map(|(g, k, v)| Some((g, k, parse(v)?))).collect())
     }
     /// Hands a permission to exactly these roles (none: the permission's own default decides again).
     pub fn set_perm_roles(&self, guild: &str, perm_key: &str, roles: &[String]) -> Result<()> {
         self.conn.execute("DELETE FROM permissions WHERE guild_id = ?1 AND perm_key = ?2", [guild, perm_key])?;
         for r in roles {
-            self.conn.execute("INSERT OR IGNORE INTO permissions (guild_id, role_id, perm_key) VALUES (?1, ?2, ?3)", [guild, r.as_str(), perm_key])?;
+            self.conn.execute(
+                "INSERT OR IGNORE INTO permissions (guild_id, role_id, perm_key) VALUES (?1, ?2, ?3)",
+                [guild, r.as_str(), perm_key],
+            )?;
         }
         Ok(())
     }
     pub fn perm_roles(&self, guild: &str, perm_key: &str) -> Result<Vec<String>> {
-        let mut st = self.conn.prepare("SELECT role_id FROM permissions WHERE guild_id = ? AND perm_key = ? ORDER BY role_id")?;
+        let mut st = self
+            .conn
+            .prepare("SELECT role_id FROM permissions WHERE guild_id = ? AND perm_key = ? ORDER BY role_id")?;
         let rows = st.query_map([guild, perm_key], |r| r.get(0))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    // ---- everything else: tables that 3.x modules made for themselves (wallets, stats, critters...)
+    // Everything else: tables that 3.x modules made for themselves (wallets, stats, critters...)
     pub fn tables(&self) -> Result<Vec<String>> {
-        let mut st = self.conn.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")?;
+        let mut st = self.conn.prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+        )?;
         let rows = st.query_map([], |r| r.get(0))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -423,23 +470,40 @@ impl Store {
         if !self.tables()?.iter().any(|t| t == "economy_wallets") {
             return Ok(None);
         }
-        Ok(self.conn.query_row("SELECT coins FROM economy_wallets WHERE guild_id = ? AND user_id = ?", [guild, user], |r| r.get(0)).optional()?)
+        Ok(self
+            .conn
+            .query_row("SELECT coins FROM economy_wallets WHERE guild_id = ? AND user_id = ?", [guild, user], |r| {
+                r.get(0)
+            })
+            .optional()?)
     }
     /// A channel was recreated with a new id: every setting and record that pointed at the old one now points at
     /// the new one (Good Boy 3 does the same after "purge all").
     pub fn replace_channel_id(&self, guild: &str, old: &str, new: &str) -> Result<()> {
         let like = format!("%{old}%");
-        self.conn.execute("UPDATE module_config SET value = REPLACE(value, ?1, ?2) WHERE guild_id = ?3 AND value LIKE ?4", params![old, new, guild, like])?;
-        self.conn.execute("UPDATE module_data SET value = REPLACE(value, ?1, ?2) WHERE guild_id = ?3 AND value LIKE ?4", params![old, new, guild, like])?;
-        self.conn.execute("UPDATE OR IGNORE module_data SET key = REPLACE(key, ?1, ?2) WHERE guild_id = ?3 AND key LIKE ?4", params![old, new, guild, like])?;
+        self.conn.execute(
+            "UPDATE module_config SET value = REPLACE(value, ?1, ?2) WHERE guild_id = ?3 AND value LIKE ?4",
+            params![old, new, guild, like],
+        )?;
+        self.conn.execute(
+            "UPDATE module_data SET value = REPLACE(value, ?1, ?2) WHERE guild_id = ?3 AND value LIKE ?4",
+            params![old, new, guild, like],
+        )?;
+        self.conn.execute(
+            "UPDATE OR IGNORE module_data SET key = REPLACE(key, ?1, ?2) WHERE guild_id = ?3 AND key LIKE ?4",
+            params![old, new, guild, like],
+        )?;
         Ok(())
     }
     /// A member's XP record in one server (the community module keeps it as `user:<id>`).
     pub fn xp(&self, guild: &str, user: &str) -> Result<i64> {
-        Ok(self.data_get(guild, "community", &format!("user:{user}"))?.and_then(|v| v.get("xp").and_then(Value::as_i64)).unwrap_or(0))
+        Ok(self
+            .data_get(guild, "community", &format!("user:{user}"))?
+            .and_then(|v| v.get("xp").and_then(Value::as_i64))
+            .unwrap_or(0))
     }
 
-    // ---- leaderboards, built for big servers.
+    // Leaderboards, built for big servers.
     // Good Boy 3 read every member's record and sorted them for each /rank and leaderboard. Here the database
     // keeps members in XP order (see V4_INDEXES), so the top 10 of 50,000 members costs about the same as the top 10 of 50.
 
@@ -478,7 +542,8 @@ impl Store {
         for t in &tables {
             counts.push((t.clone(), self.count(t)?));
         }
-        let modules_on: i64 = self.conn.query_row("SELECT COUNT(*) FROM module_state WHERE enabled = 1", [], |r| r.get(0))?;
+        let modules_on: i64 =
+            self.conn.query_row("SELECT COUNT(*) FROM module_state WHERE enabled = 1", [], |r| r.get(0))?;
         Ok(Summary {
             schema: self.schema_version()?,
             servers: self.guilds()?.len(),

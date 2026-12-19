@@ -1,5 +1,3 @@
-//! Basic Ghost Labs - Good Boy. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
-//!
 //! `goodboy`: the command line for Good Boy. It runs the bot, checks a Good Boy database and brings 3.x data across.
 //!   goodboy                                         first run and every run: get the data ready, ask for the token once, start
 //!   goodboy token forget                            remove the saved bot token from this computer
@@ -11,15 +9,19 @@
 //!   goodboy data import <3.x data folder> <v4 data folder>   copy it across (the 3.x data is never changed)
 //! Add --json for machine-readable output (the launcher uses that).
 
-use gb_host::{secrets, setup, Secret};
 use gb_data::{find_3x_data, import_3x, Store, Summary};
+use gb_host::{secrets, setup, Secret};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 fn db_path(arg: &str) -> PathBuf {
     let p = Path::new(arg);
-    if p.is_dir() { p.join("eclipse.db") } else { p.to_path_buf() }
+    if p.is_dir() {
+        p.join("eclipse.db")
+    } else {
+        p.to_path_buf()
+    }
 }
 
 fn print_summary(s: &Summary) {
@@ -30,7 +32,21 @@ fn print_summary(s: &Summary) {
     let extra: Vec<String> = s
         .tables
         .iter()
-        .filter(|(name, n)| *n > 0 && !name.contains("_fts") && !["guilds", "module_state", "module_config", "module_data", "schema_meta", "v4_meta", "logs", "module_migrations"].contains(&name.as_str()))
+        .filter(|(name, n)| {
+            *n > 0
+                && !name.contains("_fts")
+                && ![
+                    "guilds",
+                    "module_state",
+                    "module_config",
+                    "module_data",
+                    "schema_meta",
+                    "v4_meta",
+                    "logs",
+                    "module_migrations",
+                ]
+                .contains(&name.as_str())
+        })
         .map(|(name, n)| format!("{name} ({n})"))
         .collect();
     if !extra.is_empty() {
@@ -57,7 +73,11 @@ async fn stop_asked() {
 fn start_with_web(data: &std::path::Path, address: &str) -> Result<(), String> {
     use std::sync::Arc;
     let desk = Arc::new(gb_host::Desk::new(gb_host::Folders { data: data.to_path_buf(), old_app_data: None }));
-    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|e| e.to_string())?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?;
     runtime.block_on(async {
         desk.capture_runtime();
         let port: u64 = std::env::var("GOODBOY_WEB_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(47890);
@@ -81,7 +101,11 @@ fn start(token: String, data: &std::path::Path) -> Result<(), String> {
     let store = Store::open(data.join("eclipse.db")).map_err(|e| e.to_string())?;
     store.integrity_ok().map_err(|e| e.to_string())?;
     let bot = gb_core::Bot::new(store);
-    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|e| e.to_string())?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?;
     runtime.block_on(async {
         let (stop, stop_rx) = tokio::sync::watch::channel(false);
         tokio::spawn(async move {
@@ -98,8 +122,20 @@ fn start(token: String, data: &std::path::Path) -> Result<(), String> {
             gb_discord::Status::Notice(what) => println!("Note: {what}"),
         });
         // extra music bots: DISCORD_HELPER_TOKENS=token1,token2
-        let helpers: Vec<(usize, String)> = std::env::var("DISCORD_HELPER_TOKENS").unwrap_or_default().split(',').map(str::trim).filter(|t| !t.is_empty()).enumerate().map(|(n, t)| (n + 1, t.to_string())).collect();
-        gb_discord::run(token, std::sync::Arc::new(bot), gb_discord::Control { stop: stop_rx, report, act: None, helpers, dashboard_url: None }).await
+        let helpers: Vec<(usize, String)> = std::env::var("DISCORD_HELPER_TOKENS")
+            .unwrap_or_default()
+            .split(',')
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .enumerate()
+            .map(|(n, t)| (n + 1, t.to_string()))
+            .collect();
+        gb_discord::run(
+            token,
+            std::sync::Arc::new(bot),
+            gb_discord::Control { stop: stop_rx, report, act: None, helpers, dashboard_url: None },
+        )
+        .await
     })
 }
 
@@ -124,27 +160,42 @@ fn guided() -> Result<(), String> {
             println!("Found your version 3 data and copied it to {}.", setup::describe(&folders.data));
             print_summary(&summary);
             println!("  Other files copied: {files}");
-            println!("Your version 3 data in {} was not changed, so Good Boy version 3 still works as before.", setup::describe(&from));
+            println!(
+                "Your version 3 data in {} was not changed, so Good Boy version 3 still works as before.",
+                setup::describe(&from)
+            );
         }
-        setup::Prepared::StartedFresh => println!("No version 3 data was found on this computer, so Good Boy starts fresh in {}.", setup::describe(&folders.data)),
+        setup::Prepared::StartedFresh => println!(
+            "No version 3 data was found on this computer, so Good Boy starts fresh in {}.",
+            setup::describe(&folders.data)
+        ),
     }
     println!();
-    let token = match std::env::var("DISCORD_TOKEN").ok().filter(|t| !t.trim().is_empty()).or_else(|| secrets::read(Secret::BotToken)) {
+    let token = match std::env::var("DISCORD_TOKEN")
+        .ok()
+        .filter(|t| !t.trim().is_empty())
+        .or_else(|| secrets::read(Secret::BotToken))
+    {
         Some(t) => t,
         None => {
             println!("Good Boy needs a bot token. Use a TEST bot, not your real Good Boy:");
             println!("  - two programs cannot run the same bot at once, and");
             println!("  - this build replaces the bot's command list with its own short one.");
             println!("Make one at https://discord.com/developers/applications (New Application, then Bot, then Reset Token).\n");
-            if !ask("Is the token you are about to paste from a test bot? Type yes to go on: ").eq_ignore_ascii_case("yes") {
+            if !ask("Is the token you are about to paste from a test bot? Type yes to go on: ")
+                .eq_ignore_ascii_case("yes")
+            {
                 return Err("Stopped. Nothing was saved.".into());
             }
-            let token = rpassword::prompt_password("Paste the test bot's token and press Enter (it is not shown): ").map_err(|e| e.to_string())?;
+            let token = rpassword::prompt_password("Paste the test bot's token and press Enter (it is not shown): ")
+                .map_err(|e| e.to_string())?;
             if !secrets::looks_like_a_token(&token) {
                 return Err("That does not look like a bot token (it has three parts separated by dots). Copy it again from the Bot page and run Good Boy again.".into());
             }
             match secrets::write(Secret::BotToken, token.trim()) {
-                Ok(()) => println!("Saved in this computer's own credential store. Remove it any time with: goodboy token forget"),
+                Ok(()) => println!(
+                    "Saved in this computer's own credential store. Remove it any time with: goodboy token forget"
+                ),
                 Err(why) => println!("The token was not saved ({why}). It will be asked for again next time."),
             }
             token
@@ -157,21 +208,36 @@ fn guided() -> Result<(), String> {
 /// `goodboy serve`: the server version. The data folder is the argument, else GOODBOY_DATA, else the folder systemd gives
 /// the service (STATE_DIRECTORY), else ./data. The token: a systemd credential, the secrets folder, or DISCORD_TOKEN.
 fn serve(folder: Option<&str>) -> Result<(), String> {
-    let data = folder.map(PathBuf::from)
+    let data = folder
+        .map(PathBuf::from)
         .or_else(|| std::env::var_os("GOODBOY_DATA").filter(|d| !d.is_empty()).map(PathBuf::from))
-        .or_else(|| std::env::var("STATE_DIRECTORY").ok().and_then(|d| d.split(':').next().map(PathBuf::from)).filter(|d| !d.as_os_str().is_empty()))
+        .or_else(|| {
+            std::env::var("STATE_DIRECTORY")
+                .ok()
+                .and_then(|d| d.split(':').next().map(PathBuf::from))
+                .filter(|d| !d.as_os_str().is_empty())
+        })
         .unwrap_or_else(|| PathBuf::from("data"));
     std::fs::create_dir_all(&data).map_err(|e| format!("The data folder {} could not be made: {e}", data.display()))?;
     let token = std::env::var("DISCORD_TOKEN").ok().filter(|t| !t.trim().is_empty()).or_else(|| secrets::read(Secret::BotToken))
         .ok_or("No bot token. Put it in the bot-token credential (see deploy/linux/README.md), or run: goodboy secret set bot-token")?;
-    if !secrets::looks_like_a_token(&token) { return Err("The saved bot token does not look like a bot token (three parts separated by dots).".into()); }
+    if !secrets::looks_like_a_token(&token) {
+        return Err("The saved bot token does not look like a bot token (three parts separated by dots).".into());
+    }
     let desk = gb_host::Desk::new(gb_host::Folders { data: data.clone(), old_app_data: None });
     desk.setup_data(false)?;
     println!("Good Boy {} (server version). Data in {}.", env!("CARGO_PKG_VERSION"), data.display());
     drop(desk);
     match std::env::var("GOODBOY_WEB_ADDRESS").ok().map(|a| a.trim().to_string()).filter(|a| !a.is_empty()) {
-        Some(address) => { std::env::set_var("DISCORD_TOKEN", token.trim()); start_with_web(&data, &address) }
-        None => { println!("No GOODBOY_WEB_ADDRESS, so the web dashboard is off."); std::env::remove_var("GOODBOY_WEB_ADDRESS"); start(token.trim().to_string(), &data) }
+        Some(address) => {
+            std::env::set_var("DISCORD_TOKEN", token.trim());
+            start_with_web(&data, &address)
+        }
+        None => {
+            println!("No GOODBOY_WEB_ADDRESS, so the web dashboard is off.");
+            std::env::remove_var("GOODBOY_WEB_ADDRESS");
+            start(token.trim().to_string(), &data)
+        }
     }
 }
 

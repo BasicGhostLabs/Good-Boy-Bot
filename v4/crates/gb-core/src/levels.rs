@@ -73,15 +73,29 @@ pub fn xp_allowed(db: &Db, settings: &Settings, guild: &str, place: &Place) -> b
 pub fn xp_boost(boosts: &Value, roles: &[String], place: &Place) -> f64 {
     let list: &[Value] = boosts.as_array().map(Vec::as_slice).unwrap_or(&[]);
     let mult = |b: &Value| b["mult"].as_f64();
-    let role = list.iter().filter(|b| b["kind"] == "role" && b["id"].as_str().is_some_and(|id| roles.iter().any(|r| r == id))).filter_map(mult).fold(None::<f64>, |best, m| Some(best.map_or(m, |b| b.max(m)))).unwrap_or(1.0);
+    let role = list
+        .iter()
+        .filter(|b| b["kind"] == "role" && b["id"].as_str().is_some_and(|id| roles.iter().any(|r| r == id)))
+        .filter_map(mult)
+        .fold(None::<f64>, |best, m| Some(best.map_or(m, |b| b.max(m))))
+        .unwrap_or(1.0);
     let places = [Some(place.channel.as_str()), place.thread_of.as_deref(), place.category.as_deref()];
-    let here = places.iter().flatten().find_map(|id| list.iter().find(|b| b["kind"] == "channel" && b["id"] == *id).and_then(mult)).unwrap_or(1.0);
+    let here = places
+        .iter()
+        .flatten()
+        .find_map(|id| list.iter().find(|b| b["kind"] == "channel" && b["id"] == *id).and_then(mult))
+        .unwrap_or(1.0);
     (role * here * 100.0).round() / 100.0
 }
 
 /// A message was posted: count it, and give XP when the member's cooldown has passed.
 /// `roll(lo, hi)` picks the XP between the two (the bot passes real chance; tests pass a fixed pick).
-pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
+pub fn on_message(
+    db: &Db,
+    settings: &Settings,
+    ev: &MessageEvent,
+    roll: &mut dyn FnMut(i64, i64) -> i64,
+) -> Vec<Action> {
     if ev.author.bot || !xp_allowed(db, settings, &ev.guild, &ev.place) {
         return Vec::new();
     }
@@ -101,12 +115,18 @@ pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent, roll: &mut dy
         for (field, start) in [("xp", 0), ("messages", 0), ("rep", 0), ("lastXp", 0), ("lastRep", 0)] {
             rec.entry(field).or_insert(json!(start));
         }
-        let num = |rec: &serde_json::Map<String, Value>, f: &str| rec[f].as_i64().or_else(|| rec[f].as_f64().map(|x| x as i64)).unwrap_or(0);
+        let num = |rec: &serde_json::Map<String, Value>, f: &str| {
+            rec[f].as_i64().or_else(|| rec[f].as_f64().map(|x| x as i64)).unwrap_or(0)
+        };
         rec.insert("messages".into(), json!(num(&rec, "messages") + 1));
         let xp = num(&rec, "xp");
         let mut levels = None;
         if ev.at_ms - num(&rec, "lastXp") >= cooldown_ms {
-            let boost = xp_boost(&store.data_get(g, MODULE, "xpBoosts").ok().flatten().unwrap_or(Value::Null), &ev.author.roles, &ev.place);
+            let boost = xp_boost(
+                &store.data_get(g, MODULE, "xpBoosts").ok().flatten().unwrap_or(Value::Null),
+                &ev.author.roles,
+                &ev.place,
+            );
             let gained = ((roll(lo, hi).clamp(lo, hi) as f64) * boost).round().max(0.0) as i64;
             rec.insert("xp".into(), json!(xp + gained));
             rec.insert("lastXp".into(), json!(ev.at_ms));
@@ -128,25 +148,52 @@ pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent, roll: &mut dy
 }
 
 /// A member reached a new level: the announcement (in the level-up channel, else `here`) and the level's reward roles.
-pub(crate) fn level_up(db: &Db, settings: &Settings, g: &str, who: &crate::Member, here: &str, level: u32, total_xp: i64) -> Vec<Action> {
+pub(crate) fn level_up(
+    db: &Db,
+    settings: &Settings,
+    g: &str,
+    who: &crate::Member,
+    here: &str,
+    level: u32,
+    total_xp: i64,
+) -> Vec<Action> {
     let mut actions = Vec::new();
     db.seen().saw(g, &who.id, &who.name);
-    db.seen().note(g, "level", &format!("{} reached level {level}", if who.name.is_empty() { "A member" } else { who.name.as_str() }));
+    db.seen().note(
+        g,
+        "level",
+        &format!("{} reached level {level}", if who.name.is_empty() { "A member" } else { who.name.as_str() }),
+    );
     if settings.bool(g, MODULE, "levelUpEnabled") {
         let channel = settings.text(g, MODULE, "levelUpChannel").unwrap_or_else(|| here.to_string());
         let style = settings.text(g, MODULE, "levelUpStyle").unwrap_or_else(|| "ping".into());
         let ping = if style == "ping" { vec![who.id.clone()] } else { Vec::new() };
-        actions.push(Action::Send { channel, card: level_up_card(db, settings, g, who, level, total_xp, &style), ping, roles: Vec::new() });
+        actions.push(Action::Send {
+            channel,
+            card: level_up_card(db, settings, g, who, level, total_xp, &style),
+            ping,
+            roles: Vec::new(),
+        });
     }
     if let Some(roles) = rewards(db, settings, g, &who.roles, level) {
-        actions.push(Action::Roles { user: who.id.clone(), add: roles.0, remove: roles.1, reason: format!("Level {level} reward") });
+        actions.push(Action::Roles {
+            user: who.id.clone(),
+            add: roles.0,
+            remove: roles.1,
+            reason: format!("Level {level} reward"),
+        });
     }
     actions
 }
 
 /// Change a member's record in one step. `change` edits it and returns the XP it gave (None: no XP given, the
 /// record is still saved). Returns (level before, level after, total XP) when XP was given.
-pub(crate) fn grant(db: &Db, g: &str, user: &str, change: impl FnOnce(&mut serde_json::Map<String, Value>) -> Option<i64>) -> Option<(u32, u32, i64)> {
+pub(crate) fn grant(
+    db: &Db,
+    g: &str,
+    user: &str,
+    change: impl FnOnce(&mut serde_json::Map<String, Value>) -> Option<i64>,
+) -> Option<(u32, u32, i64)> {
     let store = db.get();
     let key = user_key(user);
     let mut rec = match store.data_get(g, MODULE, &key) {
@@ -158,18 +205,35 @@ pub(crate) fn grant(db: &Db, g: &str, user: &str, change: impl FnOnce(&mut serde
     }
     let xp = rec["xp"].as_i64().or_else(|| rec["xp"].as_f64().map(|x| x as i64)).unwrap_or(0);
     let gained = change(&mut rec);
-    let total = match gained { Some(n) => { let t = xp + n; rec.insert("xp".into(), json!(t)); t } None => xp };
+    let total = match gained {
+        Some(n) => {
+            let t = xp + n;
+            rec.insert("xp".into(), json!(t));
+            t
+        }
+        None => xp,
+    };
     store.data_set(g, MODULE, &key, &Value::Object(rec)).ok()?;
     gained.map(|_| (level_of(xp).level, level_of(total).level, total))
 }
 
-fn level_up_card(db: &Db, settings: &Settings, g: &str, who: &crate::Member, level: u32, total_xp: i64, style: &str) -> Card {
+fn level_up_card(
+    db: &Db,
+    settings: &Settings,
+    g: &str,
+    who: &crate::Member,
+    level: u32,
+    total_xp: i64,
+    style: &str,
+) -> Card {
     let now = level_of(total_xp);
     if style == "card" {
         // their own rank card, as /rank would show it, with a line saying who levelled up (no mention: it must not ping)
         let rec = db.get().data_get(g, MODULE, &format!("user:{}", who.id)).ok().flatten().unwrap_or(Value::Null);
         let pos = db.get().xp_rank(g, &who.id).ok().flatten().map(|(r, _)| r as i64);
-        let mut card = Card::new(Area::General).title(format!("{} reached level {level}", who.name)).picture(who.avatar.clone())
+        let mut card = Card::new(Area::General)
+            .title(format!("{} reached level {level}", who.name))
+            .picture(who.avatar.clone())
             .line(format!("{}\n{} / {} XP to level {}", bar16(now.into, now.needed), now.into, now.needed, level + 1));
         if settings.bool(g, MODULE, "rankCards") {
             let style = db.get().data_get(g, MODULE, &format!("card:{}", who.id)).ok().flatten().unwrap_or(Value::Null);
@@ -181,54 +245,133 @@ fn level_up_card(db: &Db, settings: &Settings, g: &str, who: &crate::Member, lev
     let mut card = Card::new(Area::General).picture(who.avatar.clone());
     card = match custom {
         // the server wrote its own message: it is shown as they wrote it
-        Some(text) => card.line(text.replace("{user}", &format!("<@{}>", who.id)).replace("{username}", &who.name).replace("{level}", &level.to_string())),
-        None => card.title(format!("{} reached level {level}", who.name)).line(if style == "quiet" { format!("🎉 **{}**", who.name) } else { format!("🎉 <@{}>", who.id) }),
+        Some(text) => card.line(
+            text.replace("{user}", &format!("<@{}>", who.id))
+                .replace("{username}", &who.name)
+                .replace("{level}", &level.to_string()),
+        ),
+        None => card.title(format!("{} reached level {level}", who.name)).line(if style == "quiet" {
+            format!("🎉 **{}**", who.name)
+        } else {
+            format!("🎉 <@{}>", who.id)
+        }),
     };
     if let Ok(Some((rank, total))) = db.get().xp_rank(g, &who.id) {
         card = card.line(format!("Rank {} of {} in the server", group(rank as i64), group(total as i64)));
     }
-    card.bar(now.into, now.needed, format!("XP to level {}", level + 1)).button(format!("rank:{}", who.id), "View rank", ButtonStyle::Plain)
+    card.bar(now.into, now.needed, format!("XP to level {}", level + 1)).button(
+        format!("rank:{}", who.id),
+        "View rank",
+        ButtonStyle::Plain,
+    )
 }
 
 /// The reward roles to add and to take away at this level, or None when nothing changes.
 /// With "keep earlier rewards" off, only the newest earned reward is kept.
-pub(crate) fn rewards(db: &Db, settings: &Settings, guild: &str, has: &[String], level: u32) -> Option<(Vec<String>, Vec<String>)> {
-    let mut all: Vec<(u32, String)> = db.get().data_list(guild, MODULE, "reward:", 1000).ok()?.into_iter().filter_map(|(k, v)| Some((k[7..].parse().ok()?, v.as_str()?.to_string()))).collect();
+pub(crate) fn rewards(
+    db: &Db,
+    settings: &Settings,
+    guild: &str,
+    has: &[String],
+    level: u32,
+) -> Option<(Vec<String>, Vec<String>)> {
+    let mut all: Vec<(u32, String)> = db
+        .get()
+        .data_list(guild, MODULE, "reward:", 1000)
+        .ok()?
+        .into_iter()
+        .filter_map(|(k, v)| Some((k[7..].parse().ok()?, v.as_str()?.to_string())))
+        .collect();
     all.sort();
     let earned: Vec<&(u32, String)> = all.iter().filter(|(l, _)| *l <= level).collect();
     let stack = settings.bool(guild, MODULE, "stackRewards");
-    let keep: Vec<&String> = if stack { earned.iter().map(|(_, r)| r).collect() } else { earned.last().map(|(_, r)| r).into_iter().collect() };
+    let keep: Vec<&String> = if stack {
+        earned.iter().map(|(_, r)| r).collect()
+    } else {
+        earned.last().map(|(_, r)| r).into_iter().collect()
+    };
     let add: Vec<String> = keep.iter().filter(|r| !has.contains(r)).map(|r| r.to_string()).collect();
-    let remove: Vec<String> = if stack { Vec::new() } else { all.iter().map(|(_, r)| r).filter(|r| !keep.contains(r) && has.contains(r)).cloned().collect() };
-    if add.is_empty() && remove.is_empty() { None } else { Some((add, remove)) }
+    let remove: Vec<String> = if stack {
+        Vec::new()
+    } else {
+        all.iter().map(|(_, r)| r).filter(|r| !keep.contains(r) && has.contains(r)).cloned().collect()
+    };
+    if add.is_empty() && remove.is_empty() {
+        None
+    } else {
+        Some((add, remove))
+    }
 }
 
-/// The picture rank card for a member, in the style they chose (theme, colours, background).
-pub(crate) fn rank_art(settings: &Settings, g: &str, who: &crate::Member, xp: i64, messages: i64, pos: Option<i64>, style: &Value) -> crate::Art {
+/// The picture rank card for a member, in the style they chose (theme, colors, background).
+pub(crate) fn rank_art(
+    settings: &Settings,
+    g: &str,
+    who: &crate::Member,
+    xp: i64,
+    messages: i64,
+    pos: Option<i64>,
+    style: &Value,
+) -> crate::Art {
     let level = level_of(xp);
     let text = |k: &str| style[k].as_str().filter(|s| !s.is_empty()).map(str::to_string);
     crate::Art::Rank(crate::RankArt {
-        name: who.name.clone(), avatar_url: who.avatar.clone().map(|a| a.replace("size=128", "size=256")), level: level.level as i64, into: level.into, needed: level.needed,
-        rank: pos, xp, messages, accent: text("accent"), accent2: text("accent2"), theme: text("theme"),
-        background: if settings.bool(g, MODULE, "cardBackgrounds") { text("background").or_else(|| settings.text(g, MODULE, "cardDefaultBackground").filter(|s| !s.is_empty())) } else { None },
+        name: who.name.clone(),
+        avatar_url: who.avatar.clone().map(|a| a.replace("size=128", "size=256")),
+        level: level.level as i64,
+        into: level.into,
+        needed: level.needed,
+        rank: pos,
+        xp,
+        messages,
+        accent: text("accent"),
+        accent2: text("accent2"),
+        theme: text("theme"),
+        background: if settings.bool(g, MODULE, "cardBackgrounds") {
+            text("background").or_else(|| settings.text(g, MODULE, "cardDefaultBackground").filter(|s| !s.is_empty()))
+        } else {
+            None
+        },
         pixel: settings.bool(g, MODULE, "pixelPictures"),
         prestige: 0,
     })
 }
 /// /rank: a member's level, place and progress.
 /// Rank card themes, as Good Boy 3 offers them: (id, label).
-pub const CARD_THEMES: &[(&str, &str)] = &[("dark", "Dark"), ("light", "Light"), ("midnight", "Midnight"), ("sunset", "Sunset"), ("forest", "Forest"), ("ocean", "Ocean"), ("candy", "Candy"), ("gold", "Gold"), ("ember", "Ember"), ("lavender", "Lavender"), ("mono", "Mono")];
-/// A colour as Good Boy 3 accepts it: six hex digits, with or without #.
+pub const CARD_THEMES: &[(&str, &str)] = &[
+    ("dark", "Dark"),
+    ("light", "Light"),
+    ("midnight", "Midnight"),
+    ("sunset", "Sunset"),
+    ("forest", "Forest"),
+    ("ocean", "Ocean"),
+    ("candy", "Candy"),
+    ("gold", "Gold"),
+    ("ember", "Ember"),
+    ("lavender", "Lavender"),
+    ("mono", "Mono"),
+];
+/// A color as Good Boy 3 accepts it: six hex digits, with or without #.
 pub fn ok_hex(v: &str) -> bool {
     let v = v.trim().trim_start_matches('#');
     v.len() == 6 && v.chars().all(|c| c.is_ascii_hexdigit())
 }
 /// Only pictures uploaded to Discord can be card backgrounds (nothing from random sites), as in Good Boy 3.
 pub fn ok_background(url: &str) -> bool {
-    let Some(rest) = url.strip_prefix("https://cdn.discordapp.com/attachments/").or_else(|| url.strip_prefix("https://media.discordapp.net/attachments/")) else { return false };
+    let Some(rest) = url
+        .strip_prefix("https://cdn.discordapp.com/attachments/")
+        .or_else(|| url.strip_prefix("https://media.discordapp.net/attachments/"))
+    else {
+        return false;
+    };
     let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
-    let ext_ok = path.rsplit_once('.').is_some_and(|(_, e)| matches!(e.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif"));
-    ext_ok && !path.is_empty() && path.chars().all(|c| c.is_ascii_alphanumeric() || "/._-%".contains(c)) && query.chars().all(|c| c.is_ascii_alphanumeric() || "=&._-%".contains(c))
+    let ext_ok = path
+        .rsplit_once('.')
+        .is_some_and(|(_, e)| matches!(e.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif"));
+    ext_ok
+        && !path.is_empty()
+        && path.chars().all(|c| c.is_ascii_alphanumeric() || "/._-%".contains(c))
+        && query.chars().all(|c| c.is_ascii_alphanumeric() || "=&._-%".contains(c))
 }
 fn bar16(value: i64, max: i64) -> String {
     let filled = ((value as f64 / max.max(1) as f64) * 16.0).round().clamp(0.0, 16.0) as usize;
@@ -238,7 +381,9 @@ fn bar16(value: i64, max: i64) -> String {
 /// /rank: the member's rank card (a picture, with the text version when pictures are off), as in Good Boy 3.
 pub fn rank(db: &Db, settings: &Settings, ev: &CommandEvent) -> Action {
     let who = ev.target.as_ref().unwrap_or(&ev.member);
-    if who.bot { return Action::Reply { card: Card::new(Area::General).line("Bots don't earn XP.").private() }; }
+    if who.bot {
+        return Action::Reply { card: Card::new(Area::General).line("Bots don't earn XP.").private() };
+    }
     let store = db.get();
     let rec = store.data_get(&ev.guild, MODULE, &format!("user:{}", who.id)).ok().flatten().unwrap_or(Value::Null);
     let xp = rec["xp"].as_i64().unwrap_or(0);
@@ -250,27 +395,52 @@ pub fn rank(db: &Db, settings: &Settings, ev: &CommandEvent) -> Action {
     let pos = store.xp_rank(&ev.guild, &who.id).ok().flatten().map(|(r, _)| r as i64);
     let style = store.data_get(&ev.guild, MODULE, &format!("card:{}", who.id)).ok().flatten().unwrap_or(Value::Null);
     drop(store); // let go of the database before reading settings (which take it again)
-    // the text version (Good Boy 3's): shown when pictures are off, or when the picture can't be drawn
-    let mut card = Card::new(Area::General).title(format!("Level {}", level.level)).picture(who.avatar.clone())
+                 // the text version (Good Boy 3's): shown when pictures are off, or when the picture can't be drawn
+    let mut card = Card::new(Area::General)
+        .title(format!("Level {}", level.level))
+        .picture(who.avatar.clone())
         .line(format!("**{}**", who.name))
-        .line(format!("{}\n{} / {} XP to level {}", bar16(level.into, level.needed), level.into, level.needed, level.level + 1))
-        .line(format!("**Rank** {} · **Total XP** {xp} · **Messages** {messages} · **Reputation** {rep}", pos.map(|p| format!("#{p}")).unwrap_or_else(|| "—".into())));
-    if stars > 0 || all_time > xp { card = card.line(format!("{}**All-time XP** {all_time}", if stars > 0 { format!("⭐ **Prestige {stars}** · ") } else { String::new() })); }
+        .line(format!(
+            "{}\n{} / {} XP to level {}",
+            bar16(level.into, level.needed),
+            level.into,
+            level.needed,
+            level.level + 1
+        ))
+        .line(format!(
+            "**Rank** {} · **Total XP** {xp} · **Messages** {messages} · **Reputation** {rep}",
+            pos.map(|p| format!("#{p}")).unwrap_or_else(|| "—".into())
+        ));
+    if stars > 0 || all_time > xp {
+        card = card.line(format!(
+            "{}**All-time XP** {all_time}",
+            if stars > 0 { format!("⭐ **Prestige {stars}** · ") } else { String::new() }
+        ));
+    }
     let prestige_at = settings.int(&ev.guild, MODULE, "prestigeLevel");
     if who.id == ev.member.id && prestige_at > 0 && level.level as i64 >= prestige_at {
         card = card.button_with(format!("lvl:prestige:{}", who.id), "Prestige", ButtonStyle::Good, Some("⭐".into()));
     }
     if settings.bool(&ev.guild, MODULE, "rankCards") {
         let mut art = rank_art(settings, &ev.guild, who, xp, messages, pos, &style);
-        if let crate::Art::Rank(r) = &mut art { r.prestige = stars; }
+        if let crate::Art::Rank(r) = &mut art {
+            r.prestige = stars;
+        }
         card.art = Some(art);
         // your own card can be styled
-        if who.id == ev.member.id { card = card.button_with(format!("rankstyle:open:{}", ev.member.id), "Customise", ButtonStyle::Plain, Some("🎨".into())); }
+        if who.id == ev.member.id {
+            card = card.button_with(
+                format!("rankstyle:open:{}", ev.member.id),
+                "Customise",
+                ButtonStyle::Plain,
+                Some("🎨".into()),
+            );
+        }
     }
     Action::Reply { card }
 }
 
-/// The 🎨 Customise button and its popup (Good Boy 3's rankstyle): theme, two colours and a background picture.
+/// The 🎨 Customize button and its popup (Good Boy 3's rankstyle): theme, two colors and a background picture.
 type Uploads = std::collections::BTreeMap<String, Vec<(String, String, u64)>>;
 /// Where uploaded rank card backgrounds are kept: files/community/<server>/rankbg, next to the data.
 pub fn background_dir(data_dir: &std::path::Path, guild: &str) -> std::path::PathBuf {
@@ -279,11 +449,16 @@ pub fn background_dir(data_dir: &std::path::Path, guild: &str) -> std::path::Pat
 /// A background file name as this module writes it (digits, a dash, digits, a picture extension), so it can never name another path.
 pub fn ok_background_file(name: &str) -> bool {
     let Some((stem, ext)) = name.rsplit_once('.') else { return false };
-    matches!(ext, "png" | "jpg" | "gif" | "webp") && stem.split_once('-').is_some_and(|(a, b)| !a.is_empty() && !b.is_empty() && a.bytes().chain(b.bytes()).all(|c| c.is_ascii_digit()))
+    matches!(ext, "png" | "jpg" | "gif" | "webp")
+        && stem.split_once('-').is_some_and(|(a, b)| {
+            !a.is_empty() && !b.is_empty() && a.bytes().chain(b.bytes()).all(|c| c.is_ascii_digit())
+        })
 }
 /// Only a picture Discord itself holds may be fetched for a background.
 fn ok_upload_url(url: &str) -> bool {
-    (url.starts_with("https://cdn.discordapp.com/") || url.starts_with("https://media.discordapp.net/")) && url.len() <= 2000 && !url.contains(char::is_whitespace)
+    (url.starts_with("https://cdn.discordapp.com/") || url.starts_with("https://media.discordapp.net/"))
+        && url.len() <= 2000
+        && !url.contains(char::is_whitespace)
 }
 fn data_dir_of(db: &Db) -> Option<std::path::PathBuf> {
     db.get().path().parent().map(|p| p.to_path_buf())
@@ -297,52 +472,118 @@ pub fn save_background(db: &Db, guild: &str, member: &str, name: &str, bytes: &[
     std::fs::write(dir.join(&stored), bytes).map_err(|e| format!("The picture could not be saved ({e})."))?;
     let key = format!("card:{member}");
     let mut cur = db.get().data_get(guild, MODULE, &key).ok().flatten().unwrap_or(Value::Null);
-    if let Some(old) = cur["background"].as_str().and_then(|b| b.strip_prefix("file:")).filter(|o| *o != stored && ok_background_file(o)) { let _ = std::fs::remove_file(dir.join(old)); }
-    if !cur.is_object() { cur = json!({}); }
+    if let Some(old) = cur["background"]
+        .as_str()
+        .and_then(|b| b.strip_prefix("file:"))
+        .filter(|o| *o != stored && ok_background_file(o))
+    {
+        let _ = std::fs::remove_file(dir.join(old));
+    }
+    if !cur.is_object() {
+        cur = json!({});
+    }
     cur["background"] = json!(format!("file:{stored}"));
     db.get().data_set(guild, MODULE, &key, &cur).map_err(|e| e.to_string())
 }
 #[allow(clippy::too_many_arguments)]
-pub fn rank_style(db: &Db, settings: &Settings, guild: &str, member: &str, step: &str, owner: &str, values: Option<&std::collections::BTreeMap<String, String>>, files: Option<&Uploads>) -> Vec<Action> {
+pub fn rank_style(
+    db: &Db,
+    settings: &Settings,
+    guild: &str,
+    member: &str,
+    step: &str,
+    owner: &str,
+    values: Option<&std::collections::BTreeMap<String, String>>,
+    files: Option<&Uploads>,
+) -> Vec<Action> {
     let no = |t: &str| vec![Action::Reply { card: Card::new(Area::General).line(t).private() }];
-    if !owner.is_empty() && owner != member { return no("That is someone else's card. Run `/rank` for your own."); }
+    if !owner.is_empty() && owner != member {
+        return no("That is someone else's card. Run `/rank` for your own.");
+    }
     let key = format!("card:{member}");
     let cur = db.get().data_get(guild, MODULE, &key).ok().flatten().unwrap_or(Value::Null);
     let backgrounds = settings.bool(guild, MODULE, "cardBackgrounds");
     let s = |k: &str| cur[k].as_str().map(str::to_string);
     if step == "open" {
         let mut fields = vec![
-            crate::Field { id: "theme".into(), label: "Theme".into(), kind: crate::FieldKind::Select(CARD_THEMES.iter().map(|(v, l)| (l.to_string(), v.to_string())).collect()), required: true, value: Some(s("theme").unwrap_or_else(|| "dark".into())), ..Default::default() },
+            crate::Field {
+                id: "theme".into(),
+                label: "Theme".into(),
+                kind: crate::FieldKind::Select(
+                    CARD_THEMES.iter().map(|(v, l)| (l.to_string(), v.to_string())).collect(),
+                ),
+                required: true,
+                value: Some(s("theme").unwrap_or_else(|| "dark".into())),
+                ..Default::default()
+            },
             crate::colours::pick_field("accent", "Main color", s("accent").as_deref(), Some("Default color")),
             crate::colours::pick_field("accent2", "Second color", s("accent2").as_deref(), Some("Default color")),
         ];
         if backgrounds {
-            fields.push(crate::Field { id: "bgfile".into(), label: "Background picture (optional)".into(), desc: Some("Upload a picture from your phone or computer (PNG, JPG, GIF or WebP, up to 8 MB).".into()), kind: crate::FieldKind::Files { most: 1 }, ..Default::default() });
+            fields.push(crate::Field {
+                id: "bgfile".into(),
+                label: "Background picture (optional)".into(),
+                desc: Some("Upload a picture from your phone or computer (PNG, JPG, GIF or WebP, up to 8 MB).".into()),
+                kind: crate::FieldKind::Files { most: 1 },
+                ..Default::default()
+            });
             if s("background").is_some() {
-                fields.push(crate::Field { id: "bgkeep".into(), label: "Your current background".into(), kind: crate::FieldKind::Select(vec![("Keep it".into(), "keep".into()), ("Remove it".into(), "remove".into())]), required: true, value: Some("keep".into()), ..Default::default() });
+                fields.push(crate::Field {
+                    id: "bgkeep".into(),
+                    label: "Your current background".into(),
+                    kind: crate::FieldKind::Select(vec![
+                        ("Keep it".into(), "keep".into()),
+                        ("Remove it".into(), "remove".into()),
+                    ]),
+                    required: true,
+                    value: Some("keep".into()),
+                    ..Default::default()
+                });
             }
         }
         return vec![Action::Form { id: format!("rankstyle:save:{member}"), title: "Your rank card".into(), fields }];
     }
     let v = |k: &str| values.and_then(|m| m.get(k)).map(|x| x.trim().to_string()).filter(|x| !x.is_empty());
-    // each colour is picked from the swatches (or kept, or put back to the default); a code saved earlier still works
+    // each color is picked from the swatches (or kept, or put back to the default); a code saved earlier still works
     let colour = |k: &str| crate::colours::read(v(k).as_deref(), None).map(|c| c.resolve(s(k)));
-    let (accent, accent2) = match (colour("accent"), colour("accent2")) { (Ok(a), Ok(b)) => (a, b), (Err(e), _) | (_, Err(e)) => return no(&e) };
+    let (accent, accent2) = match (colour("accent"), colour("accent2")) {
+        (Ok(a), Ok(b)) => (a, b),
+        (Err(e), _) | (_, Err(e)) => return no(&e),
+    };
     let upload = if backgrounds { files.and_then(|f| f.get("bgfile")).and_then(|l| l.first()) } else { None };
     if let Some((name, url, size)) = upload {
-        if !ok_upload_url(url) { return no("That picture did not come from Discord, so it was not used."); }
-        if *size as usize > crate::welcome::MAX_IMAGE_BYTES { return no("That picture is too big. Use one under 8 MB."); }
-        if !crate::welcome::GREET_IMAGE_TYPES.contains(&name.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str()) { return no("Use a PNG, JPG, GIF or WebP picture."); }
+        if !ok_upload_url(url) {
+            return no("That picture did not come from Discord, so it was not used.");
+        }
+        if *size as usize > crate::welcome::MAX_IMAGE_BYTES {
+            return no("That picture is too big. Use one under 8 MB.");
+        }
+        if !crate::welcome::GREET_IMAGE_TYPES
+            .contains(&name.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str())
+        {
+            return no("Use a PNG, JPG, GIF or WebP picture.");
+        }
     }
     // a background already kept stays unless it is removed (or replaced by the upload)
     let remove = backgrounds && v("bgkeep").as_deref() == Some("remove");
     let background = if remove || !backgrounds { None } else { cur["background"].as_str().map(str::to_string) };
     if remove || !backgrounds {
-        if let (Some(dir), Some(old)) = (data_dir_of(db), cur["background"].as_str().and_then(|b| b.strip_prefix("file:")).filter(|o| ok_background_file(o))) { let _ = std::fs::remove_file(background_dir(&dir, guild).join(old)); }
+        if let (Some(dir), Some(old)) = (
+            data_dir_of(db),
+            cur["background"].as_str().and_then(|b| b.strip_prefix("file:")).filter(|o| ok_background_file(o)),
+        ) {
+            let _ = std::fs::remove_file(background_dir(&dir, guild).join(old));
+        }
     }
     let next = json!({ "theme": v("theme").unwrap_or_else(|| "dark".into()), "accent": accent, "accent2": accent2, "background": background });
     let _ = db.get().data_set(guild, MODULE, &key, &next);
-    let mut out = no(if upload.is_some() { "🎨 Saved! Your new background is being added. Run `/rank` in a few seconds." } else { "🎨 Saved! Run `/rank` to see your new card." });
-    if let Some((name, url, _)) = upload { out.push(Action::SaveRankBackground { member: member.to_string(), name: name.clone(), url: url.clone() }); }
+    let mut out = no(if upload.is_some() {
+        "🎨 Saved! Your new background is being added. Run `/rank` in a few seconds."
+    } else {
+        "🎨 Saved! Run `/rank` to see your new card."
+    });
+    if let Some((name, url, _)) = upload {
+        out.push(Action::SaveRankBackground { member: member.to_string(), name: name.clone(), url: url.clone() });
+    }
     out
 }

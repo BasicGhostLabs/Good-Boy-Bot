@@ -6,7 +6,7 @@
 
 use serde_json::{json, Value};
 
-/// What the card is about. It sets the colour, the same one the dashboard uses for that area.
+/// What the card is about. It sets the color, the same one the dashboard uses for that area.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Area {
     General,
@@ -122,7 +122,7 @@ pub struct Card {
     pub select: Option<Select>,
     /// Shown only to the person who asked. Discord removes these by itself.
     pub private: bool,
-    /// A colour of the server's own choosing for the card's edge (`/say`), in place of the area's.
+    /// A color of the server's own choosing for the card's edge (`/say`), in place of the area's.
     pub accent: Option<u32>,
     /// Members this card pings when it is an answer (a proposal pings the member asked).
     pub ping: Vec<String>,
@@ -158,7 +158,22 @@ const MAX_BUTTON_ROWS: usize = 4;
 
 impl Card {
     pub fn new(area: Area) -> Card {
-        Card { art: None, files: Vec::new(), area, title: None, lines: Vec::new(), picture: None, images: Vec::new(), bar: None, buttons: Vec::new(), select: None, private: false, accent: None, ping: Vec::new(), per_row: 0 }
+        Card {
+            art: None,
+            files: Vec::new(),
+            area,
+            title: None,
+            lines: Vec::new(),
+            picture: None,
+            images: Vec::new(),
+            bar: None,
+            buttons: Vec::new(),
+            select: None,
+            private: false,
+            accent: None,
+            ping: Vec::new(),
+            per_row: 0,
+        }
     }
     pub fn title(mut self, text: impl Into<String>) -> Card {
         self.title = Some(text.into());
@@ -170,8 +185,17 @@ impl Card {
     }
     /// Sends a file with the card. Names are kept to letters, numbers, dots, dashes and underscores.
     pub fn file(mut self, name: &str, data: impl Into<std::sync::Arc<[u8]>>) -> Card {
-        let safe: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || ".-_".contains(c) { c } else { '_' }).collect::<String>().trim_start_matches('.').chars().take(80).collect();
-        if self.files.len() < 10 { self.files.push(CardFile { name: if safe.is_empty() { "file".into() } else { safe }, data: data.into() }); }
+        let safe: String = name
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() || ".-_".contains(c) { c } else { '_' })
+            .collect::<String>()
+            .trim_start_matches('.')
+            .chars()
+            .take(80)
+            .collect();
+        if self.files.len() < 10 {
+            self.files.push(CardFile { name: if safe.is_empty() { "file".into() } else { safe }, data: data.into() });
+        }
         self
     }
     /// A big picture under the text (https only), such as a GIF.
@@ -193,16 +217,35 @@ impl Card {
     }
     /// A button that opens a web link (such as a message). Nothing is sent to the bot when it is pressed.
     pub fn button_link(mut self, url: impl Into<String>, label: impl Into<String>) -> Card {
-        self.buttons.push(Button { id: format!("link:{}", url.into()), label: label.into(), style: ButtonStyle::Plain, emoji: None, disabled: false });
+        self.buttons.push(Button {
+            id: format!("link:{}", url.into()),
+            label: label.into(),
+            style: ButtonStyle::Plain,
+            emoji: None,
+            disabled: false,
+        });
         self
     }
     /// A button with an emoji before its label.
-    pub fn button_with(mut self, id: impl Into<String>, label: impl Into<String>, style: ButtonStyle, emoji: Option<String>) -> Card {
+    pub fn button_with(
+        mut self,
+        id: impl Into<String>,
+        label: impl Into<String>,
+        style: ButtonStyle,
+        emoji: Option<String>,
+    ) -> Card {
         self.buttons.push(Button { id: id.into(), label: label.into(), style, emoji, disabled: false });
         self
     }
     /// A button that can be switched off (`off`), with an optional emoji; an empty label shows the emoji alone.
-    pub fn button_full(mut self, id: impl Into<String>, label: impl Into<String>, style: ButtonStyle, emoji: Option<String>, off: bool) -> Card {
+    pub fn button_full(
+        mut self,
+        id: impl Into<String>,
+        label: impl Into<String>,
+        style: ButtonStyle,
+        emoji: Option<String>,
+        off: bool,
+    ) -> Card {
         self.buttons.push(Button { id: id.into(), label: label.into(), style, emoji, disabled: off });
         self
     }
@@ -244,12 +287,20 @@ impl Card {
         }
         // a dropdown takes one of the rows
         // a board of buttons (a grid) may use Discord's fifth row
-        let max = if self.per_row > 0 { self.per_row * 5 } else { BUTTONS_PER_ROW * (MAX_BUTTON_ROWS - usize::from(self.select.is_some())) };
+        let max = if self.per_row > 0 {
+            self.per_row * 5
+        } else {
+            BUTTONS_PER_ROW * (MAX_BUTTON_ROWS - usize::from(self.select.is_some()))
+        };
         if self.buttons.len() > max {
             return Err(CardError::TooManyButtons { found: self.buttons.len(), max });
         }
         for (k, b) in self.buttons.iter().enumerate() {
-            if (b.label.trim().is_empty() && b.emoji.is_none()) || b.label.chars().count() > 80 || b.id.is_empty() || b.id.chars().count() > 100 {
+            if (b.label.trim().is_empty() && b.emoji.is_none())
+                || b.label.chars().count() > 80
+                || b.id.is_empty()
+                || b.id.chars().count() > 100
+            {
                 return Err(CardError::BadButton(b.label.clone()));
             }
             if self.buttons[..k].iter().any(|other| other.id == b.id) {
@@ -257,7 +308,15 @@ impl Card {
             }
         }
         if let Some(sel) = &self.select {
-            if sel.options.is_empty() || sel.options.len() > 25 || sel.id.is_empty() || sel.max < sel.min || sel.options.iter().any(|(l, v, _)| l.is_empty() || l.chars().count() > 100 || v.is_empty() || v.len() > 100) {
+            if sel.options.is_empty()
+                || sel.options.len() > 25
+                || sel.id.is_empty()
+                || sel.max < sel.min
+                || sel
+                    .options
+                    .iter()
+                    .any(|(l, v, _)| l.is_empty() || l.chars().count() > 100 || v.is_empty() || v.len() > 100)
+            {
                 return Err(CardError::BadButton(sel.placeholder.clone()));
             }
         }
@@ -272,12 +331,22 @@ impl Card {
         Ok(())
     }
 
-    /// The message as Discord's newer layout: one coloured container holding the text (with the picture beside it
+    /// The message as Discord's newer layout: one colored container holding the text (with the picture beside it
     /// when there is one) and the buttons in rows of five. The dashboard's "preview" draws from this same data.
     pub fn to_discord(&self) -> Result<Value, CardError> {
         self.check()?;
-        let is_picture = |n: &str| matches!(n.rsplit('.').next().map(str::to_ascii_lowercase).as_deref(), Some("png" | "jpg" | "jpeg" | "gif" | "webp"));
-        let mut pictures: Vec<Value> = self.files.iter().filter(|f| is_picture(&f.name)).map(|f| json!({ "media": { "url": format!("attachment://{}", f.name) } })).collect();
+        let is_picture = |n: &str| {
+            matches!(
+                n.rsplit('.').next().map(str::to_ascii_lowercase).as_deref(),
+                Some("png" | "jpg" | "jpeg" | "gif" | "webp")
+            )
+        };
+        let mut pictures: Vec<Value> = self
+            .files
+            .iter()
+            .filter(|f| is_picture(&f.name))
+            .map(|f| json!({ "media": { "url": format!("attachment://{}", f.name) } }))
+            .collect();
         pictures.extend(self.images.iter().map(|u| json!({ "media": { "url": u } })));
         let mut inside: Vec<Value> = Vec::new();
         // a game's picture sits between the title and the lines under it (the slot window, the table, the water)
@@ -286,17 +355,25 @@ impl Card {
             inside.push(json!({ "type": 10, "content": format!("### {}", self.title.as_deref().unwrap_or("")) }));
             inside.push(json!({ "type": 12, "items": pictures }));
             let rest = self.text().split_once('\n').map(|(_, r)| r.to_string()).unwrap_or_default();
-            if !rest.trim().is_empty() { inside.push(json!({ "type": 10, "content": rest })); }
+            if !rest.trim().is_empty() {
+                inside.push(json!({ "type": 10, "content": rest }));
+            }
         } else {
             let text = json!({ "type": 10, "content": self.text() });
             match &self.picture {
-                Some(url) => inside.push(json!({ "type": 9, "components": [text], "accessory": { "type": 11, "media": { "url": url } } })),
+                Some(url) => inside.push(
+                    json!({ "type": 9, "components": [text], "accessory": { "type": 11, "media": { "url": url } } }),
+                ),
                 None => inside.push(text),
             }
             // attached pictures are shown as pictures, straight under the text
-            if !pictures.is_empty() { inside.push(json!({ "type": 12, "items": pictures })); }
+            if !pictures.is_empty() {
+                inside.push(json!({ "type": 12, "items": pictures }));
+            }
         }
-        for row in self.buttons.chunks(if self.per_row > 0 { self.per_row.min(BUTTONS_PER_ROW) } else { BUTTONS_PER_ROW }) {
+        for row in
+            self.buttons.chunks(if self.per_row > 0 { self.per_row.min(BUTTONS_PER_ROW) } else { BUTTONS_PER_ROW })
+        {
             inside.push(json!({ "type": 1, "components": row.iter().map(|b| {
                 let mut one = match b.id.strip_prefix("link:") {
                     Some(url) => json!({ "type": 2, "style": 5, "url": url }),
@@ -313,11 +390,17 @@ impl Card {
             inside.push(json!({ "type": 13, "file": { "url": format!("attachment://{}", f.name) } }));
         }
         if let Some(sel) = &self.select {
-            let options: Vec<Value> = sel.options.iter().map(|(label, value, emoji)| {
-                let mut o = json!({ "label": label, "value": value });
-                if let Some(e) = emoji { o["emoji"] = emoji_json(e); }
-                o
-            }).collect();
+            let options: Vec<Value> = sel
+                .options
+                .iter()
+                .map(|(label, value, emoji)| {
+                    let mut o = json!({ "label": label, "value": value });
+                    if let Some(e) = emoji {
+                        o["emoji"] = emoji_json(e);
+                    }
+                    o
+                })
+                .collect();
             inside.push(json!({ "type": 1, "components": [{ "type": 3, "custom_id": sel.id, "placeholder": sel.placeholder, "min_values": sel.min, "max_values": sel.max.min(sel.options.len() as u8).max(sel.min), "options": options }] }));
         }
         const COMPONENTS_V2: u64 = 1 << 15;
@@ -354,7 +437,11 @@ pub fn group(n: i64) -> String {
         }
         out.push(c);
     }
-    if n < 0 { format!("-{out}") } else { out }
+    if n < 0 {
+        format!("-{out}")
+    } else {
+        out
+    }
 }
 
 #[cfg(test)]
@@ -373,7 +460,12 @@ mod tests {
     }
     #[test]
     fn a_card_becomes_discords_layout() {
-        let card = Card::new(Area::General).title("Kai reached level 12").line("Rank 4 in the server").picture(Some("https://cdn.discordapp.com/a.png".into())).bar(180, 1000, "XP to level 13").button("rank:1", "View rank card", ButtonStyle::Primary);
+        let card = Card::new(Area::General)
+            .title("Kai reached level 12")
+            .line("Rank 4 in the server")
+            .picture(Some("https://cdn.discordapp.com/a.png".into()))
+            .bar(180, 1000, "XP to level 13")
+            .button("rank:1", "View rank card", ButtonStyle::Primary);
         let d = card.to_discord().unwrap();
         assert_eq!(d["flags"], 1 << 15);
         let c = &d["components"][0];
@@ -381,7 +473,11 @@ mod tests {
         assert_eq!(c["components"][0]["type"], 9, "text with the picture beside it");
         assert_eq!(c["components"][0]["accessory"]["media"]["url"], "https://cdn.discordapp.com/a.png");
         let text = c["components"][0]["components"][0]["content"].as_str().unwrap();
-        assert!(text.starts_with("### Kai reached level 12\nRank 4 in the server\n") && text.ends_with("180 of 1,000 XP to level 13"), "{text}");
+        assert!(
+            text.starts_with("### Kai reached level 12\nRank 4 in the server\n")
+                && text.ends_with("180 of 1,000 XP to level 13"),
+            "{text}"
+        );
         assert_eq!(c["components"][1]["components"][0]["custom_id"], "rank:1");
         assert_eq!(Card::new(Area::Money).line("hi").private().to_discord().unwrap()["flags"], (1 << 15) | (1 << 6));
     }
@@ -395,15 +491,34 @@ mod tests {
             six = six.button(format!("b{n}"), format!("Button {n}"), ButtonStyle::Plain);
         }
         let d = six.to_discord().unwrap();
-        let rows: Vec<usize> = d["components"][0]["components"].as_array().unwrap().iter().filter(|c| c["type"] == 1).map(|r| r["components"].as_array().unwrap().len()).collect();
+        let rows: Vec<usize> = d["components"][0]["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c["type"] == 1)
+            .map(|r| r["components"].as_array().unwrap().len())
+            .collect();
         assert_eq!(rows, vec![5, 1]);
         let mut many = Card::new(Area::Games).title("x");
         for n in 0..21 {
             many = many.button(format!("b{n}"), "b", ButtonStyle::Plain);
         }
         assert_eq!(many.check(), Err(CardError::TooManyButtons { found: 21, max: 20 }));
-        assert_eq!(Card::new(Area::General).line("x").button("a", "A", ButtonStyle::Plain).button("a", "B", ButtonStyle::Plain).check(), Err(CardError::SameButtonTwice("a".into())));
-        assert!(matches!(Card::new(Area::General).line("x").button("a", "", ButtonStyle::Plain).check(), Err(CardError::BadButton(_))));
-        assert_eq!(Card::new(Area::General).line("x").picture(Some("http://plain.example/a.png".into())).check(), Err(CardError::BadPicture));
+        assert_eq!(
+            Card::new(Area::General)
+                .line("x")
+                .button("a", "A", ButtonStyle::Plain)
+                .button("a", "B", ButtonStyle::Plain)
+                .check(),
+            Err(CardError::SameButtonTwice("a".into()))
+        );
+        assert!(matches!(
+            Card::new(Area::General).line("x").button("a", "", ButtonStyle::Plain).check(),
+            Err(CardError::BadButton(_))
+        ));
+        assert_eq!(
+            Card::new(Area::General).line("x").picture(Some("http://plain.example/a.png".into())).check(),
+            Err(CardError::BadPicture)
+        );
     }
 }

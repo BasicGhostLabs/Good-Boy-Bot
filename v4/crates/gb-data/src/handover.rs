@@ -49,7 +49,14 @@ pub fn import_3x(from: &Path, to: &Path) -> Result<ImportReport> {
     let target = to.join(DB);
     if target.is_file() {
         let summary = Store::open_read_only(&target)?.summary()?;
-        return Ok(ImportReport { from: from.to_path_buf(), to: to.to_path_buf(), summary, files: 0, bytes: 0, already_there: true });
+        return Ok(ImportReport {
+            from: from.to_path_buf(),
+            to: to.to_path_buf(),
+            summary,
+            files: 0,
+            bytes: 0,
+            already_there: true,
+        });
     }
     fs::create_dir_all(to)?;
     // 1. the database, through SQLite's backup (a consistent copy even if 3.x is writing right now)
@@ -72,8 +79,14 @@ pub fn import_3x(from: &Path, to: &Path) -> Result<ImportReport> {
             "CREATE TABLE IF NOT EXISTS v4_meta (key TEXT PRIMARY KEY, value TEXT);
              PRAGMA journal_mode = WAL;",
         )?;
-        copy.execute("INSERT OR REPLACE INTO v4_meta (key, value) VALUES ('imported_from', ?)", [from.to_string_lossy().as_ref()])?;
-        copy.execute("INSERT OR REPLACE INTO v4_meta (key, value) VALUES ('imported_schema', ?)", [old.schema_version()?.to_string()])?;
+        copy.execute(
+            "INSERT OR REPLACE INTO v4_meta (key, value) VALUES ('imported_from', ?)",
+            [from.to_string_lossy().as_ref()],
+        )?;
+        copy.execute(
+            "INSERT OR REPLACE INTO v4_meta (key, value) VALUES ('imported_schema', ?)",
+            [old.schema_version()?.to_string()],
+        )?;
     }
     // 3. the other files (your art, uploads, anything modules saved), skipping the database and its side files
     let (mut files, mut bytes) = (0usize, 0u64);

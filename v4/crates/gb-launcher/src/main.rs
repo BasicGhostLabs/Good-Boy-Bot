@@ -1,5 +1,3 @@
-//! Basic Ghost Labs - Good Boy. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
-//!
 //! The launcher: one window that sets Good Boy up, runs the bot inside this same program and is its dashboard.
 //! There is no web server and no browser tab. The screens (launcher/ui) ask for things by name and this file
 //! passes each request to the desk (gb-host), which holds all the rules and is tested without a window.
@@ -58,16 +56,24 @@ fn prefs_set(bots: Held, patch: Value) -> Result<Value, String> {
     // installing updates by themselves is the whole program's choice (the first bot's), whichever bot is showing
     if let Some(on) = patch.get("auto_update").cloned() {
         let first = bots.first();
-        if first.bot_id != bots.current().bot_id { first.prefs_set(&serde_json::json!({ "auto_update": on }))?; }
+        if first.bot_id != bots.current().bot_id {
+            first.prefs_set(&serde_json::json!({ "auto_update": on }))?;
+        }
     }
     let desk = bots.current();
     let out = desk.prefs_set(&patch).map(|p| serde_json::to_value(p).unwrap_or_default())?;
     // choices about the web app take effect at once
-    if patch.as_object().is_some_and(|o| o.keys().any(|k| k.starts_with("web_"))) { desk.web_apply(); }
+    if patch.as_object().is_some_and(|o| o.keys().any(|k| k.starts_with("web_"))) {
+        desk.web_apply();
+    }
     // the hub learns the dashboard's link when the bot starts, so a new link needs a quick restart
-    if desk.runner.is_running() && patch.as_object().is_some_and(|o| ["web_on", "web_link", "web_address"].iter().any(|k| o.contains_key(*k))) {
+    if desk.runner.is_running()
+        && patch.as_object().is_some_and(|o| ["web_on", "web_link", "web_address"].iter().any(|k| o.contains_key(*k)))
+    {
         let d = desk.clone();
-        tauri::async_runtime::spawn(async move { let _ = d.restart().await; });
+        tauri::async_runtime::spawn(async move {
+            let _ = d.restart().await;
+        });
     }
     Ok(out)
 }
@@ -197,7 +203,13 @@ fn directory(bots: Held, guild: String) -> Result<Value, String> {
     desk.directory_view(&guild)
 }
 #[tauri::command]
-fn command_run(bots: Held, guild: String, name: String, sub: Option<String>, values: std::collections::BTreeMap<String, String>) -> Result<Value, String> {
+fn command_run(
+    bots: Held,
+    guild: String,
+    name: String,
+    sub: Option<String>,
+    values: std::collections::BTreeMap<String, String>,
+) -> Result<Value, String> {
     let desk = bots.current();
     desk.command_run(&guild, &name, sub.as_deref(), &values)
 }
@@ -211,20 +223,30 @@ async fn greeting_preview(bots: Held<'_>, guild: String, kind: String, tried: Va
     let desk = bots.current();
     // drawing a picture takes a moment, so it is kept off the window's own thread
     let desk = desk.clone();
-    tauri::async_runtime::spawn_blocking(move || desk.greeting_preview(&guild, &kind, &tried)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || desk.greeting_preview(&guild, &kind, &tried))
+        .await
+        .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 fn setup_view(bots: Held, guild: String) -> Result<Value, String> {
-    let desk = bots.current(); desk.setup_view(&guild) }
+    let desk = bots.current();
+    desk.setup_view(&guild)
+}
 #[tauri::command]
 fn setup_run(bots: Held, guild: String, step: String, what: Option<String>) -> Result<(), String> {
-    let desk = bots.current(); desk.setup_run(&guild, &step, &what.unwrap_or_default()) }
+    let desk = bots.current();
+    desk.setup_run(&guild, &step, &what.unwrap_or_default())
+}
 #[tauri::command]
 fn eclipse_view(bots: Held, guild: String) -> Result<Value, String> {
-    let desk = bots.current(); desk.eclipse_view(&guild) }
+    let desk = bots.current();
+    desk.eclipse_view(&guild)
+}
 #[tauri::command]
 fn commands_guide(bots: Held) -> Value {
-    let desk = bots.current(); desk.commands_guide() }
+    let desk = bots.current();
+    desk.commands_guide()
+}
 #[tauri::command]
 async fn gallery_view(bots: Held<'_>, guild: String) -> Result<Value, String> {
     let desk = bots.current();
@@ -234,19 +256,29 @@ async fn gallery_view(bots: Held<'_>, guild: String) -> Result<Value, String> {
 }
 #[tauri::command]
 fn gallery_add(bots: Held, guild: String, name: String, data: String) -> Result<String, String> {
-    let desk = bots.current(); desk.gallery_add(&guild, &name, &data) }
+    let desk = bots.current();
+    desk.gallery_add(&guild, &name, &data)
+}
 #[tauri::command]
 fn gallery_rename(bots: Held, guild: String, id: String, name: String) -> Result<(), String> {
-    let desk = bots.current(); desk.gallery_rename(&guild, &id, &name) }
+    let desk = bots.current();
+    desk.gallery_rename(&guild, &id, &name)
+}
 #[tauri::command]
 fn gallery_remove(bots: Held, guild: String, id: String) -> Result<(), String> {
-    let desk = bots.current(); desk.gallery_remove(&guild, &id) }
+    let desk = bots.current();
+    desk.gallery_remove(&guild, &id)
+}
 #[tauri::command]
 fn gallery_use(bots: Held, guild: String, id: String, slot: String) -> Result<(), String> {
-    let desk = bots.current(); desk.gallery_use(&guild, &id, &slot) }
+    let desk = bots.current();
+    desk.gallery_use(&guild, &id, &slot)
+}
 #[tauri::command]
 fn gallery_stop(bots: Held, guild: String, slot: String) -> Result<(), String> {
-    let desk = bots.current(); desk.gallery_stop(&guild, &slot) }
+    let desk = bots.current();
+    desk.gallery_stop(&guild, &slot)
+}
 #[tauri::command]
 fn greeting_image_set(bots: Held, guild: String, kind: String, name: String, data: String) -> Result<(), String> {
     let desk = bots.current();
@@ -264,9 +296,35 @@ fn critters_view(bots: Held, guild: String) -> Result<Value, String> {
 }
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-fn critter_save(bots: Held, guild: String, editing: Option<String>, name: String, element: String, rarity: String, hp: i64, atk: i64, def: i64, spd: i64, picture: Option<String>, link: Option<String>, file_name: Option<String>, data: Option<String>) -> Result<String, String> {
+fn critter_save(
+    bots: Held,
+    guild: String,
+    editing: Option<String>,
+    name: String,
+    element: String,
+    rarity: String,
+    hp: i64,
+    atk: i64,
+    def: i64,
+    spd: i64,
+    picture: Option<String>,
+    link: Option<String>,
+    file_name: Option<String>,
+    data: Option<String>,
+) -> Result<String, String> {
     let desk = bots.current();
-    desk.critter_save(&guild, editing.as_deref(), &name, &element, &rarity, [hp, atk, def, spd], picture.as_deref().unwrap_or("keep"), link.as_deref().unwrap_or(""), file_name.as_deref().unwrap_or(""), data.as_deref().unwrap_or(""))
+    desk.critter_save(
+        &guild,
+        editing.as_deref(),
+        &name,
+        &element,
+        &rarity,
+        [hp, atk, def, spd],
+        picture.as_deref().unwrap_or("keep"),
+        link.as_deref().unwrap_or(""),
+        file_name.as_deref().unwrap_or(""),
+        data.as_deref().unwrap_or(""),
+    )
 }
 #[tauri::command]
 fn critter_remove(bots: Held, guild: String, id: String) -> Result<String, String> {
@@ -294,7 +352,13 @@ fn tickets(bots: Held, guild: String, limit: Option<usize>, find: Option<String>
     desk.tickets_find(&guild, limit.unwrap_or(100), find.as_deref())
 }
 #[tauri::command]
-async fn music_api(bots: Held<'_>, guild: String, kind: String, name: String, args: Option<Value>) -> Result<Value, String> {
+async fn music_api(
+    bots: Held<'_>,
+    guild: String,
+    kind: String,
+    name: String,
+    args: Option<Value>,
+) -> Result<Value, String> {
     let desk = bots.current();
     let desk = desk.clone();
     desk.music_api(&guild, &kind, &name, &args.unwrap_or(Value::Null), None).await
@@ -360,7 +424,12 @@ fn ticket_action(bots: Held, guild: String, number: i64, what: String, text: Opt
     desk.ticket_action(&guild, number, &what, text.as_deref().unwrap_or(""), None)
 }
 #[tauri::command]
-async fn tts_sample(bots: Held<'_>, guild: String, voice: Option<String>, sample: Option<String>) -> Result<Value, String> {
+async fn tts_sample(
+    bots: Held<'_>,
+    guild: String,
+    voice: Option<String>,
+    sample: Option<String>,
+) -> Result<Value, String> {
     let desk = bots.current();
     desk.tts_sample(&guild, voice, sample).await
 }
@@ -372,11 +441,19 @@ async fn brand_status(bots: Held<'_>) -> Result<Value, String> {
 #[tauri::command]
 async fn brand_keep(bots: Held<'_>, force: Option<bool>, newest: Option<bool>) -> Result<Value, String> {
     let desk = bots.current();
-    if newest == Some(true) { return desk.brand_newest().await; }
+    if newest == Some(true) {
+        return desk.brand_newest().await;
+    }
     desk.brand_keep(force.unwrap_or(false)).await
 }
 #[tauri::command]
-async fn brand_custom(bots: Held<'_>, name: Option<String>, description: Option<String>, image: Option<String>, banner: Option<String>) -> Result<(), String> {
+async fn brand_custom(
+    bots: Held<'_>,
+    name: Option<String>,
+    description: Option<String>,
+    image: Option<String>,
+    banner: Option<String>,
+) -> Result<(), String> {
     let desk = bots.current();
     desk.brand_custom(name, description, image, banner).await
 }
@@ -442,9 +519,30 @@ fn shop(bots: Held, guild: String) -> Result<Value, String> {
 }
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-fn shop_save(bots: Held, guild: String, name: String, price: i64, emoji: Option<String>, role: Option<String>, hours: Option<i64>, stock: Option<i64>, text: Option<String>, consumable: Option<bool>) -> Result<String, String> {
+fn shop_save(
+    bots: Held,
+    guild: String,
+    name: String,
+    price: i64,
+    emoji: Option<String>,
+    role: Option<String>,
+    hours: Option<i64>,
+    stock: Option<i64>,
+    text: Option<String>,
+    consumable: Option<bool>,
+) -> Result<String, String> {
     let desk = bots.current();
-    desk.shop_save(&guild, &name, price, emoji.as_deref().unwrap_or(""), role.as_deref(), hours.unwrap_or(0), stock, text.as_deref().unwrap_or(""), consumable.unwrap_or(false))
+    desk.shop_save(
+        &guild,
+        &name,
+        price,
+        emoji.as_deref().unwrap_or(""),
+        role.as_deref(),
+        hours.unwrap_or(0),
+        stock,
+        text.as_deref().unwrap_or(""),
+        consumable.unwrap_or(false),
+    )
 }
 #[tauri::command]
 fn shop_remove(bots: Held, guild: String, id: String) -> Result<(), String> {
@@ -457,7 +555,15 @@ fn boards(bots: Held, guild: String, limit: Option<usize>) -> Result<Value, Stri
     desk.boards(&guild, limit.unwrap_or(10))
 }
 #[tauri::command]
-fn staff_action(bots: Held, guild: String, kind: String, user: String, name: Option<String>, reason: String, duration: Option<String>) -> Result<String, String> {
+fn staff_action(
+    bots: Held,
+    guild: String,
+    kind: String,
+    user: String,
+    name: Option<String>,
+    reason: String,
+    duration: Option<String>,
+) -> Result<String, String> {
     let desk = bots.current();
     desk.staff_action(&guild, &kind, &user, name.as_deref().unwrap_or(""), &reason, duration.as_deref())
 }
@@ -502,20 +608,50 @@ fn open_with_system(target: &str) -> Result<(), String> {
     cmd.spawn().map(|_| ()).map_err(|e| format!("That could not be opened: {e}"))
 }
 #[tauri::command]
-fn post_panel(bots: Held<'_>, guild: String, module: String, channel: String, title: Option<String>, text: Option<String>, pin: Option<bool>) -> Result<(), String> {
+fn post_panel(
+    bots: Held<'_>,
+    guild: String,
+    module: String,
+    channel: String,
+    title: Option<String>,
+    text: Option<String>,
+    pin: Option<bool>,
+) -> Result<(), String> {
     let desk = bots.current();
-    desk.post_panel(&guild, &module, &channel, title.as_deref().filter(|t| !t.trim().is_empty()), text.as_deref().filter(|t| !t.trim().is_empty()), pin.unwrap_or(false))
+    desk.post_panel(
+        &guild,
+        &module,
+        &channel,
+        title.as_deref().filter(|t| !t.trim().is_empty()),
+        text.as_deref().filter(|t| !t.trim().is_empty()),
+        pin.unwrap_or(false),
+    )
 }
 #[tauri::command]
 fn ticket_kinds(bots: Held<'_>, guild: String) -> Result<serde_json::Value, String> {
-    let desk = bots.current(); desk.ticket_kinds(&guild) }
+    let desk = bots.current();
+    desk.ticket_kinds(&guild)
+}
 #[tauri::command]
 fn ticket_kinds_change(bots: Held<'_>, guild: String, change: serde_json::Value) -> Result<serde_json::Value, String> {
-    let desk = bots.current(); desk.ticket_kinds_change(&guild, &change) }
-#[tauri::command]
-fn panel_preview(bots: Held<'_>, guild: String, module: String, title: Option<String>, text: Option<String>) -> Result<serde_json::Value, String> {
     let desk = bots.current();
-    desk.panel_preview(&guild, &module, title.as_deref().filter(|t| !t.trim().is_empty()), text.as_deref().filter(|t| !t.trim().is_empty()))
+    desk.ticket_kinds_change(&guild, &change)
+}
+#[tauri::command]
+fn panel_preview(
+    bots: Held<'_>,
+    guild: String,
+    module: String,
+    title: Option<String>,
+    text: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let desk = bots.current();
+    desk.panel_preview(
+        &guild,
+        &module,
+        title.as_deref().filter(|t| !t.trim().is_empty()),
+        text.as_deref().filter(|t| !t.trim().is_empty()),
+    )
 }
 #[tauri::command]
 async fn open(bots: Held<'_>, what: String) -> Result<(), String> {
@@ -530,14 +666,20 @@ async fn open(bots: Held<'_>, what: String) -> Result<(), String> {
         "invite" => {
             // the bot's own id comes from Discord, so the invite is always for the bot whose token is saved
             let who = desk.token_test(None).await?;
-            let id = who["id"].as_str().filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())).ok_or("Discord did not say which bot this is.")?;
-            open_with_system(&format!("https://discord.com/oauth2/authorize?client_id={id}&scope=bot+applications.commands&permissions={}", gb_host::desk::INVITE_PERMISSIONS))
+            let id = who["id"]
+                .as_str()
+                .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+                .ok_or("Discord did not say which bot this is.")?;
+            open_with_system(&format!(
+                "https://discord.com/oauth2/authorize?client_id={id}&scope=bot+applications.commands&permissions={}",
+                gb_host::desk::INVITE_PERMISSIONS
+            ))
         }
         _ => Err("That cannot be opened from here.".into()),
     }
 }
 
-// ---- more than one bot
+// More than one bot
 #[tauri::command]
 fn bots_view(bots: Held) -> Value {
     bots.view()
@@ -593,7 +735,9 @@ fn keep_going(desk: Arc<Desk>, at_start: bool) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_secs(45)).await;
         loop {
-            if for_look.prefs().setup_done { let _ = for_look.brand_keep(false).await; }
+            if for_look.prefs().setup_done {
+                let _ = for_look.brand_keep(false).await;
+            }
             tokio::time::sleep(std::time::Duration::from_secs(6 * 3600)).await;
         }
     });
@@ -628,7 +772,9 @@ fn main() {
         gb_host::update::wait_for_exit(pid, 30);
     }
     // what an earlier update left behind (the replaced program) is removed
-    if let Ok(exe) = std::env::current_exe() { gb_host::update::clean_up(&exe); }
+    if let Ok(exe) = std::env::current_exe() {
+        gb_host::update::clean_up(&exe);
+    }
     gb_host::update::note_version(env!("CARGO_PKG_VERSION"));
     let bots = Arc::new(Bots::open(folders));
     // started by the last Good Boy 3 to take over from it: `--from-v3 <handover file>`
@@ -645,7 +791,108 @@ fn main() {
         }))
         .manage(bots)
         .invoke_handler(tauri::generate_handler![
-            bots_view, bot_switch, bot_add, bot_rename, bot_remove, move_targets, move_server, move_invite, overview, update_status, update_check, update_install, whatsnew, announce_restart, tts_sample, brand_status, brand_keep, brand_custom, prefs_set, licence_set, licence_refresh, setup_data, pulse, panel, panel_action, permissions, permission_set, role_menus, role_menu_delete, health, v3_status, v3_folder_set, v3_recopy, v3_check, token_test, token_save, token_forget, helpers_list, helper_add, helper_remove, secret_save, secret_forget, signin_check, bot_start, bot_stop, bot_restart, servers, module_set, settings, setting_set, off_channels_set, ticket_view, ticket_transcript, commands_view, directory, command_run, images_view, commands_guide, setup_view, setup_run, eclipse_view, gallery_view, gallery_add, gallery_rename, gallery_remove, gallery_use, gallery_stop, greeting_preview, greeting_image_set, greeting_image_clear, critters_view, critter_save, critter_remove, dashboard, cases, tickets, music_api, inactive_scan, inactive_view, inactive_kick, inactive_keep, economy, treasury_add, treasury_give, members_lookup, members_search, leavers, leaver_forget, ticket_action, shop, shop_save, shop_remove, boards, staff_action, activity, economy_reset, post_panel, panel_preview, ticket_kinds, ticket_kinds_change, backup_now, open
+            bots_view,
+            bot_switch,
+            bot_add,
+            bot_rename,
+            bot_remove,
+            move_targets,
+            move_server,
+            move_invite,
+            overview,
+            update_status,
+            update_check,
+            update_install,
+            whatsnew,
+            announce_restart,
+            tts_sample,
+            brand_status,
+            brand_keep,
+            brand_custom,
+            prefs_set,
+            licence_set,
+            licence_refresh,
+            setup_data,
+            pulse,
+            panel,
+            panel_action,
+            permissions,
+            permission_set,
+            role_menus,
+            role_menu_delete,
+            health,
+            v3_status,
+            v3_folder_set,
+            v3_recopy,
+            v3_check,
+            token_test,
+            token_save,
+            token_forget,
+            helpers_list,
+            helper_add,
+            helper_remove,
+            secret_save,
+            secret_forget,
+            signin_check,
+            bot_start,
+            bot_stop,
+            bot_restart,
+            servers,
+            module_set,
+            settings,
+            setting_set,
+            off_channels_set,
+            ticket_view,
+            ticket_transcript,
+            commands_view,
+            directory,
+            command_run,
+            images_view,
+            commands_guide,
+            setup_view,
+            setup_run,
+            eclipse_view,
+            gallery_view,
+            gallery_add,
+            gallery_rename,
+            gallery_remove,
+            gallery_use,
+            gallery_stop,
+            greeting_preview,
+            greeting_image_set,
+            greeting_image_clear,
+            critters_view,
+            critter_save,
+            critter_remove,
+            dashboard,
+            cases,
+            tickets,
+            music_api,
+            inactive_scan,
+            inactive_view,
+            inactive_kick,
+            inactive_keep,
+            economy,
+            treasury_add,
+            treasury_give,
+            members_lookup,
+            members_search,
+            leavers,
+            leaver_forget,
+            ticket_action,
+            shop,
+            shop_save,
+            shop_remove,
+            boards,
+            staff_action,
+            activity,
+            economy_reset,
+            post_panel,
+            panel_preview,
+            ticket_kinds,
+            ticket_kinds_change,
+            backup_now,
+            open
         ])
         .setup(move |app| {
             let first = at_start.first();
@@ -697,7 +944,11 @@ fn main() {
     app.run(move |_handle, event| {
         if let tauri::RunEvent::Exit = event {
             // let go of Discord cleanly so every bot shows as offline straight away
-            tauri::async_runtime::block_on(async { for desk in at_exit.all() { desk.stop().await; } });
+            tauri::async_runtime::block_on(async {
+                for desk in at_exit.all() {
+                    desk.stop().await;
+                }
+            });
         }
     });
 }

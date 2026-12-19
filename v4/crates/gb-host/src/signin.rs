@@ -22,12 +22,28 @@ fn client() -> reqwest::Client {
 
 /// The bot's application: its id (what sign-in needs) and its listed redirects. Asked with the bot token.
 pub async fn app_info(base: &str, token: &str) -> Result<AppInfo, String> {
-    let r = client().get(format!("{base}/applications/@me")).header("Authorization", format!("Bot {token}")).send().await.map_err(|_| "Discord could not be reached.".to_string())?;
-    if r.status() == reqwest::StatusCode::UNAUTHORIZED { return Err("Discord did not accept the bot token.".into()); }
-    if !r.status().is_success() { return Err(format!("Discord did not say which application this bot belongs to ({}).", r.status())); }
+    let r = client()
+        .get(format!("{base}/applications/@me"))
+        .header("Authorization", format!("Bot {token}"))
+        .send()
+        .await
+        .map_err(|_| "Discord could not be reached.".to_string())?;
+    if r.status() == reqwest::StatusCode::UNAUTHORIZED {
+        return Err("Discord did not accept the bot token.".into());
+    }
+    if !r.status().is_success() {
+        return Err(format!("Discord did not say which application this bot belongs to ({}).", r.status()));
+    }
     let v: Value = r.json().await.map_err(|_| "Discord's answer was not understood.".to_string())?;
-    let id = v["id"].as_str().filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())).ok_or("Discord did not give the application id.")?.to_string();
-    let redirects = v["redirect_uris"].as_array().map(|l| l.iter().filter_map(|u| u.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    let id = v["id"]
+        .as_str()
+        .filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+        .ok_or("Discord did not give the application id.")?
+        .to_string();
+    let redirects = v["redirect_uris"]
+        .as_array()
+        .map(|l| l.iter().filter_map(|u| u.as_str().map(str::to_string)).collect())
+        .unwrap_or_default();
     Ok(AppInfo { id, redirects })
 }
 
@@ -35,12 +51,24 @@ pub async fn app_info(base: &str, token: &str) -> Result<AppInfo, String> {
 /// the id and secret first, so "invalid_client" means they do not match and any other answer means they do.
 /// None: Discord could not be asked right now.
 pub async fn secret_matches(base: &str, app_id: &str, secret: &str) -> Option<bool> {
-    let r = client().post(format!("{base}/oauth2/token")).basic_auth(app_id, Some(secret)).form(&[("grant_type", "client_credentials"), ("scope", "identify")]).send().await.ok()?;
-    if r.status().is_success() { return Some(true); }
+    let r = client()
+        .post(format!("{base}/oauth2/token"))
+        .basic_auth(app_id, Some(secret))
+        .form(&[("grant_type", "client_credentials"), ("scope", "identify")])
+        .send()
+        .await
+        .ok()?;
+    if r.status().is_success() {
+        return Some(true);
+    }
     let status = r.status();
     let v: Value = r.json().await.unwrap_or(Value::Null);
-    if v["error"] == "invalid_client" || status == reqwest::StatusCode::UNAUTHORIZED { return Some(false); }
-    if status.is_server_error() || status == reqwest::StatusCode::TOO_MANY_REQUESTS { return None; }
+    if v["error"] == "invalid_client" || status == reqwest::StatusCode::UNAUTHORIZED {
+        return Some(false);
+    }
+    if status.is_server_error() || status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+        return None;
+    }
     Some(true)
 }
 
@@ -50,20 +78,27 @@ pub fn redirect_for(address: &str) -> String {
 }
 
 /// One problem with sign-in, in words the owner can act on.
-fn problem(id: &str, text: &str) -> Value { json!({ "id": id, "text": text }) }
+fn problem(id: &str, text: &str) -> Value {
+    json!({ "id": id, "text": text })
+}
 
 /// Everything that stops people signing in, checked with Discord. Shown in Settings > Phone and web.
 pub async fn check(base: &str, token: Option<String>, secret: Option<String>, address: &str) -> Value {
     let mut problems = Vec::new();
     let redirect = if address.is_empty() { String::new() } else { redirect_for(address) };
-    if address.is_empty() { problems.push(problem("address", "Write the link people will open first.")); }
+    if address.is_empty() {
+        problems.push(problem("address", "Write the link people will open first."));
+    }
     let Some(token) = token else {
         problems.push(problem("token", "Add the bot token first."));
         return json!({ "ok": false, "problems": problems, "redirect": redirect });
     };
     let app = match app_info(base, &token).await {
         Ok(a) => a,
-        Err(e) => { problems.push(problem("app", &e)); return json!({ "ok": false, "problems": problems, "redirect": redirect, "unsure": true }); }
+        Err(e) => {
+            problems.push(problem("app", &e));
+            return json!({ "ok": false, "problems": problems, "redirect": redirect, "unsure": true });
+        }
     };
     let mut unsure = false;
     match secret {
@@ -80,17 +115,26 @@ pub async fn check(base: &str, token: Option<String>, secret: Option<String>, ad
     json!({ "ok": problems.is_empty() && !unsure, "problems": problems, "redirect": redirect, "app_id": app.id, "unsure": unsure })
 }
 
-// ---- the sign-in "state": proves the answer from Discord belongs to a sign-in this program started. It is signed instead
+// The sign-in "state": proves the answer from Discord belongs to a sign-in this program started. It is signed instead
 // of remembered, so a sign-in still finishes when the program restarted in between or the phone opened it in another tab.
 fn hmac(key: &[u8], msg: &[u8]) -> [u8; 32] {
     let mut k = [0u8; 64];
-    if key.len() > 64 { k[..32].copy_from_slice(&Sha256::digest(key)); } else { k[..key.len()].copy_from_slice(key); }
+    if key.len() > 64 {
+        k[..32].copy_from_slice(&Sha256::digest(key));
+    } else {
+        k[..key.len()].copy_from_slice(key);
+    }
     let (mut ipad, mut opad) = ([0x36u8; 64], [0x5cu8; 64]);
-    for i in 0..64 { ipad[i] ^= k[i]; opad[i] ^= k[i]; }
+    for i in 0..64 {
+        ipad[i] ^= k[i];
+        opad[i] ^= k[i];
+    }
     let inner = Sha256::new().chain_update(ipad).chain_update(msg).finalize();
     Sha256::new().chain_update(opad).chain_update(inner).finalize().into()
 }
-fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
 
 /// How long a sign-in may take, from pressing Sign in to coming back from Discord.
 pub const STATE_MS: i64 = 15 * 60_000;
@@ -103,7 +147,10 @@ pub fn make_state(key: &[u8], now: i64, nonce: &str) -> String {
 
 /// Why a state was not accepted.
 #[derive(Debug, PartialEq)]
-pub enum StateError { Expired, Forged }
+pub enum StateError {
+    Expired,
+    Forged,
+}
 
 /// Checks a state: made here, with this key, and not too old.
 pub fn check_state(key: &[u8], state: &str, now: i64) -> Result<(), StateError> {
@@ -111,9 +158,13 @@ pub fn check_state(key: &[u8], state: &str, now: i64) -> Result<(), StateError> 
     let (Some(sig), Some(body)) = (parts.next(), parts.next()) else { return Err(StateError::Forged) };
     let want = hex(&hmac(key, body.as_bytes()));
     // compare without stopping at the first difference
-    if sig.len() != want.len() || sig.bytes().zip(want.bytes()).fold(0u8, |a, (x, y)| a | (x ^ y)) != 0 { return Err(StateError::Forged); }
+    if sig.len() != want.len() || sig.bytes().zip(want.bytes()).fold(0u8, |a, (x, y)| a | (x ^ y)) != 0 {
+        return Err(StateError::Forged);
+    }
     let until: i64 = body.split('.').next().and_then(|t| t.parse().ok()).ok_or(StateError::Forged)?;
-    if until < now { return Err(StateError::Expired); }
+    if until < now {
+        return Err(StateError::Expired);
+    }
     Ok(())
 }
 
@@ -126,7 +177,10 @@ mod tests {
     #[test]
     fn hmac_matches_the_standard() {
         // RFC 4231 test case 2
-        assert_eq!(hex(&hmac(b"Jefe", b"what do ya want for nothing?")), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+        assert_eq!(
+            hex(&hmac(b"Jefe", b"what do ya want for nothing?")),
+            "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+        );
     }
 
     #[test]
@@ -158,7 +212,9 @@ mod tests {
             }));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap(); });
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
         base
     }
 
@@ -176,7 +232,11 @@ mod tests {
         let base = discord().await;
         assert_eq!(secret_matches(&base, "111", "right").await, Some(true));
         assert_eq!(secret_matches(&base, "111", "wrong").await, Some(false));
-        assert_eq!(secret_matches(&base, "222", "right").await, Some(false), "the bot user's id is not the application id");
+        assert_eq!(
+            secret_matches(&base, "222", "right").await,
+            Some(false),
+            "the bot user's id is not the application id"
+        );
     }
 
     #[tokio::test]

@@ -6,8 +6,20 @@ use crate::{Action, Area, Card, Select};
 
 pub const MODULE: &str = "core";
 pub const COMMANDS: &[CommandSpec] = &[
-    CommandSpec { name: "whatsnew", about: "What changed in this version of the bot", module: MODULE, options: &[], subs: &[] },
-    CommandSpec { name: "about", about: "Which version of Good Boy this is, and who makes it", module: MODULE, options: &[], subs: &[] },
+    CommandSpec {
+        name: "whatsnew",
+        about: "What changed in this version of the bot",
+        module: MODULE,
+        options: &[],
+        subs: &[],
+    },
+    CommandSpec {
+        name: "about",
+        about: "Which version of Good Boy this is, and who makes it",
+        module: MODULE,
+        options: &[],
+        subs: &[],
+    },
 ];
 /// The id of the older-versions menu under `/whatsnew`.
 pub const PICK: &str = "whatsnew:pick";
@@ -28,19 +40,29 @@ pub fn versions(changelog: &str) -> Vec<(String, String)> {
             }
             continue;
         }
-        if let Some(cur) = out.last_mut() { cur.1.push(line.to_string()); }
+        if let Some(cur) = out.last_mut() {
+            cur.1.push(line.to_string());
+        }
     }
     out.into_iter().map(|(v, lines)| (v, lines.join("\n").trim().to_string())).collect()
 }
 
 /// Notes made ready for Discord: the members' note markers taken out, and cut at a whole line to fit.
 pub fn for_discord(notes: &str) -> String {
-    let body = notes.replace("<!-- members -->\n", "").replace("<!-- /members -->\n", "").replace("<!-- members -->", "").replace("<!-- /members -->", "");
+    let body = notes
+        .replace("<!-- members -->\n", "")
+        .replace("<!-- /members -->\n", "")
+        .replace("<!-- members -->", "")
+        .replace("<!-- /members -->", "");
     let body = body.trim();
-    if body.chars().count() <= ROOM { return body.to_string(); }
+    if body.chars().count() <= ROOM {
+        return body.to_string();
+    }
     let mut kept = String::new();
     for line in body.lines() {
-        if kept.chars().count() + line.chars().count() + 1 > ROOM { break; }
+        if kept.chars().count() + line.chars().count() + 1 > ROOM {
+            break;
+        }
         kept.push_str(line);
         kept.push('\n');
     }
@@ -57,26 +79,43 @@ pub fn for_discord(notes: &str) -> String {
 pub fn card(changelog: &str, running: &str, want: Option<&str>) -> Card {
     let list = versions(changelog);
     let Some(first) = list.first() else {
-        return Card::new(Area::General).title("What's new").line("This copy of the bot has no change notes, so there is nothing to show.").private();
+        return Card::new(Area::General)
+            .title("What's new")
+            .line("This copy of the bot has no change notes, so there is nothing to show.")
+            .private();
     };
     let want = want.map(|w| w.trim().trim_start_matches(['v', 'V'])).filter(|w| !w.is_empty()).unwrap_or(running);
     let (version, notes) = list.iter().find(|(v, _)| v == want).unwrap_or(first);
     let body = for_discord(notes);
-    let mut card = Card::new(Area::General).title(format!("What's new in Good Boy {version}"))
+    let mut card = Card::new(Area::General)
+        .title(format!("What's new in Good Boy {version}"))
         .line(if body.is_empty() { "*No notes for this version.*".to_string() } else { body })
         .line(format!("-# Running v{running}"))
         .private();
     card.accent = Some(0x5865f2);
     if list.len() > 1 {
-        let options = list.iter().take(25).map(|(v, _)| (format!("Good Boy {v}{}", if v == running { " (running now)" } else { "" }), v.clone(), None)).collect();
-        card = card.select(Select { id: PICK.into(), placeholder: "Read another version's notes…".into(), min: 1, max: 1, options });
+        let options = list
+            .iter()
+            .take(25)
+            .map(|(v, _)| {
+                (format!("Good Boy {v}{}", if v == running { " (running now)" } else { "" }), v.clone(), None)
+            })
+            .collect();
+        card = card.select(Select {
+            id: PICK.into(),
+            placeholder: "Read another version's notes…".into(),
+            min: 1,
+            max: 1,
+            options,
+        });
     }
     card
 }
 
 /// The `/about` card.
 pub fn about_card(running: &str, features_on: usize) -> Card {
-    let mut card = Card::new(Area::General).title("Good Boy")
+    let mut card = Card::new(Area::General)
+        .title("Good Boy")
         .line("A modular community bot by **Basic Ghost Labs**. Server owners switch on only the features they want.")
         .line(format!("**Version** v{running} · **Features on here** {features_on}"))
         .line("-# /help shows what you can use here · /whatsnew shows what changed")
@@ -88,7 +127,8 @@ pub fn about_card(running: &str, features_on: usize) -> Card {
 /// `/whatsnew` or `/about` ran.
 pub fn command(name: &str, features_on: usize) -> Vec<Action> {
     let running = crate::botnews::VERSION;
-    let card = if name == "about" { about_card(running, features_on) } else { card(crate::botnews::CHANGELOG, running, None) };
+    let card =
+        if name == "about" { about_card(running, features_on) } else { card(crate::botnews::CHANGELOG, running, None) };
     vec![Action::Reply { card }]
 }
 
@@ -128,7 +168,10 @@ mod tests {
 
     #[test]
     fn long_notes_fit_in_one_discord_message() {
-        let long = format!("## 1.0.0\n{}", (0..400).map(|i| format!("- change number {i} with some words")).collect::<Vec<_>>().join("\n"));
+        let long = format!(
+            "## 1.0.0\n{}",
+            (0..400).map(|i| format!("- change number {i} with some words")).collect::<Vec<_>>().join("\n")
+        );
         let c = card(&long, "1.0.0", None);
         let total: usize = c.title.iter().chain(c.lines.iter()).map(|l| l.chars().count()).sum();
         assert!(total < 4000, "{total}");
@@ -139,7 +182,11 @@ mod tests {
     #[test]
     fn the_real_changelog_has_this_version() {
         let v = versions(crate::botnews::CHANGELOG);
-        assert!(v.iter().any(|(x, _)| x == crate::botnews::VERSION), "CHANGELOG.md has no section for {}", crate::botnews::VERSION);
+        assert!(
+            v.iter().any(|(x, _)| x == crate::botnews::VERSION),
+            "CHANGELOG.md has no section for {}",
+            crate::botnews::VERSION
+        );
         let c = card(crate::botnews::CHANGELOG, crate::botnews::VERSION, None);
         let total: usize = c.title.iter().chain(c.lines.iter()).map(|l| l.chars().count()).sum();
         assert!(total < 4000, "{total}");

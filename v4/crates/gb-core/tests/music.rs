@@ -21,7 +21,17 @@ fn member(id: &str) -> Member {
     Member { id: id.into(), name: format!("m{id}"), ..Default::default() }
 }
 fn play(bot: &Bot, who: &Member, song: &str, at: i64) -> Vec<Action> {
-    let ev = CommandEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), name: "music".into(), sub: Some("play".into()), args: [("song".to_string(), song.to_string())].into(), at_ms: at, from_form: true, ..Default::default() };
+    let ev = CommandEvent {
+        guild: G.into(),
+        place: Place::channel(CH),
+        member: who.clone(),
+        name: "music".into(),
+        sub: Some("play".into()),
+        args: [("song".to_string(), song.to_string())].into(),
+        at_ms: at,
+        from_form: true,
+        ..Default::default()
+    };
     bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
 }
 fn said(a: &Action) -> String {
@@ -91,7 +101,14 @@ fn sites_and_searches_wait_for_the_bot_owner() {
     // the owner turns media links on: a search is handed to the voice layer to look up
     bot.directory.set_bot_owner(Some("42".into()));
     let owner = member("42");
-    let ev = gb_core::ButtonEvent { guild: G.into(), place: Place::channel(CH), member: owner, id: "mu:mediaon".into(), at_ms: NOW, ..Default::default() };
+    let ev = gb_core::ButtonEvent {
+        guild: G.into(),
+        place: Place::channel(CH),
+        member: owner,
+        id: "mu:mediaon".into(),
+        at_ms: NOW,
+        ..Default::default()
+    };
     let out = bot.on_button(&ev, &|_| None, &mut |lo, _| lo);
     assert!(out.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::GetTools, .. })), "{out:?}");
     let out = play(&bot, &kai, "lofi beats to study", NOW);
@@ -109,13 +126,23 @@ fn reading_what_yt_dlp_says() {
     let one = tracks_from_ytdlp(&json!({ "title": "Midnight Drive (Official Video)", "uploader": "Lo-Fi Ghost", "duration": 187.4, "webpage_url": "https://www.youtube.com/watch?v=abc", "extractor_key": "Youtube", "thumbnail": "https://i.ytimg.com/vi/abc/maxresdefault.jpg" }), 100).unwrap();
     assert_eq!(one.len(), 1);
     let t = &one[0];
-    assert_eq!((t.title.as_str(), t.artist.as_deref(), t.seconds, t.source.as_str()), ("Midnight Drive (Official Video)", Some("Lo-Fi Ghost"), Some(187), "media"));
+    assert_eq!(
+        (t.title.as_str(), t.artist.as_deref(), t.seconds, t.source.as_str()),
+        ("Midnight Drive (Official Video)", Some("Lo-Fi Ghost"), Some(187), "media")
+    );
     assert_eq!(t.page.as_deref(), Some("https://www.youtube.com/watch?v=abc"));
     assert_eq!(t.site.as_deref(), Some("Youtube"));
     assert_eq!(t.art.as_deref(), Some("https://i.ytimg.com/vi/abc/maxresdefault.jpg"));
     // live streams and very long videos are turned down in words
-    assert!(tracks_from_ytdlp(&json!({ "title": "Live", "is_live": true, "webpage_url": "https://x.example/1" }), 100).unwrap_err().contains("Live streams"));
-    assert!(tracks_from_ytdlp(&json!({ "title": "Long", "duration": 20000, "webpage_url": "https://x.example/1" }), 100).unwrap_err().contains("too long"));
+    assert!(tracks_from_ytdlp(&json!({ "title": "Live", "is_live": true, "webpage_url": "https://x.example/1" }), 100)
+        .unwrap_err()
+        .contains("Live streams"));
+    assert!(tracks_from_ytdlp(
+        &json!({ "title": "Long", "duration": 20000, "webpage_url": "https://x.example/1" }),
+        100
+    )
+    .unwrap_err()
+    .contains("too long"));
     // a playlist, flat: YouTube entries without a page get one, the cap is kept, and live entries are skipped
     let list = json!({ "extractor_key": "YoutubeTab", "entries": [
         { "id": "a1", "title": "One", "duration": 100 },
@@ -138,11 +165,24 @@ fn reading_what_yt_dlp_says() {
 }
 
 fn sub(bot: &Bot, who: &Member, name: &str, args: &[(&str, &str)], at: i64) -> Vec<Action> {
-    let ev = CommandEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), name: "music".into(), sub: Some(name.into()), args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), at_ms: at, from_form: true, ..Default::default() };
+    let ev = CommandEvent {
+        guild: G.into(),
+        place: Place::channel(CH),
+        member: who.clone(),
+        name: "music".into(),
+        sub: Some(name.into()),
+        args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+        at_ms: at,
+        from_form: true,
+        ..Default::default()
+    };
     bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
 }
 fn slot_of(actions: &[Action]) -> Option<usize> {
-    actions.iter().find_map(|a| match a { Action::Music { cmd: MusicCmd::Play { .. }, slot } => Some(*slot), _ => None })
+    actions.iter().find_map(|a| match a {
+        Action::Music { cmd: MusicCmd::Play { .. }, slot } => Some(*slot),
+        _ => None,
+    })
 }
 
 #[test]
@@ -173,7 +213,9 @@ fn more_music_bots_move_seek_and_the_extra_commands() {
     // moving the bot: Kai steers his own bot to another channel; the sound is asked to move, the player follows
     let moved = sub(&bot, &kai, "voice move", &[("channel", vc3)], NOW + 4000);
     assert!(said(&moved[0]).contains("Moving to"), "{moved:?}");
-    assert!(moved.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Move { voice }, slot: 0 } if voice == vc3)));
+    assert!(moved
+        .iter()
+        .any(|a| matches!(a, Action::Music { cmd: MusicCmd::Move { voice }, slot: 0 } if voice == vc3)));
     assert_eq!(bot.players.with(G, |p| p.voice.clone()).as_deref(), Some(vc3));
     assert!(said(&sub(&bot, &kai, "voice move", &[("channel", vc3)], NOW + 4100)[0]).contains("already in"));
     // somebody who is not allowed cannot drag a busy bot away (Rowan has company in his channel now)
@@ -184,7 +226,11 @@ fn more_music_bots_move_seek_and_the_extra_commands() {
     assert_eq!(bot.players.with(G, |p| p.voice.clone()).as_deref(), Some(VC));
 
     // seek, forward, rewind keep the progress bar right
-    bot.players.with(G, |p| { if let Some(t) = p.now.as_mut() { t.seconds = Some(200); } });
+    bot.players.with(G, |p| {
+        if let Some(t) = p.now.as_mut() {
+            t.seconds = Some(200);
+        }
+    });
     let s = sub(&bot, &kai, "seek", &[("time", "1:30")], NOW + 10_000);
     assert!(s.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Seek(90), .. })), "{s:?}");
     let f = sub(&bot, &kai, "forward", &[("seconds", "30")], NOW + 10_000);
@@ -205,14 +251,30 @@ fn more_music_bots_move_seek_and_the_extra_commands() {
     assert!(said(&sub(&bot, &kai, "resume", &[], NOW + 12_100)[0]).contains("Playing again"));
     assert!(said(&sub(&bot, &kai, "resume", &[], NOW + 12_200)[0]).contains("already playing"));
     // 24/7: the bot does not leave when nothing plays
-    bot.players.with(G, |p| { p.now = None; p.idle_since = Some(NOW); });
+    bot.players.with(G, |p| {
+        p.now = None;
+        p.idle_since = Some(NOW);
+    });
     let admin = Member { perms: 1 << 4, ..member("9") };
     assert!(said(&sub(&bot, &admin, "voice stay", &[("on", "yes")], NOW + 13_000)[0]).contains("stay in voice"));
-    assert!(bot.on_music_tick(NOW + 9_000_000).iter().all(|(_, a)| !matches!(a, Action::Music { cmd: MusicCmd::Leave, .. })));
+    assert!(bot
+        .on_music_tick(NOW + 9_000_000)
+        .iter()
+        .all(|(_, a)| !matches!(a, Action::Music { cmd: MusicCmd::Leave, .. })));
 }
 
 fn music_cmd(bot: &Bot, who: &Member, sub: &str, args: &[(&str, &str)], at: i64) -> Vec<Action> {
-    let ev = CommandEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), name: "music".into(), sub: Some(sub.into()), args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), at_ms: at, from_form: true, ..Default::default() };
+    let ev = CommandEvent {
+        guild: G.into(),
+        place: Place::channel(CH),
+        member: who.clone(),
+        name: "music".into(),
+        sub: Some(sub.into()),
+        args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+        at_ms: at,
+        from_form: true,
+        ..Default::default()
+    };
     bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
 }
 
@@ -220,7 +282,9 @@ fn music_cmd(bot: &Bot, who: &Member, sub: &str, args: &[(&str, &str)], at: i64)
 fn listeners_can_vote_to_skip_when_the_server_allows_it() {
     let (_tmp, bot) = bot();
     let (kai, rowan, ada, outsider) = (member("1"), member("2"), member("3"), member("4"));
-    for m in [&kai, &rowan, &ada] { bot.on_voice(G, m, Some(VC), true); }
+    for m in [&kai, &rowan, &ada] {
+        bot.on_voice(G, m, Some(VC), true);
+    }
     play(&bot, &kai, "https://example.com/a.mp3", NOW);
     play(&bot, &kai, "https://example.com/b.mp3", NOW + 1);
     // off by default: only the person who added it (or a DJ) can skip
@@ -229,7 +293,10 @@ fn listeners_can_vote_to_skip_when_the_server_allows_it() {
     // three people listen, half must agree: two votes
     assert!(said(&music_cmd(&bot, &outsider, "voteskip", &[], NOW + 3)[0]).contains("Join the voice channel"));
     assert!(said(&music_cmd(&bot, &rowan, "voteskip", &[], NOW + 4)[0]).contains("**1** of **2**"));
-    assert!(said(&music_cmd(&bot, &rowan, "voteskip", &[], NOW + 5)[0]).contains("**1** of **2**"), "the same person votes once");
+    assert!(
+        said(&music_cmd(&bot, &rowan, "voteskip", &[], NOW + 5)[0]).contains("**1** of **2**"),
+        "the same person votes once"
+    );
     let out = music_cmd(&bot, &ada, "voteskip", &[], NOW + 6);
     assert!(said(&out[0]).contains("Skipped"), "{out:?}");
     assert_eq!(played(&out).map(|p| p.1), Some("b".to_string()), "the next song starts");
@@ -250,8 +317,11 @@ fn favourites_are_saved_per_member() {
     // playing one asks for it again (it is queued behind what is playing)
     let again = music_cmd(&bot, &kai, "favorite play", &[("number", "1")], NOW + 4);
     assert!(said(&again[0]).contains("queue") || said(&again[0]).contains("Playing"), "{again:?}");
-    assert!(said(&music_cmd(&bot, &kai, "favorite play", &[("number", "9")], NOW + 5)[0]).contains("don't have a favorite"));
-    assert!(said(&music_cmd(&bot, &kai, "favorite remove", &[("number", "1")], NOW + 6)[0]).contains("Removed **Morning Song**"));
+    assert!(
+        said(&music_cmd(&bot, &kai, "favorite play", &[("number", "9")], NOW + 5)[0]).contains("don't have a favorite")
+    );
+    assert!(said(&music_cmd(&bot, &kai, "favorite remove", &[("number", "1")], NOW + 6)[0])
+        .contains("Removed **Morning Song**"));
     assert!(said(&music_cmd(&bot, &kai, "favorite list", &[], NOW + 7)[0]).contains("no favorites yet"));
 }
 
@@ -274,7 +344,10 @@ fn the_launcher_sees_the_player_and_controls_it() {
     let first = uid_playing(&bot);
     bot.on_music(G, 0, Heard::Started(first), NOW);
     let v = bot.music_view(G, NOW + 30_000);
-    assert_eq!((v["now"]["title"].as_str(), v["queue_total"].as_i64(), v["paused"].as_bool(), v["position"].as_i64()), (Some("Morning Song"), Some(2), Some(false), Some(30)));
+    assert_eq!(
+        (v["now"]["title"].as_str(), v["queue_total"].as_i64(), v["paused"].as_bool(), v["position"].as_i64()),
+        (Some("Morning Song"), Some(2), Some(false), Some(30))
+    );
 
     // pausing holds the clock; playing again lets it run
     let (said, rest) = bot.music_do(G, "pause", None, NOW + 30_000).unwrap();
@@ -300,13 +373,24 @@ fn the_launcher_sees_the_player_and_controls_it() {
 fn the_launchers_music_page_keeps_playlists_and_runs_the_queue() {
     let (_tmp, bot) = bot();
     bot.directory.set_bot_owner(Some("900000000000000009".into()));
-    bot.directory.set_channels(G, vec![gb_core::bot::Named { id: VC.into(), name: "Lounge".into(), kind: "voice", parent: String::new() }, gb_core::bot::Named { id: CH.into(), name: "chat".into(), kind: "text", parent: String::new() }]);
+    bot.directory.set_channels(
+        G,
+        vec![
+            gb_core::bot::Named { id: VC.into(), name: "Lounge".into(), kind: "voice", parent: String::new() },
+            gb_core::bot::Named { id: CH.into(), name: "chat".into(), kind: "text", parent: String::new() },
+        ],
+    );
     let ask = |kind: &str, name: &str, args: serde_json::Value, at: i64| bot.music_api(G, kind, name, &args, at);
 
     // the first view lists voice channels (not text ones), playlists, and what can be played
     let (v, _) = ask("view", "player", json!({}), NOW).unwrap();
-    assert_eq!((v["connected"].as_bool(), v["voiceChannels"].as_array().map(Vec::len), v["limits"]["playlistSongs"].as_i64()), (Some(false), Some(1), Some(300)));
-    assert!(ask("action", "add", json!({ "link": "https://example.com/a.mp3" }), NOW).unwrap_err().contains("voice channel"));
+    assert_eq!(
+        (v["connected"].as_bool(), v["voiceChannels"].as_array().map(Vec::len), v["limits"]["playlistSongs"].as_i64()),
+        (Some(false), Some(1), Some(300))
+    );
+    assert!(ask("action", "add", json!({ "link": "https://example.com/a.mp3" }), NOW)
+        .unwrap_err()
+        .contains("voice channel"));
     // the page is told which call the person looking at it is in, so playing can join that one
     assert!(v["myChannel"].is_null(), "nobody asked as anyone");
     bot.directory.set_voice(G, "900000000000000009", Some(VC));
@@ -319,11 +403,22 @@ fn the_launchers_music_page_keeps_playlists_and_runs_the_queue() {
     // adding a link to an audio file joins the chosen channel and starts it; a second waits
     let (r, acts) = ask("action", "add", json!({ "link": "https://example.com/a.mp3", "channelId": VC }), NOW).unwrap();
     assert_eq!(r["added"], 1);
-    assert!(acts.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Join { .. }, .. })) && played(&acts).is_some(), "{acts:?}");
+    assert!(
+        acts.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Join { .. }, .. })) && played(&acts).is_some(),
+        "{acts:?}"
+    );
     ask("action", "add", json!({ "link": "https://example.com/b.mp3" }), NOW + 1000).unwrap();
     ask("action", "add", json!({ "link": "https://example.com/c.mp3", "where": "next" }), NOW + 2000).unwrap();
     let (s, _) = ask("view", "player", json!({}), NOW + 3000).unwrap();
-    assert_eq!((s["connected"].as_bool(), s["current"]["title"].as_str(), s["queueLength"].as_i64(), s["queue"][0]["title"].as_str()), (Some(true), Some("a"), Some(2), Some("c")));
+    assert_eq!(
+        (
+            s["connected"].as_bool(),
+            s["current"]["title"].as_str(),
+            s["queueLength"].as_i64(),
+            s["queue"][0]["title"].as_str()
+        ),
+        (Some(true), Some("a"), Some(2), Some("c"))
+    );
 
     // queue changes: move the last song to the top, then remove it
     let b = s["queue"][1]["uid"].as_str().unwrap().to_string();
@@ -331,20 +426,29 @@ fn the_launchers_music_page_keeps_playlists_and_runs_the_queue() {
     assert_eq!(s["queue"][0]["title"], "b");
     let (s, _) = ask("action", "queue", json!({ "op": "remove", "uid": b }), NOW + 5000).unwrap();
     assert_eq!(s["queueLength"], 1);
-    assert!(ask("action", "queue", json!({ "op": "remove", "uid": b }), NOW + 6000).unwrap_err().contains("not in the queue"));
+    assert!(ask("action", "queue", json!({ "op": "remove", "uid": b }), NOW + 6000)
+        .unwrap_err()
+        .contains("not in the queue"));
 
     // a playlist is saved from the queue, renamed, played, and deleted
-    let (r, _) = ask("action", "playlist", json!({ "op": "create", "name": "  Road   trip ", "fromQueue": true }), NOW + 7000).unwrap();
+    let (r, _) =
+        ask("action", "playlist", json!({ "op": "create", "name": "  Road   trip ", "fromQueue": true }), NOW + 7000)
+            .unwrap();
     assert_eq!((r["added"].as_i64(), r["playlist"]["name"].as_str()), (Some(2), Some("Road trip")));
     let id = r["playlist"]["id"].as_str().unwrap().to_string();
     assert!(ask("action", "playlist", json!({ "op": "create", "name": "" }), NOW).unwrap_err().contains("name"));
     let (r, _) = ask("action", "playlist", json!({ "op": "rename", "id": id, "name": "Drive" }), NOW + 8000).unwrap();
     assert_eq!(r["playlist"]["name"], "Drive");
-    let first = ask("view", "playlist", json!({ "id": id }), NOW).unwrap().0["tracks"][0]["id"].as_str().unwrap().to_string();
-    let (r, _) = ask("action", "playlist", json!({ "op": "move", "id": id, "trackId": first, "to": 1 }), NOW + 9000).unwrap();
+    let first =
+        ask("view", "playlist", json!({ "id": id }), NOW).unwrap().0["tracks"][0]["id"].as_str().unwrap().to_string();
+    let (r, _) =
+        ask("action", "playlist", json!({ "op": "move", "id": id, "trackId": first, "to": 1 }), NOW + 9000).unwrap();
     assert_eq!(r["playlist"]["tracks"][1]["id"], json!(first));
     let (_, acts) = ask("action", "playlist", json!({ "op": "play", "id": id }), NOW + 10_000).unwrap();
-    assert!(acts.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Stop, .. })) && played(&acts).is_some(), "{acts:?}");
+    assert!(
+        acts.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Stop, .. })) && played(&acts).is_some(),
+        "{acts:?}"
+    );
     let (s, _) = ask("view", "player", json!({}), NOW + 11_000).unwrap();
     assert_eq!(s["queueLength"], 1, "the queue was replaced by the playlist");
     ask("action", "playlist", json!({ "op": "remove", "id": id, "trackId": first }), NOW + 12_000).unwrap();
@@ -362,11 +466,18 @@ fn the_launchers_music_page_keeps_playlists_and_runs_the_queue() {
     let pid = made["playlist"]["id"].as_str().unwrap().to_string();
     let (r2, _) = ask("action", "playlist", json!({ "op": "add", "id": pid, "token": token }), NOW + 1).unwrap();
     assert_eq!((r2["added"].as_i64(), r2["playlist"]["count"].as_i64()), (Some(1), Some(1)), "{r2}");
-    let (r3, _) = ask("action", "playlist", json!({ "op": "create", "name": "From a result", "token": token }), NOW + 2).unwrap();
+    let (r3, _) =
+        ask("action", "playlist", json!({ "op": "create", "name": "From a result", "token": token }), NOW + 2).unwrap();
     assert_eq!(r3["added"], 1);
-    assert!(ask("action", "playlist", json!({ "op": "add", "id": pid }), NOW + 3).unwrap_err().contains("at least one song"));
-    assert!(ask("action", "search", json!({ "q": "never gonna give you up" }), NOW).unwrap_err().contains("not in the launcher yet"));
-    assert!(ask("action", "playlist", json!({ "op": "import", "link": "https://x" }), NOW).unwrap_err().contains("not in the launcher yet"));
+    assert!(ask("action", "playlist", json!({ "op": "add", "id": pid }), NOW + 3)
+        .unwrap_err()
+        .contains("at least one song"));
+    assert!(ask("action", "search", json!({ "q": "never gonna give you up" }), NOW)
+        .unwrap_err()
+        .contains("not in the launcher yet"));
+    assert!(ask("action", "playlist", json!({ "op": "import", "link": "https://x" }), NOW)
+        .unwrap_err()
+        .contains("not in the launcher yet"));
     // the player can be stopped, and the volume and seek obey the same rules as the buttons
     let (_, acts) = ask("action", "control", json!({ "do": "stop" }), NOW + 14_000).unwrap();
     assert!(acts.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Leave, .. })));
@@ -381,21 +492,53 @@ fn site_searches_and_imports_follow_the_media_switch_and_keep_what_was_found() {
     assert!(bot.music_site_search_ok(G, "never gonna give you up").unwrap_err().contains("off in this server"));
     assert!(bot.music_site_search_ok(G, "https://www.youtube.com/playlist?list=abc").is_ok());
     // Spotify, Apple Music, Deezer, Pandora and the rest are read like any other link (they play once media links are on)
-    for link in ["https://open.spotify.com/playlist/x", "https://music.apple.com/us/album/a/1", "https://www.deezer.com/track/1", "https://www.pandora.com/artist/a/b/c/TRabc", "https://tidal.com/browse/track/1"] {
+    for link in [
+        "https://open.spotify.com/playlist/x",
+        "https://music.apple.com/us/album/a/1",
+        "https://www.deezer.com/track/1",
+        "https://www.pandora.com/artist/a/b/c/TRabc",
+        "https://tidal.com/browse/track/1",
+    ] {
         assert!(bot.music_site_search_ok(G, link).is_ok(), "{link}");
     }
-    let songs = vec![Track { title: "One".into(), source: "media".into(), page: Some("https://www.youtube.com/watch?v=1".into()), ..Default::default() }, Track { title: "Two".into(), source: "media".into(), page: Some("https://www.youtube.com/watch?v=2".into()), ..Default::default() }];
+    let songs = vec![
+        Track {
+            title: "One".into(),
+            source: "media".into(),
+            page: Some("https://www.youtube.com/watch?v=1".into()),
+            ..Default::default()
+        },
+        Track {
+            title: "Two".into(),
+            source: "media".into(),
+            page: Some("https://www.youtube.com/watch?v=2".into()),
+            ..Default::default()
+        },
+    ];
     // results carry a token each, and say plainly that they cannot play yet
     let found = bot.music_results(G, &songs, Some("Road trip"));
-    assert_eq!((found["results"].as_array().map(Vec::len), found["list"]["name"].as_str(), found["list"]["count"].as_i64()), (Some(2), Some("Road trip"), Some(2)));
+    assert_eq!(
+        (found["results"].as_array().map(Vec::len), found["list"]["name"].as_str(), found["list"]["count"].as_i64()),
+        (Some(2), Some("Road trip"), Some(2))
+    );
     assert!(found["note"].as_str().unwrap().contains("media links"));
-    let tokens: Vec<String> = found["results"].as_array().unwrap().iter().map(|r| r["token"].as_str().unwrap().to_string()).collect();
+    let tokens: Vec<String> =
+        found["results"].as_array().unwrap().iter().map(|r| r["token"].as_str().unwrap().to_string()).collect();
     // a found song can be saved to a playlist by its token
-    let (r, _) = bot.music_api(G, "action", "playlist", &json!({ "op": "create", "name": "Found", "tokens": tokens }), NOW).unwrap();
+    let (r, _) = bot
+        .music_api(G, "action", "playlist", &json!({ "op": "create", "name": "Found", "tokens": tokens }), NOW)
+        .unwrap();
     assert_eq!(r["added"], 2);
     // an imported list becomes a playlist of its own, with its songs in order
     let imported = bot.music_import(G, "Road trip", &songs, NOW + 1000).unwrap();
-    assert_eq!((imported["added"].as_i64(), imported["playlist"]["name"].as_str(), imported["playlist"]["tracks"][1]["title"].as_str()), (Some(2), Some("Road trip"), Some("Two")));
+    assert_eq!(
+        (
+            imported["added"].as_i64(),
+            imported["playlist"]["name"].as_str(),
+            imported["playlist"]["tracks"][1]["title"].as_str()
+        ),
+        (Some(2), Some("Road trip"), Some("Two"))
+    );
     assert!(bot.music_import(G, "Empty", &[], NOW).is_err());
 }
 
@@ -436,7 +579,10 @@ fn a_radio_stream_that_drops_is_picked_up_again_a_few_times_and_a_good_stretch_s
         let uid = uid_playing(&bot);
         let out = bot.on_music(G, 0, Heard::Failed(uid, "connection reset".into()), NOW + 1000 * (i + 1));
         assert_eq!(played(&out).map(|p| p.1), Some("Lofi Ghost".to_string()), "pick-up {i}: {out:?}");
-        assert!(!out.iter().any(|a| matches!(a, Action::Send { .. }) && said(a).contains("Couldn't play")), "no noise while reconnecting");
+        assert!(
+            !out.iter().any(|a| matches!(a, Action::Send { .. }) && said(a).contains("Couldn't play")),
+            "no noise while reconnecting"
+        );
     }
     let uid = uid_playing(&bot);
     let out = bot.on_music(G, 0, Heard::Failed(uid, "connection reset".into()), NOW + 20_000);
@@ -446,7 +592,10 @@ fn a_radio_stream_that_drops_is_picked_up_again_a_few_times_and_a_good_stretch_s
     let uid = uid_playing(&bot);
     bot.on_music(G, 0, Heard::Started(uid), NOW + 31_000);
     let uid = uid_playing(&bot);
-    assert_eq!(played(&bot.on_music(G, 0, Heard::Ended(uid), NOW + 40_000)).map(|p| p.1), Some("Lofi Ghost".to_string()));
+    assert_eq!(
+        played(&bot.on_music(G, 0, Heard::Ended(uid), NOW + 40_000)).map(|p| p.1),
+        Some("Lofi Ghost".to_string())
+    );
 }
 
 #[test]
@@ -455,10 +604,25 @@ fn the_sound_filter_is_a_setting_that_rides_along_with_each_song_and_follows_the
     let kai = member("1");
     bot.on_voice(G, &kai, Some(VC), true);
     let set = |who: &Member, filter: &str| {
-        let ev = CommandEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), name: "music".into(), sub: Some("sound filter".into()), args: [("filter".to_string(), filter.to_string())].into(), at_ms: NOW, from_form: false, ..Default::default() };
+        let ev = CommandEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: who.clone(),
+            name: "music".into(),
+            sub: Some("sound filter".into()),
+            args: [("filter".to_string(), filter.to_string())].into(),
+            at_ms: NOW,
+            from_form: false,
+            ..Default::default()
+        };
         bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
     };
-    let filter_of = |out: &[Action]| out.iter().find_map(|a| match a { Action::Music { cmd: MusicCmd::Play { filter, .. }, .. } => Some(filter.clone()), _ => None });
+    let filter_of = |out: &[Action]| {
+        out.iter().find_map(|a| match a {
+            Action::Music { cmd: MusicCmd::Play { filter, .. }, .. } => Some(filter.clone()),
+            _ => None,
+        })
+    };
     // nobody is playing yet, so Kai may set it
     assert!(said(&set(&kai, "nightcore")[0]).contains("Nightcore"));
     assert_eq!(filter_of(&play(&bot, &kai, "https://example.com/a.mp3", NOW)).as_deref(), Some("nightcore"));
@@ -478,13 +642,22 @@ fn the_sound_filter_is_a_setting_that_rides_along_with_each_song_and_follows_the
     assert_eq!(bot.music_view(G, NOW)["filter"], "slowed");
 }
 
-
 fn press(bot: &Bot, who: &Member, id: &str, at: i64) -> Vec<Action> {
-    let ev = gb_core::ButtonEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), id: id.into(), at_ms: at, ..Default::default() };
+    let ev = gb_core::ButtonEvent {
+        guild: G.into(),
+        place: Place::channel(CH),
+        member: who.clone(),
+        id: id.into(),
+        at_ms: at,
+        ..Default::default()
+    };
     bot.on_button(&ev, &|_| None, &mut |lo, _| lo)
 }
 fn form_id(out: &[Action]) -> Option<String> {
-    out.iter().find_map(|a| match a { Action::Form { id, .. } => Some(id.clone()), _ => None })
+    out.iter().find_map(|a| match a {
+        Action::Form { id, .. } => Some(id.clone()),
+        _ => None,
+    })
 }
 
 #[test]
@@ -502,9 +675,15 @@ fn one_player_for_every_music_bot_reads_who_pressed_and_sends_a_free_bot_to_them
     // Rowan, in a different call, cannot stop it; he is told to press Add for his own music
     let no = said(&press(&bot, &rowan, "mu:stop", NOW + 1000)[0]);
     assert!(no.contains("No music is playing in your voice channel") && no.contains("Add"), "{no}");
-    assert!(bot.players.with(&gb_core::music::slot_key(G, 0), |p| p.now.is_some() || !p.queue.is_empty()), "Kai's queue is untouched");
+    assert!(
+        bot.players.with(&gb_core::music::slot_key(G, 0), |p| p.now.is_some() || !p.queue.is_empty()),
+        "Kai's queue is untouched"
+    );
     // Kai can still control his own
-    assert!(matches!(press(&bot, &kai, "mu:pause", NOW + 1500)[0], Action::Update { .. }), "Kai can pause his own player");
+    assert!(
+        matches!(press(&bot, &kai, "mu:pause", NOW + 1500)[0], Action::Update { .. }),
+        "Kai can pause his own player"
+    );
     // Add on the same (main) player opens the popup for the FREE helper, so Rowan's songs play in Rowan's call
     assert_eq!(form_id(&press(&bot, &rowan, "mu:add", NOW + 2000)).as_deref(), Some("mu~1:add"));
     assert_eq!(slot_of(&play(&bot, &rowan, "https://example.com/b.mp3", NOW + 3000)), Some(1));
@@ -517,7 +696,10 @@ fn one_player_for_every_music_bot_reads_who_pressed_and_sends_a_free_bot_to_them
     // the pressed message keeps the main card, which lists what the helper plays and where
     let Action::Update { card } = &out[0] else { unreachable!() };
     let main = card.to_discord().unwrap().to_string();
-    assert!(main.contains("Also playing") && main.contains(vc2) && main.contains("mu:skip") && !main.contains("mu~1:"), "{main}");
+    assert!(
+        main.contains("Also playing") && main.contains(vc2) && main.contains("mu:skip") && !main.contains("mu~1:"),
+        "{main}"
+    );
     assert!(!main.contains("mu:start"), "no Start mine button any more");
     // a third person with no free bot is told so straight away, not given someone else's music
     let busy = said(&press(&bot, &third, "mu:add", NOW + 4000)[0]);
@@ -526,7 +708,15 @@ fn one_player_for_every_music_bot_reads_who_pressed_and_sends_a_free_bot_to_them
     assert_eq!(form_id(&press(&bot, &rowan, "mu:start", NOW + 5000)).as_deref(), Some("mu~1:add"));
     // someone who is not in any voice channel is asked to join one when they try to add a song
     let out = press(&bot, &nobody, "mu:add", NOW + 6000);
-    let ev = gb_core::FormEvent { guild: G.into(), place: Place::channel(CH), member: nobody.clone(), id: form_id(&out).unwrap(), values: [("song".to_string(), "https://example.com/c.mp3".to_string())].into(), at_ms: NOW + 6100, ..Default::default() };
+    let ev = gb_core::FormEvent {
+        guild: G.into(),
+        place: Place::channel(CH),
+        member: nobody.clone(),
+        id: form_id(&out).unwrap(),
+        values: [("song".to_string(), "https://example.com/c.mp3".to_string())].into(),
+        at_ms: NOW + 6100,
+        ..Default::default()
+    };
     assert!(said(&bot.on_form(&ev, &|_| None, &mut |lo, _| lo)[0]).contains("Join a voice channel"));
 }
 
@@ -547,14 +737,26 @@ fn the_request_channel_queues_what_people_type_and_says_why_when_it_cant() {
     let (kai, away) = (member("1"), member("2"));
     bot.settings.set(G, gb_core::music::MODULE, "requestChannel", &json!(CH)).unwrap();
     bot.on_voice(G, &kai, Some(VC), true);
-    let msg = |who: &Member, text: &str, id: &str| gb_core::MessageEvent { guild: G.into(), place: Place::channel(CH), author: who.clone(), id: id.into(), text: text.into(), at_ms: NOW, ..Default::default() };
+    let msg = |who: &Member, text: &str, id: &str| gb_core::MessageEvent {
+        guild: G.into(),
+        place: Place::channel(CH),
+        author: who.clone(),
+        id: id.into(),
+        text: text.into(),
+        at_ms: NOW,
+        ..Default::default()
+    };
     let out = bot.on_message(&msg(&kai, "https://example.com/song.mp3", "m1"), &mut |lo, _| lo);
     assert!(out.iter().any(|a| matches!(a, Action::React { emoji, .. } if emoji == "🎵")), "{out:?}");
     assert_eq!(slot_of(&out), Some(0));
     // someone not in voice gets a ❌ and the reason, in the channel
     let out = bot.on_message(&msg(&away, "https://example.com/other.mp3", "m2"), &mut |lo, _| lo);
     assert!(out.iter().any(|a| matches!(a, Action::React { emoji, .. } if emoji == "❌")));
-    assert!(out.iter().any(|a| matches!(a, Action::Send { card, .. } if card.lines.join(" ").contains("Join a voice channel"))), "{out:?}");
+    assert!(
+        out.iter()
+            .any(|a| matches!(a, Action::Send { card, .. } if card.lines.join(" ").contains("Join a voice channel"))),
+        "{out:?}"
+    );
     // other channels are left alone
     let mut elsewhere = msg(&kai, "https://example.com/x.mp3", "m3");
     elsewhere.place = Place::channel("800000000000000055");
@@ -579,7 +781,12 @@ fn the_queue_carries_on_after_a_restart_from_where_the_song_was() {
     // the bot starts again five minutes later
     let bot = Bot::new(Store::open(&path).unwrap());
     let out = bot.on_started(NOW + 300_000);
-    let play_again = out.iter().find_map(|(_, a)| match a { Action::Music { cmd: MusicCmd::Play { voice, track, .. }, slot: 0 } => Some((voice.clone(), track.title.clone())), _ => None });
+    let play_again = out.iter().find_map(|(_, a)| match a {
+        Action::Music { cmd: MusicCmd::Play { voice, track, .. }, slot: 0 } => {
+            Some((voice.clone(), track.title.clone()))
+        }
+        _ => None,
+    });
     assert_eq!(play_again, Some((VC.to_string(), "a".to_string())), "{out:?}");
     assert_eq!(bot.players.with(G, |p| p.queue.len()), 1, "the next song is still queued");
     // once it starts, it jumps to where it was
@@ -587,7 +794,10 @@ fn the_queue_carries_on_after_a_restart_from_where_the_song_was() {
     let started = bot.on_music(G, 0, Heard::Started(uid), NOW + 301_000);
     assert!(started.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Seek(60), .. })), "{started:?}");
     // and it is only picked up once
-    assert!(bot.on_started(NOW + 302_000).iter().all(|(_, a)| !matches!(a, Action::Music { cmd: MusicCmd::Play { .. }, .. })));
+    assert!(bot
+        .on_started(NOW + 302_000)
+        .iter()
+        .all(|(_, a)| !matches!(a, Action::Music { cmd: MusicCmd::Play { .. }, .. })));
 }
 
 #[test]
@@ -596,16 +806,30 @@ fn pause_carries_on_when_paused_and_seek_takes_plus_and_minus() {
     let kai = member("1");
     bot.on_voice(G, &kai, Some(VC), true);
     play(&bot, &kai, "https://example.com/a.mp3", NOW);
-    bot.players.with(G, |p| { if let Some(t) = p.now.as_mut() { t.seconds = Some(300); } p.started_ms = NOW - 60_000; });
+    bot.players.with(G, |p| {
+        if let Some(t) = p.now.as_mut() {
+            t.seconds = Some(300);
+        }
+        p.started_ms = NOW - 60_000;
+    });
     assert!(said(&sub(&bot, &kai, "pause", &[], NOW)[0]).contains("Paused"));
     assert!(said(&sub(&bot, &kai, "pause", &[], NOW + 1000)[0]).contains("Playing again"));
     let fwd = sub(&bot, &kai, "seek", &[("time", "+30")], NOW + 1000);
-    assert!(fwd.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Seek(s), .. } if (89..=91).contains(s))), "{fwd:?}");
+    assert!(
+        fwd.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Seek(s), .. } if (89..=91).contains(s))),
+        "{fwd:?}"
+    );
     let back = sub(&bot, &kai, "seek", &[("time", "-1:00")], NOW + 1000);
-    assert!(back.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Seek(s), .. } if (29..=31).contains(s))), "{back:?}");
+    assert!(
+        back.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Seek(s), .. } if (29..=31).contains(s))),
+        "{back:?}"
+    );
     // the merged parts are no longer shown in Discord's list but still work
     let music = gb_core::folds::menu().iter().find(|c| c.name == "music").unwrap();
-    for gone in ["resume", "forward", "rewind", "voteskip"] { assert!(music.subs.iter().all(|s| s.name != gone), "{gone}"); }
-    let parts: std::collections::BTreeSet<&str> = music.subs.iter().map(|s| s.name.split(' ').next().unwrap()).collect();
+    for gone in ["resume", "forward", "rewind", "voteskip"] {
+        assert!(music.subs.iter().all(|s| s.name != gone), "{gone}");
+    }
+    let parts: std::collections::BTreeSet<&str> =
+        music.subs.iter().map(|s| s.name.split(' ').next().unwrap()).collect();
     assert!(parts.len() <= 21, "{parts:?}");
 }

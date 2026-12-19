@@ -19,10 +19,27 @@ fn gift_and_sale() {
         db.wallet(G, &kai.id, None, 0).unwrap();
         db.wallet(G, &ada.id, None, 0).unwrap();
         db.set_coins(G, &ada.id, 1000, "test").unwrap();
-        for _ in 0..3 { db.item_add(G, &kai.id, "treat").unwrap(); }
+        for _ in 0..3 {
+            db.item_add(G, &kai.id, "treat").unwrap();
+        }
     }
-    let form = |who: &Member, vals: &[(&str, &str)], at: i64| bot.on_form(&FormEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), id: "mpx:trade:-".into(), values: vals.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), at_ms: at, ..Default::default() }, &|_| None, &mut |lo, _| lo);
-    let qty = |who: &str| bot.db.get().items(G, who).unwrap().into_iter().find(|x| x.0 == "treat").map(|x| x.1).unwrap_or(0);
+    let form = |who: &Member, vals: &[(&str, &str)], at: i64| {
+        bot.on_form(
+            &FormEvent {
+                guild: G.into(),
+                place: Place::channel(CH),
+                member: who.clone(),
+                id: "mpx:trade:-".into(),
+                values: vals.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+                at_ms: at,
+                ..Default::default()
+            },
+            &|_| None,
+            &mut |lo, _| lo,
+        )
+    };
+    let qty =
+        |who: &str| bot.db.get().items(G, who).unwrap().into_iter().find(|x| x.0 == "treat").map(|x| x.1).unwrap_or(0);
     let coins = |who: &str| bot.db.get().wallet(G, who, None, 0).unwrap().coins;
 
     // a gift goes over at once
@@ -35,11 +52,26 @@ fn gift_and_sale() {
 
     // a sale waits for the buyer
     let out = form(&kai, &[("to", &ada.id), ("item", "treat"), ("qty", "2"), ("price", "300")], NOW + 1);
-    let Some(Action::Send { card, .. }) = out.iter().find(|a| matches!(a, Action::Send { .. })) else { panic!("{out:?}") };
+    let Some(Action::Send { card, .. }) = out.iter().find(|a| matches!(a, Action::Send { .. })) else {
+        panic!("{out:?}")
+    };
     let ok = card.buttons[0].id.clone();
     assert!(ok.starts_with("econ:trok:"));
     assert_eq!(qty(&kai.id), 2, "nothing moves before accepting");
-    let press = |who: &Member, id: &str, at: i64| bot.on_button(&ButtonEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), id: id.into(), at_ms: at, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    let press = |who: &Member, id: &str, at: i64| {
+        bot.on_button(
+            &ButtonEvent {
+                guild: G.into(),
+                place: Place::channel(CH),
+                member: who.clone(),
+                id: id.into(),
+                at_ms: at,
+                ..Default::default()
+            },
+            &|_| None,
+            &mut |lo, _| lo,
+        )
+    };
     assert!(format!("{:?}", press(&kai, &ok, NOW + 2)).contains("Only the person"));
     let out = press(&ada, &ok, NOW + 2);
     assert!(format!("{out:?}").contains("bought"), "{out:?}");

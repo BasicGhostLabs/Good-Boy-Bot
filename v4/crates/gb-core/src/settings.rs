@@ -11,8 +11,13 @@ use std::sync::{Arc, RwLock};
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Kind {
     Toggle,
-    Number { min: i64, max: i64 },
-    Text { max_len: usize },
+    Number {
+        min: i64,
+        max: i64,
+    },
+    Text {
+        max_len: usize,
+    },
     Channel,
     /// A category of channels.
     Category,
@@ -20,7 +25,7 @@ pub enum Kind {
     /// A list of short texts (ids, words, lines).
     List,
     Select(&'static [&'static str]),
-    /// A colour, kept as "#rrggbb". The dashboard shows a colour picker.
+    /// A color, kept as "#rrggbb". The dashboard shows a color picker.
     Colour,
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -44,7 +49,13 @@ impl Def {
             Fallback::Bool(b) => json!(b),
             Fallback::Int(n) => json!(n),
             Fallback::Str(s) => json!(s),
-            Fallback::None => if self.kind == Kind::List { json!([]) } else { Value::Null },
+            Fallback::None => {
+                if self.kind == Kind::List {
+                    json!([])
+                } else {
+                    Value::Null
+                }
+            }
         }
     }
 }
@@ -58,7 +69,9 @@ pub fn group(module: &str, key: &str) -> &'static str {
             k if k.starts_with("logTo") => "Where each log goes",
             k if k.starts_with("log") || k == "serverLogChannel" => "Server logs",
             k if k.starts_with("warn") || k.starts_with("strike") => "Warnings and strikes",
-            "appealChannel" | "appealVotes" | "reportChannel" | "needApproval" | "banEvasionAlerts" => "Appeals, reports and approvals",
+            "appealChannel" | "appealVotes" | "reportChannel" | "needApproval" | "banEvasionAlerts" => {
+                "Appeals, reports and approvals"
+            }
             "automodAction" | "automodTimeoutMinutes" | "automodKeepSnippets" => "AutoMod: how it acts",
             "automodScams" | "scamsAction" => "AutoMod: scam links",
             "automodSpam" | "spamMaxMessages" | "spamWindowSeconds" | "spamAction" => "AutoMod: spam",
@@ -182,11 +195,18 @@ impl Settings {
         self.get(guild, module, key).as_str().filter(|s| !s.is_empty()).map(str::to_string)
     }
     pub fn list(&self, guild: &str, module: &str, key: &str) -> Vec<String> {
-        self.get(guild, module, key).as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default()
+        self.get(guild, module, key)
+            .as_array()
+            .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+            .unwrap_or_default()
     }
     /// The channels (and categories) where a module is switched off, the same list `/channel` edits in 3.x.
     pub fn off_channels(&self, guild: &str, module: &str) -> Vec<String> {
-        self.stored(guild, module).get("__offChannels").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str()).filter(|s| is_snowflake(s)).map(str::to_string).collect()).unwrap_or_default()
+        self.stored(guild, module)
+            .get("__offChannels")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|x| x.as_str()).filter(|s| is_snowflake(s)).map(str::to_string).collect())
+            .unwrap_or_default()
     }
 
     /// Checks a new value against the setting's rules, saves it, and makes the next read see it.
@@ -194,24 +214,49 @@ impl Settings {
         self.set_by(guild, module, key, raw, None, 0)
     }
     /// Like `set`, and keeps the change in the server's settings history (who, when, what it was), so it can be undone.
-    pub fn set_by(&self, guild: &str, module: &str, key: &str, raw: &Value, by: Option<&str>, now: i64) -> Result<Value, SettingsError> {
-        let def = self.defs(module).iter().find(|d| d.key == key).ok_or_else(|| SettingsError::Unknown(module.to_string(), key.to_string()))?;
+    pub fn set_by(
+        &self,
+        guild: &str,
+        module: &str,
+        key: &str,
+        raw: &Value,
+        by: Option<&str>,
+        now: i64,
+    ) -> Result<Value, SettingsError> {
+        let def = self
+            .defs(module)
+            .iter()
+            .find(|d| d.key == key)
+            .ok_or_else(|| SettingsError::Unknown(module.to_string(), key.to_string()))?;
         let value = check(def, raw)?;
         let old = self.stored(guild, module).get(key).cloned();
         self.db.get().config_set(guild, module, key, &value).map_err(|e| SettingsError::Save(e.to_string()))?;
         self.forget(guild, module);
         if old.as_ref() != Some(&value) && now > 0 {
             let store = self.db.get();
-            let mut list = store.data_get(guild, HISTORY_MODULE, "history").ok().flatten().and_then(|v| v.as_array().cloned()).unwrap_or_default();
+            let mut list = store
+                .data_get(guild, HISTORY_MODULE, "history")
+                .ok()
+                .flatten()
+                .and_then(|v| v.as_array().cloned())
+                .unwrap_or_default();
             list.push(serde_json::json!({ "module": module, "key": key, "label": def.label, "old": old, "new": value, "by": by, "at": now }));
-            if list.len() > HISTORY_KEEP { list.drain(..list.len() - HISTORY_KEEP); }
+            if list.len() > HISTORY_KEEP {
+                list.drain(..list.len() - HISTORY_KEEP);
+            }
             let _ = store.data_set(guild, HISTORY_MODULE, "history", &Value::Array(list));
         }
         Ok(value)
     }
     /// The last settings changes, newest last.
     pub fn history(&self, guild: &str) -> Vec<Value> {
-        self.db.get().data_get(guild, HISTORY_MODULE, "history").ok().flatten().and_then(|v| v.as_array().cloned()).unwrap_or_default()
+        self.db
+            .get()
+            .data_get(guild, HISTORY_MODULE, "history")
+            .ok()
+            .flatten()
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
     }
     /// Puts back what the newest change replaced. Gives the change that was undone.
     pub fn undo(&self, guild: &str) -> Option<Value> {
@@ -220,8 +265,13 @@ impl Settings {
         let (module, key) = (last["module"].as_str()?.to_string(), last["key"].as_str()?.to_string());
         {
             let store = self.db.get();
-            let done = match &last["old"] { Value::Null => store.config_delete(guild, &module, &key), old => store.config_set(guild, &module, &key, old) };
-            if done.is_err() { return None; }
+            let done = match &last["old"] {
+                Value::Null => store.config_delete(guild, &module, &key),
+                old => store.config_set(guild, &module, &key, old),
+            };
+            if done.is_err() {
+                return None;
+            }
             let _ = store.data_set(guild, HISTORY_MODULE, "history", &Value::Array(list));
         }
         self.forget(guild, &module);
@@ -231,16 +281,30 @@ impl Settings {
     pub fn saved_all(&self, guild: &str) -> BTreeMap<String, BTreeMap<String, Value>> {
         let mut out = BTreeMap::new();
         for module in self.defs.keys() {
-            let mine: BTreeMap<String, Value> = self.stored(guild, module).iter().filter(|(k, _)| !k.starts_with("__")).map(|(k, v)| (k.clone(), v.clone())).collect();
-            if !mine.is_empty() { out.insert(module.to_string(), mine); }
+            let mine: BTreeMap<String, Value> = self
+                .stored(guild, module)
+                .iter()
+                .filter(|(k, _)| !k.starts_with("__"))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            if !mine.is_empty() {
+                out.insert(module.to_string(), mine);
+            }
         }
         out
     }
     /// Switches a module off in these channels or categories (everywhere else it keeps working).
     pub fn set_off_channels(&self, guild: &str, module: &str, channels: &[String]) -> Result<(), SettingsError> {
         let mut seen: Vec<String> = Vec::new();
-        for c in channels { if is_snowflake(c) && !seen.contains(c) { seen.push(c.clone()); } }
-        self.db.get().config_set(guild, module, "__offChannels", &serde_json::json!(seen)).map_err(|e| SettingsError::Save(e.to_string()))?;
+        for c in channels {
+            if is_snowflake(c) && !seen.contains(c) {
+                seen.push(c.clone());
+            }
+        }
+        self.db
+            .get()
+            .config_set(guild, module, "__offChannels", &serde_json::json!(seen))
+            .map_err(|e| SettingsError::Save(e.to_string()))?;
         self.forget(guild, module);
         Ok(())
     }
@@ -263,7 +327,10 @@ fn check(def: &Def, raw: &Value) -> Result<Value, SettingsError> {
             _ => Err(SettingsError::NotToggle(def.label)),
         },
         Kind::Number { min, max } => {
-            let n = raw.as_i64().or_else(|| raw.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64)).or_else(|| raw.as_str().and_then(|s| s.trim().parse().ok()));
+            let n = raw
+                .as_i64()
+                .or_else(|| raw.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64))
+                .or_else(|| raw.as_str().and_then(|s| s.trim().parse().ok()));
             match n {
                 Some(n) if (min..=max).contains(&n) => Ok(json!(n)),
                 _ => Err(SettingsError::NotNumber { label: def.label, min, max }),
@@ -271,32 +338,54 @@ fn check(def: &Def, raw: &Value) -> Result<Value, SettingsError> {
         }
         Kind::Text { max_len } => {
             let s = raw.as_str().unwrap_or_default();
-            if s.chars().count() > max_len { Err(SettingsError::TooLong { label: def.label, max: max_len }) } else { Ok(json!(s)) }
+            if s.chars().count() > max_len {
+                Err(SettingsError::TooLong { label: def.label, max: max_len })
+            } else {
+                Ok(json!(s))
+            }
         }
         Kind::Channel | Kind::Category | Kind::Role => {
-            let what = match def.kind { Kind::Channel => "channel", Kind::Category => "category", _ => "role" };
+            let what = match def.kind {
+                Kind::Channel => "channel",
+                Kind::Category => "category",
+                _ => "role",
+            };
             match raw {
                 Value::Null => Ok(Value::Null),
                 Value::String(s) if s.is_empty() || s.eq_ignore_ascii_case("none") => Ok(Value::Null),
                 Value::String(s) => {
                     let id: String = s.chars().filter(|c| !"<>#@&!".contains(*c)).collect();
-                    if is_snowflake(&id) { Ok(json!(id)) } else { Err(SettingsError::NotId(what)) }
+                    if is_snowflake(&id) {
+                        Ok(json!(id))
+                    } else {
+                        Err(SettingsError::NotId(what))
+                    }
                 }
                 _ => Err(SettingsError::NotId(what)),
             }
         }
         Kind::List => {
             let items: Vec<String> = match raw {
-                Value::Array(a) => a.iter().filter_map(|x| x.as_str().map(|s| s.trim().to_string())).filter(|s| !s.is_empty()).collect(),
+                Value::Array(a) => a
+                    .iter()
+                    .filter_map(|x| x.as_str().map(|s| s.trim().to_string()))
+                    .filter(|s| !s.is_empty())
+                    .collect(),
                 Value::String(s) => s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(),
                 _ => return Err(SettingsError::BadList),
             };
             let mut unique: Vec<String> = Vec::with_capacity(items.len());
             for item in items {
-                if item.chars().count() > 200 { return Err(SettingsError::BadList); }
-                if !unique.contains(&item) { unique.push(item); }
+                if item.chars().count() > 200 {
+                    return Err(SettingsError::BadList);
+                }
+                if !unique.contains(&item) {
+                    unique.push(item);
+                }
             }
-            if unique.len() > 100 { return Err(SettingsError::BadList); }
+            if unique.len() > 100 {
+                return Err(SettingsError::BadList);
+            }
             Ok(json!(unique))
         }
         Kind::Colour => match crate::colours::normalize(raw.as_str().unwrap_or_default()) {

@@ -18,12 +18,23 @@ pub struct InviteStats {
 }
 
 impl Store {
-    pub fn invite_join(&self, guild: &str, member: &str, inviter: Option<&str>, code: Option<&str>, at: i64, new_account: bool) -> Result<()> {
+    pub fn invite_join(
+        &self,
+        guild: &str,
+        member: &str,
+        inviter: Option<&str>,
+        code: Option<&str>,
+        at: i64,
+        new_account: bool,
+    ) -> Result<()> {
         self.conn().execute("INSERT OR REPLACE INTO invites_joins (guild_id, member_id, inviter_id, code, joined_at, left_at, new_account) VALUES (?, ?, ?, ?, ?, NULL, ?)", params![guild, member, inviter, code, at, new_account as i64])?;
         Ok(())
     }
     pub fn invite_left(&self, guild: &str, member: &str, at: i64) -> Result<()> {
-        self.conn().execute("UPDATE invites_joins SET left_at = ? WHERE guild_id = ? AND member_id = ? AND left_at IS NULL", params![at, guild, member])?;
+        self.conn().execute(
+            "UPDATE invites_joins SET left_at = ? WHERE guild_id = ? AND member_id = ? AND left_at IS NULL",
+            params![at, guild, member],
+        )?;
         Ok(())
     }
     pub fn invite_stats(&self, guild: &str, inviter: &str) -> Result<InviteStats> {
@@ -31,7 +42,14 @@ impl Store {
     }
     /// Who invited a member, and with which code.
     pub fn invited_by(&self, guild: &str, member: &str) -> Result<Option<(Option<String>, Option<String>)>> {
-        Ok(self.conn().query_row("SELECT inviter_id, code FROM invites_joins WHERE guild_id = ? AND member_id = ?", [guild, member], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT inviter_id, code FROM invites_joins WHERE guild_id = ? AND member_id = ?",
+                [guild, member],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?)
     }
     /// The top inviters: (member, still here, joined).
     pub fn top_inviters(&self, guild: &str, limit: i64) -> Result<Vec<(String, i64, i64)>> {

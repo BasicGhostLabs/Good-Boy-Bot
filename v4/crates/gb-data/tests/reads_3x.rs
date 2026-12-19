@@ -22,7 +22,8 @@ fn make_3x(dir: &Path) -> Value {
         .output()
         .expect("node is needed to make Good Boy 3 test data");
     assert!(out.status.success(), "the Good Boy 3 fixture failed: {}", String::from_utf8_lossy(&out.stderr));
-    serde_json::from_slice(out.stdout.split(|b| *b == b'\n').rfind(|l| l.starts_with(b"{")).expect("fixture output")).unwrap()
+    serde_json::from_slice(out.stdout.split(|b| *b == b'\n').rfind(|l| l.starts_with(b"{")).expect("fixture output"))
+        .unwrap()
 }
 
 #[test]
@@ -30,7 +31,12 @@ fn a_good_boy_3_database_opens_and_every_value_reads_back() {
     let tmp = tempfile::tempdir().unwrap();
     let old = tmp.path().join("Good Boy").join("bot-data");
     let wrote = make_3x(&old);
-    let (g, kai, rowan, dj) = (wrote["guild"].as_str().unwrap(), wrote["kai"].as_str().unwrap(), wrote["rowan"].as_str().unwrap(), wrote["dj"].as_str().unwrap());
+    let (g, kai, rowan, dj) = (
+        wrote["guild"].as_str().unwrap(),
+        wrote["kai"].as_str().unwrap(),
+        wrote["rowan"].as_str().unwrap(),
+        wrote["dj"].as_str().unwrap(),
+    );
 
     let db = Store::open_read_only(old.join("eclipse.db")).unwrap();
     db.integrity_ok().unwrap();
@@ -51,11 +57,18 @@ fn a_good_boy_3_database_opens_and_every_value_reads_back() {
     assert_eq!(db.xp(g, "nobody").unwrap(), 0);
     for (who, key) in [(kai, "kaiLevel"), (rowan, "rowanLevel")] {
         let mine = level_of(db.xp(g, who).unwrap());
-        assert_eq!(json!({ "level": mine.level, "into": mine.into, "needed": mine.needed }), wrote[key], "level for {who}");
+        assert_eq!(
+            json!({ "level": mine.level, "into": mine.into, "needed": mine.needed }),
+            wrote[key],
+            "level for {who}"
+        );
     }
     // records by prefix, in order, with keys matched literally
     let users = db.data_list(g, "community", "user:", 100).unwrap();
-    assert_eq!(users.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(), vec![format!("user:{kai}"), format!("user:{rowan}")]);
+    assert_eq!(
+        users.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(),
+        vec![format!("user:{kai}"), format!("user:{rowan}")]
+    );
     assert_eq!(db.data_list(g, "community", "odd_key%", 100).unwrap().len(), 1);
     assert_eq!(db.data_list(g, "community", "odd%key", 100).unwrap().len(), 0, "% in a prefix is not a wildcard");
     // coins, a playlist, and who may DJ
@@ -104,12 +117,18 @@ fn importing_copies_everything_and_never_touches_the_original() {
 
     // the Good Boy 3 data is byte-for-byte what it was, and still says 35
     assert_eq!(std::fs::read(old.join("eclipse.db")).unwrap(), before);
-    assert_eq!(Store::open_read_only(old.join("eclipse.db")).unwrap().config_get(g, "music", "volume").unwrap(), Some(json!(35)));
+    assert_eq!(
+        Store::open_read_only(old.join("eclipse.db")).unwrap().config_get(g, "music", "volume").unwrap(),
+        Some(json!(35))
+    );
 
     // importing again never overwrites what v4 now has
     let again = import_3x(&old, &new).unwrap();
     assert!(again.already_there);
-    assert_eq!(Store::open_read_only(new.join("eclipse.db")).unwrap().config_get(g, "music", "volume").unwrap(), Some(json!(80)));
+    assert_eq!(
+        Store::open_read_only(new.join("eclipse.db")).unwrap().config_get(g, "music", "volume").unwrap(),
+        Some(json!(80))
+    );
 }
 
 #[test]
@@ -155,9 +174,17 @@ fn a_brand_new_v4_database_is_one_good_boy_3_can_open_too() {
         assert!(Store::create(dir.join("eclipse.db")).is_err());
     }
     // Good Boy 3's own code opens it (its start-up checks pass) and reads what v4 wrote
-    let out = Command::new("node").arg("--disable-warning=ExperimentalWarning").arg(workspace().join("fixtures/read-3x.mjs")).arg(&dir).arg(g).arg("1").output().unwrap();
+    let out = Command::new("node")
+        .arg("--disable-warning=ExperimentalWarning")
+        .arg(workspace().join("fixtures/read-3x.mjs"))
+        .arg(&dir)
+        .arg(g)
+        .arg("1")
+        .output()
+        .unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let back: Value = serde_json::from_slice(out.stdout.split(|b| *b == b'\n').rfind(|l| l.starts_with(b"{")).unwrap()).unwrap();
+    let back: Value =
+        serde_json::from_slice(out.stdout.split(|b| *b == b'\n').rfind(|l| l.starts_with(b"{")).unwrap()).unwrap();
     assert_eq!(back["rec"]["xp"], 100);
     assert_eq!(back["level"]["level"], 1);
     assert_eq!(back["volume"], 55);
@@ -168,7 +195,9 @@ fn a_server_the_bot_left_leaves_the_list_and_comes_back_with_its_data() {
     let tmp = tempfile::tempdir().unwrap();
     let db = Store::create(tmp.path().join("eclipse.db")).unwrap();
     let (a, b, c) = ("900000000000000901", "900000000000000902", "900000000000000903");
-    for g in [a, b, c] { db.upsert_guild(g, "Server").unwrap(); }
+    for g in [a, b, c] {
+        db.upsert_guild(g, "Server").unwrap();
+    }
     db.config_set(b, "music", "volume", &json!(40)).unwrap();
     // removed or deleted while the bot was running
     db.left_guild(b).unwrap();

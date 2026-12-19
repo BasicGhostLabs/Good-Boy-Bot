@@ -8,7 +8,12 @@ use std::io::{Read, Write};
 
 /// The website the locked data is left at (the same one the hub uses).
 pub fn site() -> String {
-    std::env::var("GOODBOY_HUB_URL").ok().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "https://goodboyhub.pages.dev".into()).trim_end_matches('/').to_string()
+    std::env::var("GOODBOY_HUB_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "https://goodboyhub.pages.dev".into())
+        .trim_end_matches('/')
+        .to_string()
 }
 /// No 0/O or 1/I, so a code read out loud can't be typed wrong.
 const ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -29,9 +34,13 @@ pub fn tidy(code: &str) -> Option<String> {
     let s = if s.len() == 14 { s.strip_prefix("GB")?.to_string() } else { s };
     (s.len() == 12 && s.bytes().all(|b| ALPHABET.contains(&b))).then_some(s)
 }
-fn hash(what: &str, code: &str) -> [u8; 32] { Sha256::digest(format!("goodboy-move-{what}:{code}").as_bytes()).into() }
+fn hash(what: &str, code: &str) -> [u8; 32] {
+    Sha256::digest(format!("goodboy-move-{what}:{code}").as_bytes()).into()
+}
 /// What the website files the data under.
-pub fn id(code: &str) -> String { hash("id", code).iter().take(16).map(|b| format!("{b:02x}")).collect() }
+pub fn id(code: &str) -> String {
+    hash("id", code).iter().take(16).map(|b| format!("{b:02x}")).collect()
+}
 
 /// Packs and locks a server's data.
 pub fn lock(code: &str, data: &[u8]) -> Result<Vec<u8>, String> {
@@ -40,14 +49,20 @@ pub fn lock(code: &str, data: &[u8]) -> Result<Vec<u8>, String> {
     let packed = z.finish().map_err(|e| e.to_string())?;
     let mut nonce = [0u8; 12];
     getrandom::getrandom(&mut nonce).map_err(|e| e.to_string())?;
-    let sealed = ChaCha20Poly1305::new(Key::from_slice(&hash("key", code))).encrypt(Nonce::from_slice(&nonce), packed.as_slice()).map_err(|_| "Could not lock the data.".to_string())?;
+    let sealed = ChaCha20Poly1305::new(Key::from_slice(&hash("key", code)))
+        .encrypt(Nonce::from_slice(&nonce), packed.as_slice())
+        .map_err(|_| "Could not lock the data.".to_string())?;
     Ok([MAGIC, &nonce, &sealed].concat())
 }
 /// Unlocks and unpacks it.
 pub fn unlock(code: &str, bytes: &[u8]) -> Result<Vec<u8>, String> {
     let bad = || "That data could not be opened with this code.".to_string();
-    if bytes.len() < MAGIC.len() + 12 + 16 || &bytes[..4] != MAGIC { return Err(bad()); }
-    let packed = ChaCha20Poly1305::new(Key::from_slice(&hash("key", code))).decrypt(Nonce::from_slice(&bytes[4..16]), &bytes[16..]).map_err(|_| bad())?;
+    if bytes.len() < MAGIC.len() + 12 + 16 || &bytes[..4] != MAGIC {
+        return Err(bad());
+    }
+    let packed = ChaCha20Poly1305::new(Key::from_slice(&hash("key", code)))
+        .decrypt(Nonce::from_slice(&bytes[4..16]), &bytes[16..])
+        .map_err(|_| bad())?;
     let mut out = Vec::new();
     flate2::read::GzDecoder::new(packed.as_slice()).take(MOST).read_to_end(&mut out).map_err(|_| bad())?;
     Ok(out)
@@ -61,7 +76,11 @@ mod tests {
         let code = new_code().unwrap();
         assert!(code.starts_with("GB-") && code.len() == 17, "{code}");
         let t = tidy(&code).unwrap();
-        assert_eq!(tidy(&format!(" {} ", code.to_lowercase().replace('-', " "))), Some(t.clone()), "typed loosely still works");
+        assert_eq!(
+            tidy(&format!(" {} ", code.to_lowercase().replace('-', " "))),
+            Some(t.clone()),
+            "typed loosely still works"
+        );
         assert_eq!(tidy("GB-1234"), None);
         let data = br#"{"goodboy_move":1,"guild":"1","tables":{}}"#.repeat(50);
         let locked = lock(&t, &data).unwrap();

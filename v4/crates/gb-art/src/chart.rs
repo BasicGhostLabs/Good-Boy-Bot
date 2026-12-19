@@ -12,7 +12,9 @@ pub fn bars_svg(title: &str, subtitle: &str, bars: &[(String, i64)], color: &str
     let slot = (w - left - right) / n;
     let bar_w = (slot * 0.72).max(2.0);
     let every = (bars.len() / 10).max(1);
-    let mut s = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><rect width="{w}" height="{h}" rx="18" fill="#151a26"/>"##);
+    let mut s = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><rect width="{w}" height="{h}" rx="18" fill="#151a26"/>"##
+    );
     s.push_str(&format!(r##"<text x="{left}" y="36" font-family="'GB Display 700', sans-serif" font-size="22" fill="#f8fafc">{}</text><text x="{}" y="36" font-family="'GB Figtree 600', sans-serif" font-size="14" fill="#94a3b8" text-anchor="end">{}</text>"##, esc(title), w - right, esc(subtitle)));
     let plot_h = h - top - bottom;
     for k in 0..=4 {
@@ -23,7 +25,10 @@ pub fn bars_svg(title: &str, subtitle: &str, bars: &[(String, i64)], color: &str
     for (i, (label, v)) in bars.iter().enumerate() {
         let bh = plot_h * (*v as f64) / max;
         let x = left + slot * i as f64 + (slot - bar_w) / 2.0;
-        s.push_str(&format!(r##"<rect x="{x:.1}" y="{:.1}" width="{bar_w:.1}" height="{bh:.1}" rx="3" fill="{color}"/>"##, top + plot_h - bh));
+        s.push_str(&format!(
+            r##"<rect x="{x:.1}" y="{:.1}" width="{bar_w:.1}" height="{bh:.1}" rx="3" fill="{color}"/>"##,
+            top + plot_h - bh
+        ));
         if i % every == 0 {
             s.push_str(&format!(r##"<text x="{:.1}" y="{}" font-family="'GB Figtree 600', sans-serif" font-size="12" fill="#94a3b8" text-anchor="middle">{}</text>"##, x + bar_w / 2.0, h - bottom + 20.0, esc(label)));
         }

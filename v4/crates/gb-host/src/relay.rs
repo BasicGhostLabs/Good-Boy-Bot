@@ -24,21 +24,46 @@ use tower::ServiceExt;
 /// The largest answer sent up the connection (the relay accepts 32 MB messages; base64 makes things a third bigger).
 const MOST_BYTES: usize = 20 * 1024 * 1024;
 /// Headers that belong to one connection and never travel through the relay.
-const HOP: &[&str] = &["connection", "keep-alive", "transfer-encoding", "upgrade", "te", "trailer", "proxy-connection", "host", "content-length"];
+const HOP: &[&str] = &[
+    "connection",
+    "keep-alive",
+    "transfer-encoding",
+    "upgrade",
+    "te",
+    "trailer",
+    "proxy-connection",
+    "host",
+    "content-length",
+];
 
 fn now_ms() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
 /// What the bot signs to prove the connection is its own (the relay checks it with the key the hub knows).
-pub fn proof_text(app_id: &str, at: i64) -> String { format!("gb-relay:{app_id}:{at}") }
+pub fn proof_text(app_id: &str, at: i64) -> String {
+    format!("gb-relay:{app_id}:{at}")
+}
 
 /// The relay's address to connect to, from this bot's dashboard address.
 pub fn connect_url(address: &str, app_id: &str, at: i64, sig: &str) -> String {
     // plain http only for trying the relay on this computer (wrangler dev)
-    let (scheme, host) = match address.strip_prefix("http://") { Some(h) => ("ws", h), None => ("wss", address.trim_start_matches("https://")) };
+    let (scheme, host) = match address.strip_prefix("http://") {
+        Some(h) => ("ws", h),
+        None => ("wss", address.trim_start_matches("https://")),
+    };
     let host = host.trim_end_matches('/');
-    let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
+    let enc = |s: &str| {
+        s.bytes()
+            .map(|b| {
+                if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+                    (b as char).to_string()
+                } else {
+                    format!("%{b:02X}")
+                }
+            })
+            .collect::<String>()
+    };
     format!("{scheme}://{host}/_gb/relay?app={app_id}&at={at}&sig={}&v={}", enc(sig), env!("CARGO_PKG_VERSION"))
 }
 
@@ -63,20 +88,31 @@ pub async fn answer(web: &Arc<Web>, text: &str) -> Option<String> {
 }
 
 async fn forward(web: &Arc<Web>, m: &Value) -> (u16, Vec<(String, String)>, Vec<u8>) {
-    let fail = |s: StatusCode, t: &str| (s.as_u16(), vec![("content-type".to_string(), "text/plain; charset=utf-8".to_string())], t.as_bytes().to_vec());
+    let fail = |s: StatusCode, t: &str| {
+        (s.as_u16(), vec![("content-type".to_string(), "text/plain; charset=utf-8".to_string())], t.as_bytes().to_vec())
+    };
     let path = m["p"].as_str().unwrap_or("/");
-    if !path.starts_with('/') { return fail(StatusCode::BAD_REQUEST, "Bad path."); }
+    if !path.starts_with('/') {
+        return fail(StatusCode::BAD_REQUEST, "Bad path.");
+    }
     let body = m["b"].as_str().and_then(|b| STANDARD.decode(b).ok()).unwrap_or_default();
     let mut req = Request::builder().method(m["m"].as_str().unwrap_or("GET")).uri(path);
     for pair in m["h"].as_array().into_iter().flatten() {
         let (Some(k), Some(v)) = (pair[0].as_str(), pair[1].as_str()) else { continue };
-        if HOP.contains(&k.to_ascii_lowercase().as_str()) { continue; }
+        if HOP.contains(&k.to_ascii_lowercase().as_str()) {
+            continue;
+        }
         req = req.header(k, v);
     }
     let Ok(req) = req.body(Body::from(body)) else { return fail(StatusCode::BAD_REQUEST, "Bad request.") };
     let Ok(res) = web::router(web.clone()).oneshot(req).await;
     let status = res.status().as_u16();
-    let headers = res.headers().iter().filter(|(k, _)| !HOP.contains(&k.as_str())).filter_map(|(k, v)| Some((k.as_str().to_string(), v.to_str().ok()?.to_string()))).collect();
+    let headers = res
+        .headers()
+        .iter()
+        .filter(|(k, _)| !HOP.contains(&k.as_str()))
+        .filter_map(|(k, v)| Some((k.as_str().to_string(), v.to_str().ok()?.to_string())))
+        .collect();
     match axum::body::to_bytes(res.into_body(), MOST_BYTES).await {
         Ok(b) => (status, headers, b.to_vec()),
         Err(_) => fail(StatusCode::PAYLOAD_TOO_LARGE, "That is too big to send to a phone."),
@@ -85,11 +121,21 @@ async fn forward(web: &Arc<Web>, m: &Value) -> (u16, Vec<(String, String)>, Vec<
 
 /// How the link is doing, for the Settings page.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub enum State { #[default] Starting, Waiting(String), Online }
+pub enum State {
+    #[default]
+    Starting,
+    Waiting(String),
+    Online,
+}
 
 /// Keeps the bot connected to the relay until the task is stopped: reconnects after a drop, waiting longer each time
 /// (2 seconds up to a minute) so a relay that is down is not hammered.
-pub async fn run(web: Arc<Web>, data: std::path::PathBuf, app_id: String, report: impl Fn(State) + Send + Sync + 'static) {
+pub async fn run(
+    web: Arc<Web>,
+    data: std::path::PathBuf,
+    app_id: String,
+    report: impl Fn(State) + Send + Sync + 'static,
+) {
     let mut wait = 2u64;
     loop {
         let at = now_ms();
@@ -99,7 +145,9 @@ pub async fn run(web: Arc<Web>, data: std::path::PathBuf, app_id: String, report
                 let url = connect_url(&web.address, &app_id, at, &sig);
                 match tokio_tungstenite::connect_async(url.as_str()).await {
                     Err(e) => report(State::Waiting(match &e {
-                        tokio_tungstenite::tungstenite::Error::Http(r) if r.status() == StatusCode::FORBIDDEN => "The relay does not know this bot yet. It joins the hub when the bot starts.".into(),
+                        tokio_tungstenite::tungstenite::Error::Http(r) if r.status() == StatusCode::FORBIDDEN => {
+                            "The relay does not know this bot yet. It joins the hub when the bot starts.".into()
+                        }
                         _ => "The relay could not be reached. Trying again soon.".into(),
                     })),
                     Ok((socket, _)) => {
@@ -116,10 +164,20 @@ pub async fn run(web: Arc<Web>, data: std::path::PathBuf, app_id: String, report
     }
 }
 
-async fn serve<S>(web: &Arc<Web>, socket: tokio_tungstenite::WebSocketStream<S>) where S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static {
+async fn serve<S>(web: &Arc<Web>, socket: tokio_tungstenite::WebSocketStream<S>)
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
     let (mut tx, mut rx) = socket.split();
     let (out_tx, mut out_rx) = mpsc::channel::<Message>(64);
-    let writer = tokio::spawn(async move { while let Some(m) = out_rx.recv().await { if tx.send(m).await.is_err() { break; } } let _ = tx.close().await; });
+    let writer = tokio::spawn(async move {
+        while let Some(m) = out_rx.recv().await {
+            if tx.send(m).await.is_err() {
+                break;
+            }
+        }
+        let _ = tx.close().await;
+    });
     let mut heard = tokio::time::Instant::now();
     let mut beat = tokio::time::interval(Duration::from_secs(30));
     loop {
@@ -161,8 +219,12 @@ mod tests {
         bot.directory.set_bot_owner(Some("42".into()));
         Web::new(desk, "https://123-gb.basicghostlabs.com")
     }
-    fn parse(t: &str) -> Value { serde_json::from_str(t).unwrap() }
-    fn body(v: &Value) -> String { String::from_utf8(STANDARD.decode(v["b"].as_str().unwrap()).unwrap()).unwrap() }
+    fn parse(t: &str) -> Value {
+        serde_json::from_str(t).unwrap()
+    }
+    fn body(v: &Value) -> String {
+        String::from_utf8(STANDARD.decode(v["b"].as_str().unwrap()).unwrap()).unwrap()
+    }
 
     #[tokio::test]
     async fn requests_down_the_link_get_the_same_answers_the_computer_would_give() {
@@ -172,7 +234,10 @@ mod tests {
         let r = parse(&answer(&w, r#"{"t":"req","id":1,"m":"GET","p":"/","h":[],"b":""}"#).await.unwrap());
         assert_eq!((r["t"].as_str(), r["id"].as_u64(), r["s"].as_u64()), (Some("res"), Some(1), Some(200)));
         assert!(body(&r).contains("gb-web"));
-        assert!(r["h"].as_array().unwrap().iter().any(|h| h[0] == "content-security-policy"), "the tight headers come along");
+        assert!(
+            r["h"].as_array().unwrap().iter().any(|h| h[0] == "content-security-policy"),
+            "the tight headers come along"
+        );
         // nobody signed in yet
         let r = parse(&answer(&w, r#"{"t":"req","id":2,"m":"GET","p":"/auth/me","h":[],"b":""}"#).await.unwrap());
         assert_eq!(r["s"], 401);
@@ -182,7 +247,8 @@ mod tests {
         // rubbish is ignored
         assert!(answer(&w, "not json").await.is_none());
         assert!(answer(&w, r#"{"t":"other","id":4}"#).await.is_none());
-        let r = parse(&answer(&w, r#"{"t":"req","id":5,"m":"GET","p":"http://elsewhere/","h":[],"b":""}"#).await.unwrap());
+        let r =
+            parse(&answer(&w, r#"{"t":"req","id":5,"m":"GET","p":"http://elsewhere/","h":[],"b":""}"#).await.unwrap());
         assert_eq!(r["s"], 400);
     }
 
@@ -195,20 +261,38 @@ mod tests {
         let cookie = r["cookie"].as_str().unwrap();
         assert!(cookie.starts_with("gb_session=") && cookie.contains("HttpOnly") && cookie.contains("Secure"));
         let value = cookie.split(';').next().unwrap();
-        let r = parse(&answer(&w, &json!({ "t": "req", "id": 10, "m": "GET", "p": "/auth/me", "h": [["cookie", value]], "b": "" }).to_string()).await.unwrap());
+        let r = parse(
+            &answer(
+                &w,
+                &json!({ "t": "req", "id": 10, "m": "GET", "p": "/auth/me", "h": [["cookie", value]], "b": "" })
+                    .to_string(),
+            )
+            .await
+            .unwrap(),
+        );
         assert_eq!(r["s"], 200);
         assert!(body(&r).contains("Kai"));
         // a plain member: no
         let r = parse(&answer(&w, &json!({ "t": "signin", "id": 11, "user": { "id": "8" }, "guilds": [{ "id": "700000000000000001", "owner": false, "permissions": "0" }] }).to_string()).await.unwrap());
         assert!(r["error"].is_string() && r["cookie"].is_null());
         // the owner: yes, with no servers needed
-        let r = parse(&answer(&w, &json!({ "t": "signin", "id": 12, "user": { "id": "42" }, "guilds": [] }).to_string()).await.unwrap());
+        let r = parse(
+            &answer(&w, &json!({ "t": "signin", "id": 12, "user": { "id": "42" }, "guilds": [] }).to_string())
+                .await
+                .unwrap(),
+        );
         assert!(r["cookie"].is_string());
     }
     #[test]
     fn the_connect_address_carries_the_proof_and_is_safe_to_put_in_a_url() {
         let u = connect_url("https://123-gb.basicghostlabs.com/", "123", 99, "a+b/c=");
-        assert_eq!(u, format!("wss://123-gb.basicghostlabs.com/_gb/relay?app=123&at=99&sig=a%2Bb%2Fc%3D&v={}", env!("CARGO_PKG_VERSION")));
+        assert_eq!(
+            u,
+            format!(
+                "wss://123-gb.basicghostlabs.com/_gb/relay?app=123&at=99&sig=a%2Bb%2Fc%3D&v={}",
+                env!("CARGO_PKG_VERSION")
+            )
+        );
         assert_eq!(proof_text("123", 99), "gb-relay:123:99");
     }
 
@@ -219,7 +303,8 @@ mod tests {
     async fn relay_end_to_end_on_this_computer() {
         let keys = std::path::PathBuf::from(std::env::var("GB_RELAY_TEST").expect("GB_RELAY_TEST"));
         let tmp = tempfile::tempdir().unwrap();
-        let desk = Arc::new(Desk::new(Folders { data: tmp.path().join("gb4"), old_app_data: Some(tmp.path().join("none")) }));
+        let desk =
+            Arc::new(Desk::new(Folders { data: tmp.path().join("gb4"), old_app_data: Some(tmp.path().join("none")) }));
         desk.setup_data(false).unwrap();
         let bot = desk.bot().unwrap();
         bot.on_server("700000000000000001", "Ghost Town");
@@ -229,7 +314,12 @@ mod tests {
         let states = Arc::new(std::sync::Mutex::new(Vec::new()));
         let seen = states.clone();
         tokio::spawn(run(w, keys, "765432109876543210".into(), move |s| seen.lock().unwrap().push(s)));
-        for _ in 0..50 { if states.lock().unwrap().contains(&State::Online) { break; } tokio::time::sleep(Duration::from_millis(100)).await; }
+        for _ in 0..50 {
+            if states.lock().unwrap().contains(&State::Online) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
         assert!(states.lock().unwrap().contains(&State::Online), "connected: {:?}", states.lock().unwrap());
         let http = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
         let page = http.get(format!("{base}/")).send().await.unwrap();
@@ -241,14 +331,24 @@ mod tests {
         assert!(font.bytes().await.unwrap().len() > 1000, "binary files come through whole");
         assert_eq!(http.get(format!("{base}/auth/me")).send().await.unwrap().status(), 401);
         let login = http.get(format!("{base}/auth/login")).send().await.unwrap();
-        assert!(login.headers()["location"].to_str().unwrap().starts_with("https://hub.test/go?app=765432109876543210"));
+        assert!(login.headers()["location"]
+            .to_str()
+            .unwrap()
+            .starts_with("https://hub.test/go?app=765432109876543210"));
         // the pass the test put in the relay's storage signs the owner in
         let signin = http.get(format!("{base}/_gb/signin?t={}", "d".repeat(48))).send().await.unwrap();
         assert_eq!(signin.status(), 302, "{:?}", signin.text().await);
         let cookie = signin.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_string();
         let me = http.get(format!("{base}/auth/me")).header("cookie", &cookie).send().await.unwrap();
         assert_eq!(me.status(), 200);
-        let api = http.post(format!("{base}/api/servers")).header("cookie", &cookie).header("x-gb", "1").json(&json!({})).send().await.unwrap();
+        let api = http
+            .post(format!("{base}/api/servers"))
+            .header("cookie", &cookie)
+            .header("x-gb", "1")
+            .json(&json!({}))
+            .send()
+            .await
+            .unwrap();
         assert_eq!(api.status(), 200);
         assert!(api.text().await.unwrap().contains("Ghost Town"));
     }

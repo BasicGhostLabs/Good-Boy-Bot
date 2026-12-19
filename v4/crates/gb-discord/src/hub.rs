@@ -36,13 +36,22 @@ pub struct Hub {
 impl Hub {
     pub fn new(data: &Path, app_id: String, token: String, url: String, description: String) -> Hub {
         Hub {
-            base: std::env::var("GOODBOY_HUB_URL").ok().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "https://goodboyhub.pages.dev".into()).trim_end_matches('/').to_string(),
+            base: std::env::var("GOODBOY_HUB_URL")
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "https://goodboyhub.pages.dev".into())
+                .trim_end_matches('/')
+                .to_string(),
             data: data.to_path_buf(),
             app_id,
             token,
             url: url.trim_end_matches('/').to_string(),
             description,
-            http: reqwest::Client::builder().timeout(std::time::Duration::from_secs(15)).user_agent("GoodBoy/4 hub").build().unwrap_or_default(),
+            http: reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(15))
+                .user_agent("GoodBoy/4 hub")
+                .build()
+                .unwrap_or_default(),
         }
     }
 
@@ -64,7 +73,10 @@ impl Hub {
         private_der.extend_from_slice(&seed);
         let saved = SavedKey {
             public_key: STANDARD.encode(pub_der),
-            private_key: format!("-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----", STANDARD.encode(private_der)),
+            private_key: format!(
+                "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----",
+                STANDARD.encode(private_der)
+            ),
         };
         std::fs::create_dir_all(&self.data).map_err(|e| e.to_string())?;
         let temp = path.with_extension("tmp");
@@ -74,35 +86,65 @@ impl Hub {
     }
 
     async fn post(&self, path: &str, body: &Value) -> Result<(bool, Value), String> {
-        let response = self.http.post(format!("{}{path}", self.base)).json(body).send().await.map_err(|e| e.to_string())?;
+        let response =
+            self.http.post(format!("{}{path}", self.base)).json(body).send().await.map_err(|e| e.to_string())?;
         let ok = response.status().is_success();
         let data = response.json::<Value>().await.unwrap_or(Value::Null);
         Ok((ok, data))
     }
 
     async fn edit_description(&self, description: &str) -> Result<(), String> {
-        let response = self.http.patch("https://discord.com/api/v10/applications/@me")
+        let response = self
+            .http
+            .patch("https://discord.com/api/v10/applications/@me")
             .header(reqwest::header::AUTHORIZATION, format!("Bot {}", self.token))
             .json(&json!({ "description": description }))
-            .send().await.map_err(|e| e.to_string())?;
-        if response.status().is_success() { Ok(()) }
-        else { Err(format!("Discord did not accept the temporary hub proof (HTTP {}).", response.status())) }
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        if response.status().is_success() {
+            Ok(())
+        } else {
+            Err(format!("Discord did not accept the temporary hub proof (HTTP {}).", response.status()))
+        }
     }
 
     pub async fn register(&self, guilds: &[String]) -> Result<(), String> {
-        if !self.url.starts_with("https://") { return Ok(()); }
+        if !self.url.starts_with("https://") {
+            return Ok(());
+        }
         let (key, signing) = self.key()?;
-        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
-        let signed = serde_json::to_vec(&SignedText { app_id: &self.app_id, url: Some(&self.url), guilds: Some(guilds), at, leave: false }).map_err(|e| e.to_string())?;
+        let at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        let signed = serde_json::to_vec(&SignedText {
+            app_id: &self.app_id,
+            url: Some(&self.url),
+            guilds: Some(guilds),
+            at,
+            leave: false,
+        })
+        .map_err(|e| e.to_string())?;
         let signature = STANDARD.encode(signing.sign(&signed).to_bytes());
         let body = || json!({ "appId": self.app_id, "publicKey": key.public_key, "url": self.url, "guilds": guilds, "at": at, "sig": signature });
         let (ok, data) = self.post("/v1/register", &body()).await?;
-        if ok { return Ok(()); }
-        if data["needsProof"] != true { return Err(data["error"].as_str().unwrap_or("The hub rejected this bot.").to_string()); }
+        if ok {
+            return Ok(());
+        }
+        if data["needsProof"] != true {
+            return Err(data["error"].as_str().unwrap_or("The hub rejected this bot.").to_string());
+        }
 
         let (ok, challenge) = self.post("/v1/challenge", &json!({ "appId": self.app_id })).await?;
-        let nonce = challenge["nonce"].as_str().filter(|n| n.len() == 20 && n.bytes().all(|b| b.is_ascii_hexdigit())).ok_or_else(|| "The hub did not provide a bot ownership code.".to_string())?.to_string();
-        if !ok { return Err("The hub could not verify bot ownership.".into()); }
+        let nonce = challenge["nonce"]
+            .as_str()
+            .filter(|n| n.len() == 20 && n.bytes().all(|b| b.is_ascii_hexdigit()))
+            .ok_or_else(|| "The hub did not provide a bot ownership code.".to_string())?
+            .to_string();
+        if !ok {
+            return Err("The hub could not verify bot ownership.".into());
+        }
         let clean = self.description.lines().filter(|line| !line.contains("gb-hub:")).collect::<Vec<_>>().join("\n");
         // Discord allows 400 characters; "\ngb-hub:" plus the 20-character code takes 28 of them.
         let short = clean.chars().take(372).collect::<String>();
@@ -114,7 +156,11 @@ impl Hub {
         let restored = self.edit_description(&clean).await;
         let (ok, data) = result?;
         restored?;
-        if ok { Ok(()) } else { Err(data["error"].as_str().unwrap_or("The hub rejected this bot.").to_string()) }
+        if ok {
+            Ok(())
+        } else {
+            Err(data["error"].as_str().unwrap_or("The hub rejected this bot.").to_string())
+        }
     }
 }
 
@@ -126,7 +172,11 @@ pub const RELAY: &str = "relay";
 
 /// This bot's dashboard address on the relay.
 pub fn relay_url(app_id: &str) -> String {
-    let suffix = std::env::var("GOODBOY_RELAY_SUFFIX").ok().map(|s| s.trim().to_string()).filter(|s| s.starts_with('.') || s.starts_with('-')).unwrap_or_else(|| RELAY_SUFFIX.to_string());
+    let suffix = std::env::var("GOODBOY_RELAY_SUFFIX")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| s.starts_with('.') || s.starts_with('-'))
+        .unwrap_or_else(|| RELAY_SUFFIX.to_string());
     format!("https://{app_id}{suffix}")
 }
 
@@ -139,16 +189,24 @@ pub fn sign_with_hub_key(data: &Path, text: &[u8]) -> Option<String> {
 }
 
 fn hex_prefix(value: &str) -> Vec<u8> {
-    value.as_bytes().as_chunks::<2>().0.iter().map(|pair| {
-        let digit = |b: u8| if b.is_ascii_digit() { b - b'0' } else { b.to_ascii_lowercase() - b'a' + 10 };
-        digit(pair[0]) * 16 + digit(pair[1])
-    }).collect()
+    value
+        .as_bytes()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| {
+            let digit = |b: u8| if b.is_ascii_digit() { b - b'0' } else { b.to_ascii_lowercase() - b'a' + 10 };
+            digit(pair[0]) * 16 + digit(pair[1])
+        })
+        .collect()
 }
 
 fn decode_private(value: &str) -> Option<[u8; 32]> {
     let encoded = value.lines().filter(|line| !line.starts_with("-----")).collect::<String>();
     let der = STANDARD.decode(encoded).ok()?;
-    if der.len() < 32 { return None; }
+    if der.len() < 32 {
+        return None;
+    }
     let mut seed = [0u8; 32];
     seed.copy_from_slice(&der[der.len() - 32..]);
     Some(seed)

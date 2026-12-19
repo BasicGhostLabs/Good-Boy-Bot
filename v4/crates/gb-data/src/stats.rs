@@ -85,8 +85,14 @@ impl Store {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     pub fn stats_set_optout(&self, guild: &str, user: &str, out: bool, now: i64) -> Result<()> {
-        if out { self.conn().execute("INSERT OR IGNORE INTO stats_optout (guild_id, user_id, at) VALUES (?, ?, ?)", params![guild, user, now])?; }
-        else { self.conn().execute("DELETE FROM stats_optout WHERE guild_id = ? AND user_id = ?", [guild, user])?; }
+        if out {
+            self.conn().execute(
+                "INSERT OR IGNORE INTO stats_optout (guild_id, user_id, at) VALUES (?, ?, ?)",
+                params![guild, user, now],
+            )?;
+        } else {
+            self.conn().execute("DELETE FROM stats_optout WHERE guild_id = ? AND user_id = ?", [guild, user])?;
+        }
         Ok(())
     }
     pub fn stats_forget(&self, guild: &str, user: &str) -> Result<()> {
@@ -104,7 +110,12 @@ impl Store {
     }
     /// The top members for "messages", "voice" or "reactions": (user, count).
     pub fn stats_top(&self, guild: &str, metric: &str, from: &str, to: &str, limit: i64) -> Result<Vec<(String, i64)>> {
-        let col = match metric { "messages" => "SUM(messages + messages_bf)", "voice" => "SUM(voice_seconds)", "reactions" => "SUM(reactions)", _ => return Ok(Vec::new()) };
+        let col = match metric {
+            "messages" => "SUM(messages + messages_bf)",
+            "voice" => "SUM(voice_seconds)",
+            "reactions" => "SUM(reactions)",
+            _ => return Ok(Vec::new()),
+        };
         let mut st = self.conn().prepare(&format!("SELECT user_id, {col} AS n FROM stats_user_day WHERE guild_id = ? AND day >= ? AND day < ? GROUP BY user_id HAVING n > 0 ORDER BY n DESC, user_id LIMIT ?"))?;
         let rows = st.query_map(params![guild, from, to, limit], |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -134,21 +145,41 @@ impl Store {
         let rows = st.query_map([guild], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
-    pub fn stats_activity(&self, guild: &str, month_from: &str, last_from: &str, last_to: &str, limit: i64) -> Result<Vec<Activity>> {
+    pub fn stats_activity(
+        &self,
+        guild: &str,
+        month_from: &str,
+        last_from: &str,
+        last_to: &str,
+        limit: i64,
+    ) -> Result<Vec<Activity>> {
         let mut st = self.conn().prepare_cached("SELECT user_id, MAX(day), SUM(messages + messages_bf), SUM(CASE WHEN day >= ?1 THEN messages + messages_bf ELSE 0 END),
             SUM(CASE WHEN day >= ?2 AND day < ?3 THEN messages + messages_bf ELSE 0 END), SUM(CASE WHEN day >= ?1 THEN voice_seconds ELSE 0 END)
             FROM stats_user_day WHERE guild_id = ?4 AND (messages + messages_bf + voice_seconds + reactions) > 0 GROUP BY user_id ORDER BY MAX(day) DESC, SUM(messages + messages_bf) DESC LIMIT ?5")?;
-        let rows = st.query_map(params![month_from, last_from, last_to, guild, limit], |r| Ok(Activity { id: r.get(0)?, last: r.get(1)?, total: r.get(2)?, recent: r.get(3)?, last_month: r.get(4)?, voice: r.get(5)? }))?;
+        let rows = st.query_map(params![month_from, last_from, last_to, guild, limit], |r| {
+            Ok(Activity {
+                id: r.get(0)?,
+                last: r.get(1)?,
+                total: r.get(2)?,
+                recent: r.get(3)?,
+                last_month: r.get(4)?,
+                voice: r.get(5)?,
+            })
+        })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     /// Messages per day since a day (live and counted together).
     pub fn stats_per_day(&self, guild: &str, from: &str) -> Result<Vec<(String, i64)>> {
-        let mut st = self.conn().prepare_cached("SELECT day, SUM(messages + messages_bf) FROM stats_user_day WHERE guild_id = ? AND day >= ? GROUP BY day")?;
+        let mut st = self.conn().prepare_cached(
+            "SELECT day, SUM(messages + messages_bf) FROM stats_user_day WHERE guild_id = ? AND day >= ? GROUP BY day",
+        )?;
         let rows = st.query_map([guild, from], |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     pub fn stats_joins(&self, guild: &str, from: &str) -> Result<Vec<(String, i64, i64)>> {
-        let mut st = self.conn().prepare_cached("SELECT day, joins, leaves FROM stats_guild_day WHERE guild_id = ? AND day >= ?")?;
+        let mut st = self
+            .conn()
+            .prepare_cached("SELECT day, joins, leaves FROM stats_guild_day WHERE guild_id = ? AND day >= ?")?;
         let rows = st.query_map([guild, from], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -161,7 +192,8 @@ impl Store {
     /// Hours from `from` on: (hour, members, voice peak, messages), oldest first.
     pub fn pulse_range(&self, guild: &str, from: i64) -> Result<Vec<PulseHour>> {
         let mut st = self.conn().prepare_cached("SELECT hour, members, voice_peak, messages FROM stats_pulse WHERE guild_id = ? AND hour >= ? ORDER BY hour")?;
-        let rows = st.query_map(rusqlite::params![guild, from], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        let rows =
+            st.query_map(rusqlite::params![guild, from], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     /// Old hours are dropped (the dashboard shows two weeks).
@@ -170,19 +202,32 @@ impl Store {
         Ok(())
     }
     pub fn stats_hours(&self, guild: &str) -> Result<Vec<(i64, i64)>> {
-        let mut st = self.conn().prepare_cached("SELECT hour, messages + messages_bf FROM stats_hour WHERE guild_id = ?")?;
+        let mut st =
+            self.conn().prepare_cached("SELECT hour, messages + messages_bf FROM stats_hour WHERE guild_id = ?")?;
         let rows = st.query_map([guild], |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     /// Counted history replaces the earlier counted history (the live counts are left alone).
-    pub fn stats_set_backfill(&self, guild: &str, users: &[(String, String, i64)], channels: &[(String, String, i64)], hours: &[(i64, i64)]) -> Result<()> {
+    pub fn stats_set_backfill(
+        &self,
+        guild: &str,
+        users: &[(String, String, i64)],
+        channels: &[(String, String, i64)],
+        hours: &[(i64, i64)],
+    ) -> Result<()> {
         let tx = self.conn().unchecked_transaction()?;
         tx.execute("UPDATE stats_user_day SET messages_bf = 0 WHERE guild_id = ?", [guild])?;
         tx.execute("UPDATE stats_channel_day SET messages_bf = 0 WHERE guild_id = ?", [guild])?;
         tx.execute("UPDATE stats_hour SET messages_bf = 0 WHERE guild_id = ?", [guild])?;
-        for (h, n) in hours { tx.execute("INSERT INTO stats_hour (guild_id, hour, messages_bf) VALUES (?, ?, ?) ON CONFLICT(guild_id, hour) DO UPDATE SET messages_bf = excluded.messages_bf", params![guild, h, n])?; }
-        for (u, day, n) in users { tx.execute("INSERT INTO stats_user_day (guild_id, user_id, day, messages_bf) VALUES (?, ?, ?, ?) ON CONFLICT(guild_id, user_id, day) DO UPDATE SET messages_bf = excluded.messages_bf", params![guild, u, day, n])?; }
-        for (c, day, n) in channels { tx.execute("INSERT INTO stats_channel_day (guild_id, channel_id, day, messages_bf) VALUES (?, ?, ?, ?) ON CONFLICT(guild_id, channel_id, day) DO UPDATE SET messages_bf = excluded.messages_bf", params![guild, c, day, n])?; }
+        for (h, n) in hours {
+            tx.execute("INSERT INTO stats_hour (guild_id, hour, messages_bf) VALUES (?, ?, ?) ON CONFLICT(guild_id, hour) DO UPDATE SET messages_bf = excluded.messages_bf", params![guild, h, n])?;
+        }
+        for (u, day, n) in users {
+            tx.execute("INSERT INTO stats_user_day (guild_id, user_id, day, messages_bf) VALUES (?, ?, ?, ?) ON CONFLICT(guild_id, user_id, day) DO UPDATE SET messages_bf = excluded.messages_bf", params![guild, u, day, n])?;
+        }
+        for (c, day, n) in channels {
+            tx.execute("INSERT INTO stats_channel_day (guild_id, channel_id, day, messages_bf) VALUES (?, ?, ?, ?) ON CONFLICT(guild_id, channel_id, day) DO UPDATE SET messages_bf = excluded.messages_bf", params![guild, c, day, n])?;
+        }
         tx.commit()?;
         Ok(())
     }

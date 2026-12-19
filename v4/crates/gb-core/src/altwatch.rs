@@ -15,14 +15,38 @@ const DAY: i64 = 86_400_000;
 pub static SETTINGS: &[Def] = &[
     Def { key: "enabled", label: "Alt detection on", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "channel", label: "Channel staff are told in", kind: Kind::Channel, default: Fallback::None },
-    Def { key: "threshold", label: "Tell staff at this score (60 = a matching profile picture alone)", kind: Kind::Number { min: 30, max: 150 }, default: Fallback::Int(60) },
-    Def { key: "includeKicks", label: "Compare with kicked members too (not only banned)", kind: Kind::Toggle, default: Fallback::Bool(false) },
-    Def { key: "action", label: "What to do besides telling staff", kind: Kind::Select(&["alert", "timeout", "kick"]), default: Fallback::Str("alert") },
-    Def { key: "youngDays", label: "An account younger than this many days adds to the score", kind: Kind::Number { min: 1, max: 90 }, default: Fallback::Int(7) },
+    Def {
+        key: "threshold",
+        label: "Tell staff at this score (60 = a matching profile picture alone)",
+        kind: Kind::Number { min: 30, max: 150 },
+        default: Fallback::Int(60),
+    },
+    Def {
+        key: "includeKicks",
+        label: "Compare with kicked members too (not only banned)",
+        kind: Kind::Toggle,
+        default: Fallback::Bool(false),
+    },
+    Def {
+        key: "action",
+        label: "What to do besides telling staff",
+        kind: Kind::Select(&["alert", "timeout", "kick"]),
+        default: Fallback::Str("alert"),
+    },
+    Def {
+        key: "youngDays",
+        label: "An account younger than this many days adds to the score",
+        kind: Kind::Number { min: 1, max: 90 },
+        default: Fallback::Int(7),
+    },
 ];
-pub const COMMANDS: &[CommandSpec] = &[CommandSpec { name: "altcheck", about: "See whether a member looks like someone who was banned", module: MODULE, options: &[
-    Opt { name: "member", about: "Who to check", takes: Takes::Member, required: true },
-], subs: &[] }];
+pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
+    name: "altcheck",
+    about: "See whether a member looks like someone who was banned",
+    module: MODULE,
+    options: &[Opt { name: "member", about: "Who to check", takes: Takes::Member, required: true }],
+    subs: &[],
+}];
 
 /// The picture's identity in an avatar address: Discord's file name for it.
 pub fn avatar_hash(url: &str) -> Option<String> {
@@ -39,7 +63,9 @@ fn distance(a: &[char], b: &[char]) -> usize {
     let mut prev: Vec<usize> = (0..=b.len()).collect();
     for (i, ca) in a.iter().enumerate() {
         let mut cur = vec![i + 1];
-        for (j, cb) in b.iter().enumerate() { cur.push((prev[j] + usize::from(ca != cb)).min(prev[j + 1] + 1).min(cur[j] + 1)); }
+        for (j, cb) in b.iter().enumerate() {
+            cur.push((prev[j] + usize::from(ca != cb)).min(prev[j + 1] + 1).min(cur[j] + 1));
+        }
         prev = cur;
     }
     prev[b.len()]
@@ -47,8 +73,12 @@ fn distance(a: &[char], b: &[char]) -> usize {
 /// 0 to 100: how alike two names are once plain.
 pub fn name_likeness(a: &str, b: &str) -> u32 {
     let (a, b) = (plain_name(a), plain_name(b));
-    if a.chars().count() < 4 || b.chars().count() < 4 { return 0; }
-    if a == b { return 100; }
+    if a.chars().count() < 4 || b.chars().count() < 4 {
+        return 0;
+    }
+    if a == b {
+        return 100;
+    }
     let (x, y): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     let most = x.len().max(y.len());
     (100 - distance(&x, &y) * 100 / most) as u32
@@ -68,14 +98,26 @@ pub fn compare(newcomer: &Member, created: i64, now: i64, young_days: i64, old: 
     let mut score = 0;
     let mut reasons = Vec::new();
     let (a, b) = (newcomer.avatar.as_deref().and_then(avatar_hash), old.avatar.as_deref().and_then(avatar_hash));
-    if a.is_some() && a == b { score += 60; reasons.push("the same profile picture".to_string()); }
+    if a.is_some() && a == b {
+        score += 60;
+        reasons.push("the same profile picture".to_string());
+    }
     match name_likeness(&newcomer.name, &old.name) {
-        100 => { score += 50; reasons.push("the same name (apart from symbols or numbers)".into()); }
-        n if n >= 80 => { score += 35; reasons.push(format!("a very similar name ({n}% alike)")); }
+        100 => {
+            score += 50;
+            reasons.push("the same name (apart from symbols or numbers)".into());
+        }
+        n if n >= 80 => {
+            score += 35;
+            reasons.push(format!("a very similar name ({n}% alike)"));
+        }
         _ => {}
     }
     // a new account only counts when something else matches too
-    if score > 0 && now - created < young_days * DAY { score += 15; reasons.push("an account made very recently".into()); }
+    if score > 0 && now - created < young_days * DAY {
+        score += 15;
+        reasons.push("an account made very recently".into());
+    }
     Match { user: old.user.clone(), name: old.name.clone(), how: old.how.clone(), left_at: old.left_at, score, reasons }
 }
 
@@ -92,44 +134,74 @@ impl AltWatch<'_> {
         let kicks = self.settings.bool(self.guild, MODULE, "includeKicks");
         let young = self.settings.int(self.guild, MODULE, "youngDays");
         let created = crate::ticketrules::account_created(&who.id).unwrap_or(now);
-        let mut found: Vec<Match> = self.db.get().roster_leaves(self.guild, 0, "", 1000).unwrap_or_default().iter()
+        let mut found: Vec<Match> = self
+            .db
+            .get()
+            .roster_leaves(self.guild, 0, "", 1000)
+            .unwrap_or_default()
+            .iter()
             .filter(|l| l.user != who.id && (l.how == "banned" || (kicks && l.how == "kicked")))
-            .map(|l| compare(who, created, now, young, l)).filter(|m| m.score > 0).collect();
+            .map(|l| compare(who, created, now, young, l))
+            .filter(|m| m.score > 0)
+            .collect();
         found.sort_by_key(|m| std::cmp::Reverse(m.score));
         found.dedup_by(|a, b| a.user == b.user);
         found
     }
     fn evidence(who: &Member, found: &[Match], threshold: i64) -> Card {
-        let mut card = Card::new(Area::Moderation).title("🕵️ Possible alt account").line(format!("<@{}> looks like a member who was removed from this server.", who.id));
+        let mut card = Card::new(Area::Moderation)
+            .title("🕵️ Possible alt account")
+            .line(format!("<@{}> looks like a member who was removed from this server.", who.id));
         for m in found.iter().take(3) {
-            card = card.line(format!("**{}** ({}, <@{}>) · {} · score **{}** of {threshold}\n{}", m.name, m.how, m.user, if m.left_at > 0 { format!("gone <t:{}:R>", m.left_at / 1000) } else { "gone".into() }, m.score, m.reasons.iter().map(|r| format!("• {r}")).collect::<Vec<_>>().join("\n")));
+            card = card.line(format!(
+                "**{}** ({}, <@{}>) · {} · score **{}** of {threshold}\n{}",
+                m.name,
+                m.how,
+                m.user,
+                if m.left_at > 0 { format!("gone <t:{}:R>", m.left_at / 1000) } else { "gone".into() },
+                m.score,
+                m.reasons.iter().map(|r| format!("• {r}")).collect::<Vec<_>>().join("\n")
+            ));
         }
         card.line("-# This is a guess from what is public, not proof. Look before you act.")
     }
     /// Someone joined: staff are told when they look like a banned member.
     pub fn joined(&self, who: &Member, now: i64) -> Vec<Action> {
-        if !self.settings.bool(self.guild, MODULE, "enabled") || who.bot { return Vec::new(); }
+        if !self.settings.bool(self.guild, MODULE, "enabled") || who.bot {
+            return Vec::new();
+        }
         let threshold = self.settings.int(self.guild, MODULE, "threshold");
         let found = self.matches(who, now);
         let Some(best) = found.first().filter(|m| m.score >= threshold) else { return Vec::new() };
         let mut out = Vec::new();
         if let Some(channel) = self.settings.text(self.guild, MODULE, "channel").filter(|c| !c.is_empty()) {
-            out.push(Action::Send { channel, card: Self::evidence(who, &found, threshold), ping: Vec::new(), roles: Vec::new() });
+            out.push(Action::Send {
+                channel,
+                card: Self::evidence(who, &found, threshold),
+                ping: Vec::new(),
+                roles: Vec::new(),
+            });
         }
         let reason = format!("Looks like {} (banned): {}", best.name, best.reasons.join(", "));
         match self.settings.text(self.guild, MODULE, "action").as_deref() {
-            Some("timeout") => out.push(Action::Timeout { user: who.id.clone(), until_ms: Some(now + 7 * DAY), reason, case: 0 }),
+            Some("timeout") => {
+                out.push(Action::Timeout { user: who.id.clone(), until_ms: Some(now + 7 * DAY), reason, case: 0 })
+            }
             Some("kick") => out.push(Action::Kick { user: who.id.clone(), reason, case: 0 }),
             _ => {}
         }
         out
     }
     pub fn command(&self, ev: &CommandEvent) -> Vec<Action> {
-        if !perms::allowed(self.db, self.guild, &ev.member, MANAGE) { return private(format!("You don't have permission for that (`{}`).", MANAGE.key)); }
+        if !perms::allowed(self.db, self.guild, &ev.member, MANAGE) {
+            return private(format!("You don't have permission for that (`{}`).", MANAGE.key));
+        }
         let Some(who) = ev.target.as_ref() else { return private("Pick a member to check.") };
         let found = self.matches(who, ev.at_ms);
         let threshold = self.settings.int(self.guild, MODULE, "threshold");
-        if found.is_empty() { return private(format!("<@{}> doesn't look like anyone who was removed from this server.", who.id)); }
+        if found.is_empty() {
+            return private(format!("<@{}> doesn't look like anyone who was removed from this server.", who.id));
+        }
         let mut card = Self::evidence(who, &found, threshold);
         card.private = true;
         vec![Action::Reply { card }]
@@ -140,7 +212,22 @@ impl AltWatch<'_> {
 mod tests {
     use super::*;
     fn left(user: &str, name: &str, avatar: Option<&str>, how: &str) -> gb_data::roster::Left {
-        gb_data::roster::Left { id: 1, user: user.into(), name: name.into(), avatar: avatar.map(str::to_string), left_at: 1000, joined_at: None, roles: vec![], how: how.into(), by: None, reason: None, strikes: 0, cases: 0, flags: vec![], returned_at: None }
+        gb_data::roster::Left {
+            id: 1,
+            user: user.into(),
+            name: name.into(),
+            avatar: avatar.map(str::to_string),
+            left_at: 1000,
+            joined_at: None,
+            roles: vec![],
+            how: how.into(),
+            by: None,
+            reason: None,
+            strikes: 0,
+            cases: 0,
+            flags: vec![],
+            returned_at: None,
+        }
     }
     #[test]
     fn names_are_compared_without_the_things_alts_change() {
@@ -152,17 +239,31 @@ mod tests {
     }
     #[test]
     fn a_picture_hash_comes_out_of_an_avatar_address() {
-        assert_eq!(avatar_hash("https://cdn.discordapp.com/avatars/123/a_abcdef0123456789.png?size=128").as_deref(), Some("a_abcdef0123456789"));
-        assert_eq!(avatar_hash("https://cdn.discordapp.com/guilds/1/users/2/avatars/0123456789abcdef.png").as_deref(), Some("0123456789abcdef"));
+        assert_eq!(
+            avatar_hash("https://cdn.discordapp.com/avatars/123/a_abcdef0123456789.png?size=128").as_deref(),
+            Some("a_abcdef0123456789")
+        );
+        assert_eq!(
+            avatar_hash("https://cdn.discordapp.com/guilds/1/users/2/avatars/0123456789abcdef.png").as_deref(),
+            Some("0123456789abcdef")
+        );
         assert!(avatar_hash("https://x/y/1.png").is_none());
     }
     #[test]
     fn scores_add_up_from_what_matches() {
         let now = 10 * DAY;
         let pic = "https://cdn.discordapp.com/avatars/1/0123456789abcdef.png?size=128";
-        let new = |name: &str, avatar: Option<&str>| Member { id: "2".into(), name: name.into(), avatar: avatar.map(str::to_string), ..Default::default() };
+        let new = |name: &str, avatar: Option<&str>| Member {
+            id: "2".into(),
+            name: name.into(),
+            avatar: avatar.map(str::to_string),
+            ..Default::default()
+        };
         // the same picture alone is enough for the default threshold
-        assert_eq!(compare(&new("Totally Different", Some(pic)), 0, now, 7, &left("1", "BanMe", Some(pic), "banned")).score, 60);
+        assert_eq!(
+            compare(&new("Totally Different", Some(pic)), 0, now, 7, &left("1", "BanMe", Some(pic), "banned")).score,
+            60
+        );
         // the same name alone is not, but with a brand new account it is
         assert_eq!(compare(&new("ban_me7", None), 0, now, 7, &left("1", "BanMe", None, "banned")).score, 50);
         assert_eq!(compare(&new("ban_me7", None), now - DAY, now, 7, &left("1", "BanMe", None, "banned")).score, 65);

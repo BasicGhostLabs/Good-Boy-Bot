@@ -22,7 +22,16 @@ pub struct Kept {
 
 impl Store {
     #[allow(clippy::too_many_arguments)]
-    pub fn keep_message(&self, guild: &str, id: &str, channel: &str, author: &str, content: &str, attachments: &str, at: i64) -> Result<()> {
+    pub fn keep_message(
+        &self,
+        guild: &str,
+        id: &str,
+        channel: &str,
+        author: &str,
+        content: &str,
+        attachments: &str,
+        at: i64,
+    ) -> Result<()> {
         let content: String = content.chars().take(4000).collect();
         self.conn().execute(
             "INSERT OR REPLACE INTO moderation_message_cache (guild_id, message_id, channel_id, author_id, content, attachments, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -36,12 +45,16 @@ impl Store {
         }).optional()?)
     }
     pub fn forget_message(&self, guild: &str, id: &str) -> Result<()> {
-        self.conn().execute("DELETE FROM moderation_message_cache WHERE guild_id = ? AND message_id = ?", [guild, id])?;
+        self.conn()
+            .execute("DELETE FROM moderation_message_cache WHERE guild_id = ? AND message_id = ?", [guild, id])?;
         Ok(())
     }
     /// Drops copies older than a week, and the oldest beyond 50,000 in a server.
     pub fn forget_old_messages(&self, guild: &str, now: i64) -> Result<()> {
-        self.conn().execute("DELETE FROM moderation_message_cache WHERE guild_id = ? AND created_at < ?", params![guild, now - KEEP_MS])?;
+        self.conn().execute(
+            "DELETE FROM moderation_message_cache WHERE guild_id = ? AND created_at < ?",
+            params![guild, now - KEEP_MS],
+        )?;
         self.conn().execute(
             "DELETE FROM moderation_message_cache WHERE guild_id = ?1 AND message_id IN (SELECT message_id FROM moderation_message_cache WHERE guild_id = ?1 ORDER BY created_at DESC LIMIT -1 OFFSET ?2)",
             params![guild, MAX_PER_GUILD],

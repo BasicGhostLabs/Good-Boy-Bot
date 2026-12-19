@@ -6,8 +6,8 @@
 //! The mini-game is driven by button presses only: each press is one step, the fish moves from a seeded generator,
 //! and the whole game is the small state saved after every press.
 
-use crate::fishing_data::{BAITS, BIOMES, MORE_SPECIES, NOUNS, SPECIES, TACKLE, WORDS};
 pub use crate::fishing_data::RODS;
+use crate::fishing_data::{BAITS, BIOMES, MORE_SPECIES, NOUNS, SPECIES, TACKLE, WORDS};
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
@@ -28,7 +28,7 @@ pub fn js_round(x: f64) -> i64 {
     (x + 0.5).floor() as i64
 }
 
-// ------------------------------------------------------------------ randomness
+// Randomness
 /// Good Boy 3's small seeded generator (mulberry32): the same seed always gives the same numbers in [0, 1).
 pub struct Seeded(u32);
 pub fn seeded(seed: u32) -> Seeded {
@@ -48,7 +48,7 @@ impl Seeded {
     }
 }
 
-// ------------------------------------------------------------------ rarities, places
+// Rarities, places
 #[derive(Debug, Clone, Copy)]
 pub struct Rarity {
     pub id: &'static str,
@@ -62,11 +62,38 @@ pub struct Rarity {
 }
 pub const RARITIES: [Rarity; 6] = [
     Rarity { id: "common", label: "Common", color: 0x95a5a6, weight: 55.0, xp: 10.0, escape: 5, agility: 1, pull: 0 },
-    Rarity { id: "uncommon", label: "Uncommon", color: 0x2ecc71, weight: 25.0, xp: 20.0, escape: 6, agility: 1, pull: 2 },
+    Rarity {
+        id: "uncommon",
+        label: "Uncommon",
+        color: 0x2ecc71,
+        weight: 25.0,
+        xp: 20.0,
+        escape: 6,
+        agility: 1,
+        pull: 2,
+    },
     Rarity { id: "rare", label: "Rare", color: 0x3498db, weight: 12.0, xp: 45.0, escape: 8, agility: 2, pull: 4 },
     Rarity { id: "epic", label: "Epic", color: 0x9b59b6, weight: 5.5, xp: 100.0, escape: 10, agility: 2, pull: 7 },
-    Rarity { id: "legendary", label: "Legendary", color: 0xf1c40f, weight: 2.0, xp: 250.0, escape: 12, agility: 3, pull: 10 },
-    Rarity { id: "mythical", label: "Mythical", color: 0xe91e63, weight: 0.5, xp: 600.0, escape: 14, agility: 4, pull: 14 },
+    Rarity {
+        id: "legendary",
+        label: "Legendary",
+        color: 0xf1c40f,
+        weight: 2.0,
+        xp: 250.0,
+        escape: 12,
+        agility: 3,
+        pull: 10,
+    },
+    Rarity {
+        id: "mythical",
+        label: "Mythical",
+        color: 0xe91e63,
+        weight: 0.5,
+        xp: 600.0,
+        escape: 14,
+        agility: 4,
+        pull: 14,
+    },
 ];
 pub fn rarity_index(id: &str) -> usize {
     RARITIES.iter().position(|r| r.id == id).unwrap_or(0)
@@ -77,10 +104,18 @@ pub fn rarity_by_id(id: &str) -> &'static Rarity {
 pub const MUTATED_CHANCE: f64 = 0.02;
 pub const CORRUPTED_CHANCE: f64 = 0.004;
 pub fn mutation_value(m: &str) -> f64 {
-    if m == "corrupted" { 5.0 } else { 2.5 }
+    if m == "corrupted" {
+        5.0
+    } else {
+        2.5
+    }
 }
 pub fn mutation_weight(m: &str) -> f64 {
-    if m == "corrupted" { 1.0 } else { 1.3 }
+    if m == "corrupted" {
+        1.0
+    } else {
+        1.3
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -95,14 +130,17 @@ pub struct Biome {
     pub corruption: f64,
 }
 pub fn biomes() -> Vec<Biome> {
-    BIOMES.iter().map(|b| Biome { id: b.0, label: b.1, emoji: b.2, level: b.3, blurb: b.4, xp: b.5, hard: b.6, corruption: b.7 }).collect()
+    BIOMES
+        .iter()
+        .map(|b| Biome { id: b.0, label: b.1, emoji: b.2, level: b.3, blurb: b.4, xp: b.5, hard: b.6, corruption: b.7 })
+        .collect()
 }
 pub fn biome_by_id(id: &str) -> Biome {
     let b = BIOMES.iter().find(|b| b.0 == id).unwrap_or(&BIOMES[0]);
     Biome { id: b.0, label: b.1, emoji: b.2, level: b.3, blurb: b.4, xp: b.5, hard: b.6, corruption: b.7 }
 }
 
-// ------------------------------------------------------------------ the fish
+// The fish
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fish {
     pub id: String,
@@ -122,13 +160,31 @@ fn str_hash(s: &str) -> u32 {
     h
 }
 fn size_range(rarity: &str) -> (f64, f64) {
-    match rarity { "common" => (0.02, 0.6), "uncommon" => (0.3, 5.0), "rare" => (3.0, 40.0), "epic" => (15.0, 180.0), "legendary" => (80.0, 700.0), _ => (400.0, 3500.0) }
+    match rarity {
+        "common" => (0.02, 0.6),
+        "uncommon" => (0.3, 5.0),
+        "rare" => (3.0, 40.0),
+        "epic" => (15.0, 180.0),
+        "legendary" => (80.0, 700.0),
+        _ => (400.0, 3500.0),
+    }
 }
 fn abyss_base(rarity: &str) -> f64 {
-    match rarity { "common" => 360.0, "uncommon" => 900.0, "rare" => 2700.0, "epic" => 6700.0, "legendary" => 22000.0, _ => 112_000.0 }
+    match rarity {
+        "common" => 360.0,
+        "uncommon" => 900.0,
+        "rare" => 2700.0,
+        "epic" => 6700.0,
+        "legendary" => 22000.0,
+        _ => 112_000.0,
+    }
 }
 fn counts(late: bool, last: bool) -> [usize; 6] {
-    if late { [if last { 29 } else { 30 }, 22, 14, 9, 5, 3] } else { [26, 19, 12, 8, 5, 2] }
+    if late {
+        [if last { 29 } else { 30 }, 22, 14, 9, 5, 3]
+    } else {
+        [26, 19, 12, 8, 5, 2]
+    }
 }
 fn round2(x: f64) -> f64 {
     js_round(x * 100.0) as f64 / 100.0
@@ -139,7 +195,15 @@ fn make_fish() -> Vec<Fish> {
         for (biome, list) in table {
             let biome_id = BIOMES.iter().find(|b| b.0 == *biome).map(|b| b.0).unwrap_or("bay");
             for (k, (name, min, max, base)) in list.iter().enumerate() {
-                handmade.push(Fish { id: format!("{biome}-{}", k + offset), name: name.to_string(), biome: biome_id, rarity: RARITIES[k].id, min: *min, max: *max, base: *base });
+                handmade.push(Fish {
+                    id: format!("{biome}-{}", k + offset),
+                    name: name.to_string(),
+                    biome: biome_id,
+                    rarity: RARITIES[k].id,
+                    min: *min,
+                    max: *max,
+                    base: *base,
+                });
             }
         }
     }
@@ -153,9 +217,15 @@ fn make_fish() -> Vec<Fish> {
         let mut n = 12;
         for r in RARITIES.iter() {
             let reference = handmade.iter().find(|f| f.biome == b.0 && f.rarity == r.id);
-            let base = match late { Some(l) => abyss_base(r.id) * 1.22f64.powi(l as i32 + 1), None => reference.map(|f| f.base).unwrap_or(0.0) };
+            let base = match late {
+                Some(l) => abyss_base(r.id) * 1.22f64.powi(l as i32 + 1),
+                None => reference.map(|f| f.base).unwrap_or(0.0),
+            };
             let (lo, hi) = match late {
-                Some(l) => { let s = size_range(r.id); (s.0 * (1.0 + l as f64 * 0.06), s.1 * (1.0 + l as f64 * 0.06)) }
+                Some(l) => {
+                    let s = size_range(r.id);
+                    (s.0 * (1.0 + l as f64 * 0.06), s.1 * (1.0 + l as f64 * 0.06))
+                }
                 None => reference.map(|f| (f.min, f.max)).unwrap_or((0.0, 0.0)),
             };
             let want = counts(late.is_some(), late.is_some_and(|l| l == late_ids.len() - 1))[rarity_index(r.id)];
@@ -166,7 +236,9 @@ fn make_fish() -> Vec<Fish> {
                 let word = words[(rand.next() * words.len() as f64).floor() as usize];
                 let noun = nouns[(rand.next() * nouns.len() as f64).floor() as usize];
                 let name = if r.id == "mythical" { format!("The {word} {noun}") } else { format!("{word} {noun}") };
-                if taken.contains(&name) { continue; }
+                if taken.contains(&name) {
+                    continue;
+                }
                 taken.insert(name.clone());
                 let spread = 0.8 + rand.next() * 0.45;
                 let min = round2(lo * spread);
@@ -174,7 +246,15 @@ fn make_fish() -> Vec<Fish> {
                 let id = format!("{}-{n}", b.0);
                 n += 1;
                 let value = js_round(base * (0.9 + rand.next() * 0.25)) as f64;
-                made_more.push(Fish { id, name, biome: b.0, rarity: r.id, min: min.max(0.01), max: max.max(min + 0.05), base: value });
+                made_more.push(Fish {
+                    id,
+                    name,
+                    biome: b.0,
+                    rarity: r.id,
+                    min: min.max(0.01),
+                    max: max.max(min + 0.05),
+                    base: value,
+                });
                 made += 1;
             }
         }
@@ -198,7 +278,7 @@ pub fn fish_in(biome: &str) -> Vec<&'static Fish> {
     v
 }
 
-// ------------------------------------------------------------------ rods, bait, tackle
+// Rods, bait, tackle
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Earn {
     Sunken(i64),
@@ -252,7 +332,19 @@ pub struct Tackle {
     pub mutation: f64,
 }
 pub fn tackles() -> Vec<Tackle> {
-    TACKLE.iter().map(|t| Tackle { id: t.0, label: t.1, price: t.2, desc: t.3, tension: t.4, calm: t.5, bonus: t.6, mutation: t.7 }).collect()
+    TACKLE
+        .iter()
+        .map(|t| Tackle {
+            id: t.0,
+            label: t.1,
+            price: t.2,
+            desc: t.3,
+            tension: t.4,
+            calm: t.5,
+            bonus: t.6,
+            mutation: t.7,
+        })
+        .collect()
 }
 pub fn tackle_by_id(id: &str) -> Tackle {
     let t = TACKLE.iter().find(|t| t.0 == id).unwrap_or(&TACKLE[0]);
@@ -316,21 +408,36 @@ pub fn rod_stats(id: &str, stars: i64, biome: Option<&str>) -> RodStats {
 }
 /// What going from `stars` to `stars + 1` costs: coins plus fish of one rarity. None at the top.
 pub fn upgrade_cost(id: &str, stars: i64) -> Option<(i64, &'static str, i64)> {
-    if stars >= MAX_STARS { return None; }
+    if stars >= MAX_STARS {
+        return None;
+    }
     let r = rod_by_id(id);
     let worth = 2000.max(if r.price != 0 { r.price } else { r.worth });
-    let (mult, rarity, fish) = [(0.3, "common", 15), (0.6, "uncommon", 12), (1.0, "rare", 8), (1.6, "epic", 4)][(stars - 1).clamp(0, 3) as usize];
+    let (mult, rarity, fish) = [(0.3, "common", 15), (0.6, "uncommon", 12), (1.0, "rare", 8), (1.6, "epic", 4)]
+        [(stars - 1).clamp(0, 3) as usize];
     Some((js_round(worth as f64 * mult), rarity, fish))
 }
 /// The next sunken rod a member has not got, if any.
 pub fn next_sunken(owned: &[String]) -> Option<&'static RodDef> {
     let mut v: Vec<&RodDef> = RODS.iter().filter(|r| matches!(r.earn, Some(Earn::Sunken(_)))).collect();
-    v.sort_by_key(|r| match r.earn { Some(Earn::Sunken(o)) => o, _ => 0 });
+    v.sort_by_key(|r| match r.earn {
+        Some(Earn::Sunken(o)) => o,
+        _ => 0,
+    });
     v.into_iter().find(|r| !owned.iter().any(|o| o == r.id))
 }
 /// Challenge rods earned by now that a member does not own yet.
 pub fn challenge_rods_due(streak: i64, weeklies: i64, owned: &[String]) -> Vec<&'static RodDef> {
-    RODS.iter().filter(|r| !owned.iter().any(|o| o == r.id) && match r.earn { Some(Earn::Streak(d)) => streak >= d, Some(Earn::Weeklies(c)) => weeklies >= c, _ => false }).collect()
+    RODS.iter()
+        .filter(|r| {
+            !owned.iter().any(|o| o == r.id)
+                && match r.earn {
+                    Some(Earn::Streak(d)) => streak >= d,
+                    Some(Earn::Weeklies(c)) => weeklies >= c,
+                    _ => false,
+                }
+        })
+        .collect()
 }
 /// How a rod is earned, in words.
 pub fn earn_text(r: &RodDef) -> String {
@@ -344,12 +451,14 @@ pub fn earn_text(r: &RodDef) -> String {
     }
 }
 
-// ------------------------------------------------------------------ levels
+// Levels
 const SOFT_CAP: i64 = 32;
 const OLD_CAP: i64 = 100;
 fn old_curve(l: i64) -> i64 {
     let l = l as f64;
-    js_round(100.0 * (l - 1.0).powf(1.5) + if l > SOFT_CAP as f64 { 40.0 * (l - SOFT_CAP as f64).powf(2.2) } else { 0.0 })
+    js_round(
+        100.0 * (l - 1.0).powf(1.5) + if l > SOFT_CAP as f64 { 40.0 * (l - SOFT_CAP as f64).powf(2.2) } else { 0.0 },
+    )
 }
 fn past() -> &'static Vec<i64> {
     static P: OnceLock<Vec<i64>> = OnceLock::new();
@@ -366,7 +475,11 @@ fn past() -> &'static Vec<i64> {
 /// Total XP needed to reach `level` (level 1 needs 0).
 pub fn xp_for_level(level: i64) -> i64 {
     let l = level.clamp(1, MAX_LEVEL);
-    if l <= OLD_CAP { old_curve(l) } else { old_curve(OLD_CAP) + past()[(l - OLD_CAP) as usize] }
+    if l <= OLD_CAP {
+        old_curve(l)
+    } else {
+        old_curve(OLD_CAP) + past()[(l - OLD_CAP) as usize]
+    }
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Level {
@@ -379,13 +492,19 @@ pub fn level_from_xp(xp: i64) -> Level {
     let (mut lo, mut hi) = (1, MAX_LEVEL);
     while lo < hi {
         let mid = (lo + hi + 1) >> 1;
-        if xp_for_level(mid) <= xp { lo = mid; } else { hi = mid - 1; }
+        if xp_for_level(mid) <= xp {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
     }
-    if lo >= MAX_LEVEL { return Level { level: MAX_LEVEL, into: xp - xp_for_level(MAX_LEVEL), needed: 0, max: true }; }
+    if lo >= MAX_LEVEL {
+        return Level { level: MAX_LEVEL, into: xp - xp_for_level(MAX_LEVEL), needed: 0, max: true };
+    }
     Level { level: lo, into: xp - xp_for_level(lo), needed: xp_for_level(lo + 1) - xp_for_level(lo), max: false }
 }
 
-// ------------------------------------------------------------------ what bites
+// What bites
 pub fn rarity_weights(luck: f64) -> Vec<(&'static str, f64)> {
     RARITIES.iter().enumerate().map(|(k, r)| (r.id, r.weight * (1.0 + luck).powi(k as i32))).collect()
 }
@@ -417,24 +536,56 @@ pub fn roll_catch(g: &CastGear, rand: &mut dyn FnMut() -> f64) -> Catch {
     let mut r = rand() * total;
     let mut rarity = weights[0].0;
     for w in &weights {
-        if r < w.1 { rarity = w.0; break; }
+        if r < w.1 {
+            rarity = w.0;
+            break;
+        }
         r -= w.1;
     }
     let options: Vec<&Fish> = fish_list().iter().filter(|f| f.biome == b.id && f.rarity == rarity).collect();
-    let species = options.get((rand() * options.len() as f64).floor() as usize).or(options.first()).copied().unwrap_or(&fish_list()[0]);
+    let species = options
+        .get((rand() * options.len() as f64).floor() as usize)
+        .or(options.first())
+        .copied()
+        .unwrap_or(&fish_list()[0]);
     // smaller fish are more common: the roll is squared
     let roll = rand();
     let mut weight = species.min + (species.max - species.min) * roll * roll;
     let giant = roll > if rd.perk.as_deref() == Some("giant") { 0.94 } else { 0.98 };
-    if giant { weight *= 1.6; }
+    if giant {
+        weight *= 1.6;
+    }
     let mult = tk.mutation * if rd.perk.as_deref() == Some("mutation") { 1.5 } else { 1.0 };
-    let corrupt_chance = (CORRUPTED_CHANCE + b.corruption + bt.corruption) * mult * if rd.perk.as_deref() == Some("corrupt") { 2.5 } else { 1.0 };
+    let corrupt_chance = (CORRUPTED_CHANCE + b.corruption + bt.corruption)
+        * mult
+        * if rd.perk.as_deref() == Some("corrupt") { 2.5 } else { 1.0 };
     let mut_roll = rand();
-    let mutation = if mut_roll < corrupt_chance { Some("corrupted") } else if mut_roll < corrupt_chance + MUTATED_CHANCE * mult { Some("mutated") } else { None };
-    if let Some(m) = mutation { weight *= mutation_weight(m); }
+    let mutation = if mut_roll < corrupt_chance {
+        Some("corrupted")
+    } else if mut_roll < corrupt_chance + MUTATED_CHANCE * mult {
+        Some("mutated")
+    } else {
+        None
+    };
+    if let Some(m) = mutation {
+        weight *= mutation_weight(m);
+    }
     weight = js_round(weight * 100.0) as f64 / 100.0;
-    let worth = if rd.perk.as_deref() == Some("value") { 1.15 } else if rd.perk.as_deref() == Some("collector") && rd.home { 1.25 } else { 1.0 };
-    Catch { species: species.id.clone(), rarity: rarity.into(), weight, giant, mutation: mutation.map(str::to_string), value: js_round(fish_value(species, weight, mutation) as f64 * worth) }
+    let worth = if rd.perk.as_deref() == Some("value") {
+        1.15
+    } else if rd.perk.as_deref() == Some("collector") && rd.home {
+        1.25
+    } else {
+        1.0
+    };
+    Catch {
+        species: species.id.clone(),
+        rarity: rarity.into(),
+        weight,
+        giant,
+        mutation: mutation.map(str::to_string),
+        value: js_round(fish_value(species, weight, mutation) as f64 * worth),
+    }
 }
 pub fn fish_value(species: &Fish, weight: f64, mutation: Option<&str>) -> i64 {
     let avg = (species.min + species.max) / 2.0;
@@ -443,10 +594,16 @@ pub fn fish_value(species: &Fish, weight: f64, mutation: Option<&str>) -> i64 {
 }
 /// XP for a catch in a place, with the rod's perk.
 pub fn catch_xp(c: &Catch, biome: Option<&str>, perk: Option<&str>) -> i64 {
-    js_round(rarity_by_id(&c.rarity).xp * if c.mutation.is_some() { 1.5 } else { 1.0 } * if c.giant { 1.25 } else { 1.0 } * biome.map(|b| biome_by_id(b).xp).unwrap_or(1.0) * if matches!(perk, Some("xp") | Some("mythic")) { 1.2 } else { 1.0 })
+    js_round(
+        rarity_by_id(&c.rarity).xp
+            * if c.mutation.is_some() { 1.5 } else { 1.0 }
+            * if c.giant { 1.25 } else { 1.0 }
+            * biome.map(|b| biome_by_id(b).xp).unwrap_or(1.0)
+            * if matches!(perk, Some("xp") | Some("mythic")) { 1.2 } else { 1.0 },
+    )
 }
 
-// ------------------------------------------------------------------ the reeling mini-game
+// The reeling mini-game
 pub const SURGE_KINDS: [&str; 4] = ["boltLeft", "boltRight", "leap", "tired"];
 /// (answer, emoji, text) of a surge.
 pub fn surge(kind: &str) -> (&'static str, &'static str, &'static str) {
@@ -496,21 +653,61 @@ pub struct Reel {
 }
 /// `bite_ms`: how long until the bite (None: a few seconds, from the seed). `surges`: false turns surges off.
 #[allow(clippy::too_many_arguments)]
-pub fn start_reel(rod: &str, tackle: &str, fish: Catch, seed: u32, now: i64, bite_ms: Option<i64>, surges: bool, stars: i64, biome: Option<&str>) -> Reel {
+pub fn start_reel(
+    rod: &str,
+    tackle: &str,
+    fish: Catch,
+    seed: u32,
+    now: i64,
+    bite_ms: Option<i64>,
+    surges: bool,
+    stars: i64,
+    biome: Option<&str>,
+) -> Reel {
     let rd = rod_stats(rod, stars, biome);
     let zone = (TRACK - rd.control) / 2;
     let mut r = seeded(seed ^ 0x2545_f491);
     let wait = bite_ms.unwrap_or_else(|| BITE_MIN_MS + (r.next() * BITE_SPREAD_MS as f64).floor() as i64);
-    let bite_at = now + if rd.perk.as_deref() == Some("quickbite") && bite_ms.is_none() { js_round(wait as f64 * 0.4) } else { wait };
+    let bite_at = now
+        + if rd.perk.as_deref() == Some("quickbite") && bite_ms.is_none() { js_round(wait as f64 * 0.4) } else { wait };
     let pos = (seeded(seed).next() * TRACK as f64).floor() as i64;
-    Reel { rod: rd.id.clone(), gear: rd, tackle: tackle_by_id(tackle).id.into(), fish, seed, step: 0, zone, pos, progress: 30.0, tension: 0.0, status: "reeling".into(), started_at: now, last_at: now, bite_at, struck: None, surge: None, last_surge: 0, surges: Surges::default(), no_surges: !surges, note: None, reason: None, biome: None, bait: None }
+    Reel {
+        rod: rd.id.clone(),
+        gear: rd,
+        tackle: tackle_by_id(tackle).id.into(),
+        fish,
+        seed,
+        step: 0,
+        zone,
+        pos,
+        progress: 30.0,
+        tension: 0.0,
+        status: "reeling".into(),
+        started_at: now,
+        last_at: now,
+        bite_at,
+        struck: None,
+        surge: None,
+        last_surge: 0,
+        surges: Surges::default(),
+        no_surges: !surges,
+        note: None,
+        reason: None,
+        biome: None,
+        bait: None,
+    }
 }
 /// Has the fish bitten yet?
 pub fn bitten(s: &Reel, now: i64) -> bool {
     s.bite_at == 0 || now >= s.bite_at
 }
 fn strike_ms(g: &RodStats) -> i64 {
-    STRIKE_MS + match g.perk.as_deref() { Some("quickbite") => 2000, Some("strike") => 1500, _ => 0 }
+    STRIKE_MS
+        + match g.perk.as_deref() {
+            Some("quickbite") => 2000,
+            Some("strike") => 1500,
+            _ => 0,
+        }
 }
 pub fn in_zone(s: &Reel) -> bool {
     s.pos >= s.zone && s.pos < s.zone + s.gear.control
@@ -520,18 +717,32 @@ fn hard_of(s: &Reel) -> i64 {
 }
 fn move_fish(s: &mut Reel) {
     let mut rand = seeded((s.seed as u64 + s.step as u64 * 7919) as u32);
-    let agility = 1.max(rarity_by_id(&s.fish.rarity).agility + hard_of(s) / 2 - tackle_by_id(&s.tackle).calm - i64::from(s.gear.perk.as_deref() == Some("calm")));
+    let agility = 1.max(
+        rarity_by_id(&s.fish.rarity).agility + hard_of(s) / 2
+            - tackle_by_id(&s.tackle).calm
+            - i64::from(s.gear.perk.as_deref() == Some("calm")),
+    );
     let dart = rand.next() < 0.18;
-    let dist = if dart { agility + 1 + (rand.next() * 2.0).floor() as i64 } else { (rand.next() * (agility + 1) as f64).floor() as i64 };
+    let dist = if dart {
+        agility + 1 + (rand.next() * 2.0).floor() as i64
+    } else {
+        (rand.next() * (agility + 1) as f64).floor() as i64
+    };
     let dir = if rand.next() < 0.5 { -1 } else { 1 };
     let mut p = s.pos + dir * dist;
-    if p < 0 { p = -p; }
-    if p > TRACK - 1 { p = 2 * (TRACK - 1) - p; }
+    if p < 0 {
+        p = -p;
+    }
+    if p > TRACK - 1 {
+        p = 2 * (TRACK - 1) - p;
+    }
     s.pos = p.clamp(0, TRACK - 1);
 }
 /// Plays one press: "left", "right", "reel" or "slack".
 pub fn reel_step(s: &mut Reel, action: &str, now: i64) {
-    if s.status != "reeling" { return; }
+    if s.status != "reeling" {
+        return;
+    }
     s.note = None;
     if !bitten(s, now) {
         s.last_at = now;
@@ -549,7 +760,11 @@ pub fn reel_step(s: &mut Reel, action: &str, now: i64) {
     let tk = tackle_by_id(&s.tackle);
     let base = rarity_by_id(&s.fish.rarity);
     let hard = hard_of(s);
-    let tame = if rd.perk.as_deref() == Some("tamer") && matches!(s.fish.rarity.as_str(), "legendary" | "mythical") { 0.6 } else { 1.0 };
+    let tame = if rd.perk.as_deref() == Some("tamer") && matches!(s.fish.rarity.as_str(), "legendary" | "mythical") {
+        0.6
+    } else {
+        1.0
+    };
     let escape = js_round((base.escape + hard) as f64 * tame) as f64;
     let pull = js_round((base.pull + hard * 2) as f64 * tame) as f64;
     let tension_mul = tk.tension * if rd.perk.as_deref() == Some("tension") { 0.75 } else { 1.0 };
@@ -575,12 +790,17 @@ pub fn reel_step(s: &mut Reel, action: &str, now: i64) {
         if action == answer && fast {
             s.surges.won += 1;
             s.note = Some("surge-won".into());
-            s.progress += (12 + js_round(power / 3.0)) as f64 * if rd.perk.as_deref() == Some("surge") { 2.0 } else { 1.0 };
+            s.progress +=
+                (12 + js_round(power / 3.0)) as f64 * if rd.perk.as_deref() == Some("surge") { 2.0 } else { 1.0 };
             s.tension = 0f64.max(s.tension - 15.0);
         } else {
             s.surges.lost += 1;
             s.note = Some(if fast { "surge-wrong" } else { "surge-slow" }.into());
-            if sg.kind == "leap" { s.tension += (30.0 + pull) * tension_mul; } else { s.progress -= 10.0 + escape; }
+            if sg.kind == "leap" {
+                s.tension += (30.0 + pull) * tension_mul;
+            } else {
+                s.progress -= 10.0 + escape;
+            }
         }
         s.surge = None;
         s.last_surge = s.step;
@@ -589,8 +809,12 @@ pub fn reel_step(s: &mut Reel, action: &str, now: i64) {
     }
     s.step += 1;
     s.last_at = now;
-    if action == "left" { s.zone = 0.max(s.zone - rd.step); }
-    if action == "right" { s.zone = (TRACK - rd.control).min(s.zone + rd.step); }
+    if action == "left" {
+        s.zone = 0.max(s.zone - rd.step);
+    }
+    if action == "right" {
+        s.zone = (TRACK - rd.control).min(s.zone + rd.step);
+    }
     move_fish(s);
     let hit = in_zone(s);
     if action == "slack" {
@@ -623,11 +847,20 @@ pub fn reel_step(s: &mut Reel, action: &str, now: i64) {
 fn finish(s: &mut Reel, rd: &RodStats) {
     s.progress = 0f64.max(100f64.min(js_round(s.progress) as f64));
     s.tension = 0f64.max(js_round(s.tension) as f64);
-    if (rd.perk.as_deref() == Some("nosnap") && rd.home) || rd.perk.as_deref() == Some("mythic") { s.tension = s.tension.min((rd.line - 1) as f64); }
-    if s.tension >= rd.line as f64 { s.status = "snapped".into(); }
-    else if s.progress >= 100.0 { s.status = "caught".into(); }
-    else if s.progress <= 0.0 { s.status = "escaped".into(); s.reason = Some("pulled".into()); }
-    else if s.step >= MAX_STEPS { s.status = "escaped".into(); s.reason = Some("tired".into()); }
+    if (rd.perk.as_deref() == Some("nosnap") && rd.home) || rd.perk.as_deref() == Some("mythic") {
+        s.tension = s.tension.min((rd.line - 1) as f64);
+    }
+    if s.tension >= rd.line as f64 {
+        s.status = "snapped".into();
+    } else if s.progress >= 100.0 {
+        s.status = "caught".into();
+    } else if s.progress <= 0.0 {
+        s.status = "escaped".into();
+        s.reason = Some("pulled".into());
+    } else if s.step >= MAX_STEPS {
+        s.status = "escaped".into();
+        s.reason = Some("tired".into());
+    }
 }
 
 pub fn meter(pct: f64, width: usize) -> String {
@@ -640,29 +873,51 @@ pub fn track_line(s: &Reel) -> String {
     let mut out = String::new();
     for k in 0..TRACK {
         let zone = k >= s.zone && k < s.zone + width;
-        out.push(if k == s.pos { if zone { '◈' } else { '◆' } } else if zone { '■' } else { '░' });
+        out.push(if k == s.pos {
+            if zone {
+                '◈'
+            } else {
+                '◆'
+            }
+        } else if zone {
+            '■'
+        } else {
+            '░'
+        });
     }
     format!("[{out}]")
 }
 /// The line above the panel: what just happened, or what to do right now.
 pub fn reel_note(s: &Reel, now: i64) -> Option<String> {
-    if s.status == "reeling" && !bitten(s, now) { return Some("🎣 The float bobs... wait for the bite, then **Reel** fast to strike.".into()); }
+    if s.status == "reeling" && !bitten(s, now) {
+        return Some("🎣 The float bobs... wait for the bite, then **Reel** fast to strike.".into());
+    }
     if let Some(sg) = &s.surge {
         let (_, emoji, text) = surge(&sg.kind);
         return Some(format!("{emoji} {text} ({} seconds)", js_round(SURGE_MS as f64 / 1000.0)));
     }
-    Some(match s.note.as_deref()? {
-        "early" => "😬 Too early! You tugged before it bit.",
-        "strike" => "⚡ **Strike!** Perfect timing, a head start.",
-        "surge-won" => "🙌 **Nailed it!** Big gain.",
-        "surge-wrong" => "❌ Wrong move!",
-        "surge-slow" => "🐢 Too slow!",
-        _ => return None,
-    }.into())
+    Some(
+        match s.note.as_deref()? {
+            "early" => "😬 Too early! You tugged before it bit.",
+            "strike" => "⚡ **Strike!** Perfect timing, a head start.",
+            "surge-won" => "🙌 **Nailed it!** Big gain.",
+            "surge-wrong" => "❌ Wrong move!",
+            "surge-slow" => "🐢 Too slow!",
+            _ => return None,
+        }
+        .into(),
+    )
 }
 pub fn reel_panel(s: &Reel) -> String {
     let line = s.gear.line as f64;
-    format!("```\n{}\nCatch   {} {:>3}%\nTension {} {:>3}%\n```", track_line(s), meter(s.progress, 10), s.progress as i64, meter(s.tension / line * 100.0, 10), js_round(s.tension / line * 100.0))
+    format!(
+        "```\n{}\nCatch   {} {:>3}%\nTension {} {:>3}%\n```",
+        track_line(s),
+        meter(s.progress, 10),
+        s.progress as i64,
+        meter(s.tension / line * 100.0, 10),
+        js_round(s.tension / line * 100.0)
+    )
 }
 
 #[cfg(test)]
@@ -682,8 +937,17 @@ mod tests {
         assert_eq!(got.len(), want.len());
         for (g, w) in got.iter().zip(want) {
             let w = w.as_array().unwrap();
-            assert_eq!((g.id.as_str(), g.name.as_str(), g.biome, g.rarity), (w[0].as_str().unwrap(), w[1].as_str().unwrap(), w[2].as_str().unwrap(), w[3].as_str().unwrap()), "{g:?}");
-            assert!((g.min - w[4].as_f64().unwrap()).abs() < 1e-9 && (g.max - w[5].as_f64().unwrap()).abs() < 1e-9 && (g.base - w[6].as_f64().unwrap()).abs() < 1e-9, "{g:?} vs {w:?}");
+            assert_eq!(
+                (g.id.as_str(), g.name.as_str(), g.biome, g.rarity),
+                (w[0].as_str().unwrap(), w[1].as_str().unwrap(), w[2].as_str().unwrap(), w[3].as_str().unwrap()),
+                "{g:?}"
+            );
+            assert!(
+                (g.min - w[4].as_f64().unwrap()).abs() < 1e-9
+                    && (g.max - w[5].as_f64().unwrap()).abs() < 1e-9
+                    && (g.base - w[6].as_f64().unwrap()).abs() < 1e-9,
+                "{g:?} vs {w:?}"
+            );
         }
     }
     #[test]
@@ -695,27 +959,59 @@ mod tests {
         for r in j["fromXp"].as_array().unwrap() {
             let x = r[0].as_f64().unwrap() as i64;
             let got = level_from_xp(x);
-            assert_eq!((got.level, got.into, got.needed, got.max), (r[1].as_i64().unwrap(), r[2].as_i64().unwrap(), r[3].as_i64().unwrap(), r[4].as_bool().unwrap()), "xp {x}");
+            assert_eq!(
+                (got.level, got.into, got.needed, got.max),
+                (r[1].as_i64().unwrap(), r[2].as_i64().unwrap(), r[3].as_i64().unwrap(), r[4].as_bool().unwrap()),
+                "xp {x}"
+            );
         }
     }
     #[test]
     fn rods_and_upgrade_costs_are_the_same_as_in_good_boy_3() {
         let j = fixture();
-        for (id, list) in j["rodstats"].as_array().unwrap().iter().map(|r| (r[0].as_str().unwrap(), r[1].as_array().unwrap())) {
+        for (id, list) in
+            j["rodstats"].as_array().unwrap().iter().map(|r| (r[0].as_str().unwrap(), r[1].as_array().unwrap()))
+        {
             for (k, want) in list.iter().enumerate() {
                 let stars = [1, 3, 5][k];
                 let home = rod_by_id(id).home.first().copied().unwrap_or("bay");
                 let got = rod_stats(id, stars, Some(home));
-                assert_eq!((got.control, got.power, got.line, got.step, got.stars, got.home), (want["control"].as_i64().unwrap(), want["power"].as_i64().unwrap(), want["line"].as_i64().unwrap(), want["step"].as_i64().unwrap(), want["stars"].as_i64().unwrap(), want["home"].as_bool().unwrap()), "{id} {stars}");
-                assert!((got.luck - want["luck"].as_f64().unwrap()).abs() < 1e-9, "{id} {stars}: {} vs {}", got.luck, want["luck"]);
+                assert_eq!(
+                    (got.control, got.power, got.line, got.step, got.stars, got.home),
+                    (
+                        want["control"].as_i64().unwrap(),
+                        want["power"].as_i64().unwrap(),
+                        want["line"].as_i64().unwrap(),
+                        want["step"].as_i64().unwrap(),
+                        want["stars"].as_i64().unwrap(),
+                        want["home"].as_bool().unwrap()
+                    ),
+                    "{id} {stars}"
+                );
+                assert!(
+                    (got.luck - want["luck"].as_f64().unwrap()).abs() < 1e-9,
+                    "{id} {stars}: {} vs {}",
+                    got.luck,
+                    want["luck"]
+                );
             }
         }
-        for (id, list) in j["upgrades"].as_array().unwrap().iter().map(|r| (r[0].as_str().unwrap(), r[1].as_array().unwrap())) {
+        for (id, list) in
+            j["upgrades"].as_array().unwrap().iter().map(|r| (r[0].as_str().unwrap(), r[1].as_array().unwrap()))
+        {
             for (k, want) in list.iter().enumerate() {
                 let got = upgrade_cost(id, k as i64 + 1);
                 match want {
                     Value::Null => assert!(got.is_none()),
-                    w => assert_eq!(got, Some((w["coins"].as_i64().unwrap(), w["rarity"].as_str().unwrap(), w["fish"].as_i64().unwrap())), "{id} {k}"),
+                    w => assert_eq!(
+                        got,
+                        Some((
+                            w["coins"].as_i64().unwrap(),
+                            w["rarity"].as_str().unwrap(),
+                            w["fish"].as_i64().unwrap()
+                        )),
+                        "{id} {k}"
+                    ),
                 }
             }
         }
@@ -726,11 +1022,28 @@ mod tests {
         for r in j["rolls"].as_array().unwrap() {
             let i = &r[0];
             let seed = r[1].as_u64().unwrap() as u32;
-            let g = CastGear { biome: i["biome"].as_str().unwrap(), rod: i["rod"].as_str().unwrap(), bait: i["bait"].as_str().unwrap(), tackle: i["tackle"].as_str().unwrap(), stars: i["stars"].as_i64().unwrap(), bonus_luck: i["bonusLuck"].as_f64().unwrap() };
+            let g = CastGear {
+                biome: i["biome"].as_str().unwrap(),
+                rod: i["rod"].as_str().unwrap(),
+                bait: i["bait"].as_str().unwrap(),
+                tackle: i["tackle"].as_str().unwrap(),
+                stars: i["stars"].as_i64().unwrap(),
+                bonus_luck: i["bonusLuck"].as_f64().unwrap(),
+            };
             let mut rng = seeded(seed ^ 0x5bd1_e995);
             let got = roll_catch(&g, &mut || rng.next());
             let w = &r[2];
-            assert_eq!((got.species.as_str(), got.rarity.as_str(), got.giant, got.mutation.as_deref(), got.value), (w["species"].as_str().unwrap(), w["rarity"].as_str().unwrap(), w["giant"].as_bool().unwrap(), w["mutation"].as_str(), w["value"].as_i64().unwrap()), "{i}");
+            assert_eq!(
+                (got.species.as_str(), got.rarity.as_str(), got.giant, got.mutation.as_deref(), got.value),
+                (
+                    w["species"].as_str().unwrap(),
+                    w["rarity"].as_str().unwrap(),
+                    w["giant"].as_bool().unwrap(),
+                    w["mutation"].as_str(),
+                    w["value"].as_i64().unwrap()
+                ),
+                "{i}"
+            );
             assert!((got.weight - w["weight"].as_f64().unwrap()).abs() < 1e-9, "{i}");
             let perk = rod_stats(g.rod, g.stars, Some(g.biome)).perk;
             assert_eq!(catch_xp(&got, Some(g.biome), perk.as_deref()), r[3].as_i64().unwrap());
@@ -743,22 +1056,74 @@ mod tests {
             let i = &r[0];
             let seed = r[1].as_u64().unwrap() as u32;
             let w = &r[2];
-            let fish = Catch { species: w["species"].as_str().unwrap().into(), rarity: w["rarity"].as_str().unwrap().into(), weight: w["weight"].as_f64().unwrap(), giant: w["giant"].as_bool().unwrap(), mutation: w["mutation"].as_str().map(str::to_string), value: w["value"].as_i64().unwrap() };
+            let fish = Catch {
+                species: w["species"].as_str().unwrap().into(),
+                rarity: w["rarity"].as_str().unwrap().into(),
+                weight: w["weight"].as_f64().unwrap(),
+                giant: w["giant"].as_bool().unwrap(),
+                mutation: w["mutation"].as_str().map(str::to_string),
+                value: w["value"].as_i64().unwrap(),
+            };
             let now0 = 1_800_000_000_000i64;
-            let mut s = start_reel(i["rod"].as_str().unwrap(), i["tackle"].as_str().unwrap(), fish, seed, now0, None, true, i["stars"].as_i64().unwrap(), Some(i["biome"].as_str().unwrap()));
+            let mut s = start_reel(
+                i["rod"].as_str().unwrap(),
+                i["tackle"].as_str().unwrap(),
+                fish,
+                seed,
+                now0,
+                None,
+                true,
+                i["stars"].as_i64().unwrap(),
+                Some(i["biome"].as_str().unwrap()),
+            );
             s.biome = Some(i["biome"].as_str().unwrap().into());
             assert_eq!(s.bite_at - now0, r[3].as_i64().unwrap(), "bite time for seed {seed}");
             for (n, step) in r[4].as_array().unwrap().iter().enumerate() {
                 reel_step(&mut s, step[0].as_str().unwrap(), step[1].as_i64().unwrap());
-                let got = (s.progress as i64, s.tension as i64, s.pos, s.zone, s.status.clone(), s.reason.clone(), s.note.clone(), s.surge.as_ref().map(|x| x.kind.clone()));
-                let want = (step[2].as_i64().unwrap(), step[3].as_i64().unwrap(), step[4].as_i64().unwrap(), step[5].as_i64().unwrap(), step[6].as_str().unwrap().to_string(), step[7].as_str().map(str::to_string), step[8].as_str().map(str::to_string), step[9].as_str().map(str::to_string));
+                let got = (
+                    s.progress as i64,
+                    s.tension as i64,
+                    s.pos,
+                    s.zone,
+                    s.status.clone(),
+                    s.reason.clone(),
+                    s.note.clone(),
+                    s.surge.as_ref().map(|x| x.kind.clone()),
+                );
+                let want = (
+                    step[2].as_i64().unwrap(),
+                    step[3].as_i64().unwrap(),
+                    step[4].as_i64().unwrap(),
+                    step[5].as_i64().unwrap(),
+                    step[6].as_str().unwrap().to_string(),
+                    step[7].as_str().map(str::to_string),
+                    step[8].as_str().map(str::to_string),
+                    step[9].as_str().map(str::to_string),
+                );
                 assert_eq!(got, want, "seed {seed} step {n} ({})", step[0]);
             }
         }
     }
     #[test]
     fn the_reel_panel_looks_the_same() {
-        let mut s = start_reel("driftwood", "none", Catch { species: "bay-0".into(), rarity: "common".into(), weight: 0.1, giant: false, mutation: None, value: 8 }, 7, 0, Some(0), false, 1, Some("bay"));
+        let mut s = start_reel(
+            "driftwood",
+            "none",
+            Catch {
+                species: "bay-0".into(),
+                rarity: "common".into(),
+                weight: 0.1,
+                giant: false,
+                mutation: None,
+                value: 8,
+            },
+            7,
+            0,
+            Some(0),
+            false,
+            1,
+            Some("bay"),
+        );
         s.pos = 8;
         s.zone = 7;
         assert_eq!(track_line(&s), "[░░░░░░░■◈■■■░░░░░░░░]");

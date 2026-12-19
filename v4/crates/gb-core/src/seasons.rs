@@ -35,7 +35,11 @@ impl Community<'_> {
         (s["n"].as_i64().unwrap_or(1), s["start"].as_i64().unwrap_or(0))
     }
     fn months(&self) -> Option<i64> {
-        match self.settings.text(self.guild, MODULE, "seasonEvery").as_deref() { Some("monthly") => Some(1), Some("quarterly") => Some(3), _ => None }
+        match self.settings.text(self.guild, MODULE, "seasonEvery").as_deref() {
+            Some("monthly") => Some(1),
+            Some("quarterly") => Some(3),
+            _ => None,
+        }
     }
     /// When the running season ends by itself, if seasons are automatic.
     pub fn season_ends(&self, now: i64) -> Option<i64> {
@@ -52,7 +56,9 @@ impl Community<'_> {
             self.sdata().set("season", &json!({ "n": n, "start": now }));
             return Vec::new();
         }
-        if now < next_start(start, months) { return Vec::new(); }
+        if now < next_start(start, months) {
+            return Vec::new();
+        }
         self.season_end(None, now)
     }
     /// Ends the season: saves and announces the winners, moves the season role, and starts everyone over.
@@ -68,36 +74,75 @@ impl Community<'_> {
         for (key, rec) in members {
             let Value::Object(mut rec) = rec else { continue };
             let xp = rec.get("xp").and_then(Value::as_i64).unwrap_or(0);
-            if xp == 0 { continue; }
+            if xp == 0 {
+                continue;
+            }
             let all = rec.get("allTimeXp").and_then(Value::as_i64).unwrap_or(0);
             rec.insert("allTimeXp".into(), json!(all + xp));
             rec.insert("xp".into(), json!(0));
             let _ = store.data_set(g, MODULE, &key, &Value::Object(rec));
         }
         drop(store);
-        self.sdata().set(&format!("seasonResult:{n}"), &json!({ "n": n, "end": now, "top": top, "by": by.map(|m| m.id.clone()) }));
+        self.sdata().set(
+            &format!("seasonResult:{n}"),
+            &json!({ "n": n, "end": now, "top": top, "by": by.map(|m| m.id.clone()) }),
+        );
         self.sdata().set("season", &json!({ "n": n + 1, "start": now }));
         let medals = ["🥇", "🥈", "🥉"];
-        let lines: Vec<String> = top.iter().enumerate().map(|(i, (id, xp))| format!("{} <@{id}> · level {} · {xp} XP", medals.get(i).map(|m| m.to_string()).unwrap_or_else(|| format!("**{}.**", i + 1)), level_of(*xp).level)).collect();
+        let lines: Vec<String> = top
+            .iter()
+            .enumerate()
+            .map(|(i, (id, xp))| {
+                format!(
+                    "{} <@{id}> · level {} · {xp} XP",
+                    medals.get(i).map(|m| m.to_string()).unwrap_or_else(|| format!("**{}.**", i + 1)),
+                    level_of(*xp).level
+                )
+            })
+            .collect();
         let mut out = Vec::new();
         // last season's winners give the role back; this season's get it
         if let Some(role) = self.settings.text(g, MODULE, "seasonRole").filter(|r| !r.is_empty()) {
-            let before = self.sdata().get("seasonRoleHolders").and_then(|v| serde_json::from_value::<Vec<String>>(v).ok()).unwrap_or_default();
+            let before = self
+                .sdata()
+                .get("seasonRoleHolders")
+                .and_then(|v| serde_json::from_value::<Vec<String>>(v).ok())
+                .unwrap_or_default();
             let now_ids: Vec<String> = top.iter().map(|(id, _)| id.clone()).collect();
             for id in before.iter().filter(|id| !now_ids.contains(id)) {
-                out.push(Action::Roles { user: id.clone(), add: Vec::new(), remove: vec![role.clone()], reason: format!("Season {n} ended") });
+                out.push(Action::Roles {
+                    user: id.clone(),
+                    add: Vec::new(),
+                    remove: vec![role.clone()],
+                    reason: format!("Season {n} ended"),
+                });
             }
             for id in now_ids.iter().filter(|id| !before.contains(id)) {
-                out.push(Action::Roles { user: id.clone(), add: vec![role.clone()], remove: Vec::new(), reason: format!("Season {n} winner") });
+                out.push(Action::Roles {
+                    user: id.clone(),
+                    add: vec![role.clone()],
+                    remove: Vec::new(),
+                    reason: format!("Season {n} winner"),
+                });
             }
             self.sdata().set("seasonRoleHolders", &json!(now_ids));
         }
-        let channel = self.settings.text(g, MODULE, "seasonChannel").or_else(|| self.settings.text(g, MODULE, "levelUpChannel"));
+        let channel =
+            self.settings.text(g, MODULE, "seasonChannel").or_else(|| self.settings.text(g, MODULE, "levelUpChannel"));
         let card = Card::new(Area::General).title(format!("🏁 Season {n} is over"))
             .line(if lines.is_empty() { "Nobody earned XP this season.".to_string() } else { lines.join("\n") })
             .line(format!("**Season {}** starts now. Everyone is back to level 0, and last season's XP is kept in their all-time total.", n + 1));
-        if let Some(channel) = channel { out.push(Action::Send { channel, card: card.clone(), ping: Vec::new(), roles: Vec::new() }); }
-        if by.is_some() { out.insert(0, Action::Update { card: Card::new(Area::General).line(format!("✅ Season {n} ended. Season {} has started.", n + 1)) }); }
+        if let Some(channel) = channel {
+            out.push(Action::Send { channel, card: card.clone(), ping: Vec::new(), roles: Vec::new() });
+        }
+        if by.is_some() {
+            out.insert(
+                0,
+                Action::Update {
+                    card: Card::new(Area::General).line(format!("✅ Season {n} ended. Season {} has started.", n + 1)),
+                },
+            );
+        }
         out
     }
     /// `/xp season`: end the season now (asks first) or see past seasons.
@@ -106,13 +151,34 @@ impl Community<'_> {
         if sub == "season history" {
             let mut past = self.db.get().data_list(self.guild, MODULE, "seasonResult:", 1000).unwrap_or_default();
             past.sort_by_key(|(_, v)| std::cmp::Reverse(v["n"].as_i64().unwrap_or(0)));
-            let lines: Vec<String> = past.iter().take(10).map(|(_, v)| {
-                let top: Vec<String> = v["top"].as_array().map(|a| a.iter().take(3).filter_map(|w| w[0].as_str().map(|id| format!("<@{id}>"))).collect()).unwrap_or_default();
-                format!("**Season {}** · ended <t:{}:d> · {}", v["n"].as_i64().unwrap_or(0), v["end"].as_i64().unwrap_or(0) / 1000, if top.is_empty() { "no winners".into() } else { top.join(", ") })
-            }).collect();
-            let ends = self.season_ends(now).map(|e| format!("ends <t:{}:R>", e / 1000)).unwrap_or_else(|| "ends when staff end it".into());
+            let lines: Vec<String> = past
+                .iter()
+                .take(10)
+                .map(|(_, v)| {
+                    let top: Vec<String> = v["top"]
+                        .as_array()
+                        .map(|a| a.iter().take(3).filter_map(|w| w[0].as_str().map(|id| format!("<@{id}>"))).collect())
+                        .unwrap_or_default();
+                    format!(
+                        "**Season {}** · ended <t:{}:d> · {}",
+                        v["n"].as_i64().unwrap_or(0),
+                        v["end"].as_i64().unwrap_or(0) / 1000,
+                        if top.is_empty() { "no winners".into() } else { top.join(", ") }
+                    )
+                })
+                .collect();
+            let ends = self
+                .season_ends(now)
+                .map(|e| format!("ends <t:{}:R>", e / 1000))
+                .unwrap_or_else(|| "ends when staff end it".into());
             let started = if start > 0 { format!("started <t:{}:d>, ", start / 1000) } else { String::new() };
-            return vec![Action::Reply { card: Card::new(Area::General).title("Seasons").line(format!("**Season {n}** {started}{ends}.")).line(if lines.is_empty() { "No season has ended yet.".to_string() } else { lines.join("\n") }).private() }];
+            return vec![Action::Reply {
+                card: Card::new(Area::General)
+                    .title("Seasons")
+                    .line(format!("**Season {n}** {started}{ends}."))
+                    .line(if lines.is_empty() { "No season has ended yet.".to_string() } else { lines.join("\n") })
+                    .private(),
+            }];
         }
         let card = Card::new(Area::General).title(format!("End season {n}?"))
             .line("The top members are announced and everyone's XP goes back to 0 (it is kept in their all-time XP). This can't be undone.")
@@ -133,16 +199,30 @@ impl Community<'_> {
         match what {
             "cancel" => vec![Action::Update { card: Card::new(Area::General).line("Canceled. Nothing was changed.") }],
             "season-end" => {
-                if !perms::allowed(self.db, self.guild, &ev.member, crate::community::MANAGE) { return vec![crate::community::denied(crate::community::MANAGE)]; }
+                if !perms::allowed(self.db, self.guild, &ev.member, crate::community::MANAGE) {
+                    return vec![crate::community::denied(crate::community::MANAGE)];
+                }
                 self.season_end(Some(&ev.member), now)
             }
             "prestige" | "prestige-yes" => {
-                if rest != ev.member.id { return vec![private("Only they can press that. Open your own card with `/rank`.")]; }
-                let Some(at) = self.prestige_at() else { return vec![private("Prestige is switched off on this server.")] };
-                let rec = self.db.get().data_get(self.guild, MODULE, &format!("user:{rest}")).ok().flatten().unwrap_or(Value::Null);
+                if rest != ev.member.id {
+                    return vec![private("Only they can press that. Open your own card with `/rank`.")];
+                }
+                let Some(at) = self.prestige_at() else {
+                    return vec![private("Prestige is switched off on this server.")];
+                };
+                let rec = self
+                    .db
+                    .get()
+                    .data_get(self.guild, MODULE, &format!("user:{rest}"))
+                    .ok()
+                    .flatten()
+                    .unwrap_or(Value::Null);
                 let xp = rec["xp"].as_i64().unwrap_or(0);
                 let stars = rec["prestige"].as_i64().unwrap_or(0);
-                if level_of(xp).level < at { return vec![private(format!("You can prestige at level **{at}**."))]; }
+                if level_of(xp).level < at {
+                    return vec![private(format!("You can prestige at level **{at}**."))];
+                }
                 if what == "prestige" {
                     let card = Card::new(Area::General).title(format!("Prestige {}?", stars + 1))
                         .line(format!("You go back to level 0 and get prestige star **{}**. Your XP is kept in your all-time total.", stars + 1))
@@ -157,9 +237,21 @@ impl Community<'_> {
                     rec.insert("prestige".into(), json!(stars + 1));
                     Some(-xp)
                 });
-                let mut out = vec![Action::Update { card: Card::new(Area::General).line(format!("⭐ You're now prestige **{}**. Back to level 0, let's go!", stars + 1)) }];
+                let mut out = vec![Action::Update {
+                    card: Card::new(Area::General)
+                        .line(format!("⭐ You're now prestige **{}**. Back to level 0, let's go!", stars + 1)),
+                }];
                 if let Some(channel) = self.settings.text(self.guild, MODULE, "levelUpChannel") {
-                    out.push(Action::Send { channel, card: Card::new(Area::General).line(format!("⭐ **{}** reached prestige **{}**!", ev.member.name, stars + 1)), ping: Vec::new(), roles: Vec::new() });
+                    out.push(Action::Send {
+                        channel,
+                        card: Card::new(Area::General).line(format!(
+                            "⭐ **{}** reached prestige **{}**!",
+                            ev.member.name,
+                            stars + 1
+                        )),
+                        ping: Vec::new(),
+                        roles: Vec::new(),
+                    });
                 }
                 out
             }
@@ -176,7 +268,9 @@ impl Community<'_> {
 #[cfg(test)]
 mod tests {
     use super::next_start;
-    fn at(y: i64, m: i64, d: i64) -> i64 { crate::time::days_from_civil(y, m, d) * 86_400_000 }
+    fn at(y: i64, m: i64, d: i64) -> i64 {
+        crate::time::days_from_civil(y, m, d) * 86_400_000
+    }
     #[test]
     fn season_boundaries() {
         assert_eq!(next_start(at(2026, 12, 19) + 5000, 1), at(2027, 1, 1));

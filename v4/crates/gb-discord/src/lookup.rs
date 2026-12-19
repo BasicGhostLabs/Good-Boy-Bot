@@ -6,7 +6,11 @@ use std::path::Path;
 use std::time::Duration;
 
 fn name() -> &'static str {
-    if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" }
+    if cfg!(windows) {
+        "yt-dlp.exe"
+    } else {
+        "yt-dlp"
+    }
 }
 /// Where yt-dlp is: YTDLP_PATH, the bot's own copy in `tools`, or one installed on the computer. Downloads the bot's
 /// own copy when there is none.
@@ -14,20 +18,39 @@ pub async fn find_ytdlp(web: &reqwest::Client, tools: &Path) -> Result<String, S
     let own = tools.join(name());
     let tries = [std::env::var("YTDLP_PATH").ok(), Some(own.to_string_lossy().into_owned()), Some(name().to_string())];
     for bin in tries.into_iter().flatten() {
-        if (bin.contains('/') || bin.contains('\\')) && !Path::new(&bin).exists() { continue; }
+        if (bin.contains('/') || bin.contains('\\')) && !Path::new(&bin).exists() {
+            continue;
+        }
         if let Ok((0, _, _)) = run(&bin, &["--version"], 15).await {
-            if Path::new(&bin) == own { keep_fresh(&own).await; }
+            if Path::new(&bin) == own {
+                keep_fresh(&own).await;
+            }
             return Ok(bin);
         }
     }
-    let file = if cfg!(windows) { "yt-dlp.exe" } else if cfg!(target_os = "macos") { "yt-dlp_macos" } else if cfg!(target_os = "linux") { "yt-dlp_linux" } else {
+    let file = if cfg!(windows) {
+        "yt-dlp.exe"
+    } else if cfg!(target_os = "macos") {
+        "yt-dlp_macos"
+    } else if cfg!(target_os = "linux") {
+        "yt-dlp_linux"
+    } else {
         return Err("yt-dlp has no ready-made program for this computer. Install it yourself and restart.".into());
     };
     let fail = || "Couldn't download yt-dlp from GitHub. Check the internet connection and try again.".to_string();
-    let r = web.get(format!("https://github.com/yt-dlp/yt-dlp/releases/latest/download/{file}")).timeout(Duration::from_secs(120)).send().await.map_err(|_| fail())?;
-    if !r.status().is_success() { return Err(fail()); }
+    let r = web
+        .get(format!("https://github.com/yt-dlp/yt-dlp/releases/latest/download/{file}"))
+        .timeout(Duration::from_secs(120))
+        .send()
+        .await
+        .map_err(|_| fail())?;
+    if !r.status().is_success() {
+        return Err(fail());
+    }
     let body = r.bytes().await.map_err(|_| fail())?;
-    if body.len() < 500_000 { return Err("The yt-dlp download looks broken. Try again in a minute.".into()); }
+    if body.len() < 500_000 {
+        return Err("The yt-dlp download looks broken. Try again in a minute.".into());
+    }
     std::fs::create_dir_all(tools).map_err(|e| e.to_string())?;
     std::fs::write(&own, &body).map_err(|e| format!("yt-dlp could not be saved ({e})"))?;
     #[cfg(unix)]
@@ -46,10 +69,16 @@ pub(crate) const AUDIO_FORMAT: &str = "bestaudio[acodec=opus]/bestaudio/best";
 async fn keep_fresh(own: &Path) {
     static UPDATING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     const DAY: Duration = Duration::from_secs(24 * 60 * 60);
-    let stale = |f: &Path| std::fs::metadata(f).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_none_or(|age| age > DAY);
-    if !stale(own) { return; }
+    let stale = |f: &Path| {
+        std::fs::metadata(f).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_none_or(|age| age > DAY)
+    };
+    if !stale(own) {
+        return;
+    }
     let _one = UPDATING.lock().await;
-    if !stale(own) { return; }
+    if !stale(own) {
+        return;
+    }
     let bin = own.to_string_lossy().into_owned();
     match run(&bin, &["-U", "--no-warnings"], 120).await {
         Ok((0, _, _)) => {}
@@ -57,7 +86,9 @@ async fn keep_fresh(own: &Path) {
         Err(why) => eprintln!("music: yt-dlp could not update itself: {why}"),
     }
     // tried again tomorrow either way, so a failed update never slows every song down
-    if let Ok(f) = std::fs::OpenOptions::new().write(true).open(own) { let _ = f.set_modified(std::time::SystemTime::now()); }
+    if let Ok(f) = std::fs::OpenOptions::new().write(true).open(own) {
+        let _ = f.set_modified(std::time::SystemTime::now());
+    }
 }
 
 /// yt-dlp needs a JavaScript program to get YouTube's full-quality audio; without one it only gets the low-quality
@@ -66,7 +97,9 @@ async fn keep_fresh(own: &Path) {
 pub(crate) async fn js_runtime(web: &reqwest::Client, tools: &Path) -> Vec<String> {
     static FOUND: tokio::sync::Mutex<Option<Vec<String>>> = tokio::sync::Mutex::const_new(None);
     let mut found = FOUND.lock().await;
-    if let Some(args) = found.as_ref() { return args.clone(); }
+    if let Some(args) = found.as_ref() {
+        return args.clone();
+    }
     let deno = tools.join(if cfg!(windows) { "deno.exe" } else { "deno" });
     let ours = |p: &Path| vec!["--js-runtimes".to_string(), format!("deno:{}", p.display())];
     let mut args = Vec::new();
@@ -74,13 +107,19 @@ pub(crate) async fn js_runtime(web: &reqwest::Client, tools: &Path) -> Vec<Strin
         args = ours(&deno);
     } else {
         for name in ["deno", "node", "bun"] {
-            if run(name, &["--version"], 15).await.is_ok_and(|r| r.0 == 0) { args = vec!["--js-runtimes".into(), name.into()]; break; }
+            if run(name, &["--version"], 15).await.is_ok_and(|r| r.0 == 0) {
+                args = vec!["--js-runtimes".into(), name.into()];
+                break;
+            }
         }
     }
     if args.is_empty() {
         match get_deno(web, &deno).await {
             Ok(()) => args = ours(&deno),
-            Err(why) => { eprintln!("music: {why} YouTube songs may sound worse until it can be downloaded."); return args; }
+            Err(why) => {
+                eprintln!("music: {why} YouTube songs may sound worse until it can be downloaded.");
+                return args;
+            }
         }
     }
     *found = Some(args.clone());
@@ -97,8 +136,15 @@ async fn get_deno(web: &reqwest::Client, to: &Path) -> Result<(), String> {
         _ => return Err("Deno has no ready-made program for this computer.".into()),
     };
     let fail = || "Couldn't download Deno (the JavaScript program yt-dlp needs for YouTube).".to_string();
-    let r = web.get(format!("https://github.com/denoland/deno/releases/latest/download/{file}")).timeout(Duration::from_secs(300)).send().await.map_err(|_| fail())?;
-    if !r.status().is_success() { return Err(fail()); }
+    let r = web
+        .get(format!("https://github.com/denoland/deno/releases/latest/download/{file}"))
+        .timeout(Duration::from_secs(300))
+        .send()
+        .await
+        .map_err(|_| fail())?;
+    if !r.status().is_success() {
+        return Err(fail());
+    }
     let body = r.bytes().await.map_err(|_| fail())?;
     let to = to.to_path_buf();
     tokio::task::spawn_blocking(move || unpack_one(&body, &to)).await.map_err(|_| fail())?
@@ -109,7 +155,9 @@ fn unpack_one(zip: &[u8], to: &Path) -> Result<(), String> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(zip)).map_err(|_| broken())?;
     let name = to.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let mut entry = zip.by_name(&name).map_err(|_| broken())?;
-    if let Some(dir) = to.parent() { std::fs::create_dir_all(dir).map_err(|e| e.to_string())?; }
+    if let Some(dir) = to.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
     let part = to.with_extension("part");
     let saved = (|| {
         let mut out = std::fs::File::create(&part)?;
@@ -121,7 +169,10 @@ fn unpack_one(zip: &[u8], to: &Path) -> Result<(), String> {
         }
         std::fs::rename(&part, to)
     })();
-    saved.map_err(|e| { let _ = std::fs::remove_file(&part); format!("Deno could not be saved ({e})") })
+    saved.map_err(|e| {
+        let _ = std::fs::remove_file(&part);
+        format!("Deno could not be saved ({e})")
+    })
 }
 
 /// Looks a song up: a link, a playlist link, or a search by name. Songs come back in the order found.
@@ -136,17 +187,30 @@ pub async fn search_songs(tools: &Path, query: &str, count: usize) -> Result<(Ve
 /// The one lookup both use. Links to music services that cannot be played directly (Spotify, Apple Music, Deezer,
 /// Pandora, Tidal, Amazon Music...) are read for the songs they name, and each is found on YouTube when it plays.
 /// Everything else goes to yt-dlp, and a page it does not know is read for the song it names.
-async fn lookup(web: &reqwest::Client, tools: &Path, query: &str, count: usize) -> Result<(Vec<Track>, Option<String>), String> {
+async fn lookup(
+    web: &reqwest::Client,
+    tools: &Path,
+    query: &str,
+    count: usize,
+) -> Result<(Vec<Track>, Option<String>), String> {
     let q: String = query.replace(['\r', '\n'], " ").trim().chars().take(500).collect();
-    if q.is_empty() { return Err("Type a link or a song's name.".into()); }
+    if q.is_empty() {
+        return Err("Type a link or a song's name.".into());
+    }
     let link = q.starts_with("https://") || q.starts_with("http://");
     if link {
-        if let Some(found) = crate::links::read(web, &q).await? { return Ok(found); }
+        if let Some(found) = crate::links::read(web, &q).await? {
+            return Ok(found);
+        }
     }
     let bin = find_ytdlp(web, tools).await?;
     let js = js_runtime(web, tools).await;
     let lower = q.to_lowercase();
-    let list = link && (lower.contains("list=") || lower.contains("/sets/") || lower.contains("/playlist") || lower.contains("/album/"));
+    let list = link
+        && (lower.contains("list=")
+            || lower.contains("/sets/")
+            || lower.contains("/playlist")
+            || lower.contains("/album/"));
     let search = format!("ytsearch{}:{q}", count.clamp(1, 25));
     let mut args: Vec<&str> = js.iter().map(String::as_str).collect();
     args.extend(if !link {
@@ -160,11 +224,18 @@ async fn lookup(web: &reqwest::Client, tools: &Path, query: &str, count: usize) 
     if code != 0 {
         // a site yt-dlp does not know: its page may still say which song it is
         if link && err.to_lowercase().contains("unsupported url") {
-            if let Some(found) = crate::links::read_page(web, &q).await { return Ok(found); }
+            if let Some(found) = crate::links::read_page(web, &q).await {
+                return Ok(found);
+            }
         }
-        return Err(if link { gb_core::music::ytdlp_refusal(&err) } else { "The search did not work right now. Try again in a minute.".into() });
+        return Err(if link {
+            gb_core::music::ytdlp_refusal(&err)
+        } else {
+            "The search did not work right now. Try again in a minute.".into()
+        });
     }
-    let j: serde_json::Value = serde_json::from_str(&out).map_err(|_| "Couldn't read that link's details.".to_string())?;
+    let j: serde_json::Value =
+        serde_json::from_str(&out).map_err(|_| "Couldn't read that link's details.".to_string())?;
     let name = j["title"].as_str().filter(|t| list && !t.is_empty()).map(str::to_string);
     Ok((gb_core::music::tracks_from_ytdlp(&j, 100)?, name))
 }

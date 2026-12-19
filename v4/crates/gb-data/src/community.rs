@@ -5,13 +5,16 @@ use crate::{Result, Store};
 use rusqlite::params;
 use serde_json::{json, Value};
 
-pub const MIGRATIONS: &[(i64, &str)] = &[(1, "
+pub const MIGRATIONS: &[(i64, &str)] = &[(
+    1,
+    "
     CREATE TABLE IF NOT EXISTS community_rep_history (
       id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, target_id TEXT NOT NULL, actor_id TEXT NOT NULL,
       delta INTEGER NOT NULL, balance_after INTEGER, kind TEXT NOT NULL, reason TEXT, created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS community_rep_history_target ON community_rep_history (guild_id, target_id, created_at);
     CREATE INDEX IF NOT EXISTS community_rep_history_actor ON community_rep_history (guild_id, actor_id, created_at);
-")];
+",
+)];
 
 /// One line of a member's reputation history.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,10 +43,18 @@ impl Board {
         }
     }
     pub fn id(self) -> &'static str {
-        match self { Board::Xp => "xp", Board::Rep => "rep", Board::Messages => "messages" }
+        match self {
+            Board::Xp => "xp",
+            Board::Rep => "rep",
+            Board::Messages => "messages",
+        }
     }
     pub fn title(self) -> &'static str {
-        match self { Board::Xp => "XP", Board::Rep => "Reputation", Board::Messages => "Messages" }
+        match self {
+            Board::Xp => "XP",
+            Board::Rep => "Reputation",
+            Board::Messages => "Messages",
+        }
     }
     fn shown(self) -> &'static str {
         match self {
@@ -63,7 +74,17 @@ impl Board {
 
 impl Store {
     #[allow(clippy::too_many_arguments)]
-    pub fn rep_log(&self, guild: &str, target: &str, actor: &str, delta: i64, balance: i64, kind: &str, reason: Option<&str>, at: i64) -> Result<()> {
+    pub fn rep_log(
+        &self,
+        guild: &str,
+        target: &str,
+        actor: &str,
+        delta: i64,
+        balance: i64,
+        kind: &str,
+        reason: Option<&str>,
+        at: i64,
+    ) -> Result<()> {
         self.conn.execute(
             "INSERT INTO community_rep_history (guild_id, target_id, actor_id, delta, balance_after, kind, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             params![guild, target, actor, delta, balance, kind, reason.map(|r| r.chars().take(300).collect::<String>()), at],
@@ -73,7 +94,16 @@ impl Store {
     /// A member's latest reputation changes, newest first.
     pub fn rep_history(&self, guild: &str, target: &str, limit: usize) -> Result<Vec<RepRow>> {
         let mut st = self.conn.prepare_cached("SELECT actor_id, delta, balance_after, kind, reason, created_at FROM community_rep_history WHERE guild_id = ? AND target_id = ? ORDER BY id DESC LIMIT ?")?;
-        let rows = st.query_map(params![guild, target, limit as i64], |r| Ok(RepRow { actor: r.get(0)?, delta: r.get(1)?, balance: r.get::<_, Option<i64>>(2)?.unwrap_or(0), kind: r.get(3)?, reason: r.get(4)?, at: r.get(5)? }))?;
+        let rows = st.query_map(params![guild, target, limit as i64], |r| {
+            Ok(RepRow {
+                actor: r.get(0)?,
+                delta: r.get(1)?,
+                balance: r.get::<_, Option<i64>>(2)?.unwrap_or(0),
+                kind: r.get(3)?,
+                reason: r.get(4)?,
+                at: r.get(5)?,
+            })
+        })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     /// How many times this member gave reputation since `since`.
@@ -95,7 +125,9 @@ impl Store {
              ORDER BY {col} DESC, CAST(json_extract(value, '$.xp') AS INTEGER) DESC, key LIMIT ?2 OFFSET ?3",
             col = board.column(), shown = board.shown());
         let mut st = self.conn.prepare_cached(&sql)?;
-        let rows = st.query_map(params![guild, limit as i64, offset as i64], |r| Ok((r.get(0)?, r.get::<_, Option<i64>>(1)?.unwrap_or(0))))?;
+        let rows = st.query_map(params![guild, limit as i64, offset as i64], |r| {
+            Ok((r.get(0)?, r.get::<_, Option<i64>>(1)?.unwrap_or(0)))
+        })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     /// How many members are on a leaderboard.
@@ -116,8 +148,12 @@ impl Store {
         let run = (|| -> Result<()> {
             for (key, mut value) in all {
                 let rep = value.get("rep").and_then(Value::as_i64).unwrap_or(0);
-                if rep == 0 { continue; }
-                if let Some(o) = value.as_object_mut() { o.insert("rep".into(), json!(0)); }
+                if rep == 0 {
+                    continue;
+                }
+                if let Some(o) = value.as_object_mut() {
+                    o.insert("rep".into(), json!(0));
+                }
                 self.data_set(guild, "community", &key, &value)?;
                 self.rep_log(guild, &key[5..], actor, -rep, 0, "reset_all", Some("server-wide reset"), at)?;
                 done += 1;
@@ -125,8 +161,14 @@ impl Store {
             Ok(())
         })();
         match run {
-            Ok(()) => { self.conn.execute_batch("COMMIT")?; Ok(done) }
-            Err(e) => { let _ = self.conn.execute_batch("ROLLBACK"); Err(e) }
+            Ok(()) => {
+                self.conn.execute_batch("COMMIT")?;
+                Ok(done)
+            }
+            Err(e) => {
+                let _ = self.conn.execute_batch("ROLLBACK");
+                Err(e)
+            }
         }
     }
     /// How many members have a reputation other than 0.

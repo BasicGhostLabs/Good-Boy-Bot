@@ -23,7 +23,17 @@ pub struct Clip {
 }
 const COLS: &str = "message_id, channel_id, user_id, url, title, via, at, votes, best_message_id";
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Clip> {
-    Ok(Clip { message: r.get(0)?, channel: r.get(1)?, user: r.get(2)?, url: r.get(3)?, title: r.get(4)?, via: r.get(5)?, at: r.get(6)?, votes: r.get(7)?, best: r.get(8)? })
+    Ok(Clip {
+        message: r.get(0)?,
+        channel: r.get(1)?,
+        user: r.get(2)?,
+        url: r.get(3)?,
+        title: r.get(4)?,
+        via: r.get(5)?,
+        at: r.get(6)?,
+        votes: r.get(7)?,
+        best: r.get(8)?,
+    })
 }
 
 impl Store {
@@ -32,24 +42,49 @@ impl Store {
             params![guild, c.message, c.channel, c.user, c.url, c.title, c.via, c.at])? > 0)
     }
     pub fn clip(&self, guild: &str, message: &str) -> Result<Option<Clip>> {
-        Ok(self.conn().query_row(&format!("SELECT {COLS} FROM clips_list WHERE guild_id = ? AND message_id = ?"), [guild, message], row).optional()?)
+        Ok(self
+            .conn()
+            .query_row(
+                &format!("SELECT {COLS} FROM clips_list WHERE guild_id = ? AND message_id = ?"),
+                [guild, message],
+                row,
+            )
+            .optional()?)
     }
     /// Clips a member shared since then.
     pub fn clips_since(&self, guild: &str, user: &str, since: i64) -> Result<i64> {
-        Ok(self.conn().query_row("SELECT COUNT(*) FROM clips_list WHERE guild_id = ? AND user_id = ? AND at >= ?", params![guild, user, since], |r| r.get(0))?)
+        Ok(self.conn().query_row(
+            "SELECT COUNT(*) FROM clips_list WHERE guild_id = ? AND user_id = ? AND at >= ?",
+            params![guild, user, since],
+            |r| r.get(0),
+        )?)
     }
     /// A title found later (Discord looks a link up a moment after it is posted); a Medal post's link too.
     pub fn clip_title(&self, guild: &str, message: &str, title: &str, url: Option<&str>) -> Result<()> {
-        self.conn().execute("UPDATE clips_list SET title = ? WHERE guild_id = ? AND message_id = ? AND title IS NULL", params![title, guild, message])?;
-        if let Some(u) = url { self.conn().execute("UPDATE clips_list SET url = ? WHERE guild_id = ? AND message_id = ? AND url IS NULL", params![u, guild, message])?; }
+        self.conn().execute(
+            "UPDATE clips_list SET title = ? WHERE guild_id = ? AND message_id = ? AND title IS NULL",
+            params![title, guild, message],
+        )?;
+        if let Some(u) = url {
+            self.conn().execute(
+                "UPDATE clips_list SET url = ? WHERE guild_id = ? AND message_id = ? AND url IS NULL",
+                params![u, guild, message],
+            )?;
+        }
         Ok(())
     }
     pub fn clip_votes(&self, guild: &str, message: &str, votes: i64) -> Result<()> {
-        self.conn().execute("UPDATE clips_list SET votes = ? WHERE guild_id = ? AND message_id = ?", params![votes, guild, message])?;
+        self.conn().execute(
+            "UPDATE clips_list SET votes = ? WHERE guild_id = ? AND message_id = ?",
+            params![votes, guild, message],
+        )?;
         Ok(())
     }
     pub fn clip_best(&self, guild: &str, message: &str, best: &str) -> Result<()> {
-        self.conn().execute("UPDATE clips_list SET best_message_id = ? WHERE guild_id = ? AND message_id = ?", [best, guild, message])?;
+        self.conn().execute(
+            "UPDATE clips_list SET best_message_id = ? WHERE guild_id = ? AND message_id = ?",
+            [best, guild, message],
+        )?;
         Ok(())
     }
     /// The most-voted clips since then (most votes first, newest first on a tie).
@@ -61,7 +96,12 @@ impl Store {
     /// The week's winner (most votes, earliest on a tie), marked as the clip of the week.
     pub fn clip_of_week(&self, guild: &str, from: i64, to: i64) -> Result<Option<Clip>> {
         let top = self.conn().query_row(&format!("SELECT {COLS} FROM clips_list WHERE guild_id = ? AND at >= ? AND at < ? AND votes > 0 ORDER BY votes DESC, at ASC LIMIT 1"), params![guild, from, to], row).optional()?;
-        if let Some(t) = &top { self.conn().execute("UPDATE clips_list SET weekly_win = 1 WHERE guild_id = ? AND message_id = ?", [guild, &t.message])?; }
+        if let Some(t) = &top {
+            self.conn().execute(
+                "UPDATE clips_list SET weekly_win = 1 WHERE guild_id = ? AND message_id = ?",
+                [guild, &t.message],
+            )?;
+        }
         Ok(top)
     }
 }

@@ -11,12 +11,18 @@ const NOW: i64 = 1_800_000_000_000;
 
 fn text(a: &Action) -> String {
     match a {
-        Action::Reply { card } | Action::Update { card } | Action::Send { card, .. } => card.to_discord().unwrap().to_string(),
+        Action::Reply { card } | Action::Update { card } | Action::Send { card, .. } => {
+            card.to_discord().unwrap().to_string()
+        }
         _ => panic!("not a card: {a:?}"),
     }
 }
-fn b(s: &str) -> Vec<String> { s.chars().map(|c| if c == '.' { String::new() } else { c.to_string() }).collect() }
-fn m(id: &str) -> Member { Member { id: id.into(), name: format!("M{id}"), ..Default::default() } }
+fn b(s: &str) -> Vec<String> {
+    s.chars().map(|c| if c == '.' { String::new() } else { c.to_string() }).collect()
+}
+fn m(id: &str) -> Member {
+    Member { id: id.into(), name: format!("M{id}"), ..Default::default() }
+}
 
 #[test]
 fn the_rules() {
@@ -26,7 +32,9 @@ fn the_rules() {
     assert_eq!(ttt_move(&b("OO.XX...."), "O", "X"), Some(2), "wins first");
     assert_eq!(ttt_move(&b("XX..O...."), "O", "X"), Some(2), "then blocks");
     let mut c4 = vec![String::new(); 42];
-    for col in 0..3 { c4[35 + col] = "X".into(); }
+    for col in 0..3 {
+        c4[35 + col] = "X".into();
+    }
     assert_eq!(c4_move(&c4, "O", "X"), Some(3), "blocks four in a row");
     c4[38] = "X".into();
     assert_eq!(c4_result(&c4).as_deref(), Some("X"));
@@ -42,8 +50,37 @@ fn playing_through_discord() {
     let tmp = tempfile::tempdir().unwrap();
     let bot = Bot::new(Store::create(tmp.path().join("eclipse.db")).unwrap());
     bot.on_server(G, "Ghost Town");
-    let run = |who: &Member, sub: &str, opp: Option<&Member>| bot.on_command(&CommandEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), name: "fun".into(), sub: Some(sub.into()), target: opp.cloned(), at_ms: NOW, from_form: true, ..Default::default() }, &|_| None, &mut |lo, _| lo);
-    let press = |who: &Member, id: &str| bot.on_button(&ButtonEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), id: id.into(), at_ms: NOW + 1, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    let run = |who: &Member, sub: &str, opp: Option<&Member>| {
+        bot.on_command(
+            &CommandEvent {
+                guild: G.into(),
+                place: Place::channel(CH),
+                member: who.clone(),
+                name: "fun".into(),
+                sub: Some(sub.into()),
+                target: opp.cloned(),
+                at_ms: NOW,
+                from_form: true,
+                ..Default::default()
+            },
+            &|_| None,
+            &mut |lo, _| lo,
+        )
+    };
+    let press = |who: &Member, id: &str| {
+        bot.on_button(
+            &ButtonEvent {
+                guild: G.into(),
+                place: Place::channel(CH),
+                member: who.clone(),
+                id: id.into(),
+                at_ms: NOW + 1,
+                ..Default::default()
+            },
+            &|_| None,
+            &mut |lo, _| lo,
+        )
+    };
     let (kai, rowan) = (m("900000000000000001"), m("900000000000000002"));
 
     // against Good Boy: it answers each move straight away
@@ -61,7 +98,10 @@ fn playing_through_discord() {
     let Action::Reply { card } = &out[0] else { panic!() };
     let col = |n: usize| card.buttons[n].id.clone();
     assert!(text(&press(&rowan, &col(0))[0]).contains("not your turn"));
-    for _ in 0..3 { press(&kai, &col(0)); press(&rowan, &col(1)); }
+    for _ in 0..3 {
+        press(&kai, &col(0));
+        press(&rowan, &col(1));
+    }
     let won = press(&kai, &col(0));
     assert!(text(&won[0]).contains("<@900000000000000001> wins"), "{}", text(&won[0]));
 
@@ -69,10 +109,27 @@ fn playing_through_discord() {
     let word = word_for(NOW / 86_400_000);
     let Action::Reply { card } = &run(&kai, "daily-word", None)[0] else { panic!() };
     assert!(matches!(&press(&kai, &card.buttons[0].id)[0], Action::Form { .. }));
-    let guess = |w: &str| bot.on_form(&FormEvent { guild: G.into(), place: Place::channel(CH), member: kai.clone(), id: "fun:dw".into(), values: [("word".to_string(), w.to_string())].into(), at_ms: NOW + 2, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    let guess = |w: &str| {
+        bot.on_form(
+            &FormEvent {
+                guild: G.into(),
+                place: Place::channel(CH),
+                member: kai.clone(),
+                id: "fun:dw".into(),
+                values: [("word".to_string(), w.to_string())].into(),
+                at_ms: NOW + 2,
+                ..Default::default()
+            },
+            &|_| None,
+            &mut |lo, _| lo,
+        )
+    };
     assert!(text(&guess("abc")[0]).contains("exactly 5 letters"));
     let done = guess(word);
     assert!(text(&done[0]).contains("Solved in **1/6**"), "{}", text(&done[0]));
     let shared = press(&kai, "fun:dw:share");
-    assert!(text(&shared[0]).contains("**1/6**") && !text(&shared[0]).to_lowercase().contains(&format!("`{}", word.chars().next().unwrap())));
+    assert!(
+        text(&shared[0]).contains("**1/6**")
+            && !text(&shared[0]).to_lowercase().contains(&format!("`{}", word.chars().next().unwrap()))
+    );
 }

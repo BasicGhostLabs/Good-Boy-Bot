@@ -54,12 +54,20 @@ pub fn takes_words(t: &Takes) -> String {
 /// Whether the summary says only staff can use it.
 pub fn staff_only(about: &str) -> bool {
     let a = about.to_ascii_lowercase();
-    a.starts_with("(staff") || a.starts_with("(admin") || a.ends_with("(staff)") || a.contains("staff only") || a.contains("(staff only)")
+    a.starts_with("(staff")
+        || a.starts_with("(admin")
+        || a.ends_with("(staff)")
+        || a.contains("staff only")
+        || a.contains("(staff only)")
 }
 /// The summary without its "(Staff) " prefix, since the guide shows who can use it separately.
 fn plain(about: &str) -> String {
     match about.strip_prefix('(').and_then(|r| r.split_once(") ")) {
-        Some((who, rest)) if who.to_ascii_lowercase().starts_with("staff") || who.to_ascii_lowercase().starts_with("admin") => rest.to_string(),
+        Some((who, rest))
+            if who.to_ascii_lowercase().starts_with("staff") || who.to_ascii_lowercase().starts_with("admin") =>
+        {
+            rest.to_string()
+        }
         _ => about.to_string(),
     }
 }
@@ -68,7 +76,10 @@ pub fn path(command: &str) -> String {
     crate::folds::path(command)
 }
 fn options_json(options: &[Opt]) -> Vec<Value> {
-    options.iter().map(|o| json!({ "name": o.name, "about": o.about, "required": o.required, "takes": takes_words(&o.takes) })).collect()
+    options
+        .iter()
+        .map(|o| json!({ "name": o.name, "about": o.about, "required": o.required, "takes": takes_words(&o.takes) }))
+        .collect()
 }
 fn command_json(c: &CommandSpec) -> Value {
     let note = NOTES.iter().find(|(n, _)| *n == c.name).map(|(_, t)| *t);
@@ -82,23 +93,39 @@ fn command_json(c: &CommandSpec) -> Value {
 pub fn reference() -> Value {
     let mut modules: Vec<Value> = Vec::new();
     for m in MODULES {
-        let list: Vec<Value> = commands().filter(|c| c.module == m.id && !crate::folds::hidden(c.name, None)).map(command_json).collect();
-        if list.is_empty() { continue; }
+        let list: Vec<Value> =
+            commands().filter(|c| c.module == m.id && !crate::folds::hidden(c.name, None)).map(command_json).collect();
+        if list.is_empty() {
+            continue;
+        }
         // a module's about ends with the commands it adds; the guide lists them properly
         let about = m.about.split(" /").next().unwrap_or(m.about).trim_end_matches('.').to_string() + ".";
         modules.push(json!({ "id": m.id, "name": m.name, "about": about, "commands": list }));
     }
     // commands of modules that are always on (help, notifications)
-    let rest: Vec<Value> = commands().filter(|c| !MODULES.iter().any(|m| m.id == c.module) && !crate::folds::hidden(c.name, None)).map(command_json).collect();
-    if !rest.is_empty() { modules.push(json!({ "id": "core", "name": "Always on", "about": "Commands every server has, whichever modules are on.", "commands": rest })); }
+    let rest: Vec<Value> = commands()
+        .filter(|c| !MODULES.iter().any(|m| m.id == c.module) && !crate::folds::hidden(c.name, None))
+        .map(command_json)
+        .collect();
+    if !rest.is_empty() {
+        modules.push(json!({ "id": "core", "name": "Always on", "about": "Commands every server has, whichever modules are on.", "commands": rest }));
+    }
     json!({ "modules": modules, "groups": crate::folds::GROUPS.iter().map(|(g, a, _)| json!([g, a])).collect::<Vec<_>>() })
 }
 
 fn clip(s: &str, max: usize) -> String {
-    if s.chars().count() <= max { s.to_string() } else { format!("{}…", s.chars().take(max - 1).collect::<String>().trim_end()) }
+    if s.chars().count() <= max {
+        s.to_string()
+    } else {
+        format!("{}…", s.chars().take(max - 1).collect::<String>().trim_end())
+    }
 }
 fn options_line(options: &[Opt]) -> String {
-    options.iter().map(|o| format!("`{}`{} ({})", o.name, if o.required { "" } else { " optional" }, takes_words(&o.takes))).collect::<Vec<_>>().join(" · ")
+    options
+        .iter()
+        .map(|o| format!("`{}`{} ({})", o.name, if o.required { "" } else { " optional" }, takes_words(&o.takes)))
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 /// The module's name in the app, and whether this server has it on.
 fn module_name(id: &str) -> String {
@@ -107,16 +134,39 @@ fn module_name(id: &str) -> String {
 fn one_command(c: &CommandSpec, on: bool) -> Card {
     let mut card = Card::new(Area::General).title(clip(&path(c.name), 100)).private();
     let mut head = plain(c.about);
-    if staff_only(c.about) { head.push_str("\n-# Staff only"); }
+    if staff_only(c.about) {
+        head.push_str("\n-# Staff only");
+    }
     card = card.line(head);
-    if let Some((_, note)) = NOTES.iter().find(|(n, _)| *n == c.name) { card = card.line(clip(note, 1500)); }
-    card = card.line(format!("-# Part of **{}**{}", module_name(c.module), if on { "" } else { ", which is turned off in this server" }));
-    if !c.options.is_empty() { card = card.line(format!("**Boxes:** {}", clip(&options_line(c.options), 600))); }
+    if let Some((_, note)) = NOTES.iter().find(|(n, _)| *n == c.name) {
+        card = card.line(clip(note, 1500));
+    }
+    card = card.line(format!(
+        "-# Part of **{}**{}",
+        module_name(c.module),
+        if on { "" } else { ", which is turned off in this server" }
+    ));
+    if !c.options.is_empty() {
+        card = card.line(format!("**Boxes:** {}", clip(&options_line(c.options), 600)));
+    }
     if !c.subs.is_empty() {
         let mut text = String::from("**Parts**");
         for s in c.subs.iter().take(30) {
-            let line = format!("\n`{}` · {}{}{}", crate::folds::part_path(c.name, s.name), plain(s.about), if staff_only(s.about) { " (staff)" } else { "" }, if s.options.is_empty() { String::new() } else { format!("\n-# {}", clip(&options_line(s.options), 300)) });
-            if text.chars().count() + line.chars().count() > 1900 { text.push_str("\n…and more. The Commands guide in the app lists them all."); break; }
+            let line = format!(
+                "\n`{}` · {}{}{}",
+                crate::folds::part_path(c.name, s.name),
+                plain(s.about),
+                if staff_only(s.about) { " (staff)" } else { "" },
+                if s.options.is_empty() {
+                    String::new()
+                } else {
+                    format!("\n-# {}", clip(&options_line(s.options), 300))
+                }
+            );
+            if text.chars().count() + line.chars().count() > 1900 {
+                text.push_str("\n…and more. The Commands guide in the app lists them all.");
+                break;
+            }
             text.push_str(&line);
         }
         card = card.line(text);
@@ -126,11 +176,25 @@ fn one_command(c: &CommandSpec, on: bool) -> Card {
 fn list_card(title: String, about: &str, rows: &[&CommandSpec], enabled: &dyn Fn(&str) -> bool) -> Card {
     let mut text = String::new();
     for c in rows {
-        let line = format!("`{}`{} · {}{}\n", path(c.name), if enabled(c.module) { "" } else { " (off here)" }, clip(&plain(c.about), 110), if staff_only(c.about) { " (staff)" } else { "" });
-        if text.chars().count() + line.chars().count() > 3300 { text.push_str("…and more."); break; }
+        let line = format!(
+            "`{}`{} · {}{}\n",
+            path(c.name),
+            if enabled(c.module) { "" } else { " (off here)" },
+            clip(&plain(c.about), 110),
+            if staff_only(c.about) { " (staff)" } else { "" }
+        );
+        if text.chars().count() + line.chars().count() > 3300 {
+            text.push_str("…and more.");
+            break;
+        }
         text.push_str(&line);
     }
-    Card::new(Area::General).title(clip(&title, 100)).line(about.to_string()).line(text).line("-# Type one of these in the box for the details, for example `/help command:images`.").private()
+    Card::new(Area::General)
+        .title(clip(&title, 100))
+        .line(about.to_string())
+        .line(text)
+        .line("-# Type one of these in the box for the details, for example `/help command:images`.")
+        .private()
 }
 /// `/help command:<words>`: a command, a group of commands, or a module. `enabled` says whether a module is on here.
 pub fn explain(query: &str, enabled: &dyn Fn(&str) -> bool) -> Card {
@@ -138,21 +202,45 @@ pub fn explain(query: &str, enabled: &dyn Fn(&str) -> bool) -> Card {
     let q = q.split(['→', ' ']).filter(|w| !w.is_empty() && *w != "→").collect::<Vec<_>>();
     // "/mod ban", "mod → ban", "ban": the last word that names a command wins, else the first
     let find = |name: &str| commands().find(|c| c.name == name);
-    if let Some(c) = q.iter().rev().find_map(|w| find(w)) { return one_command(c, enabled(c.module)); }
+    if let Some(c) = q.iter().rev().find_map(|w| find(w)) {
+        return one_command(c, enabled(c.module));
+    }
     if let Some(first) = q.first() {
         if let Some((g, about, members)) = crate::folds::GROUPS.iter().find(|(g, _, _)| g == first) {
             let rows: Vec<&CommandSpec> = members.iter().filter_map(|n| find(n)).collect();
-            return list_card(format!("/{g} · {about}"), "Everything inside this group. Type the group and then the part, for example the first one below.", &rows, enabled);
+            return list_card(
+                format!("/{g} · {about}"),
+                "Everything inside this group. Type the group and then the part, for example the first one below.",
+                &rows,
+                enabled,
+            );
         }
         if let Some(m) = MODULES.iter().find(|m| m.id == *first || m.name.to_ascii_lowercase() == q.join(" ")) {
             let rows: Vec<&CommandSpec> = commands().filter(|c| c.module == m.id).collect();
-            return list_card(format!("{} commands", m.name), &clip(m.about.split(" /").next().unwrap_or(m.about), 400), &rows, enabled);
+            return list_card(
+                format!("{} commands", m.name),
+                &clip(m.about.split(" /").next().unwrap_or(m.about), 400),
+                &rows,
+                enabled,
+            );
         }
     }
     // nothing exact: anything whose name or summary has all the words
-    let rows: Vec<&CommandSpec> = commands().filter(|c| { let hay = format!("{} {}", c.name, c.about).to_ascii_lowercase(); !q.is_empty() && q.iter().all(|w| hay.contains(w)) }).take(12).collect();
+    let rows: Vec<&CommandSpec> = commands()
+        .filter(|c| {
+            let hay = format!("{} {}", c.name, c.about).to_ascii_lowercase();
+            !q.is_empty() && q.iter().all(|w| hay.contains(w))
+        })
+        .take(12)
+        .collect();
     if rows.is_empty() {
-        return Card::new(Area::General).title("Nothing by that name").line(format!("There is no command, group or module called `{}`. Run `/help` to see what you can use here.", clip(query.trim(), 60))).private();
+        return Card::new(Area::General)
+            .title("Nothing by that name")
+            .line(format!(
+                "There is no command, group or module called `{}`. Run `/help` to see what you can use here.",
+                clip(query.trim(), 60)
+            ))
+            .private();
     }
     list_card(format!("Closest to \"{}\"", clip(query.trim(), 40)), "These look close:", &rows, enabled)
 }
@@ -168,14 +256,29 @@ mod tests {
             assert!(!m["about"].as_str().unwrap().trim().is_empty(), "{m}");
             for c in m["commands"].as_array().unwrap() {
                 seen.push(c["name"].as_str().unwrap().to_string());
-                assert!(!c["about"].as_str().unwrap().trim().is_empty() && c["path"].as_str().unwrap().starts_with('/'), "{c}");
-                for s in c["subs"].as_array().unwrap() { assert!(!s["about"].as_str().unwrap().trim().is_empty(), "{} {s}", c["name"]); }
-                for o in c["options"].as_array().unwrap().iter().chain(c["subs"].as_array().unwrap().iter().flat_map(|s| s["options"].as_array().unwrap())) {
-                    assert!(!o["about"].as_str().unwrap().trim().is_empty() && !o["takes"].as_str().unwrap().is_empty(), "{} {o}", c["name"]);
+                assert!(
+                    !c["about"].as_str().unwrap().trim().is_empty() && c["path"].as_str().unwrap().starts_with('/'),
+                    "{c}"
+                );
+                for s in c["subs"].as_array().unwrap() {
+                    assert!(!s["about"].as_str().unwrap().trim().is_empty(), "{} {s}", c["name"]);
+                }
+                for o in c["options"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .chain(c["subs"].as_array().unwrap().iter().flat_map(|s| s["options"].as_array().unwrap()))
+                {
+                    assert!(
+                        !o["about"].as_str().unwrap().trim().is_empty() && !o["takes"].as_str().unwrap().is_empty(),
+                        "{} {o}",
+                        c["name"]
+                    );
                 }
             }
         }
-        let mut want: Vec<String> = commands().filter(|c| !crate::folds::hidden(c.name, None)).map(|c| c.name.to_string()).collect();
+        let mut want: Vec<String> =
+            commands().filter(|c| !crate::folds::hidden(c.name, None)).map(|c| c.name.to_string()).collect();
         want.sort();
         seen.sort();
         assert_eq!(seen, want, "every command members can type, once");
@@ -197,12 +300,22 @@ mod tests {
         let off = |m: &str| m != "member-management";
         let text = |c: &Card| format!("{} {}", c.title.clone().unwrap_or_default(), c.lines.join(" "));
         let images = explain("/images", &on);
-        assert!(text(&images).contains("/server images") && text(&images).contains("Staff only") && text(&images).contains("`use`") && text(&images).contains("number"), "{}", text(&images));
+        assert!(
+            text(&images).contains("/server images")
+                && text(&images).contains("Staff only")
+                && text(&images).contains("`use`")
+                && text(&images).contains("number"),
+            "{}",
+            text(&images)
+        );
         assert!(text(&explain("/images", &off)).contains("turned off in this server"));
         assert!(text(&explain("server images", &on)).contains("/server images"), "the way members reach it works too");
         assert!(text(&explain("/server images", &on)).contains("picture gallery"));
         assert!(text(&explain("mod", &on)).contains("`/mod ban`"), "a group lists its commands");
-        assert!(text(&explain("Welcome", &on)).contains("Welcome commands") && text(&explain("music", &on)).contains("Plays music"));
+        assert!(
+            text(&explain("Welcome", &on)).contains("Welcome commands")
+                && text(&explain("music", &on)).contains("Plays music")
+        );
         assert!(text(&explain("gallery", &on)).contains("images"), "a guess finds the command by its words");
         assert!(text(&explain("zzzz nothing", &on)).contains("Nothing by that name"));
         for c in commands() {
@@ -210,12 +323,21 @@ mod tests {
             card.check().unwrap_or_else(|e| panic!("{}: {e:?}", c.name));
             card.to_discord().unwrap_or_else(|e| panic!("{}: {e:?}", c.name));
         }
-        for (g, _, _) in crate::folds::GROUPS { explain(g, &on).check().unwrap_or_else(|e| panic!("{g}: {e:?}")); }
-        for m in MODULES { explain(m.id, &on).check().unwrap_or_else(|e| panic!("{}: {e:?}", m.id)); }
+        for (g, _, _) in crate::folds::GROUPS {
+            explain(g, &on).check().unwrap_or_else(|e| panic!("{g}: {e:?}"));
+        }
+        for m in MODULES {
+            explain(m.id, &on).check().unwrap_or_else(|e| panic!("{}: {e:?}", m.id));
+        }
     }
     #[test]
     fn staff_only_is_read_from_the_summary() {
-        assert!(staff_only("(Staff) Add a picture") && staff_only("(Admins) Give coins") && staff_only("Post a message as the bot (staff)") && !staff_only("See your level"));
+        assert!(
+            staff_only("(Staff) Add a picture")
+                && staff_only("(Admins) Give coins")
+                && staff_only("Post a message as the bot (staff)")
+                && !staff_only("See your level")
+        );
         assert_eq!(plain("(Staff) Add a picture"), "Add a picture");
         assert_eq!(plain("(Admins) Set the log channels"), "Set the log channels");
         assert_eq!(plain("See your level"), "See your level");

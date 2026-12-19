@@ -22,23 +22,57 @@ fn member(id: &str, name: &str, perms: u64) -> Member {
     Member { id: id.into(), name: name.into(), perms, ..Default::default() }
 }
 fn cmd(who: &Member, name: &str, sub: Option<&str>, target: Option<&Member>, args: &[(&str, &str)]) -> CommandEvent {
-    CommandEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), name: name.into(), sub: sub.map(str::to_string), target: target.cloned(), args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), at_ms: NOW, from_form: true, ..Default::default() }
+    CommandEvent {
+        guild: G.into(),
+        place: Place::channel(CH),
+        member: who.clone(),
+        name: name.into(),
+        sub: sub.map(str::to_string),
+        target: target.cloned(),
+        args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+        at_ms: NOW,
+        from_form: true,
+        ..Default::default()
+    }
 }
 fn run(bot: &Bot, ev: CommandEvent) -> Vec<Action> {
     bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
 }
 fn sent_to(out: &[Action]) -> Vec<(String, String)> {
-    out.iter().filter_map(|a| match a { Action::Send { channel, card, .. } => Some((channel.clone(), card.to_discord().unwrap().to_string().replace("\\n", "\n"))), _ => None }).collect()
+    out.iter()
+        .filter_map(|a| match a {
+            Action::Send { channel, card, .. } => {
+                Some((channel.clone(), card.to_discord().unwrap().to_string().replace("\\n", "\n")))
+            }
+            _ => None,
+        })
+        .collect()
 }
 fn reply(out: &[Action]) -> String {
-    match &out[0] { Action::Reply { card } => card.to_discord().unwrap().to_string().replace("\\n", "\n"), a => panic!("{a:?}") }
+    match &out[0] {
+        Action::Reply { card } => card.to_discord().unwrap().to_string().replace("\\n", "\n"),
+        a => panic!("{a:?}"),
+    }
 }
 
 #[test]
 fn every_log_can_have_its_own_channel() {
     let (_t, bot) = bot();
-    let (admin, modr, kai) = (member("900000000000000009", "Ada", ADMINISTRATOR), member("900000000000000005", "Mo", MODERATE_MEMBERS), member("900000000000000001", "Kai", 0));
-    run(&bot, cmd(&admin, "logs", Some("setup"), None, &[("mod_channel", MOD_LOG), ("server_channel", SERVER_LOG), ("voice", "true")]));
+    let (admin, modr, kai) = (
+        member("900000000000000009", "Ada", ADMINISTRATOR),
+        member("900000000000000005", "Mo", MODERATE_MEMBERS),
+        member("900000000000000001", "Kai", 0),
+    );
+    run(
+        &bot,
+        cmd(
+            &admin,
+            "logs",
+            Some("setup"),
+            None,
+            &[("mod_channel", MOD_LOG), ("server_channel", SERVER_LOG), ("voice", "true")],
+        ),
+    );
 
     // nothing of their own yet: warnings go to the mod log, voice to the server log
     let out = run(&bot, cmd(&modr, "warn", None, Some(&kai), &[("reason", "Spamming")]));
@@ -48,7 +82,10 @@ fn every_log_can_have_its_own_channel() {
 
     // each one sent to its own channel
     let said = reply(&run(&bot, cmd(&admin, "logs", Some("send"), None, &[("log", "warns"), ("channel", WARNS)])));
-    assert!(said.contains(&format!("**Warnings** now go to <#{WARNS}>")) && said.contains("Where each log goes"), "{said}");
+    assert!(
+        said.contains(&format!("**Warnings** now go to <#{WARNS}>")) && said.contains("Where each log goes"),
+        "{said}"
+    );
     run(&bot, cmd(&admin, "logs", Some("send"), None, &[("log", "voice"), ("channel", VOICE)]));
     let out = run(&bot, cmd(&modr, "warn", None, Some(&kai), &[("reason", "Again")]));
     assert_eq!(sent_to(&out).iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), [WARNS]);
@@ -75,11 +112,21 @@ fn a_warning_log_keeps_an_exact_copy_of_what_the_member_was_told() {
     bot.settings.set(G, "moderation", "logChannel", &json!(MOD_LOG)).unwrap();
     bot.settings.set(G, "moderation", "logToWarns", &json!(WARNS)).unwrap();
     let out = run(&bot, cmd(&modr, "warn", None, Some(&kai), &[("reason", "Please stop posting links")]));
-    let dm = out.iter().find_map(|a| match a { Action::Dm { card, .. } => Some(card.to_discord().unwrap().to_string()), _ => None }).unwrap();
+    let dm = out
+        .iter()
+        .find_map(|a| match a {
+            Action::Dm { card, .. } => Some(card.to_discord().unwrap().to_string()),
+            _ => None,
+        })
+        .unwrap();
     assert!(dm.contains("**Ghost Town**: you were warned: Please stop posting links"));
     let (channel, log) = &sent_to(&out)[0];
     assert_eq!(channel, WARNS);
-    assert!(log.contains("Exact message sent to them (DM)") && log.contains("> **Ghost Town**: you were warned: Please stop posting links"), "{log}");
+    assert!(
+        log.contains("Exact message sent to them (DM)")
+            && log.contains("> **Ghost Town**: you were warned: Please stop posting links"),
+        "{log}"
+    );
     // kept on the case, so the app and the history can show it later
     let saved = bot.db.get().data_get(G, "moderation", &format!("hist:{}", kai.id)).unwrap().unwrap();
     assert_eq!(saved[0]["told"], "**Ghost Town**: you were warned: Please stop posting links");
@@ -99,7 +146,15 @@ fn messages_good_boy_or_other_bots_tidy_away_are_not_logged_as_deleted() {
     bot.directory.set_me("900000000000000777");
     bot.settings.set(G, "moderation", "logChannel", &json!(MOD_LOG)).unwrap();
     let said = |id: &str, who: Member, text: &str| {
-        let ev = gb_core::MessageEvent { guild: G.into(), place: Place::channel(CH), author: who, id: id.into(), text: text.into(), at_ms: NOW, ..Default::default() };
+        let ev = gb_core::MessageEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            author: who,
+            id: id.into(),
+            text: text.into(),
+            at_ms: NOW,
+            ..Default::default()
+        };
         bot.on_message(&ev, &mut |lo, _| lo);
     };
     let person = member("900000000000000001", "Kai", 0);
@@ -109,7 +164,8 @@ fn messages_good_boy_or_other_bots_tidy_away_are_not_logged_as_deleted() {
     said("1000000000000000002", good_boy.clone(), "📌 Read the rules!");
     said("1000000000000000003", other_bot, "📌 Old sticky");
     said("1000000000000000004", good_boy, "Server news from staff");
-    let del = |ids: &[&str]| sent_to(&bot.on_messages_deleted(G, CH, &ids.iter().map(|s| s.to_string()).collect::<Vec<_>>()));
+    let del =
+        |ids: &[&str]| sent_to(&bot.on_messages_deleted(G, CH, &ids.iter().map(|s| s.to_string()).collect::<Vec<_>>()));
     // a person's message deleted: logged
     assert!(del(&["1000000000000000001"])[0].1.contains("hello"));
     // Good Boy moving its own sticky message: not logged
@@ -120,6 +176,8 @@ fn messages_good_boy_or_other_bots_tidy_away_are_not_logged_as_deleted() {
     // a Good Boy message someone else deleted: logged, with what it said
     assert!(del(&["1000000000000000004"])[0].1.contains("Server news from staff"));
     // a purge's messages are in the purge log, not one by one
-    for id in ["1000000000000000005", "1000000000000000006"] { bot.deleting(id); }
+    for id in ["1000000000000000005", "1000000000000000006"] {
+        bot.deleting(id);
+    }
     assert!(del(&["1000000000000000005", "1000000000000000006"]).is_empty());
 }

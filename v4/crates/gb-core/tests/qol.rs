@@ -13,14 +13,43 @@ fn turn_on_from_the_answer() {
     let tmp = tempfile::tempdir().unwrap();
     let bot = Bot::new(Store::create(tmp.path().join("eclipse.db")).unwrap());
     bot.on_server(G, "Ghost Town");
-    let admin = Member { id: "900000000000000009".into(), name: "Ada".into(), perms: ADMINISTRATOR, ..Default::default() };
+    let admin =
+        Member { id: "900000000000000009".into(), name: "Ada".into(), perms: ADMINISTRATOR, ..Default::default() };
     let kai = Member { id: "900000000000000001".into(), name: "Kai".into(), ..Default::default() };
-    let run = |who: &Member| bot.on_command(&CommandEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), name: "events".into(), sub: Some("list".into()), at_ms: NOW, from_form: true, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    let run = |who: &Member| {
+        bot.on_command(
+            &CommandEvent {
+                guild: G.into(),
+                place: Place::channel(CH),
+                member: who.clone(),
+                name: "events".into(),
+                sub: Some("list".into()),
+                at_ms: NOW,
+                from_form: true,
+                ..Default::default()
+            },
+            &|_| None,
+            &mut |lo, _| lo,
+        )
+    };
     let Action::Reply { card } = &run(&kai)[0] else { panic!() };
     assert!(card.buttons.is_empty(), "members don't get the button");
     let Action::Reply { card } = &run(&admin)[0] else { panic!() };
     assert_eq!(card.buttons[0].id, "modon:events");
-    let press = |who: &Member, id: &str| bot.on_button(&ButtonEvent { guild: G.into(), place: Place::channel(CH), member: who.clone(), id: id.into(), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    let press = |who: &Member, id: &str| {
+        bot.on_button(
+            &ButtonEvent {
+                guild: G.into(),
+                place: Place::channel(CH),
+                member: who.clone(),
+                id: id.into(),
+                at_ms: NOW,
+                ..Default::default()
+            },
+            &|_| None,
+            &mut |lo, _| lo,
+        )
+    };
     assert!(matches!(&press(&kai, "modon:events")[0], Action::Reply { .. }));
     assert!(!bot.db.get().module_enabled(G, "events").unwrap());
     press(&admin, "modon:events");
@@ -35,7 +64,20 @@ fn closed_dms_are_told_once() {
     let bot = Bot::new(Store::create(tmp.path().join("eclipse.db")).unwrap());
     bot.on_server(G, "Ghost Town");
     let kai = Member { id: "900000000000000001".into(), name: "Kai".into(), ..Default::default() };
-    let run = || bot.on_command(&CommandEvent { guild: G.into(), place: Place::channel(CH), member: kai.clone(), name: "ping".into(), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    let run = || {
+        bot.on_command(
+            &CommandEvent {
+                guild: G.into(),
+                place: Place::channel(CH),
+                member: kai.clone(),
+                name: "ping".into(),
+                at_ms: NOW,
+                ..Default::default()
+            },
+            &|_| None,
+            &mut |lo, _| lo,
+        )
+    };
     let told = |out: &[Action]| out.iter().any(|a| format!("{a:?}").contains("DMs are closed"));
     assert!(!told(&run()));
     bot.on_dm_failed(G, &kai.id);
@@ -52,14 +94,57 @@ fn save_a_message() {
     let bot = Bot::new(Store::create(tmp.path().join("eclipse.db")).unwrap());
     bot.on_server(G, "Ghost Town");
     let kai = Member { id: "900000000000000001".into(), name: "Kai".into(), ..Default::default() };
-    let args = [("channel_id", CH), ("message_id", "810000000000000001"), ("author_id", "900000000000000002"), ("text", "Raid night is Friday at 8")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-    let out = bot.on_command(&CommandEvent { guild: G.into(), place: Place::channel(CH), member: kai.clone(), name: "Save message".into(), args, at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    let args = [
+        ("channel_id", CH),
+        ("message_id", "810000000000000001"),
+        ("author_id", "900000000000000002"),
+        ("text", "Raid night is Friday at 8"),
+    ]
+    .iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .collect();
+    let out = bot.on_command(
+        &CommandEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: kai.clone(),
+            name: "Save message".into(),
+            args,
+            at_ms: NOW,
+            ..Default::default()
+        },
+        &|_| None,
+        &mut |lo, _| lo,
+    );
     let Action::Reply { card } = &out[0] else { panic!("{out:?}") };
     assert_eq!(card.buttons[2].id, "remsave:1440");
     let Some(Action::Dm { card: dm, .. }) = out.iter().find(|a| matches!(a, Action::Dm { .. })) else { panic!() };
     assert!(format!("{dm:?}").contains("Raid night") && dm.buttons[0].id.contains("/810000000000000001"));
-    let out = bot.on_button(&ButtonEvent { guild: G.into(), place: Place::channel(CH), member: kai.clone(), id: "remsave:1440".into(), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    let out = bot.on_button(
+        &ButtonEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: kai.clone(),
+            id: "remsave:1440".into(),
+            at_ms: NOW,
+            ..Default::default()
+        },
+        &|_| None,
+        &mut |lo, _| lo,
+    );
     assert!(format!("{out:?}").contains("remind you"), "{out:?}");
-    let list = bot.on_command(&CommandEvent { guild: G.into(), place: Place::channel(CH), member: kai.clone(), name: "remind".into(), sub: Some("list".into()), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    let list = bot.on_command(
+        &CommandEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: kai.clone(),
+            name: "remind".into(),
+            sub: Some("list".into()),
+            at_ms: NOW,
+            ..Default::default()
+        },
+        &|_| None,
+        &mut |lo, _| lo,
+    );
     assert!(format!("{list:?}").contains("About this message"), "{list:?}");
 }

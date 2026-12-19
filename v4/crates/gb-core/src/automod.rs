@@ -13,7 +13,13 @@ pub struct Rule {
     pub limit: Option<&'static str>,
     pub action: &'static str,
 }
-const fn rule(id: &'static str, label: &'static str, on: Option<&'static str>, limit: Option<&'static str>, action: &'static str) -> Rule {
+const fn rule(
+    id: &'static str,
+    label: &'static str,
+    on: Option<&'static str>,
+    limit: Option<&'static str>,
+    action: &'static str,
+) -> Rule {
     Rule { id, label, on, limit, action }
 }
 pub const RULES: &[Rule] = &[
@@ -32,7 +38,13 @@ pub fn rule_by_id(id: &str) -> Option<&'static Rule> {
     RULES.iter().find(|r| r.id == id)
 }
 pub fn action_words(a: &str) -> &'static str {
-    match a { "default" => "server default", "delete" => "delete only", "delete-warn" => "delete + warn", "delete-timeout" => "delete + timeout", _ => "delete + warn" }
+    match a {
+        "default" => "server default",
+        "delete" => "delete only",
+        "delete-warn" => "delete + warn",
+        "delete-timeout" => "delete + timeout",
+        _ => "delete + warn",
+    }
 }
 
 fn id_of(x: &Value) -> String {
@@ -40,25 +52,43 @@ fn id_of(x: &Value) -> String {
 }
 /// Exemptions are lists of role and channel ids, for every rule ("all") or one rule. A channel covers a thread in
 /// it, and a category covers its channels.
-pub fn is_exempt(ex: &Value, rule: &str, roles: &[String], channel: &str, parent: Option<&str>, category: Option<&str>) -> bool {
+pub fn is_exempt(
+    ex: &Value,
+    rule: &str,
+    roles: &[String],
+    channel: &str,
+    parent: Option<&str>,
+    category: Option<&str>,
+) -> bool {
     let chans: Vec<&str> = [Some(channel), parent, category].into_iter().flatten().filter(|c| !c.is_empty()).collect();
     for set in [&ex["all"], &ex[rule]] {
-        if set["roles"].as_array().is_some_and(|a| a.iter().any(|r| roles.contains(&id_of(r)))) { return true; }
-        if set["channels"].as_array().is_some_and(|a| a.iter().any(|c| chans.contains(&id_of(c).as_str()))) { return true; }
+        if set["roles"].as_array().is_some_and(|a| a.iter().any(|r| roles.contains(&id_of(r)))) {
+            return true;
+        }
+        if set["channels"].as_array().is_some_and(|a| a.iter().any(|c| chans.contains(&id_of(c).as_str()))) {
+            return true;
+        }
     }
     false
 }
 /// Adds or removes one id. Gives the new exemptions and whether anything changed.
 pub fn edit_exempt(ex: &Value, rule: &str, kind: &str, id: &str, add: bool) -> (Value, bool) {
     let mut next = if ex.is_object() { ex.clone() } else { json!({}) };
-    let mut set = next.get(rule).cloned().filter(Value::is_object).unwrap_or_else(|| json!({ "roles": [], "channels": [] }));
+    let mut set =
+        next.get(rule).cloned().filter(Value::is_object).unwrap_or_else(|| json!({ "roles": [], "channels": [] }));
     for k in ["roles", "channels"] {
-        if !set[k].is_array() { set[k] = json!([]); }
+        if !set[k].is_array() {
+            set[k] = json!([]);
+        }
     }
     let mut list: Vec<String> = set[kind].as_array().unwrap().iter().map(id_of).collect();
     let had = list.iter().any(|x| x == id);
-    if add && !had { list.push(id.to_string()); }
-    if !add { list.retain(|x| x != id); }
+    if add && !had {
+        list.push(id.to_string());
+    }
+    if !add {
+        list.retain(|x| x != id);
+    }
     set[kind] = json!(list);
     if set["roles"].as_array().unwrap().is_empty() && set["channels"].as_array().unwrap().is_empty() {
         next.as_object_mut().unwrap().remove(rule);
@@ -69,7 +99,10 @@ pub fn edit_exempt(ex: &Value, rule: &str, kind: &str, id: &str, add: bool) -> (
 }
 
 static EMOJI_CUSTOM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<a?:\w{2,32}:\d{15,25}>").unwrap());
-static EMOJI_UNICODE: LazyLock<Regex> = LazyLock::new(|| Regex::new("\\p{Extended_Pictographic}(?:\u{fe0f}|\u{200d}\\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*").unwrap());
+static EMOJI_UNICODE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("\\p{Extended_Pictographic}(?:\u{fe0f}|\u{200d}\\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*")
+        .unwrap()
+});
 static FLAGS: LazyLock<Regex> = LazyLock::new(|| Regex::new("[\u{1F1E6}-\u{1F1FF}]{2}").unwrap());
 /// How many emoji (unicode, flags and custom server emoji) a message has. A joined family counts once.
 pub fn count_emoji(text: &str) -> usize {
@@ -77,13 +110,22 @@ pub fn count_emoji(text: &str) -> usize {
     custom + EMOJI_UNICODE.find_iter(&EMOJI_CUSTOM.replace_all(text, "")).count() + FLAGS.find_iter(text).count()
 }
 
-static CAPS_CLEAN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?is)```.*?```|`[^`]*`|https?://\S+|<[@#:a][^>]*>").unwrap());
+static CAPS_CLEAN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?is)```.*?```|`[^`]*`|https?://\S+|<[@#:a][^>]*>").unwrap());
 /// The share of letters that are capitals (0 to 100), ignoring mentions, links, emoji and code. Short messages are 0.
 pub fn caps_ratio(text: &str, min_letters: usize) -> i64 {
     let clean = CAPS_CLEAN.replace_all(text, " ");
     let letters: Vec<char> = clean.chars().filter(|c| c.is_alphabetic()).collect();
-    if letters.len() < min_letters || letters.is_empty() { return 0; }
-    let upper = letters.iter().filter(|c| { let s = c.to_string(); s != s.to_lowercase() && s == s.to_uppercase() }).count();
+    if letters.len() < min_letters || letters.is_empty() {
+        return 0;
+    }
+    let upper = letters
+        .iter()
+        .filter(|c| {
+            let s = c.to_string();
+            s != s.to_lowercase() && s == s.to_uppercase()
+        })
+        .count();
     ((upper as f64 / letters.len() as f64) * 100.0 + 0.5).floor() as i64
 }
 
@@ -95,8 +137,17 @@ pub fn normalize(text: &str) -> String {
 }
 /// A short preview of a removed message for the staff list.
 pub fn snippet(text: &str, max: usize) -> String {
-    let t: String = SPACES.replace_all(text, " ").trim().chars().map(|c| if c == '`' || c == '\u{200b}' { '\'' } else { c }).collect();
-    if t.chars().count() > max { format!("{}…", t.chars().take(max - 1).collect::<String>()) } else { t }
+    let t: String = SPACES
+        .replace_all(text, " ")
+        .trim()
+        .chars()
+        .map(|c| if c == '`' || c == '\u{200b}' { '\'' } else { c })
+        .collect();
+    if t.chars().count() > max {
+        format!("{}…", t.chars().take(max - 1).collect::<String>())
+    } else {
+        t
+    }
 }
 
 /// A word from the list, as a whole word (not inside a longer one), ignoring case. The first one found.
@@ -123,30 +174,45 @@ pub fn banned_word(text: &str, words: &[String]) -> Option<String> {
 }
 
 static LINKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:https?://|www\.)([^\s/?#<>]+)").unwrap());
-static INVITE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:discord\.gg|discord(?:app)?\.com/invite)/\w+").unwrap());
+static INVITE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\b(?:discord\.gg|discord(?:app)?\.com/invite)/\w+").unwrap());
 static TRAIL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[:.]+$").unwrap());
 static PORT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r":\d+$").unwrap());
 /// The site names linked in a message, lower case.
 pub fn link_hosts(text: &str) -> Vec<String> {
-    LINKS.captures_iter(text).map(|c| {
-        let h = c[1].to_lowercase();
-        let h = h.strip_prefix("www.").unwrap_or(&h).to_string();
-        PORT.replace(&TRAIL.replace(&h, ""), "").to_string()
-    }).collect()
+    LINKS
+        .captures_iter(text)
+        .map(|c| {
+            let h = c[1].to_lowercase();
+            let h = h.strip_prefix("www.").unwrap_or(&h).to_string();
+            PORT.replace(&TRAIL.replace(&h, ""), "").to_string()
+        })
+        .collect()
 }
 pub fn domain_allowed(host: &str, allowed: &[String]) -> bool {
     let host = host.to_lowercase();
-    allowed.iter().any(|a| { let a = a.to_lowercase(); let a = a.strip_prefix("www.").unwrap_or(&a); host == a || host.ends_with(&format!(".{a}")) })
+    allowed.iter().any(|a| {
+        let a = a.to_lowercase();
+        let a = a.strip_prefix("www.").unwrap_or(&a);
+        host == a || host.ends_with(&format!(".{a}"))
+    })
 }
-static INVITE_CODE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:discord\.gg|discord(?:app)?\.com/invite)/([\w-]+)").unwrap());
+static INVITE_CODE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\b(?:discord\.gg|discord(?:app)?\.com/invite)/([\w-]+)").unwrap());
 /// Every invite code in a message.
-pub fn invite_codes(text: &str) -> Vec<String> { INVITE_CODE.captures_iter(text).map(|c| c[1].to_string()).collect() }
+pub fn invite_codes(text: &str) -> Vec<String> {
+    INVITE_CODE.captures_iter(text).map(|c| c[1].to_string()).collect()
+}
 /// The code of one invite link (or None when it is not one).
-pub fn invite_code(link: &str) -> Option<&str> { INVITE_CODE.captures(link).and_then(|c| c.get(1)).map(|m| m.as_str()) }
+pub fn invite_code(link: &str) -> Option<&str> {
+    INVITE_CODE.captures(link).and_then(|c| c.get(1)).map(|m| m.as_str())
+}
 /// As blocked_link, but invites that `fine` allows (the server's own, partners) don't count.
 pub fn blocked_link_except(text: &str, allowed: &[String], fine: &dyn Fn(&str) -> bool) -> Option<String> {
     let codes = invite_codes(text);
-    if codes.is_empty() || codes.iter().any(|c| !fine(c)) { return blocked_link(text, allowed); }
+    if codes.is_empty() || codes.iter().any(|c| !fine(c)) {
+        return blocked_link(text, allowed);
+    }
     // only allowed invites: take them out, then check the other links
     blocked_link(&INVITE_CODE.replace_all(text, ""), allowed)
 }
@@ -158,10 +224,28 @@ pub fn blocked_link(text: &str, allowed: &[String]) -> Option<String> {
     (INVITE.is_match(text) && !domain_allowed("discord.gg", allowed)).then(|| "a server invite".to_string())
 }
 
-const OFFICIAL: &[&str] = &["discord.com", "discord.gg", "discordapp.com", "discordapp.net", "discord.media", "discord.gift", "discord.new", "discordstatus.com", "discord.dev", "dis.gd", "discordmerch.com",
-    "steamcommunity.com", "steampowered.com", "steamstatic.com", "steamdeck.com", "steamgames.com"];
+const OFFICIAL: &[&str] = &[
+    "discord.com",
+    "discord.gg",
+    "discordapp.com",
+    "discordapp.net",
+    "discord.media",
+    "discord.gift",
+    "discord.new",
+    "discordstatus.com",
+    "discord.dev",
+    "dis.gd",
+    "discordmerch.com",
+    "steamcommunity.com",
+    "steampowered.com",
+    "steamstatic.com",
+    "steamdeck.com",
+    "steamgames.com",
+];
 const TARGETS: &[&str] = &["discord", "discordapp", "discordgift", "discordnitro", "steamcommunity", "steampowered"];
-static BAIT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(free\s*nitro|nitro\s*(for\s*)?free|gift(ed)?\s*(you\s*)?(a\s*)?nitro|nitro\s*(gift|giveaway|generator)|steam\s*(gift|giveaway|wallet\s*code)|free\s*(cs2?|csgo)\s*skins?|claim\s+(your|the|a)\s+(free\s+)?(gift|reward|nitro|prize)|crypto\s*airdrop|airdrop\s*(is\s*)?live|i('|\s*a)?m\s*leaving\s*(cs|csgo|cs2|steam).{0,40}(skins|inventory))").unwrap());
+static BAIT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(free\s*nitro|nitro\s*(for\s*)?free|gift(ed)?\s*(you\s*)?(a\s*)?nitro|nitro\s*(gift|giveaway|generator)|steam\s*(gift|giveaway|wallet\s*code)|free\s*(cs2?|csgo)\s*skins?|claim\s+(your|the|a)\s+(free\s+)?(gift|reward|nitro|prize)|crypto\s*airdrop|airdrop\s*(is\s*)?live|i('|\s*a)?m\s*leaving\s*(cs|csgo|cs2|steam).{0,40}(skins|inventory))").unwrap()
+});
 fn official(host: &str) -> bool {
     OFFICIAL.iter().any(|d| host == *d || host.ends_with(&format!(".{d}")))
 }
@@ -182,15 +266,33 @@ fn distance(a: &str, b: &str) -> usize {
 /// Does this site pretend to be Discord or Steam?
 pub fn fake_site(host: &str) -> bool {
     let host = host.to_lowercase();
-    if host.is_empty() || official(&host) { return false; }
+    if host.is_empty() || official(&host) {
+        return false;
+    }
     // undo the usual swaps (1 for l, 0 for o, rn for m...) and drop dashes, then compare every label and all of them joined
-    let plain = |x: &str| x.replace("rn", "m").chars().filter_map(|c| match c { '1' | '|' | '!' => Some('l'), '0' => Some('o'), '3' => Some('e'), '5' => Some('s'), '-' | '_' => None, c => Some(c) }).collect::<String>();
+    let plain = |x: &str| {
+        x.replace("rn", "m")
+            .chars()
+            .filter_map(|c| match c {
+                '1' | '|' | '!' => Some('l'),
+                '0' => Some('o'),
+                '3' => Some('e'),
+                '5' => Some('s'),
+                '-' | '_' => None,
+                c => Some(c),
+            })
+            .collect::<String>()
+    };
     let parts: Vec<&str> = host.split('.').collect();
     let names = &parts[..parts.len().saturating_sub(1)];
     let mut labels: Vec<String> = names.iter().map(|l| plain(l)).collect();
     labels.push(plain(&names.concat()));
     labels.iter().any(|l| {
-        TARGETS.iter().any(|t| l.contains(t)) || (l.chars().count() >= 6 && TARGETS.iter().any(|t| (l.chars().count() as i64 - t.len() as i64).abs() <= 2 && distance(l, t) <= 2))
+        TARGETS.iter().any(|t| l.contains(t))
+            || (l.chars().count() >= 6
+                && TARGETS
+                    .iter()
+                    .any(|t| (l.chars().count() as i64 - t.len() as i64).abs() <= 2 && distance(l, t) <= 2))
     })
 }
 /// Why a message looks like a scam, or None.
