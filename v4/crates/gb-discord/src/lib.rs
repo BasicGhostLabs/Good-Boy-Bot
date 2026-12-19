@@ -1508,6 +1508,22 @@ impl Link {
         match by.parse::<Id<UserMarker>>() { Ok(u) if self.dm(u, &card).await.is_ok() => {}, _ => { if let Ok(c) = channel.parse::<Id<ChannelMarker>>() { if let Ok(parts) = components(&card) { let _ = self.http.create_message(c).flags(flags(&card)).components(&parts).await; } } } }
     }
     /// Everyone in the server, as the inactive-members tools need to see them.
+    /// Every member on a server's public MEE6 leaderboard, a page of 1,000 at a time (a second apart, as MEE6 asks).
+    async fn mee6_levels(&self, guild: &str) -> Result<Vec<gb_core::levelimport::Row>, String> {
+        use gb_core::levelimport as li;
+        let mut all = Vec::new();
+        for page in 0..li::MEE6_PAGES {
+            if page > 0 { tokio::time::sleep(std::time::Duration::from_secs(1)).await; }
+            let text = feeds::text(&self.web, &li::mee6_url(guild, page), 5_000_000).await.map_err(|why| {
+                if why.contains("401") || why.contains("403") || why.contains("404") { "MEE6 would not share this server's levels. On MEE6's dashboard, open Leaderboard and make it public, then try again.".to_string() } else { format!("MEE6 could not be read: {why}") }
+            })?;
+            let rows = li::parse(&text)?;
+            if rows.is_empty() { break; }
+            all.extend(rows);
+            if all.len() >= li::MOST_ROWS { break; }
+        }
+        Ok(all)
+    }
     async fn member_facts(&self, guild: Id<GuildMarker>) -> Vec<gb_core::stats::MemberFact> {
         let dir = &self.bot.directory;
         let g = guild.to_string();
@@ -2266,6 +2282,14 @@ impl Link {
                     Ok(()) => { let _ = self.bot.db.get().data_set("0", "integrations", "twitchKeys", &json!({ "id": id, "secret": secret })); Card::new(gb_core::Area::General).line("✅ Twitch keys saved. Add a live alert with `/feed add provider:twitch`.") }
                     Err(why) => Card::new(gb_core::Area::General).line(why),
                 },
+                F::LevelsImport { file, replace } => {
+                    use gb_core::levelimport as li;
+                    let (from, got) = match file {
+                        Some((_, url, _)) => ("your file", feeds::text(&self.web, &url, li::MOST_BYTES as usize).await.and_then(|t| li::parse(&t))),
+                        None => ("MEE6", self.mee6_levels(&g).await),
+                    };
+                    li::card(&self.bot.db, &g, from, got, replace)
+                }
                 F::Poll { .. } => Card::new(gb_core::Area::General).line("Checking."),
             };
             if let Ok(parts) = components(&card) { let _ = self.http.interaction(self.app).update_response(&i.token).flags(MessageFlags::IS_COMPONENTS_V2).components(Some(&parts)).await; }

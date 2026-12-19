@@ -28,7 +28,7 @@ mod levels;
 pub use handover::{find_3x_data, import_3x, ImportReport};
 pub use economy::{Short, Wallet, Pet, ShopItem, WalletMore, Supply};
 pub use giveaways::Giveaway;
-pub use levels::{level_of, Level};
+pub use levels::{level_of, xp_for_level, Level};
 
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde::Serialize;

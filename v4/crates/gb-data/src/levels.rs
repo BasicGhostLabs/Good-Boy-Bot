@@ -16,6 +16,11 @@ fn need(level: u32) -> i64 {
     5 * l * l + 50 * l + 100
 }
 
+/// Total XP a member needs to reach `level` from nothing.
+pub fn xp_for_level(level: u32) -> i64 {
+    (0..level.min(1000)).map(need).sum()
+}
+
 pub fn level_of(total_xp: i64) -> Level {
     let (mut level, mut rem) = (0u32, total_xp.max(0));
     while level < 1000 && rem >= need(level) {

@@ -1504,6 +1504,11 @@ impl Bot {
             let cmd = CommandEvent { guild: ev.guild.clone(), place: ev.place.clone(), member: ev.member.clone(), name: "warn".into(), target: Some(who), args, at_ms: ev.at_ms, from_form: true, ..Default::default() };
             return self.on_command(&cmd, name_of, roll);
         }
+        if ev.id == "lvimport" {
+            if let Some(no) = self.refused(&ev.guild, levels::MODULE, &ev.place, &ev.member) { return vec![no]; }
+            if !crate::perms::allowed(&self.db, &ev.guild, &ev.member, community::MANAGE) { return vec![community::denied(community::MANAGE)]; }
+            return vec![crate::levelimport::chosen(ev)];
+        }
         if let Some(rest) = ev.id.strip_prefix("rankstyle:") {
             if let Some(no) = self.refused(&ev.guild, levels::MODULE, &ev.place, &ev.member) { return vec![no]; }
             let (step, owner) = rest.split_once(':').unwrap_or((rest, ""));

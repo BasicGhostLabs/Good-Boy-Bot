@@ -406,6 +406,8 @@ pub enum Fetch {
     Minecraft { address: String },
     /// The bot owner's Twitch app keys: tried once, then kept.
     TwitchKeys { id: String, secret: String },
+    /// `/xp import`: MEE6's public leaderboard (no `file`) or an uploaded export file, then `levelimport::card`.
+    LevelsImport { file: Option<(String, String, u64)>, replace: bool },
 }
 /// The `/minecraft` answer (Good Boy 3's wording).
 pub fn minecraft_card(address: &str, status: Result<Value, String>) -> Card {

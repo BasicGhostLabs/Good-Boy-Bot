@@ -49,6 +49,7 @@ pub const COMMANDS: &[CommandSpec] = &[
         Sub { name: "boost add", about: "Set a boost (e.g. 1.5 for Boosters)", options: &[Opt { name: "multiplier", about: "1.5 = 50% more XP, 2 = double, 0.5 = half", takes: Takes::Text, required: true }, Opt { name: "role", about: "A role (or pick a channel)", takes: Takes::Role, required: false }, Opt { name: "channel", about: "A channel or category (or pick a role)", takes: Takes::AnyChannel, required: false }] },
         Sub { name: "boost remove", about: "Remove a boost", options: &[Opt { name: "role", about: "The role", takes: Takes::Role, required: false }, Opt { name: "channel", about: "The channel or category", takes: Takes::AnyChannel, required: false }] },
         Sub { name: "boost list", about: "All XP boosts", options: &[] },
+        Sub { name: "import", about: "Bring levels over from MEE6 or another bot's export file", options: &[] },
     ] },
     CommandSpec { name: "levels", about: "Level rewards", module: MODULE, options: &[], subs: &[
         Sub { name: "reward add", about: "Give a role at a level", options: &[Opt { name: "level", about: "Level", takes: Takes::Whole { min: 1, max: 200 }, required: true }, Opt { name: "role", about: "Role", takes: Takes::Role, required: true }] },
@@ -63,7 +64,7 @@ fn private(text: impl Into<String>) -> Action {
 fn stamp(ms: i64, style: &str) -> String {
     format!("<t:{}:{style}>", ms / 1000)
 }
-fn denied(perm: Perm) -> Action {
+pub(crate) fn denied(perm: Perm) -> Action {
     private(format!("You don't have permission for that (`{}`).", perm.key))
 }
 fn fmt_rep(n: i64) -> String {
@@ -516,6 +517,7 @@ impl Community<'_> {
                 vec![private(if add { format!("🔕 No more XP or level-up messages in {what}.") } else { format!("🔔 {what} gives XP again.") })]
             }
             "boost list" | "boost add" | "boost remove" => self.boost_command(ev, sub),
+            "import" => vec![crate::levelimport::form()],
             _ => {
                 let Some(user) = ev.target.as_ref() else { return vec![private("Pick a member.")] };
                 if user.bot { return vec![private("Bots have no XP.")]; }

@@ -52,6 +52,7 @@ pub mod guide;
 pub mod info;
 pub mod migrate;
 pub mod levels;
+pub mod levelimport;
 pub mod logs;
 pub mod messages;
 pub mod moderation;
