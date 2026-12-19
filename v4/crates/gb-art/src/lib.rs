@@ -24,6 +24,10 @@ pub const THEMES: &[Theme] = &[
     Theme { id: "forest", label: "Forest", bg: ["#0e2a1b", "#17331f"], text: "#eafbef", soft: "#93c4a2", track: "#1d3d29" },
     Theme { id: "ocean", label: "Ocean", bg: ["#0a2338", "#063a40"], text: "#e8f8ff", soft: "#8ec3d6", track: "#123548" },
     Theme { id: "candy", label: "Candy", bg: ["#3a1838", "#24194a"], text: "#fff0fb", soft: "#d9a6d2", track: "#46224a" },
+    Theme { id: "gold", label: "Gold", bg: ["#2a2008", "#3d2c06"], text: "#fff6dc", soft: "#e0c47a", track: "#4a3a12" },
+    Theme { id: "ember", label: "Ember", bg: ["#2b0d0b", "#45140c"], text: "#ffeae4", soft: "#e59a85", track: "#4f1f18" },
+    Theme { id: "lavender", label: "Lavender", bg: ["#ece6fb", "#ddd2f5"], text: "#2a1f45", soft: "#6e5f94", track: "#cbbdea" },
+    Theme { id: "mono", label: "Mono", bg: ["#101010", "#1c1c1c"], text: "#f2f2f2", soft: "#9a9a9a", track: "#2a2a2a" },
 ];
 
 /// "#6B93ff" or "6b93ff" -> "#6b93ff". None when it is not a colour.
@@ -58,6 +62,8 @@ pub struct Rank<'a> {
     pub background: Option<&'a [u8]>,
     /// Draw the profile picture as pixel art (the server's choice).
     pub pixel: bool,
+    /// Prestige stars (0 = none).
+    pub prestige: i64,
 }
 
 pub mod arcade;
@@ -142,7 +148,7 @@ pub fn rank_svg(r: &Rank) -> String {
 /// The same, with the profile picture already prepared (an animated card keeps one palette for all its frames).
 fn rank_svg_with(r: &Rank, avatar_uri: Option<String>) -> String {
     let t = r.theme.and_then(|id| THEMES.iter().find(|t| t.id == id)).unwrap_or(&THEMES[0]);
-    let light = t.id == "light";
+    let light = matches!(t.id, "light" | "lavender");
     let accent = r.accent.and_then(hex).unwrap_or_else(|| "#6b93ff".into());
     let accent2 = r.accent2.and_then(hex).unwrap_or_else(|| "#b07cff".into());
     let (w, h) = (760.0f32, 220.0f32);
@@ -193,6 +199,10 @@ fn rank_svg_with(r: &Rank, avatar_uri: Option<String>) -> String {
     if let Some(rank) = r.rank.filter(|n| *n > 0) {
         s.push_str(&format!(r#"<text x="720" y="104" font-family="'GB Figtree 600', sans-serif" font-size="16" fill="{}" text-anchor="end">RANK #{rank}</text>
 "#, t.soft));
+    }
+    if r.prestige > 0 {
+        s.push_str(&format!(r#"<text x="210" y="104" font-family="'GB Figtree 600', sans-serif" font-size="16" fill="{accent}">PRESTIGE {}</text>
+"#, r.prestige));
     }
     // the XP bar
     let (bx, by, bw, bh) = (210.0f32, 140.0f32, w - 210.0 - 40.0, 26.0f32);
@@ -354,7 +364,7 @@ mod tests {
                 e.write_frame(&f).unwrap();
             }
         }
-        let card = Rank { name: "Kai", avatar: None, level: 3, into: 10, needed: 100, rank: Some(1), xp: 400, messages: 20, accent: None, accent2: None, theme: None, background: None, pixel: false };
+        let card = Rank { name: "Kai", avatar: None, level: 3, into: 10, needed: 100, rank: Some(1), xp: 400, messages: 20, accent: None, accent2: None, theme: None, background: None, pixel: false, prestige: 0 };
         let out = rank_card_animated(&card, &gif).expect("animated card");
         assert!(out.starts_with(b"GIF89a"));
         let mut dec = gif::DecodeOptions::new();
@@ -371,7 +381,7 @@ mod tests {
     }
     #[test]
     fn a_rank_card_is_drawn() {
-        let card = Rank { name: "Kai with a really long display name that goes on", avatar: None, level: 12, into: 180, needed: 1000, rank: Some(4), xp: 12840, messages: 1204, accent: None, accent2: None, theme: Some("midnight"), background: None, pixel: false };
+        let card = Rank { name: "Kai with a really long display name that goes on", avatar: None, level: 12, into: 180, needed: 1000, rank: Some(4), xp: 12840, messages: 1204, accent: None, accent2: None, theme: Some("midnight"), background: None, pixel: false, prestige: 0 };
         let png = rank_card(&card).expect("a picture");
         assert!(png.starts_with(&[0x89, b'P', b'N', b'G']));
         // 760 x 220, read from the PNG header

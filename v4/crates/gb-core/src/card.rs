@@ -94,6 +94,8 @@ pub struct RankArt {
     pub background: Option<String>,
     /// Draw the profile picture as pixel art (the server's choice).
     pub pixel: bool,
+    /// Prestige stars (0 = none).
+    pub prestige: i64,
 }
 /// A file sent with a card (a transcript, evidence). Shown under the card's text.
 #[derive(Debug, Clone, PartialEq)]

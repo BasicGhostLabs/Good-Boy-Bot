@@ -46,6 +46,11 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "liveBoardType", label: "Live leaderboard ranks by", kind: Kind::Select(&["xp", "rep", "messages"]), default: Fallback::Str("xp") },
     Def { key: "liveBoardSize", label: "Live leaderboard size (members)", kind: Kind::Number { min: 3, max: 25 }, default: Fallback::Int(10) },
     Def { key: "liveBoardMinutes", label: "Minutes between live leaderboard refreshes", kind: Kind::Number { min: 1, max: 120 }, default: Fallback::Int(5) },
+    Def { key: "prestigeLevel", label: "Prestige level: members can start over with a prestige star (0 = off)", kind: Kind::Number { min: 0, max: 1000 }, default: Fallback::Int(0) },
+    Def { key: "seasonEvery", label: "New season, when everyone's XP starts over", kind: Kind::Select(&["off", "monthly", "quarterly"]), default: Fallback::Str("off") },
+    Def { key: "seasonWinners", label: "Season winners announced", kind: Kind::Number { min: 1, max: 10 }, default: Fallback::Int(3) },
+    Def { key: "seasonRole", label: "Role for last season's winners", kind: Kind::Role, default: Fallback::None },
+    Def { key: "seasonChannel", label: "Season results channel (empty = level-up channel)", kind: Kind::Channel, default: Fallback::None },
     Def { key: "statsChannel", label: "Voice channel to show the member count", kind: Kind::Channel, default: Fallback::None },
     Def { key: "statsFormat", label: "Member counter name ({count} {humans} {bots})", kind: Kind::Text { max_len: 90 }, default: Fallback::Str("Members: {count}") },
 ];
@@ -207,11 +212,12 @@ pub(crate) fn rank_art(settings: &Settings, g: &str, who: &crate::Member, xp: i6
         rank: pos, xp, messages, accent: text("accent"), accent2: text("accent2"), theme: text("theme"),
         background: if settings.bool(g, MODULE, "cardBackgrounds") { text("background").or_else(|| settings.text(g, MODULE, "cardDefaultBackground").filter(|s| !s.is_empty())) } else { None },
         pixel: settings.bool(g, MODULE, "pixelPictures"),
+        prestige: 0,
     })
 }
 /// /rank: a member's level, place and progress.
 /// Rank card themes, as Good Boy 3 offers them: (id, label).
-pub const CARD_THEMES: &[(&str, &str)] = &[("dark", "Dark"), ("light", "Light"), ("midnight", "Midnight"), ("sunset", "Sunset"), ("forest", "Forest"), ("ocean", "Ocean"), ("candy", "Candy")];
+pub const CARD_THEMES: &[(&str, &str)] = &[("dark", "Dark"), ("light", "Light"), ("midnight", "Midnight"), ("sunset", "Sunset"), ("forest", "Forest"), ("ocean", "Ocean"), ("candy", "Candy"), ("gold", "Gold"), ("ember", "Ember"), ("lavender", "Lavender"), ("mono", "Mono")];
 /// A colour as Good Boy 3 accepts it: six hex digits, with or without #.
 pub fn ok_hex(v: &str) -> bool {
     let v = v.trim().trim_start_matches('#');
@@ -238,6 +244,8 @@ pub fn rank(db: &Db, settings: &Settings, ev: &CommandEvent) -> Action {
     let xp = rec["xp"].as_i64().unwrap_or(0);
     let messages = rec["messages"].as_i64().unwrap_or(0);
     let rep = rec["rep"].as_i64().unwrap_or(0);
+    let stars = rec["prestige"].as_i64().unwrap_or(0);
+    let all_time = rec["allTimeXp"].as_i64().unwrap_or(0) + xp;
     let level = level_of(xp);
     let pos = store.xp_rank(&ev.guild, &who.id).ok().flatten().map(|(r, _)| r as i64);
     let style = store.data_get(&ev.guild, MODULE, &format!("card:{}", who.id)).ok().flatten().unwrap_or(Value::Null);
@@ -247,8 +255,15 @@ pub fn rank(db: &Db, settings: &Settings, ev: &CommandEvent) -> Action {
         .line(format!("**{}**", who.name))
         .line(format!("{}\n{} / {} XP to level {}", bar16(level.into, level.needed), level.into, level.needed, level.level + 1))
         .line(format!("**Rank** {} · **Total XP** {xp} · **Messages** {messages} · **Reputation** {rep}", pos.map(|p| format!("#{p}")).unwrap_or_else(|| "—".into())));
+    if stars > 0 || all_time > xp { card = card.line(format!("{}**All-time XP** {all_time}", if stars > 0 { format!("⭐ **Prestige {stars}** · ") } else { String::new() })); }
+    let prestige_at = settings.int(&ev.guild, MODULE, "prestigeLevel");
+    if who.id == ev.member.id && prestige_at > 0 && level.level as i64 >= prestige_at {
+        card = card.button_with(format!("lvl:prestige:{}", who.id), "Prestige", ButtonStyle::Good, Some("⭐".into()));
+    }
     if settings.bool(&ev.guild, MODULE, "rankCards") {
-        card.art = Some(rank_art(settings, &ev.guild, who, xp, messages, pos, &style));
+        let mut art = rank_art(settings, &ev.guild, who, xp, messages, pos, &style);
+        if let crate::Art::Rank(r) = &mut art { r.prestige = stars; }
+        card.art = Some(art);
         // your own card can be styled
         if who.id == ev.member.id { card = card.button_with(format!("rankstyle:open:{}", ev.member.id), "Customise", ButtonStyle::Plain, Some("🎨".into())); }
     }

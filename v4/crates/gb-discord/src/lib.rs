@@ -1424,7 +1424,7 @@ impl Link {
         tokio::task::spawn_blocking(move || {
             let r = gb_art::Rank {
                 name: &a.name, avatar: still.as_deref(), level: a.level, into: a.into, needed: a.needed, rank: a.rank, xp: a.xp, messages: a.messages,
-                accent: a.accent.as_deref(), accent2: a.accent2.as_deref(), theme: a.theme.as_deref(), background: background.as_deref(), pixel: a.pixel,
+                accent: a.accent.as_deref(), accent2: a.accent2.as_deref(), theme: a.theme.as_deref(), background: background.as_deref(), pixel: a.pixel, prestige: a.prestige,
             };
             if let Some(g) = gif.as_deref() { if let Some(moving) = gb_art::rank_card_animated(&r, g) { return Some(("rank.gif", moving)); } }
             gb_art::rank_card(&r).map(|png| ("rank.png", png))

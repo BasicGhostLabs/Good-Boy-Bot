@@ -50,6 +50,8 @@ pub const COMMANDS: &[CommandSpec] = &[
         Sub { name: "boost remove", about: "Remove a boost", options: &[Opt { name: "role", about: "The role", takes: Takes::Role, required: false }, Opt { name: "channel", about: "The channel or category", takes: Takes::AnyChannel, required: false }] },
         Sub { name: "boost list", about: "All XP boosts", options: &[] },
         Sub { name: "import", about: "Bring levels over from MEE6 or another bot's export file", options: &[] },
+        Sub { name: "season end", about: "End the season now: announce the top members and start everyone's XP over", options: &[] },
+        Sub { name: "season history", about: "The season now and past seasons' winners", options: &[] },
     ] },
     CommandSpec { name: "levels", about: "Level rewards", module: MODULE, options: &[], subs: &[
         Sub { name: "reward add", about: "Give a role at a level", options: &[Opt { name: "level", about: "Level", takes: Takes::Whole { min: 1, max: 200 }, required: true }, Opt { name: "role", about: "Role", takes: Takes::Role, required: true }] },
@@ -203,12 +205,14 @@ impl Community<'_> {
         let len = store.level_board_len(self.guild, board).unwrap_or(0);
         let pages = len.div_ceil(size).max(1);
         let rows = store.level_board(self.guild, board, size, (page.max(1) - 1) * size).unwrap_or_default();
+        // prestige stars, shown next to XP
+        let stars: Vec<Option<i64>> = rows.iter().map(|(id, _)| store.data_get(self.guild, MODULE, &format!("user:{id}")).ok().flatten().and_then(|r| r["prestige"].as_i64()).filter(|s| *s > 0)).collect();
         drop(store);
         let medals = ["🥇", "🥈", "🥉"];
         let lines: Vec<String> = rows.iter().enumerate().map(|(n, (id, v))| {
             let idx = (page.max(1) - 1) * size + n;
             let val = match board {
-                Board::Xp => format!("level {} · {v} XP", level_of(*v).level),
+                Board::Xp => format!("level {} · {v} XP{}", level_of(*v).level, stars.get(n).copied().flatten().map(|s| format!(" · ⭐{s}")).unwrap_or_default()),
                 Board::Rep => format!("{v} rep"),
                 Board::Messages => format!("{v} messages"),
             };
@@ -221,11 +225,23 @@ impl Community<'_> {
     pub fn leaderboard(&self, ev: &CommandEvent) -> Action {
         let board = Board::parse(ev.args.get("type").map(String::as_str).unwrap_or("xp"));
         let page: usize = ev.args.get("page").and_then(|p| p.trim().parse().ok()).filter(|p| *p >= 1).unwrap_or(1);
-        let (pages, text, title) = self.board_page(board, page, 10);
+        let (pages, _, _) = self.board_page(board, 1, 10);
         if page > pages {
             return private(format!("There {} {}.", if pages == 1 { "is only" } else { "are only" }, if pages == 1 { "1 page".to_string() } else { format!("{pages} pages") }));
         }
-        Action::Reply { card: Card::new(Area::General).title(title).line(text).line(format!("-# Page {page}/{pages}")) }
+        Action::Reply { card: self.board_card(board, page) }
+    }
+    /// One page of a leaderboard, with buttons to the pages before and after.
+    pub fn board_card(&self, board: Board, page: usize) -> Card {
+        let (pages, _, _) = self.board_page(board, 1, 10);
+        let page = page.clamp(1, pages);
+        let (_, text, title) = self.board_page(board, page, 10);
+        let mut card = Card::new(Area::General).title(title).line(text).line(format!("-# Page {page}/{pages}"));
+        if pages > 1 {
+            card = card.button(format!("lvl:page:{}:{}", board.id(), page.saturating_sub(1).max(1)), "◀ Back", ButtonStyle::Plain)
+                .button(format!("lvl:page:{}:{}", board.id(), (page + 1).min(pages)), "Next ▶", ButtonStyle::Plain);
+        }
+        card
     }
 
     // ------------------------------------------------------------------ the live leaderboard
@@ -518,6 +534,7 @@ impl Community<'_> {
             }
             "boost list" | "boost add" | "boost remove" => self.boost_command(ev, sub),
             "import" => vec![crate::levelimport::form()],
+            "season end" | "season history" => self.season_command(sub, ev.at_ms),
             _ => {
                 let Some(user) = ev.target.as_ref() else { return vec![private("Pick a member.")] };
                 if user.bot { return vec![private("Bots have no XP.")]; }
@@ -633,6 +650,7 @@ impl Community<'_> {
     /// Every minute: voice XP, the live board, the member counter.
     pub fn due(&self, now: i64) -> Vec<Action> {
         let mut out = self.voice_tick(now);
+        out.extend(self.season_due(now));
         if self.settings.text(self.guild, MODULE, "liveBoardChannel").is_some() || self.data().get("liveboard").is_some() {
             let saved = self.data().get("liveboard").unwrap_or(Value::Null);
             let gap = self.settings.int(self.guild, MODULE, "liveBoardMinutes").max(1) * 60_000;

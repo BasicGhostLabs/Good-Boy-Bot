@@ -136,6 +136,11 @@ window.GBHelp = {
   'community.liveBoardSize': 'How many members the live leaderboard shows.',
   'community.liveBoardMinutes': 'How often the live leaderboard is refreshed.',
   'community.statsChannel': 'A voice channel whose name shows your member count. Members see it in the channel list.',
+  'community.prestigeLevel': 'At this level a Prestige button shows on a member\'s /rank card. Pressing it starts them over at level 0 with a prestige star. 0 turns prestige off.',
+  'community.seasonEvery': 'Starts a new season on the 1st of each month or quarter: the top members are announced and everyone\'s XP goes back to 0. Their old XP is kept as all-time XP. Staff can also end a season with /xp season end.',
+  'community.seasonWinners': 'How many of the top members are announced (and get the season role) when a season ends.',
+  'community.seasonRole': 'Given to the winners when a season ends, and taken from last season\'s winners.',
+  'community.seasonChannel': 'Where the season results are posted. Empty uses the level-up channel.',
   'community.statsFormat': 'The name of that channel. {count} is everyone, {humans} people only, {bots} bots only.',
   // sticky messages
   'messages.stickyDelaySeconds': 'After a message in a channel with a sticky, the bot waits this long for quiet before reposting the sticky at the bottom.',
@@ -269,6 +274,8 @@ window.GBHelp = {
   'music.voteSkip': 'Listeners can vote to skip a song someone else added.',
   'music.voteSkipPercent': 'How many of the people in voice must vote before the song is skipped.',
   'music.allowUploads': 'Members can upload their own audio files to play.',
+  'music.requestChannel': 'Anything typed in this channel is treated as a song request and added to the queue. Good for a #song-requests channel.',
+  'music.resumeAfterRestart': 'If the bot restarts or updates while music is playing, it rejoins and carries on from the same spot.',
   // party finder
   'partyfinder.partyChannel': 'Where party posts (looking for group) go. Leave empty to post where /party create was used.',
   'partyfinder.pingRole': 'A role to mention when a party is posted.',
@@ -352,11 +359,16 @@ window.GBHelp = {
   // time zones
   'timezones.showInProfile': 'Shows each member\'s local time in /time lists.',
   // text to speech
-  'voice.ttsProvider': 'Which voices read messages aloud. Auto uses Windows voices on Windows and Google elsewhere.',
+  'voice.ttsProvider': 'Which voices read messages aloud. Natural voices sound like a real person and run on the bot\'s computer. Auto uses natural voices, with Windows or Google voices as a backup.',
   'voice.ttsVoice': 'The Windows voice to use. Run /tts voices in Discord to see the names. Leave empty for the default.',
   'voice.ttsLanguage': 'The language Google voices speak.',
   'voice.ttsRate': 'How fast Windows voices speak, from -10 (slow) to 10 (fast).',
   'voice.ttsVolume': 'How loud speech is.',
+  'voice.naturalVoice': 'The voice used for members who have not picked their own with /tts voice. Natural voices download once, the first time they are used.',
+  'voice.readVoiceChat': 'Messages typed in the text chat of the voice channel the bot is in are read aloud.',
+  'voice.announceJoins': 'The bot says the name of anyone who joins or leaves its voice channel.',
+  'voice.pronounce': 'Teach the bot how to say words, one per line, like: gg = good game.',
+  'voice.blockedWords': 'Words the bot skips instead of saying out loud.',
   'voice.ttsSlow': 'Google voices speak slowly.',
   'voice.ttsEcho': 'Posts what is being read aloud in chat as well.',
   'voice.noMicChannel': 'Messages typed in this channel are read aloud in voice, for members without a microphone. Leave empty to turn off.',

@@ -2081,7 +2081,7 @@ impl Bot {
         }
         let (kind, rest) = ev.id.split_once(':').unwrap_or((ev.id.as_str(), ""));
         let module = match kind {
-            "rank" | "rankstyle" | "rep" => levels::MODULE,
+            "rank" | "rankstyle" | "rep" | "lvl" => levels::MODULE,
             "money" | "econ" | "econlb" | "mpx" => money::MODULE,
             "mpurge" | "mapp" | "mapr" | "mrep" => moderation::MODULE,
             "sl" | "cf" | "bj" | "fh" | "fr" | "fsel" | "frod" | "fs" | "fdx" | "ar" | "pg" => casino::MODULE,
@@ -2176,6 +2176,7 @@ impl Bot {
             ("tvev", _) => return self.tempvoice(&ev.guild).press(ev, ev.at_ms),
             ("eng" | "poll" | "sugg", _) => return self.engagement(&ev.guild).press(ev),
             ("rep", _) => return self.community(&ev.guild).rep_button(ev, ev.at_ms),
+            ("lvl", _) => return self.community(&ev.guild).level_button(ev, ev.at_ms),
             ("st", _) => { let server = self.server_name(&ev.guild); return self.stats(&ev.guild, &server).press(ev); }
             ("party", _) => { let server = self.server_name(&ev.guild); return self.party(&ev.guild, &server).press(ev, &|c| self.directory.in_voice(&ev.guild, c).len()); }
             ("mmail", _) => {
