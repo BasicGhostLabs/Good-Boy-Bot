@@ -458,6 +458,9 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
         "tickets" => {
             desk.tickets_find(&g()?, int(a, "limit").unwrap_or(100).clamp(1, 500) as usize, a["find"].as_str())
         }
+        "tts_sample" => {
+            desk.tts_sample(&g()?, a["voice"].as_str().map(String::from), a["sample"].as_str().map(String::from)).await
+        }
         "music_api" => {
             desk.music_api(
                 &g()?,
