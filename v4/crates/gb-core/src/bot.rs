@@ -2120,6 +2120,7 @@ impl Bot {
             "rank" | "rankstyle" | "rep" | "lvl" => levels::MODULE,
             "money" | "econ" | "econlb" | "mpx" => money::MODULE,
             "mpurge" | "mapp" | "mapr" | "mrep" | "mban" => moderation::MODULE,
+            "rsnz" => reminders::MODULE,
             "sl" | "cf" | "bj" | "fh" | "fr" | "fsel" | "frod" | "fs" | "fdx" | "ar" | "pg" => casino::MODULE,
             "gw" => giveaways::MODULE,
             "ticket" => tickets::MODULE,
@@ -2198,6 +2199,11 @@ impl Bot {
                 };
             }
             ("mpurge", rest) => return self.moderation(&ev.guild, "").purge_press(&ev.member, rest, ev.at_ms),
+            ("rsnz", rest) => {
+                let p: Vec<&str> = rest.split(':').collect();
+                let said = reminders::snooze(&self.db, p.first().copied().unwrap_or(""), &ev.member.id, p.get(1).and_then(|n| n.parse().ok()).unwrap_or(0), p.get(2).and_then(|n| n.parse().ok()).unwrap_or(10), ev.at_ms);
+                return vec![private(said)];
+            }
             ("mban", rest) => return self.moderation(&ev.guild, "").massban_press(&ev.member, rest, ev.at_ms),
             ("money", rest) if rest.starts_with("reset:") => return money.reset_press(&ev.member, &rest["reset:".len()..], ev.at_ms),
             ("gw", rest) => return giveaways::button(&self.db, ev, rest),

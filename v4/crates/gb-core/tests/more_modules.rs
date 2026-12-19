@@ -132,7 +132,7 @@ fn counting_in_a_channel() {
 fn reminders_are_kept_and_arrive_once() {
     let (_tmp, bot) = bot();
     let (kai, modr) = (member("900000000000000001", "Kai", 0), member("900000000000000005", "Mo", MODERATE_MEMBERS));
-    assert!(text(&run(&bot, cmd(&kai, "remind", Some("me"), None, &[("when", "soon"), ("message", "x")], NOW))[0]).contains("Use a delay like"));
+    assert!(text(&run(&bot, cmd(&kai, "remind", Some("me"), None, &[("when", "soon"), ("message", "x")], NOW))[0]).contains("tomorrow 8pm"), "says what works");
     assert!(text(&run(&bot, cmd(&kai, "remind", Some("me"), None, &[("when", "10s"), ("message", "x")], NOW))[0]).contains("too soon"));
     assert!(text(&run(&bot, cmd(&kai, "remind", Some("me"), None, &[("when", "2h"), ("message", "Feed the dog")], NOW))[0]).contains("I'll remind you"));
     assert!(text(&run(&bot, cmd(&kai, "remind", Some("team"), None, &[("when", "1d"), ("role", "600000000000000001"), ("message", "Raid night")], NOW))[0]).contains("reminders.team"));
@@ -146,6 +146,14 @@ fn reminders_are_kept_and_arrive_once() {
     assert!(matches!(&due[..], [(g, Action::Dm { user, or_in: Some((ch, _)), .. })] if g == G && user == &kai.id && ch == CH), "{due:?}");
     assert!(text(&due[0].1).contains("Feed the dog"));
     assert!(bot.on_tick(NOW + 3 * HOUR, &mut |lo, _| lo).is_empty(), "a one-off reminder is sent once");
+    // its Snooze button sets it again
+    let Action::Dm { card, .. } = &due[0].1 else { unreachable!() };
+    let snooze = card.buttons.iter().find(|b| b.label == "1 hour").expect("snooze buttons").id.clone();
+    let said = bot.on_button(&gb_core::ButtonEvent { guild: G.into(), place: Place::channel(CH), member: kai.clone(), id: snooze.clone(), at_ms: NOW + 3 * HOUR, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    assert!(text(&said[0]).contains("Snoozed"), "{said:?}");
+    assert!(text(&bot.on_button(&gb_core::ButtonEvent { guild: G.into(), place: Place::channel(CH), member: kai.clone(), id: snooze, at_ms: NOW + 3 * HOUR, ..Default::default() }, &|_| None, &mut |lo, _| lo)[0]).contains("can't be snoozed"), "once");
+    let again = bot.on_tick(NOW + 4 * HOUR + MINUTE, &mut |lo, _| lo);
+    assert!(again.iter().any(|(_, a)| text(a).contains("Feed the dog")), "{again:?}");
     // the daily team reminder: sent, notifying its roles, then moved on a day. Sent late, it says so.
     let team = bot.on_tick(NOW + DAY + HOUR, &mut |lo, _| lo);
     let [(_, Action::Send { roles, card, .. })] = &team[..] else { panic!("{team:?}") };

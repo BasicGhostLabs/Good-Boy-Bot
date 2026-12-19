@@ -1900,6 +1900,12 @@ impl Link {
                 return;
             }
             let p: Vec<&str> = press.custom_id.split(':').collect();
+            // a reminder's Snooze buttons, pressed in its DM
+            if let ["rsnz", g, n, m] = p[..] {
+                let said = gb_core::reminders::snooze(&self.bot.db, g, &user.id.to_string(), n.parse().unwrap_or(0), m.parse().unwrap_or(10), now_ms());
+                self.answer(i, &Card::new(gb_core::Area::General).line(said), true).await;
+                return;
+            }
             if let ["rate", g, n, k] = p[..] {
                 let Ok(gid) = g.parse::<Id<GuildMarker>>() else { return };
                 let (say, log) = self.bot.on_rate(g, n.parse().unwrap_or(0), &user.id.to_string(), k.parse().unwrap_or(0), now_ms());

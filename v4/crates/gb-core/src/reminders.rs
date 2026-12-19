@@ -24,13 +24,13 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
     options: &[],
     subs: &[
         Sub { name: "me", about: "Remind yourself", options: &[
-            Opt { name: "when", about: "e.g. 30m, 2h, 1d, or 2026-12-31 18:30", takes: Takes::Text, required: true },
+            Opt { name: "when", about: "e.g. in 2 hours, tomorrow 8pm, friday, dec 25 9am, or 30m", takes: Takes::Text, required: true },
             Opt { name: "message", about: "What to remind you of", takes: Takes::Text, required: true },
             Opt { name: "where", about: "Where to remind you", takes: Takes::Choice(&[("direct message (default)", "dm"), ("this channel", "channel")]), required: false },
         ] },
         Sub { name: "team", about: "Post a reminder that notifies one or more roles", options: &[
             Opt { name: "channel", about: "Where to post it (leave everything empty for a popup)", takes: Takes::Channel, required: false },
-            Opt { name: "when", about: "e.g. 2h, 1d, or 2026-12-31 18:30", takes: Takes::Text, required: false },
+            Opt { name: "when", about: "e.g. in 2 hours, tomorrow 8pm, friday at 6pm, or 2h", takes: Takes::Text, required: false },
             Opt { name: "role", about: "A role to notify", takes: Takes::Role, required: false },
             Opt { name: "role2", about: "Another role", takes: Takes::Role, required: false },
             Opt { name: "role3", about: "Another role", takes: Takes::Role, required: false },
@@ -62,7 +62,9 @@ pub fn command(db: &Db, settings: &Settings, dir: &crate::bot::Directory, ev: &C
     let me = ev.member.id.as_str();
     let arg = |k: &str| ev.args.get(k).map(String::as_str);
     let when = |raw: &str| -> Result<i64, String> {
-        let at = parse_when(raw, settings.int(&ev.guild, MODULE, "timezoneOffset"), ev.at_ms).map_err(str::to_string)?;
+        // plain words ("tomorrow 8pm", "friday", "in 2 hours") in the member's own time zone; the short forms still work
+        let zone = crate::when::zone_for(db, settings, &ev.guild, &ev.member.id, settings.int(&ev.guild, MODULE, "timezoneOffset"));
+        let at = crate::when::parse(raw, &zone, ev.at_ms).or_else(|_| parse_when(raw, settings.int(&ev.guild, MODULE, "timezoneOffset"), ev.at_ms)).map_err(|_| "I couldn't tell when that is. Try something like `in 2 hours`, `tomorrow 8pm`, `friday at 6pm`, `dec 25 9am` or `30m`.".to_string())?;
         if at < ev.at_ms + 30_000 {
             return Err("That time is in the past (or too soon). Pick at least a minute ahead.".into());
         }
@@ -175,7 +177,27 @@ pub fn form_args(ev: &crate::FormEvent) -> Option<std::collections::BTreeMap<Str
     Some([("channel", channel.to_string()), ("roles", roles.to_string()), ("at", at.to_string()), ("repeat", repeat.to_string()), ("message", v("text"))].into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 /// Every reminder that is due, in every server. Each is sent once; a repeating one moves to its next time.
+/// The Snooze buttons on a reminder that went off: the same reminder again in `minutes`. What to say back.
+pub fn snooze(db: &Db, guild: &str, user: &str, id: i64, minutes: i64, now: i64) -> String {
+    let d = Data { db, guild, module: MODULE };
+    let Some(mut r) = d.get(&format!("done:{id}")) else { return "That reminder can't be snoozed any more. Set a new one with `/remind me`.".into() };
+    if r["by"].as_str() != Some(user) { return "That's someone else's reminder.".into(); }
+    d.delete(&format!("done:{id}"));
+    let new = d.next("counter");
+    let at = now + minutes.clamp(1, 7 * 1440) * 60_000;
+    r["id"] = json!(new);
+    r["nextAt"] = json!(at);
+    if let Some(o) = r.as_object_mut() { o.remove("firedAt"); }
+    d.set(&format!("r:{new}"), &r);
+    format!("😴 Snoozed. I'll remind you again <t:{}:R>.", at / 1000)
+}
+
 pub fn due(db: &Db, now: i64) -> Vec<(String, Action)> {
+    // reminders that went off more than a day ago can't be snoozed any more
+    let fired = db.get().data_everywhere(MODULE, "done:").unwrap_or_default();
+    for (guild, key, r) in fired {
+        if now - r["firedAt"].as_i64().unwrap_or(0) > DAY { let _ = db.get().data_delete(&guild, MODULE, &key); }
+    }
     let rows = db.get().data_everywhere(MODULE, "r:").unwrap_or_default();
     let names: std::collections::HashMap<String, String> = db.get().guilds().unwrap_or_default().into_iter().map(|g| (g.id, g.name)).collect();
     let mut out = Vec::new();
@@ -195,11 +217,24 @@ pub fn due(db: &Db, now: i64) -> Vec<(String, Action)> {
             out.push((guild.clone(), Action::Send { channel, card: Card::new(Area::General).line(short(&lines.join("\n"), 2000)), ping: Vec::new(), roles }));
         } else {
             let body = format!("⏰ **Reminder**\n{text}{late}");
-            let in_channel = Card::new(Area::General).line(format!("<@{by}> {body}"));
+            // a one-time reminder can be snoozed for a day afterwards
+            let snooze = |card: Card| -> Card {
+                if r["repeat"].as_str().is_some_and(|x| x == "daily" || x == "weekly") { return card; }
+                let n = r["id"].as_i64().unwrap_or(0);
+                card.button(format!("rsnz:{guild}:{n}:10"), "Snooze 10 min", crate::ButtonStyle::Plain)
+                    .button(format!("rsnz:{guild}:{n}:60"), "1 hour", crate::ButtonStyle::Plain)
+                    .button(format!("rsnz:{guild}:{n}:1440"), "Tomorrow", crate::ButtonStyle::Plain)
+            };
+            if !r["repeat"].as_str().is_some_and(|x| x == "daily" || x == "weekly") {
+                let mut kept = r.clone();
+                kept["firedAt"] = json!(now);
+                let _ = db.get().data_set(&guild, MODULE, &format!("done:{}", r["id"].as_i64().unwrap_or(0)), &kept);
+            }
+            let in_channel = snooze(Card::new(Area::General).line(format!("<@{by}> {body}")));
             // a member who switched direct messages off (/notifications) gets it in the channel instead
             if r["delivery"] == "dm" && crate::notify::allowed(db, &guild, &by, "dms") {
                 let server = names.get(&guild).filter(|n| !n.is_empty()).map(|n| short(n, 60)).unwrap_or_else(|| "a server".into());
-                out.push((guild.clone(), Action::Dm { user: by.clone(), card: Card::new(Area::General).line(format!("{body}\n*(set in {server})*")), or_in: Some((channel, Box::new(in_channel))) }));
+                out.push((guild.clone(), Action::Dm { user: by.clone(), card: snooze(Card::new(Area::General).line(format!("{body}\n*(set in {server})*"))), or_in: Some((channel, Box::new(in_channel))) }));
             } else {
                 out.push((guild.clone(), Action::Send { channel, card: in_channel, ping: vec![by], roles: Vec::new() }));
             }
