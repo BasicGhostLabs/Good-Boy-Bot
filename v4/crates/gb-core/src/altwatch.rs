@@ -13,7 +13,7 @@ pub const MANAGE: Perm = Perm { key: "altwatch.manage", level: Level::Moderator(
 const DAY: i64 = 86_400_000;
 
 pub static SETTINGS: &[Def] = &[
-    Def { key: "enabled", label: "Alt detection on", kind: Kind::Toggle, default: Fallback::Bool(false) },
+    Def { key: "enabled", label: "Alt detection on", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "channel", label: "Channel staff are told in", kind: Kind::Channel, default: Fallback::None },
     Def {
         key: "threshold",

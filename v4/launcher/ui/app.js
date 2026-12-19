@@ -6734,7 +6734,164 @@
     'delete-warn': 'Delete and warn',
     'delete-timeout': 'Delete and time out',
   };
+  // Settings that turn a module's only feature on or off: the module's own switch does that, so they only show when they
+  // were switched off (paused) in Discord, to switch back on.
+  const PAUSE_ONLY = ['altwatch.enabled', 'deadchat.enabled'];
+  // Picking the channel switches the feature on.
+  const AUTO_ON = {
+    'member-management.welcomeChannel': ['welcomeEnabled', 'Welcome messages'],
+    'member-management.goodbyeChannel': ['goodbyeEnabled', 'Goodbye messages'],
+    'engagement.starboardChannel': ['starEnabled', 'Starboard posts'],
+    'member-management.birthdayChannel': null,
+  };
+  // Lists of channels or roles: picked from the server's own, kept as the same IDs as before.
+  const PICK_LISTS = {
+    'engagement.starIgnoreChannels': 'channels',
+    'community.noXpChannels': 'channels',
+    'plural.channels': 'text',
+    'stats.ignoredChannels': 'channels',
+    'stats.inactiveExemptRoles': 'roles',
+  };
+  // Lists with a fixed set of choices: ticks.
+  const TICK_LISTS = {
+    'support.hiddenCategories': [
+      ['scam', 'Scam or hacked account'],
+      ['safety', 'Safety concern'],
+      ['report', 'Report a member'],
+      ['appeal', 'Appeal'],
+      ['bot', 'Problem with the bot'],
+      ['access', 'Role or access help'],
+      ['partner', 'Partnership'],
+      ['other', 'Question or other'],
+    ],
+    'support.hiddenStaffButtons': [
+      ['claim', 'Claim'],
+      ['priority', 'Priority'],
+      ['transcript', 'Transcript'],
+      ['reply', 'Reply as the bot'],
+    ],
+  };
+  // One server time zone: every module that needs one shares it, so changing it in one place changes it everywhere.
+  const TZ_MODULES = ['reminders', 'stats', 'achievements', 'engagement', 'partyfinder', 'member-management'];
+  const TZ_PLACES = [
+    [-10, 'Hawaii'],
+    [-9, 'Alaska'],
+    [-8, 'Los Angeles, Vancouver'],
+    [-7, 'Denver, Phoenix'],
+    [-6, 'Chicago, Mexico City'],
+    [-5, 'New York, Toronto'],
+    [-4, 'Halifax, Santiago'],
+    [-3, 'São Paulo, Buenos Aires'],
+    [-2, 'South Georgia'],
+    [-1, 'Azores, Cape Verde'],
+    [0, 'London, Lisbon, UTC'],
+    [1, 'Berlin, Paris, Lagos'],
+    [2, 'Athens, Cairo, Johannesburg'],
+    [3, 'Moscow, Istanbul, Nairobi'],
+    [4, 'Dubai'],
+    [5, 'Karachi'],
+    [6, 'Dhaka'],
+    [7, 'Bangkok, Jakarta'],
+    [8, 'Singapore, Perth, Manila'],
+    [9, 'Tokyo, Seoul'],
+    [10, 'Sydney, Brisbane'],
+    [11, 'Solomon Islands'],
+    [12, 'Auckland, Fiji'],
+  ];
+  const utc = (n) => (n === 0 ? 'UTC' : `UTC${n > 0 ? '+' : '−'}${Math.abs(n)}`);
+  /** The first sentence of a setting's help, shown under its name. */
+  const firstLine = (t) => {
+    if (!t) return '';
+    const m = String(t).match(/^.*?[.!?](\s|$)/);
+    return (m ? m[0] : String(t)).trim();
+  };
+  /** Chips with names for a list of channel or role IDs, and a menu to add one more. */
+  function pickList({ id, values, options, noun, onChange }) {
+    let list = [...(values || [])];
+    const name = (v) => {
+      const o = options.find((x) => x.id === v);
+      return o ? o.label : `Unknown ${noun}`;
+    };
+    const wrap = h('div', { class: 'chips pickchips' });
+    const add = h('select', {
+      id,
+      onchange: (e) => {
+        if (e.target.value && !list.includes(e.target.value)) {
+          list = [...list, e.target.value];
+          paint();
+          onChange(list);
+        }
+      },
+    });
+    function paint() {
+      wrap.replaceChildren(
+        ...list.map((v) =>
+          h(
+            'span',
+            { class: 'chip on' },
+            name(v),
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'chipx',
+                'aria-label': `Remove ${name(v)}`,
+                onclick: () => {
+                  list = list.filter((x) => x !== v);
+                  paint();
+                  onChange(list);
+                },
+              },
+              '×',
+            ),
+          ),
+        ),
+      );
+      add.replaceChildren(
+        h('option', { value: '' }, list.length ? `Add another ${noun}…` : `Add a ${noun}…`),
+        ...options.filter((o) => !list.includes(o.id)).map((o) => h('option', { value: o.id }, o.label)),
+      );
+      add.value = '';
+    }
+    paint();
+    const box = h('div', { class: 'pickbox' }, wrap, add);
+    box.setValues = (v) => {
+      list = [...(v || [])];
+      paint();
+    };
+    return box;
+  }
+  /** Ticks for a list with a fixed set of choices. */
+  function tickList({ id, values, choices, onChange }) {
+    let list = [...(values || [])];
+    const box = h(
+      'div',
+      { class: 'ticks', id, role: 'group' },
+      choices.map(([v, label]) =>
+        h(
+          'label',
+          { class: 'tick' },
+          h('input', {
+            type: 'checkbox',
+            checked: list.includes(v),
+            onchange: (e) => {
+              list = e.target.checked ? [...new Set([...list, v])] : list.filter((x) => x !== v);
+              onChange(list);
+            },
+          }),
+          h('span', {}, label),
+        ),
+      ),
+    );
+    box.setValues = (v) => {
+      list = [...(v || [])];
+      box.querySelectorAll('input').forEach((c, i) => (c.checked = list.includes(choices[i][0])));
+    };
+    return box;
+  }
   function settingRow(guild, module, d, lists) {
+    const full = `${module}.${d.key}`;
+    if (PAUSE_ONLY.includes(full) && d.value !== false) return null;
     const id = `s-${module}-${d.key}`;
     const save = async (value, el) => {
       try {
@@ -6751,6 +6908,8 @@
       }
     };
     const note = h('span', { class: 'saved', 'aria-live': 'polite' });
+    const said = firstLine(window.GBHelp?.[full]);
+    const helpLine = said ? h('p', { class: 'sethelp', id: `${id}-help` }, said) : null;
     let input,
       setInput = () => {};
     if (d.kind === 'toggle') {
@@ -6762,16 +6921,56 @@
         checked: !!d.value,
         onchange: (e) => save(e.target.checked),
       });
+      if (helpLine) input.setAttribute('aria-describedby', helpLine.id);
       return h(
         'div',
         { class: 'setting inline' },
-        h('label', { for: id }, d.label, helpTip(window.GBHelp?.[`${module}.${d.key}`] || kindHelp(d), d.label)),
+        h(
+          'div',
+          { class: 'setlabel' },
+          h('label', { for: id }, d.label, helpTip(window.GBHelp?.[full] || kindHelp(d), d.label)),
+          helpLine,
+        ),
         note,
         input,
       );
     }
     let extra = null,
       bad = null;
+    if (d.key === 'timezoneOffset' && d.kind === 'number') {
+      const now = Number(d.value ?? 0);
+      input = h(
+        'select',
+        {
+          id,
+          onchange: async (e) => {
+            const v = Number(e.target.value);
+            await save(v, e.target);
+            // the other modules follow, so the server has one time zone
+            await Promise.all(
+              TZ_MODULES.filter((m) => m !== module).map((m) =>
+                call('setting_set', { guild, module: m, key: 'timezoneOffset', value: v }).catch(() => null),
+              ),
+            );
+          },
+        },
+        (TZ_PLACES.some(([n]) => n === now) ? TZ_PLACES : [...TZ_PLACES, [now, 'Your own']])
+          .sort((a, b) => a[0] - b[0])
+          .map(([n, place]) => h('option', { value: String(n), selected: n === now }, `${place} (${utc(n)})`)),
+      );
+      input.dataset.hint =
+        'The same time zone is used everywhere in this server. Clocks that change for summer need it changed by hand.';
+      setInput = (v) => {
+        input.value = String(v ?? 0);
+      };
+      return h(
+        'div',
+        { class: 'setting field' },
+        h('div', { class: 'row tight' }, h('label', { for: id }, 'Server time zone'), note),
+        input,
+        h('span', { class: 'hint' }, input.dataset.hint),
+      );
+    }
     if (d.kind === 'number') {
       // a number outside what the setting takes is said right there, and not sent
       bad = h('span', { class: 'hint bad', hidden: true });
@@ -6807,7 +7006,27 @@
       if (all.length) {
         input = h(
           'select',
-          { id, onchange: (e) => save(e.target.value || null) },
+          {
+            id,
+            onchange: async (e) => {
+              const v = e.target.value || null;
+              await save(v);
+              // picking where something goes switches it on, so there is no second switch to find
+              const pair = AUTO_ON[full];
+              if (v && pair) {
+                try {
+                  await call('setting_set', { guild, module, key: pair[0], value: true });
+                  const sw = document.getElementById(`s-${module}-${pair[0]}`);
+                  if (sw && !sw.checked) {
+                    sw.checked = true;
+                    toast(`${pair[1]} are on.`);
+                  }
+                } catch {
+                  /* the channel is saved either way */
+                }
+              }
+            },
+          },
           h('option', { value: '' }, `No ${d.kind} chosen`),
           all.map((c) =>
             h('option', { value: c.id, selected: c.id === d.value }, d.kind === 'channel' ? `# ${c.name}` : c.name),
@@ -6860,6 +7079,31 @@
         { id, onchange: (e) => save(e.target.value) },
         d.options.map((x) => h('option', { value: x, selected: x === d.value }, CHOICE_WORDS[x] ?? x)),
       );
+    } else if (d.kind === 'list' && PICK_LISTS[full] && (lists.channels || []).length) {
+      const what = PICK_LISTS[full];
+      const options =
+        what === 'roles'
+          ? (lists.roles || []).map((r) => ({ id: r.id, label: r.name }))
+          : (lists.channels || [])
+              .filter((c) => (what === 'text' ? c.kind === 'text' : c.kind === 'text' || c.kind === 'category'))
+              .map((c) => ({ id: c.id, label: c.kind === 'category' ? `${c.name} (category)` : `# ${c.name}` }));
+      input = pickList({
+        id,
+        values: d.value || [],
+        options,
+        noun: what === 'roles' ? 'role' : 'channel',
+        onChange: (list) => save(list),
+      });
+    } else if (d.kind === 'list' && TICK_LISTS[full]) {
+      // a server's own ticket kinds that are already hidden show as ticked boxes too
+      const known = TICK_LISTS[full].map(([v]) => v);
+      const extra = (d.value || []).filter((v) => !known.includes(v)).map((v) => [v, v]);
+      input = tickList({
+        id,
+        values: d.value || [],
+        choices: [...TICK_LISTS[full], ...extra],
+        onChange: (list) => save(list),
+      });
     } else if (d.kind === 'list') {
       // the strike ladder is one step per line (so a step has spaces in it); every other list is words, links or names
       const steps = d.key === 'strikeLadder';
@@ -6907,9 +7151,10 @@
           h(
             'div',
             { class: 'row tight' },
-            h('label', { for: id }, d.label, helpTip(window.GBHelp?.[`${module}.${d.key}`] || kindHelp(d), d.label)),
+            h('label', { for: id }, d.label, helpTip(window.GBHelp?.[full] || kindHelp(d), d.label)),
             note,
           ),
+          helpLine,
           input,
         );
       }
@@ -6940,9 +7185,10 @@
       h(
         'div',
         { class: 'row tight' },
-        h('label', { for: id }, d.label, helpTip(window.GBHelp?.[`${module}.${d.key}`] || kindHelp(d), d.label)),
+        h('label', { for: id }, d.label, helpTip(window.GBHelp?.[full] || kindHelp(d), d.label)),
         note,
       ),
+      helpLine,
       input,
       extra,
       bad,

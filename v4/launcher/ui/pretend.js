@@ -89,13 +89,7 @@
         id: 'moderation',
         name: 'Moderation',
         about:
-          "Warn, time out, kick, ban (for good or for a while), bulk delete, each member's history, AutoMod, a strike ladder and server logs. Raid protection is still to come.",
-      },
-      {
-        id: 'critters',
-        name: 'Critters',
-        about: 'Catch, collect, trade and battle characters from your own roster.',
-        commands: [],
+          "Warn, time out, kick, ban (for good or for a while), purge, each member's history, AutoMod, a strike ladder, server logs, raid protection and anti-nuke.",
       },
       {
         id: 'eclipseid',
@@ -107,7 +101,7 @@
         id: 'member-management',
         name: 'Welcome',
         about:
-          "Welcome and goodbye messages, and a waiting role for new members. Needs Server Members on the bot's page. Verification, profile roles and birthdays are still to come.",
+          "Welcome and goodbye messages with a picture, roles given back to members who return, verification with an optional captcha, profile roles, introductions, birthdays and AFK. Needs Server Members on the bot's page.",
       },
       {
         id: 'roles',
@@ -161,7 +155,6 @@
         id: '100000000000000001',
         name: 'Ghost Town',
         on: {
-          critters: true,
           community: true,
           economy: true,
           moderation: true,

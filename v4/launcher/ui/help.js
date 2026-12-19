@@ -462,11 +462,10 @@ window.GBHelp = {
   'support.maxOpenPerUser': 'How many tickets one member can have open at once.',
   'support.autoCloseHours': 'Closes a ticket by itself after this long with no messages. Set 0 to never auto-close.',
   'support.hiddenCategories':
-    'Ticket kinds to hide from the ticket panel, by id (scam, safety, report, appeal, bot, access, partner, other, or your own).',
+    'Tick the kinds of ticket members should not see on the ticket panel. Staff can also do this with /staff ticket buttons.',
   'support.reportReasons': 'The reasons members pick from when they report someone. Leave empty for the usual list.',
   'support.panelStyle': 'One "Make a ticket" button with a menu, or a separate button for each kind of ticket.',
-  'support.hiddenStaffButtons':
-    'Buttons to leave out inside tickets (claim, priority, transcript, reply). Close always stays.',
+  'support.hiddenStaffButtons': 'Tick the buttons to leave out inside open tickets. The Close button always stays.',
   'support.watchRetentionDays': 'How long watch-log entries are kept. Set 0 to keep them forever.',
   'support.unfoundedRetentionDays':
     'Entries staff marked unfounded are deleted after this many days. Set 0 to use the number above.',

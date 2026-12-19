@@ -21,7 +21,7 @@ pub const ROLE_NAME: &str = "deadchat";
 const MIN: i64 = 60_000;
 const SAVE_EVERY: i64 = 30_000;
 pub static SETTINGS: &[Def] = &[
-    Def { key: "enabled", label: "Dead chat ping on", kind: Kind::Toggle, default: Fallback::Bool(false) },
+    Def { key: "enabled", label: "Dead chat ping on", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "channel", label: "Channel to watch", kind: Kind::Channel, default: Fallback::None },
     Def {
         key: "role",
@@ -102,7 +102,7 @@ impl DeadChat<'_> {
         if !perms::allowed(self.db, self.guild, &ev.member, MANAGE) {
             return private(format!("You don't have permission for that (`{}`).", MANAGE.key));
         }
-        let now = if self.settings.bool(self.guild, MODULE, "enabled") {
+        let now = if self.settings.bool(self.guild, MODULE, "enabled") && self.text("channel").is_some() {
             format!(
                 "On: <#{}> after **{} min** of quiet, at most every **{} min**{}.",
                 self.text("channel").unwrap_or_default(),

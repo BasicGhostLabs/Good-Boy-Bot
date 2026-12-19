@@ -3531,3 +3531,45 @@ div.navgroup {
 .mcat select {
   min-height: 44px;
 }
+/* each setting says what it does in one line; the ? has the rest */
+.sethelp {
+  margin: 2px 0 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+  max-width: 70ch;
+}
+.setlabel {
+  flex: 1;
+  min-width: 0;
+}
+.setlabel .sethelp {
+  margin-bottom: 0;
+}
+.pickbox {
+  display: grid;
+  gap: 8px;
+}
+.pickchips:empty {
+  display: none;
+}
+.chipx {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0 0 0 6px;
+}
+.ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+}

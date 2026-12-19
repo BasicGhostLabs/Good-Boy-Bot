@@ -34,10 +34,10 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "inactiveAutoMax", label: "Most members the monthly review may remove by itself", kind: Kind::Number { min: 1, max: 500 }, default: Fallback::Int(25) },
     Def { key: "inactiveGrace", label: "Days someone must have had since the \"we miss you\" message before they can be removed by itself", kind: Kind::Number { min: 0, max: 30 }, default: Fallback::Int(6) },
     Def { key: "inactiveWarn", label: "Inactive members: send a \"we miss you\" message a week before the monthly review", kind: Kind::Toggle, default: Fallback::Bool(false) },
-    Def { key: "inactiveWarnText", label: "That message ({server}, {days})", kind: Kind::Text { max_len: 500 }, default: Fallback::Str("Hey! We haven't seen you in {server} for a while. Come say hi, members who stay quiet for {days} days are removed at the start of next month (you can always rejoin).") },
+    Def { key: "inactiveWarnText", label: "Warning sent to quiet members ({server}, {days})", kind: Kind::Text { max_len: 500 }, default: Fallback::Str("Hey! We haven't seen you in {server} for a while. Come say hi, members who stay quiet for {days} days are removed at the start of next month (you can always rejoin).") },
     Def { key: "reviewChannel", label: "Staff channel for the monthly activity review (leave empty for none)", kind: Kind::Channel, default: Fallback::None },
     Def { key: "inactiveDm", label: "Inactive members: send a message before kicking", kind: Kind::Toggle, default: Fallback::Bool(true) },
-    Def { key: "inactiveDmText", label: "That message ({server}, {days})", kind: Kind::Text { max_len: 500 }, default: Fallback::Str("You were removed from {server} because you haven't been active for {days} days. You're welcome back any time!") },
+    Def { key: "inactiveDmText", label: "Message sent to members who were removed ({server}, {days})", kind: Kind::Text { max_len: 500 }, default: Fallback::Str("You were removed from {server} because you haven't been active for {days} days. You're welcome back any time!") },
     Def { key: "timezoneOffset", label: "Server timezone offset from UTC, in hours (decides where a day and a week start)", kind: Kind::Number { min: -12, max: 14 }, default: Fallback::Int(0) },
 ];
 const PERIODS: &[(&str, &str)] = &[
