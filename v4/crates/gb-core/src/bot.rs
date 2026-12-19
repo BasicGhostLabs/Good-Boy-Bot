@@ -390,6 +390,8 @@ pub const MODULES: &[ModuleInfo] = &[
     ModuleInfo { id: messages::MODULE, name: "Messages", about: "Post and edit messages as the bot, and sticky messages that stay at the bottom of a channel. /say, /sticky." },
     ModuleInfo { id: backup::MODULE, name: "Backup", about: "Save the server's roles, channels and permissions, and put back anything that goes missing. /backup. A backup every week by itself." },
     ModuleInfo { id: modmail::MODULE, name: "Modmail", about: "Members DM the bot to reach staff; staff answer from a private thread. Lines starting with // stay as staff notes." },
+    ModuleInfo { id: crate::confessions::MODULE, name: "Confessions", about: "Members post anonymous confessions and answer each other anonymously. Staff can approve each one first and block senders. /confess." },
+    ModuleInfo { id: crate::events::MODULE, name: "Events", about: "An events calendar: post an event, members answer Going, Maybe or Can't, and everyone going is reminded before it starts. /events." },
     ModuleInfo { id: invites::MODULE, name: "Invites", about: "Who invited each new member, with counts (still here, left, new accounts) and a leaderboard. /invites. Needs Manage Server to read invites." },
     ModuleInfo { id: roleplay::MODULE, name: "Roleplay", about: "Hug, pat, boop, bonk and more with a GIF to pick, a count for each pair, and a button to do it back. /rp. GIFs need the bot owner's Tenor key." },
     ModuleInfo { id: utility::MODULE, name: "Utility", about: "Highlights (a DM when someone says your word) and Translate on any message. /highlight, right-click > Apps > Translate. Highlights need Message Content." },
@@ -460,7 +462,7 @@ pub fn group_about(command: &str, group: &str) -> &'static str {
 }
 /// Every command this build of the bot answers. The Discord layer registers exactly these.
 pub fn commands() -> impl Iterator<Item = &'static CommandSpec> {
-    OWN.iter().chain(fun::COMMANDS).chain(counting::COMMANDS).chain(reminders::COMMANDS).chain(giveaways::COMMANDS).chain(tickets::COMMANDS).chain(tags::COMMANDS).chain(roles::COMMANDS).chain(welcome::COMMANDS).chain(economy::COMMANDS).chain(utility::COMMANDS).chain(roleplay::COMMANDS).chain(invites::COMMANDS).chain(backup::COMMANDS).chain(messages::COMMANDS).chain(deadchat::COMMANDS).chain(eclipseid::COMMANDS).chain(family::COMMANDS).chain(achievements::COMMANDS).chain(clips::COMMANDS).chain(botnews::COMMANDS).chain(partyfinder::COMMANDS).chain(quotes::COMMANDS).chain(integrations::COMMANDS).chain(tts::COMMANDS).chain(tempvoice::COMMANDS).chain(engagement::COMMANDS).chain(stats::COMMANDS).chain(community::COMMANDS).chain(casino::COMMANDS).chain(crate::arcade::COMMANDS).chain(fish::COMMANDS).chain(notify::COMMANDS).chain(crate::info::COMMANDS).chain(crate::migrate::COMMANDS).chain(crate::about::COMMANDS).chain(moderation::COMMANDS).chain(modplus::COMMANDS).chain(logs::COMMANDS).chain(music::COMMANDS).chain(timezones::COMMANDS).chain(altwatch::COMMANDS).chain(plural::COMMANDS).chain(setup::COMMANDS)
+    OWN.iter().chain(fun::COMMANDS).chain(counting::COMMANDS).chain(reminders::COMMANDS).chain(giveaways::COMMANDS).chain(tickets::COMMANDS).chain(tags::COMMANDS).chain(roles::COMMANDS).chain(welcome::COMMANDS).chain(economy::COMMANDS).chain(utility::COMMANDS).chain(roleplay::COMMANDS).chain(invites::COMMANDS).chain(backup::COMMANDS).chain(messages::COMMANDS).chain(deadchat::COMMANDS).chain(eclipseid::COMMANDS).chain(family::COMMANDS).chain(achievements::COMMANDS).chain(clips::COMMANDS).chain(botnews::COMMANDS).chain(partyfinder::COMMANDS).chain(quotes::COMMANDS).chain(integrations::COMMANDS).chain(tts::COMMANDS).chain(tempvoice::COMMANDS).chain(engagement::COMMANDS).chain(stats::COMMANDS).chain(community::COMMANDS).chain(casino::COMMANDS).chain(crate::arcade::COMMANDS).chain(fish::COMMANDS).chain(notify::COMMANDS).chain(crate::info::COMMANDS).chain(crate::migrate::COMMANDS).chain(crate::about::COMMANDS).chain(moderation::COMMANDS).chain(modplus::COMMANDS).chain(logs::COMMANDS).chain(music::COMMANDS).chain(timezones::COMMANDS).chain(altwatch::COMMANDS).chain(plural::COMMANDS).chain(setup::COMMANDS).chain(crate::confessions::COMMANDS).chain(crate::events::COMMANDS)
 }
 
 /// The menu under `/help`.
@@ -529,6 +531,8 @@ impl Bot {
         settings.register(backup::MODULE, backup::SETTINGS);
         settings.register(messages::MODULE, messages::SETTINGS);
         settings.register(deadchat::MODULE, deadchat::SETTINGS);
+        settings.register(crate::confessions::MODULE, crate::confessions::SETTINGS);
+        settings.register(crate::events::MODULE, crate::events::SETTINGS);
         settings.register(timezones::MODULE, timezones::SETTINGS);
         settings.register(altwatch::MODULE, altwatch::SETTINGS);
         settings.register(plural::MODULE, plural::SETTINGS);
@@ -1369,6 +1373,12 @@ impl Bot {
     fn timezones<'a>(&'a self, guild: &'a str) -> timezones::TimeZones<'a> {
         timezones::TimeZones { db: &self.db, settings: &self.settings, guild }
     }
+    fn confessions<'a>(&'a self, guild: &'a str) -> crate::confessions::Confessions<'a> {
+        crate::confessions::Confessions { db: &self.db, settings: &self.settings, guild }
+    }
+    fn events<'a>(&'a self, guild: &'a str) -> crate::events::Events<'a> {
+        crate::events::Events { db: &self.db, settings: &self.settings, guild }
+    }
     fn deadchat<'a>(&'a self, guild: &'a str) -> deadchat::DeadChat<'a> {
         deadchat::DeadChat { db: &self.db, settings: &self.settings, dir: &self.directory, guild }
     }
@@ -1531,6 +1541,14 @@ impl Bot {
             let args = ["reason", "severity", "notes"].iter().filter_map(|k| ev.values.get(*k).filter(|v| !v.trim().is_empty()).map(|v| (k.to_string(), v.clone()))).collect();
             let cmd = CommandEvent { guild: ev.guild.clone(), place: ev.place.clone(), member: ev.member.clone(), name: "warn".into(), target: Some(who), args, at_ms: ev.at_ms, from_form: true, ..Default::default() };
             return self.on_command(&cmd, name_of, roll);
+        }
+        if ev.id.starts_with("conf:") {
+            if let Some(no) = self.refused(&ev.guild, crate::confessions::MODULE, &ev.place, &ev.member) { return vec![no]; }
+            return self.confessions(&ev.guild).form(ev);
+        }
+        if ev.id == "evt:new" {
+            if let Some(no) = self.refused(&ev.guild, crate::events::MODULE, &ev.place, &ev.member) { return vec![no]; }
+            return self.events(&ev.guild).form(ev);
         }
         if ev.id == "say:build" {
             if let Some(no) = self.refused(&ev.guild, messages::MODULE, &ev.place, &ev.member) { return vec![no]; }
@@ -1837,6 +1855,8 @@ impl Bot {
                 return self.music_for(&ev.guild, &ev.member.id, 0, sub.unwrap_or("play")).command(ev);
             }
             ("invites", _) => return invites::command(&self.db, ev),
+            ("confess", _) => return self.confessions(&ev.guild).command(ev),
+            ("events", _) => return self.events(&ev.guild).command(ev),
             ("backup", _) => return backup::command(&self.db, &self.settings, ev),
             ("say" | "sticky", _) => return messages::command(&self.db, ev),
             ("deadchat", _) => return self.deadchat(&ev.guild).command(ev),
@@ -1970,6 +1990,7 @@ impl Bot {
         let mut out: Vec<(String, Action)> = reminders::due(&self.db, now_ms).into_iter().filter(|(g, _)| self.on(g, reminders::MODULE)).collect();
         out.extend(moderation::due(&self.db, now_ms).into_iter().filter(|(g, _)| self.on(g, moderation::MODULE)));
         out.extend(giveaways::due(&self.db, now_ms, &|g| self.on(g, money::MODULE), roll));
+        out.extend(crate::events::due(&self.db, &self.settings, now_ms).into_iter().filter(|(g, _)| self.on(g, crate::events::MODULE)));
         out.extend(roles::due(&self.db, now_ms).into_iter().filter(|(g, _)| self.on(g, roles::MODULE)));
         out.extend(tickets::due(&self.db, &self.settings, now_ms).into_iter().filter(|(g, _)| self.on(g, tickets::MODULE)));
         out.extend(economy::due(&self.db, &self.settings, &self.directory, now_ms, roll, &|g| self.on(g, money::MODULE)));
@@ -2054,6 +2075,7 @@ impl Bot {
     }
     pub fn on_posted(&self, guild: &str, note: &str, message: &str) {
         giveaways::posted(&self.db, guild, note, message);
+        self.events(guild).posted(note, message);
         self.clips(guild).posted(note, message);
         self.party(guild, "").posted(note, message);
         self.tempvoice(guild).posted(note, message);
@@ -2147,6 +2169,8 @@ impl Bot {
             "mmail" => modmail::MODULE,
             "backup" | "bkset" => backup::MODULE,
             "say" => messages::MODULE,
+            "conf" => crate::confessions::MODULE,
+            "evt" => crate::events::MODULE,
             "deadchat" => deadchat::MODULE,
             "fam" => family::MODULE,
             "botnews" => botnews::MODULE,
@@ -2243,6 +2267,8 @@ impl Bot {
                 return out;
             }
             ("rp", _) => return roleplay::button(&self.settings, &self.directory, ev),
+            ("conf", _) => return self.confessions(&ev.guild).press(ev),
+            ("evt", _) => return self.events(&ev.guild).press(ev),
             ("say", _) => return messages::builder_press(&self.db, ev),
             ("bkset", _) => return backup::undo_press(&self.db, &self.settings, ev),
             ("backup", _) => return backup::press(&self.db, ev),

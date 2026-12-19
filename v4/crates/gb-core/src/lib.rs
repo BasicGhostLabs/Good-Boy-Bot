@@ -60,6 +60,8 @@ pub mod modtools;
 pub mod onboarding;
 pub mod when;
 pub mod boardgames;
+pub mod confessions;
+pub mod events;
 pub mod dailyword;
 pub mod logs;
 pub mod messages;

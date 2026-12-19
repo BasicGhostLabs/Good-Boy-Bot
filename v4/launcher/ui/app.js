@@ -1887,7 +1887,7 @@
     community: 2, stats: 2, achievements: 2,
     economy: 3,
     fun: 4, games: 4, critters: 4, counting: 4, roleplay: 4, giveaways: 4,
-    eclipseid: 5, family: 5, plural: 5, partyfinder: 5, quotes: 5, timezones: 5,
+    eclipseid: 5, family: 5, plural: 5, partyfinder: 5, quotes: 5, timezones: 5, confessions: 5, events: 5,
     roles: 6, tags: 6, messages: 6, engagement: 6, botnews: 6,
     music: 7, voice: 7, tempvoice: 7,
     integrations: 8, clips: 8,
