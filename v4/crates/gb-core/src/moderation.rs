@@ -20,6 +20,8 @@ pub const MODULE: &str = "moderation";
 pub const APPEAL_DM: &str = "appealdm:";
 pub static SETTINGS: &[Def] = &[
     Def { key: "logChannel", label: "Mod log channel", kind: Kind::Channel, default: Fallback::None },
+    Def { key: "quarantineRole", label: "Quarantine role: given to quarantined members in place of their roles (give it one channel to talk to staff)", kind: Kind::Role, default: Fallback::None },
+    Def { key: "reasonPresets", label: "Reasons staff pick from in the warn, timeout, kick and ban popups, one per line (empty = the usual ones)", kind: Kind::List, default: Fallback::None },
     Def { key: "raidProtection", label: "Raid protection", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "raidJoinThreshold", label: "Raid: joins...", kind: Kind::Number { min: 3, max: 100 }, default: Fallback::Int(8) },
     Def { key: "raidWindowSeconds", label: "...within N seconds", kind: Kind::Number { min: 3, max: 120 }, default: Fallback::Int(10) },
@@ -133,6 +135,9 @@ pub const COMMANDS: &[CommandSpec] = &[
         Opt { name: "keep_pinned", about: "Keep pinned messages (default yes)", takes: Takes::YesNo, required: false },
     ]),
     cmd("modhistory", "See a user's moderation history", &[USER]),
+    cmd("modstats", "What each moderator has done lately", &[Opt { name: "moderator", about: "Only this moderator", takes: Takes::Member, required: false }, Opt { name: "days", about: "Look back this many days (default 30)", takes: Takes::Whole { min: 1, max: 365 }, required: false }]),
+    cmd("quarantine", "Take a member's roles and hold them in the quarantine role (again to let them out)", &[who("Who"), REASON]),
+    cmd("massban", "Ban a list of user ids at once (raid cleanup)", &[Opt { name: "ids", about: "User ids, separated by spaces or commas", takes: Takes::Text, required: true }, REASON]),
     cmd("unwarn", "Take a warning back (after an appeal)", &[USER, Opt { name: "case", about: "Which warning, by case number (their newest if empty)", takes: Takes::Whole { min: 1, max: 1_000_000_000 }, required: false }, REASON]),
     CommandSpec { name: "strikes", about: "Strikes and the strike ladder", module: MODULE, options: &[], subs: &[
         Sub { name: "view", about: "A member's strikes and what the next one does", options: &[USER] },
@@ -166,10 +171,25 @@ pub fn action_title(action: &str) -> &'static str {
 }
 /// Good Boy 3's reason popup (`FIELD`): the timeout length, the reason, and for a ban how many days of messages go.
 /// `extra`: the timeout length typed so far, or for a ban "length~days".
-pub fn action_form(action: &str, user: &str, extra: &str) -> Action {
-    let mut fields = Vec::new();
+/// The reasons offered when none are set.
+pub const DEFAULT_REASONS: &[&str] = &["Spam", "Harassment or bullying", "NSFW content", "Hate speech or slurs", "Scam or phishing links", "Breaking the server rules", "Raid or alt account", "Advertising"];
+/// The reason dropdown: the server's presets (or the usual ones), and "something else" for typing it.
+pub fn reason_field(presets: &[String]) -> crate::Field {
+    let list: Vec<String> = if presets.is_empty() { DEFAULT_REASONS.iter().map(|s| s.to_string()).collect() } else { presets.to_vec() };
+    let mut options: Vec<(String, String)> = list.iter().take(24).map(|r| (short(r, 100), short(r, 100))).collect();
+    options.push(("Something else (type it below)".into(), "-".into()));
+    crate::Field { id: "preset".into(), label: "Reason".into(), kind: crate::FieldKind::Select(options), required: true, value: Some("-".into()), ..Default::default() }
+}
+/// The picked reason and the typed details as one reason: "Spam: posted the same link 6 times".
+pub fn merged_reason(values: &mut std::collections::BTreeMap<String, String>) {
+    let preset = values.remove("preset").filter(|p| !p.trim().is_empty() && p != "-");
+    let typed = values.get("reason").map(|r| r.trim().to_string()).unwrap_or_default();
+    if let Some(p) = preset { values.insert("reason".into(), if typed.is_empty() { p } else { format!("{p}: {typed}") }); }
+}
+pub fn action_form(action: &str, user: &str, extra: &str, presets: &[String]) -> Action {
+    let mut fields = vec![reason_field(presets)];
     if action == "timeout" { fields.push(crate::Field { id: "duration".into(), label: "How long? e.g. 10m, 2h, 1d (max 28d)".into(), required: true, max: 10, value: Some(extra.to_string()).filter(|v| v != "-"), ..Default::default() }); }
-    fields.push(crate::Field { id: "reason".into(), label: "Reason (shown in the log and to the member)".into(), long: true, required: true, max: 500, ..Default::default() });
+    fields.push(crate::Field { id: "reason".into(), label: "Details (shown in the log and to the member)".into(), desc: Some("Needed when you pick Something else above".into()), long: true, max: 500, ..Default::default() });
     if action == "ban" { fields.push(crate::Field { id: "days".into(), label: "Delete their messages from the last N days (0-7)".into(), max: 1, value: Some(extra.split_once('~').map(|(_, d)| d).unwrap_or("0").to_string()), ..Default::default() }); }
     Action::Form { id: format!("modq:{action}:{user}:{extra}"), title: action_title(action).into(), fields }
 }
@@ -186,10 +206,11 @@ pub fn warn_intro(owner: &str, target: Option<&str>, dm: bool) -> Action {
 }
 /// The warning form (Good Boy 3's "Warn a member"). With a target (right-click > Warn member) it doesn't ask who.
 /// `recall`: what this moderator typed last time (within 30 minutes), so a second warning for the same thing is quicker (Good Boy 3's `recall`).
-pub fn warn_form(target: Option<&str>, recall: Option<&Value>) -> Action {
+pub fn warn_form(target: Option<&str>, recall: Option<&Value>, presets: &[String]) -> Action {
     let mut fields = Vec::new();
     if target.is_none() { fields.push(crate::Field { id: "user".into(), label: "Member to warn".into(), kind: crate::FieldKind::User { most: 1 }, required: true, ..Default::default() }); }
-    fields.push(crate::Field { id: "reason".into(), label: "Warning reason".into(), desc: Some("Shown in the log and to the member".into()), long: true, required: true, max: 500, ..Default::default() });
+    fields.push(reason_field(presets));
+    fields.push(crate::Field { id: "reason".into(), label: "Details".into(), desc: Some("Shown in the log and to the member. Needed for Something else".into()), long: true, max: 500, ..Default::default() });
     fields.push(crate::Field { id: "severity".into(), label: "Severity".into(), kind: crate::FieldKind::Select(SEVERITY.iter().map(|(k, l, _)| (l.to_string(), k.to_string())).collect()), required: true, value: Some("medium".into()), hints: SEVERITY.iter().map(|(_, _, d)| d.to_string()).collect(), ..Default::default() });
     fields.push(crate::Field { id: "notes".into(), label: "Duration / severity notes".into(), desc: Some("Optional, staff only. e.g. \"counts for 30 days\"".into()), long: true, max: 300, ..Default::default() });
     if let Some(r) = recall {
@@ -270,14 +291,14 @@ pub struct Mod<'a> {
     pub guild_name: &'a str,
 }
 impl Mod<'_> {
-    fn data(&self) -> Data<'_> {
+    pub(crate) fn data(&self) -> Data<'_> {
         Data { db: self.db, guild: self.guild, module: MODULE }
     }
     fn plus(&self) -> crate::modplus::ModPlus<'_> {
         crate::modplus::ModPlus { db: self.db, settings: self.settings, dir: self.dir, guild: self.guild }
     }
     /// Records a case in the member's history (newest first, 100 kept) and gives it back.
-    fn add_case(&self, kind: &str, user: &Member, moderator: Option<&str>, reason: &str, notes: Option<String>, at: i64) -> Value {
+    pub(crate) fn add_case(&self, kind: &str, user: &Member, moderator: Option<&str>, reason: &str, notes: Option<String>, at: i64) -> Value {
         let d = self.data();
         let id = d.next("counter");
         let mut entry = json!({ "id": id, "type": kind, "targetId": user.id, "targetTag": user.name, "modId": moderator, "reason": reason, "at": at });
@@ -609,6 +630,9 @@ impl Mod<'_> {
                 let more = if hist.len() > 15 { format!("\n…and {} older.", hist.len() - 15) } else { String::new() };
                 vec![Action::Reply { card: Card::new(Area::Moderation).title(format!("History for {}", user.name)).line(format!("{} warning(s), {} strike(s) now, {} case(s) in all", warnings(&d, &user.id), self.strikes(&user.id), hist.len())).line(format!("{}{more}{}", lines.join("\n"), if notes > 0 { format!("\n-# 📝 {notes} private note(s): /note list") } else { String::new() })).private() }]
             }
+            "modstats" => self.modstats(ev),
+            "quarantine" => self.quarantine(ev),
+            "massban" => self.massban(ev),
             _ => private("That command is not here yet."),
         }
     }

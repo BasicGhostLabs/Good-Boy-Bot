@@ -21,7 +21,7 @@ pub const GROUPS: &[(&str, &str, &[&str])] = &[
     ("social", "Marriage, families, roleplay, quotes and finding a group", &["marry", "family", "rp", "quote", "party", "highlight"]),
     ("community", "Reputation, activity stats and who invited whom", &["rep", "stats", "invites"]),
     ("voice", "Your voice room and text-to-speech", &["room", "tts"]),
-    ("mod", "Moderation: warn, time out, kick, ban and clean up (staff)", &["warn", "unwarn", "timeout", "untimeout", "kick", "ban", "unban", "purge", "modhistory", "strikes", "note", "watch", "lockdown", "altcheck", "automod"]),
+    ("mod", "Moderation: warn, time out, kick, ban and clean up (staff)", &["warn", "unwarn", "timeout", "untimeout", "kick", "ban", "unban", "purge", "modhistory", "strikes", "note", "watch", "lockdown", "altcheck", "automod", "modstats", "quarantine", "massban"]),
     ("staff", "Run the server day to day: giveaways, tickets, posts (staff)", &["giveaway", "ticket", "announce", "say", "sticky", "suggestion", "tags", "arcade", "economy-admin", "backup", "migrate"]),
     ("roles", "Role menus, reaction roles and automatic roles (staff)", &["rolemenu", "reactionrole", "autorole", "gamerole"]),
     ("server", "Server setup and settings: features, logs, welcome, levels (admins)", &["setup", "features", "move", "config", "channel", "health", "logs", "botnews", "verify", "greeting", "images", "counting", "deadchat", "starboard", "xp", "levels", "liveboard", "counter", "voicehub", "feed", "webhook", "minecraft", "clips"]),

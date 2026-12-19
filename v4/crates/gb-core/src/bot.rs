@@ -1409,6 +1409,14 @@ impl Bot {
         if let Some(w) = self.directory.ping_problem(guild, &roles) { out.push(private(w.replace("or the reminder will post without pinging.", "or the message will post without pinging."))); }
     }
     pub fn on_form(&self, ev: &FormEvent, name_of: &dyn Fn(&str) -> Option<String>, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
+        // a reason picked from the presets joins the typed details
+        let merged;
+        let ev = if ev.values.contains_key("preset") && (ev.id.starts_with("modq:") || ev.id.starts_with("modwarn:")) {
+            let mut e = ev.clone();
+            moderation::merged_reason(&mut e.values);
+            merged = e;
+            &merged
+        } else { ev };
         let mut out = self.on_form_inner(ev, name_of, roll);
         if !ev.id.starts_with("remind") { self.ping_note(&ev.guild, &mut out); }
         out
@@ -2092,19 +2100,19 @@ impl Bot {
             let mut it = rest.splitn(4, ':');
             let (owner, action, user, extra) = (it.next().unwrap_or(""), it.next().unwrap_or(""), it.next().unwrap_or(""), it.next().unwrap_or("-"));
             if owner != ev.member.id { return vec![private("That form belongs to someone else. Run the command yourself to get your own.")]; }
-            return vec![crate::moderation::action_form(action, user, extra)];
+            return vec![crate::moderation::action_form(action, user, extra, &self.settings.list(&ev.guild, moderation::MODULE, "reasonPresets"))];
         }
         if let Some(rest) = ev.id.strip_prefix("mwarn:") {
             let (owner, target) = rest.split_once(':').unwrap_or((rest, "-"));
             if owner != ev.member.id { return vec![private("That form belongs to someone else. Run the command yourself to get your own.")]; }
             let recall = crate::store::Data { db: &self.db, guild: &ev.guild, module: moderation::MODULE }.get(&format!("recall:{}", ev.member.id)).filter(|r| ev.at_ms - r["at"].as_i64().unwrap_or(0) < 30 * 60_000);
-            return vec![crate::moderation::warn_form(Some(target).filter(|t| *t != "-"), recall.as_ref())];
+            return vec![crate::moderation::warn_form(Some(target).filter(|t| *t != "-"), recall.as_ref(), &self.settings.list(&ev.guild, moderation::MODULE, "reasonPresets"))];
         }
         let (kind, rest) = ev.id.split_once(':').unwrap_or((ev.id.as_str(), ""));
         let module = match kind {
             "rank" | "rankstyle" | "rep" | "lvl" => levels::MODULE,
             "money" | "econ" | "econlb" | "mpx" => money::MODULE,
-            "mpurge" | "mapp" | "mapr" | "mrep" => moderation::MODULE,
+            "mpurge" | "mapp" | "mapr" | "mrep" | "mban" => moderation::MODULE,
             "sl" | "cf" | "bj" | "fh" | "fr" | "fsel" | "frod" | "fs" | "fdx" | "ar" | "pg" => casino::MODULE,
             "gw" => giveaways::MODULE,
             "ticket" => tickets::MODULE,
@@ -2183,6 +2191,7 @@ impl Bot {
                 };
             }
             ("mpurge", rest) => return self.moderation(&ev.guild, "").purge_press(&ev.member, rest, ev.at_ms),
+            ("mban", rest) => return self.moderation(&ev.guild, "").massban_press(&ev.member, rest, ev.at_ms),
             ("money", rest) if rest.starts_with("reset:") => return money.reset_press(&ev.member, &rest["reset:".len()..], ev.at_ms),
             ("gw", rest) => return giveaways::button(&self.db, ev, rest),
             ("ticket", rest) => return self.tickets(&ev.guild).button(ev, rest),
@@ -2226,7 +2235,9 @@ fn command_permission(name: &str) -> Option<crate::perms::Perm> {
         "kick" => m::KICK,
         "ban" | "unban" => m::BAN,
         "purge" => m::PURGE,
-        "modhistory" | "strikes" => m::HISTORY,
+        "modhistory" | "strikes" | "modstats" => m::HISTORY,
+        "quarantine" => m::TIMEOUT,
+        "massban" => m::BAN,
         "logs" => logs::LOGS_PERM,
         "say" | "sticky" => messages::POST,
         "economy-admin" => money::ADMIN,

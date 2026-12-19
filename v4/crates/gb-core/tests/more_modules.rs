@@ -934,14 +934,15 @@ fn warning_form_like_good_boy_3() {
     assert!(text(&press(&kai, &format!("mwarn:{}:-", modr.id))[0]).contains("belongs to someone else"));
     let Action::Form { id, title, fields } = &press(&modr, &format!("mwarn:{}:-", modr.id))[0] else { panic!("no form") };
     assert_eq!((id.as_str(), title.as_str()), ("modwarn:-", "Warn a member"));
-    assert_eq!(fields.iter().map(|f| f.label.as_str()).collect::<Vec<_>>(), ["Member to warn", "Warning reason", "Severity", "Duration / severity notes"]);
-    assert_eq!(fields[2].value.as_deref(), Some("medium"));
+    assert_eq!(fields.iter().map(|f| f.label.as_str()).collect::<Vec<_>>(), ["Member to warn", "Reason", "Details", "Severity", "Duration / severity notes"]);
+    assert_eq!(fields[3].value.as_deref(), Some("medium"));
+    assert!(matches!(&fields[1].kind, gb_core::FieldKind::Select(o) if o.iter().any(|(l, _)| l == "Spam") && o.last().is_some_and(|(_, v)| v == "-")), "reason presets, with Something else last");
     // right-click > Warn member: the member is known, so the form doesn't ask who
     let mut right = cmd(&modr, "warn", None, Some(&kai), &[], NOW);
     right.from_form = false;
     assert!(text(&run(&bot, right)[0]).contains(&format!("Warning <@{}>.", kai.id)));
     let Action::Form { id, fields, .. } = &press(&modr, &format!("mwarn:{}:{}", modr.id, kai.id))[0] else { panic!("no form") };
-    assert_eq!((id.as_str(), fields.len()), ("modwarn:900000000000000001", 3));
+    assert_eq!((id.as_str(), fields.len()), ("modwarn:900000000000000001", 4));
     // v3's checks before the form opens
     let mut me = cmd(&modr, "warn", None, Some(&modr), &[], NOW);
     me.from_form = false;
@@ -978,10 +979,11 @@ fn reason_popups_like_good_boy_3() {
     assert!(text(&press(&kai, &button)[0]).contains("belongs to someone else"));
     let Action::Form { id, title, fields } = &press(&modr, &button)[0] else { panic!("no popup") };
     assert_eq!(title, "Time out a member");
-    assert_eq!(fields.iter().map(|f| f.label.as_str()).collect::<Vec<_>>(), ["How long? e.g. 10m, 2h, 1d (max 28d)", "Reason (shown in the log and to the member)"]);
-    assert_eq!(fields[0].value.as_deref(), Some("2h"));
+    assert_eq!(fields.iter().map(|f| f.label.as_str()).collect::<Vec<_>>(), ["Reason", "How long? e.g. 10m, 2h, 1d (max 28d)", "Details (shown in the log and to the member)"]);
+    assert_eq!(fields[1].value.as_deref(), Some("2h"));
     assert!(text(&send(id, &[("duration", "2h"), ("reason", " ")])[0]).contains("Please give a reason - it goes in the log."));
-    let done = send(id, &[("duration", "2h"), ("reason", "Spam")]);
+    assert!(text(&send(id, &[("duration", "2h"), ("preset", "-"), ("reason", " ")])[0]).contains("Please give a reason"), "Something else needs typed details");
+    let done = send(id, &[("duration", "2h"), ("preset", "Spam"), ("reason", "")]);
     assert!(text(&done[0]).contains("Timeout · case #1") && text(&done[0]).contains("**Duration** 2 hours"), "{}", text(&done[0]));
     assert!(matches!(done.last(), Some(Action::Timeout { until_ms: Some(t), .. }) if *t == NOW + 2 * HOUR));
     // a ban keeps its length and asks how many days of messages go

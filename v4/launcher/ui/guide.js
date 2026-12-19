@@ -184,7 +184,7 @@ window.GBGroups = {
   social: ['marry', 'family', 'rp', 'quote', 'party', 'highlight'],
   community: ['rep', 'stats', 'invites'],
   voice: ['room', 'tts'],
-  mod: ['warn', 'unwarn', 'timeout', 'untimeout', 'kick', 'ban', 'unban', 'purge', 'modhistory', 'strikes', 'note', 'watch', 'lockdown', 'altcheck', 'automod'],
+  mod: ['warn', 'unwarn', 'timeout', 'untimeout', 'kick', 'ban', 'unban', 'purge', 'modhistory', 'strikes', 'note', 'watch', 'lockdown', 'altcheck', 'automod', 'modstats', 'quarantine', 'massban'],
   staff: ['giveaway', 'ticket', 'announce', 'say', 'sticky', 'suggestion', 'tags', 'arcade', 'economy-admin', 'backup', 'migrate'],
   roles: ['rolemenu', 'reactionrole', 'autorole', 'gamerole'],
   server: ['setup', 'features', 'move', 'config', 'channel', 'health', 'logs', 'botnews', 'verify', 'greeting', 'images', 'counting', 'deadchat', 'starboard', 'xp', 'levels', 'liveboard', 'counter', 'voicehub', 'feed', 'webhook', 'minecraft', 'clips'],

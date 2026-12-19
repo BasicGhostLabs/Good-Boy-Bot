@@ -146,6 +146,8 @@ window.GBHelp = {
   'messages.stickyDelaySeconds': 'After a message in a channel with a sticky, the bot waits this long for quiet before reposting the sticky at the bottom.',
   'messages.stickyCooldownSeconds': 'The shortest time between two reposts of a sticky.',
   // moderation
+  'moderation.reasonPresets': 'The reasons staff pick from a dropdown when they warn, time out, kick or ban. They can still add details or pick Something else and type one. Empty uses Spam, Harassment, NSFW and the other usual ones.',
+  'moderation.quarantineRole': 'Given to a member put in quarantine with /mod quarantine; their other roles are taken and kept to give back. Make this role see only one channel, so they can talk to staff there.',
   'moderation.logChannel': 'The staff channel where every warning, timeout, kick and ban is recorded. Other logs go here too unless you pick their own channel.',
   'moderation.raidProtection': 'Watches for many accounts joining at once (a raid) and acts on them.',
   'moderation.raidJoinThreshold': 'How many joins count as a raid. Works with the next setting: this many joins within that many seconds.',
