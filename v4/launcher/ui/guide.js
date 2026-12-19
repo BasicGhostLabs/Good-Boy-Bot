@@ -105,7 +105,7 @@ window.GBGuide = [
     ['note', 'These games need the bot to read messages. On Discord\'s developer page open your application, then Bot, and switch on Message Content Intent, then restart the bot. Home tells you when it is off. Counting is off for a server until you switch the module on.'],
   ] },
   { id: 'fun', title: 'Fun commands', blocks: [
-    ['list', ['/fun 8ball answers a yes-or-no question.', '/fun dice rolls up to 10 dice.', '/fun ship says how well two members match. The answer is always the same for the same two.', '/fun topic gives the chat something to talk about.']],
+    ['list', ['/fun 8ball answers a yes-or-no question.', '/fun dice rolls up to 10 dice.', '/fun ship says how well two members match. The answer is always the same for the same two.', '/fun topic gives the chat something to talk about.', '/fun would-you-rather, truth-or-dare and never-have-i-ever start party games with buttons to vote or get the next one.']],
   ] },
   { id: 'music', title: 'Music', blocks: [
     ['p', 'Join a voice channel, then use /music play with a link, a radio station\'s name or a song\'s name. /music player posts a player with buttons: pause, skip, back, stop, add, volume, repeat, shuffle, the queue, playlists and lyrics.'],

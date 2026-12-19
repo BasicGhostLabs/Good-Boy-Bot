@@ -370,7 +370,7 @@ pub const MODULES: &[ModuleInfo] = &[
     ModuleInfo { id: giveaways::MODULE, name: "Giveaways", about: "A card with an Enter button, winners drawn fairly when time is up, rerolls, and coin prizes paid by themselves. /giveaway." },
     ModuleInfo { id: tags::MODULE, name: "Custom commands", about: "Your own commands such as ?rules, and replies when someone says a phrase. /tags. Needs Message Content." },
     ModuleInfo { id: counting::MODULE, name: "Counting", about: "Counting channels and word chain, with records and top players. /counting. Needs Message Content." },
-    ModuleInfo { id: fun::MODULE, name: "Fun", about: "Magic 8-ball, dice, ship two members and conversation topics. /fun." },
+    ModuleInfo { id: fun::MODULE, name: "Fun", about: "Magic 8-ball, dice, ship two members, conversation topics, and party games: would you rather, truth or dare, never have I ever. /fun." },
     ModuleInfo { id: eclipseid::MODULE, name: "Eclipse ID", about: "A gaming profile members control: favourite games, platforms, availability, linked game names, and who sees each part. One card per person, the same in every server, with games and platforms picked up from their Discord status (the server and the member can switch that off), a code to move the card to another Good Boy, and a way to find players of a game. /id." },
     ModuleInfo { id: stats::MODULE, name: "Activity stats", about: "Counts messages, voice time and reactions (never message text) for member stats, leaderboards, weekly recaps, inactive-member clean-up and counter channels. /stats, /counter." },
     ModuleInfo { id: engagement::MODULE, name: "Announcements, polls and suggestions", about: "Announcements (also scheduled and repeating), polls and suggestions on one voting engine, and a configurable starboard. /announce, /poll, /suggest, /suggestion, /starboard." },
@@ -1885,7 +1885,7 @@ impl Bot {
                 return self.members(&ev.guild, &server).command(ev, roll);
             }
             ("rolemenu" | "reactionrole" | "autorole" | "gamerole", _) => return self.roles(&ev.guild).command(ev),
-            ("tags", _) => return tags::command(&self.db, &self.settings, ev, &self.server_name(&ev.guild), self.directory.members(&ev.guild), roll),
+            ("tags", _) => return tags::command(&self.db, &self.settings, &self.directory, ev, &self.server_name(&ev.guild), self.directory.members(&ev.guild), roll),
             ("logs", _) => return self.logs(&ev.guild).command(ev),
             _ if spec.module == moderation::MODULE => return self.moderation(&ev.guild, &self.server_name(&ev.guild)).command(ev),
             (name, sub) => private(format!("This version of Good Boy does not have `/{name}{}` yet.", sub.map(|s| format!(" {s}")).unwrap_or_default())),
@@ -2123,6 +2123,8 @@ impl Bot {
             "rsnz" => reminders::MODULE,
             "sl" | "cf" | "bj" | "fh" | "fr" | "fsel" | "frod" | "fs" | "fdx" | "ar" | "pg" => casino::MODULE,
             "gw" => giveaways::MODULE,
+            "tagbtn" => tags::MODULE,
+            "fun" => fun::MODULE,
             "ticket" => tickets::MODULE,
             "rolemenu" | "gamerole" => roles::MODULE,
             "verify" => welcome::MODULE,
@@ -2206,6 +2208,8 @@ impl Bot {
             }
             ("mban", rest) => return self.moderation(&ev.guild, "").massban_press(&ev.member, rest, ev.at_ms),
             ("money", rest) if rest.starts_with("reset:") => return money.reset_press(&ev.member, &rest["reset:".len()..], ev.at_ms),
+            ("fun", rest) => return fun::button(&self.db, ev, rest, roll),
+            ("tagbtn", rest) => return tags::button(&self.db, &self.directory, ev, rest),
             ("gw", rest) => return giveaways::button(&self.db, &self.settings, ev, rest, self.on(&ev.guild, money::MODULE)),
             ("ticket", rest) => return self.tickets(&ev.guild).button(ev, rest),
             ("rolemenu", rest) => {

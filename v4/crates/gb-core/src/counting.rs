@@ -11,6 +11,8 @@ pub const MODULE: &str = "counting";
 pub static SETTINGS: &[Def] = &[
     Def { key: "oneAtATime", label: "Nobody can go twice in a row", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "reactions", label: "React ✅ to every right answer", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "saveEvery", label: "Right numbers a member needs to earn a save (0 = no saves)", kind: Kind::Number { min: 0, max: 1000 }, default: Fallback::Int(50) },
+    Def { key: "maxSaves", label: "Most saves a member can hold", kind: Kind::Number { min: 1, max: 10 }, default: Fallback::Int(2) },
 ];
 pub const MANAGE: Perm = Perm { key: "counting.manage", level: Level::Admin };
 pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
@@ -20,6 +22,7 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
     options: &[],
     subs: &[
         Sub { name: "stats", about: "Current runs, records and top players", options: &[] },
+        Sub { name: "saves", about: "How many saves you have (a save stops you breaking the count once)", options: &[] },
         Sub { name: "here", about: "(Staff) Turn counting on or off in this channel", options: &[] },
         Sub { name: "words-here", about: "(Staff) Turn the word chain on or off in this channel", options: &[] },
         Sub { name: "reset", about: "(Staff) Start this channel's game again", options: &[] },
@@ -141,8 +144,25 @@ pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent) -> Vec<Action
             Turn::Skip => Vec::new(),
             Turn::Right(value) => {
                 d.set(&key, &json!({ "n": value, "last": user, "record": record.max(value), "msg": ev.id, "lastValue": value }));
-                d.add(&format!("cu:{user}"), 1);
-                if settings.bool(&ev.guild, MODULE, "reactions") { vec![react(if value > record && value % 100 == 0 { "🎉" } else { "✅" })] } else { Vec::new() }
+                let total = d.add(&format!("cu:{user}"), 1);
+                let every = settings.int(&ev.guild, MODULE, "saveEvery");
+                let mut out = Vec::new();
+                if every > 0 && total % every == 0 {
+                    let most = settings.int(&ev.guild, MODULE, "maxSaves").max(1);
+                    let have = d.get(&format!("saves:{user}")).and_then(|v| v.as_i64()).unwrap_or(0);
+                    if have < most {
+                        d.set(&format!("saves:{user}"), &json!(have + 1));
+                        out.push(react("🛟"));
+                    }
+                }
+                if settings.bool(&ev.guild, MODULE, "reactions") { out.insert(0, react(if value > record && value % 100 == 0 { "🎉" } else { "✅" })); }
+                out
+            }
+            Turn::Wrong(why) if n > 0 && settings.int(&ev.guild, MODULE, "saveEvery") > 0 && d.get(&format!("saves:{user}")).and_then(|v| v.as_i64()).unwrap_or(0) > 0 => {
+                // a save: the count carries on, as if the wrong number was never sent
+                let left = d.get(&format!("saves:{user}")).and_then(|v| v.as_i64()).unwrap_or(1) - 1;
+                d.set(&format!("saves:{user}"), &json!(left));
+                vec![react("🛟"), say(ch, format!("🛟 <@{user}> used a save ({why}). The count is still **{n}**, so the next number is **{}**. Saves left: **{left}**.", n + 1))]
             }
             Turn::Wrong(why) => {
                 d.set(&key, &json!({ "n": 0, "last": null, "record": record, "msg": null }));
@@ -195,6 +215,11 @@ pub fn command(db: &Db, ev: &CommandEvent) -> Vec<Action> {
         };
         let body = if lines.is_empty() { "No game channels yet. Staff can start one with `/counting here`.".to_string() } else { lines.join("\n") };
         return vec![Action::Reply { card: Card::new(Area::Games).title("🔢 Counting and word chain").line(body).line(format!("**Top counters**\n{}", top("cu:"))).line(format!("**Top word chainers**\n{}", top("wu:"))) }];
+    }
+    if sub == "saves" {
+        let have = d.get(&format!("saves:{}", ev.member.id)).and_then(|v| v.as_i64()).unwrap_or(0);
+        let count = d.get(&format!("cu:{}", ev.member.id)).and_then(|v| v.as_i64()).unwrap_or(0);
+        return private(&format!("🛟 You have **{have}** save{}. You've counted **{count}** right numbers. A save stops you breaking the count once.", if have == 1 { "" } else { "s" }));
     }
     if !perms::allowed(db, &ev.guild, &ev.member, MANAGE) {
         return private("You don't have permission for that (`counting.manage`).");

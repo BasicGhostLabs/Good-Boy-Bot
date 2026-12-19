@@ -6,7 +6,8 @@ use crate::perms::{self, Level, Perm};
 use crate::settings::Fallback;
 use crate::store::Data;
 use crate::tagscript;
-use crate::{Action, Area, Card, CommandEvent, Db, Def, Kind, MessageEvent, Settings};
+use crate::bot::Directory;
+use crate::{Action, Area, ButtonEvent, ButtonStyle, Card, CommandEvent, Db, Def, Kind, MessageEvent, Settings};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -25,11 +26,13 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
         Sub { name: "use", about: "Post a custom command here", options: &[Opt { name: "name", about: "Which one", takes: Takes::Text, required: true }, Opt { name: "args", about: "Words after the command, for {args} and {arg1}", takes: Takes::Text, required: false }] },
         Sub { name: "add", about: "Add or change a custom command (staff)", options: &[
             Opt { name: "name", about: "Its name, e.g. rules (used as ?rules)", takes: Takes::Text, required: true },
-            Opt { name: "response", about: "Reply. {user} {args} {arg1} {random: a | b} {number: 1-6} {if: {arg1} = x | yes | no}", takes: Takes::Text, required: true },
+            Opt { name: "response", about: "Reply. Several replies split by ||| (one picked at random). {user} {args} {random: a | b}", takes: Takes::Text, required: true },
             Opt { name: "trigger", about: "When it replies", takes: Takes::Choice(&[("command (?name)", "command"), ("whole message is the phrase", "exact"), ("message starts with the phrase", "starts"), ("message contains the phrase", "contains")]), required: false },
             Opt { name: "phrase", about: "The phrase for auto-replies (empty = the name)", takes: Takes::Text, required: false },
             Opt { name: "embed_title", about: "Optional: reply in a box with this title", takes: Takes::Text, required: false },
             Opt { name: "cooldown", about: "Seconds before it can reply again in the same channel", takes: Takes::Whole { min: 0, max: 3600 }, required: false },
+            Opt { name: "buttons", about: "Up to 5 buttons, split by ; e.g. Website | https://… ; Get pinged | @Updates", takes: Takes::Text, required: false },
+            Opt { name: "image", about: "Optional picture link shown with the reply", takes: Takes::Text, required: false },
         ] },
         Sub { name: "remove", about: "Remove a custom command (staff)", options: &[Opt { name: "name", about: "Which one", takes: Takes::Text, required: true }] },
     ],
@@ -126,12 +129,60 @@ fn render(c: &Value, who: &Who, args: &str, uses: i64, roll: &mut dyn FnMut(i64,
     vars.insert("date".into(), crate::time::date(who.at_ms));
     vars.insert("uses".into(), uses.to_string());
     tagscript::arg_vars(args, &mut vars);
-    let text = tagscript::run(c["response"].as_str().unwrap_or(""), &vars, roll);
+    let replies = replies(c["response"].as_str().unwrap_or(""));
+    let pick = if replies.len() > 1 { roll(0, replies.len() as i64 - 1).clamp(0, replies.len() as i64 - 1) as usize } else { 0 };
+    let text = tagscript::run(replies.get(pick).map(String::as_str).unwrap_or(""), &vars, roll);
     let text = if text.trim().is_empty() { "\u{200b}".to_string() } else { text };
-    match c["title"].as_str().filter(|t| !t.is_empty()) {
+    let mut card = match c["title"].as_str().filter(|t| !t.is_empty()) {
         Some(title) => Card::new(Area::General).title(short(&tagscript::run(title, &vars, roll), 256)).line(short(&text, 3500)),
         None => Card::new(Area::General).line(short(&text, 2000)),
+    };
+    if let Some(img) = c["image"].as_str().filter(|u| u.starts_with("https://")) { card = card.image(img); }
+    let name = c["name"].as_str().unwrap_or("").to_lowercase();
+    for (i, b) in c["buttons"].as_array().into_iter().flatten().enumerate().take(5) {
+        let label = short(b["label"].as_str().unwrap_or("Button"), 80);
+        card = match (b["url"].as_str(), b["role"].as_str()) {
+            (Some(url), _) => card.button_link(url, label),
+            (_, Some(_)) => card.button(format!("tagbtn:{name}:{i}"), label, ButtonStyle::Primary),
+            _ => card,
+        };
     }
+    card
+}
+/// A response split into its random choices ("a ||| b ||| c"); one item when there is no |||.
+pub fn replies(response: &str) -> Vec<String> {
+    response.split("|||").map(|r| r.trim().to_string()).filter(|r| !r.is_empty()).collect()
+}
+/// "Website | https://x.com ; Pings | <@&123>" as saved buttons, or why not.
+pub fn parse_buttons(text: &str, role_ok: &dyn Fn(&str) -> Option<String>) -> Result<Vec<Value>, String> {
+    let mut out = Vec::new();
+    for part in text.split(';').map(str::trim).filter(|p| !p.is_empty()) {
+        if out.len() == 5 { return Err("Up to 5 buttons.".into()); }
+        let (label, target) = part.split_once('|').map(|(a, b)| (a.trim(), b.trim())).ok_or_else(|| format!("Write each button as `Label | link or role` (\"{}\").", short(part, 40)))?;
+        if label.is_empty() { return Err("Each button needs a label before the |.".into()); }
+        if target.starts_with("https://") || target.starts_with("http://") {
+            out.push(json!({ "label": short(label, 80), "url": target }));
+            continue;
+        }
+        let role: String = target.trim_start_matches("<@&").trim_end_matches('>').chars().filter(|c| c.is_ascii_digit()).collect();
+        if role.len() < 15 { return Err(format!("\"{}\" isn't a link or a role. Mention the role, like @Updates.", short(target, 40))); }
+        if let Some(why) = role_ok(&role) { return Err(why); }
+        out.push(json!({ "label": short(label, 80), "role": role }));
+    }
+    Ok(out)
+}
+/// A role button on a custom command: gives the role, or takes it back when they already have it.
+pub fn button(db: &Db, dir: &Directory, ev: &ButtonEvent, rest: &str) -> Vec<Action> {
+    let (name, i) = rest.rsplit_once(':').unwrap_or((rest, ""));
+    let d = Data { db, guild: &ev.guild, module: MODULE };
+    let role = d.get(&key_of(name)).and_then(|c| c["buttons"].get(i.parse::<usize>().unwrap_or(99))?["role"].as_str().map(str::to_string));
+    let Some(role) = role else { return private("That button was changed or removed.") };
+    if let Some(why) = crate::roles::grant_problem(dir, &ev.guild, &role, None) { return private(why); }
+    let has = ev.member.roles.contains(&role);
+    vec![
+        Action::Roles { user: ev.member.id.clone(), add: if has { vec![] } else { vec![role.clone()] }, remove: if has { vec![role.clone()] } else { vec![] }, reason: format!("Custom command {name} button") },
+        Action::Reply { card: Card::new(Area::General).line(if has { format!("Took away <@&{role}>.") } else { format!("Gave you <@&{role}>. Press again to remove it.") }).private() },
+    ]
 }
 
 pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent, server: &str, members: Option<u64>, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
@@ -156,7 +207,7 @@ pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent, server: &str,
     out
 }
 
-pub fn command(db: &Db, settings: &Settings, ev: &CommandEvent, server: &str, members: Option<u64>, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
+pub fn command(db: &Db, settings: &Settings, dir: &Directory, ev: &CommandEvent, server: &str, members: Option<u64>, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
     let d = Data { db, guild: &ev.guild, module: MODULE };
     let arg = |k: &str| ev.args.get(k).map(String::as_str);
     let pre = prefixes(settings, &ev.guild);
@@ -199,15 +250,26 @@ pub fn command(db: &Db, settings: &Settings, ev: &CommandEvent, server: &str, me
             if existing.is_none() && d.list("cc:").len() >= MAX { return private(format!("You can have up to {MAX} custom commands.")); }
             let trigger = arg("trigger").filter(|t| ["command", "exact", "starts", "contains"].contains(t)).unwrap_or("command");
             let old = existing.clone().unwrap_or(Value::Null);
+            let buttons = match arg("buttons").map(str::trim).filter(|b| !b.is_empty()) {
+                Some(b) => match parse_buttons(b, &|r| crate::roles::grant_problem(dir, &ev.guild, r, Some(&ev.member))) { Ok(list) => json!(list), Err(why) => return private(why) },
+                None => old.get("buttons").cloned().unwrap_or_else(|| json!([])),
+            };
+            let image = match arg("image").map(str::trim).filter(|u| !u.is_empty()) {
+                Some(u) if u.starts_with("https://") => json!(u),
+                Some(_) => return private("The picture must be an https:// link."),
+                None => old.get("image").cloned().unwrap_or(Value::Null),
+            };
             let cmd = json!({
                 "name": name, "trigger": trigger, "phrase": arg("phrase").map(|p| short(p.trim(), 100)).filter(|p| !p.is_empty()),
                 "response": response.chars().take(2000).collect::<String>(), "title": arg("embed_title").map(|t| t.chars().take(256).collect::<String>()), "color": null,
                 "cooldown": arg("cooldown").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0).clamp(0, 3600), "channels": old.get("channels").cloned().unwrap_or_else(|| json!([])), "deleteTrigger": false,
-                "uses": old["uses"].as_i64().unwrap_or(0), "by": ev.member.id, "at": ev.at_ms, "from": old.get("from").cloned().unwrap_or(Value::Null),
+                "buttons": buttons, "image": image, "uses": old["uses"].as_i64().unwrap_or(0), "by": ev.member.id, "at": ev.at_ms, "from": old.get("from").cloned().unwrap_or(Value::Null),
             });
             d.set(&key_of(&name), &cmd);
             let how = if trigger == "command" { format!("Type `{first}{name}`") } else { format!("It replies when a {} **{}**", words(trigger), cmd["phrase"].as_str().unwrap_or(&name)) };
-            private(format!("✅ {} **{name}**. {how}.", if existing.is_some() { "Updated" } else { "Added" }))
+            let many = replies(response).len();
+            let extra = if many > 1 { format!(" It picks one of {many} replies at random.") } else { String::new() };
+            private(format!("✅ {} **{name}**. {how}.{extra}", if existing.is_some() { "Updated" } else { "Added" }))
         }
     }
 }
