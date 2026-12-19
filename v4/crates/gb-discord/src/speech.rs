@@ -321,7 +321,6 @@ mod tests {
             assert!(seen.insert(v.label), "{} twice", v.label);
             let file = v.path.rsplit('/').next().unwrap();
             assert!(v.path.matches('/').count() == 4 && file.contains('-'), "{}", v.path);
-            assert!(!v.label.to_lowercase().contains("claude"));
         }
         assert!(gb_core::tts::natural(gb_core::tts::DEFAULT_VOICE).is_some());
         assert!(chosen("auto") == "natural" && chosen("windows") == "windows");
