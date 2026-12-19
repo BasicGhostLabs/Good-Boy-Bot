@@ -64,6 +64,8 @@
     servers: 'M4 4h16v6H4zM4 14h16v6H4zM7 7h.01M7 17h.01',
     bot: 'M12 3v3M6 6h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM9 12h.01M15 12h.01M9 16h6',
     help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01',
+    more: 'M5 12h.01M12 12h.01M19 12h.01',
+    panels: 'M4 4h16v16H4zM4 10h16M10 10v10',
   };
   function icon(name) {
     const svg = document.createElementNS(SVG, 'svg');
@@ -427,6 +429,46 @@
     }
   }
   /** The bot switcher at the top of the sidebar. Only there when the app runs more than one bot. */
+  /** The server switcher in the sidebar: chosen once, used by every page. On a phone each page shows its own. */
+  function serverPicker() {
+    if (window.GB.web && S.o && S.o.web && (S.o.web.support || S.o.web.staff_only)) return null;
+    const list = S.serverList || [];
+    const box = h('div', { class: 'srvpick' });
+    const fill = (servers) => {
+      S.serverList = servers;
+      if (!servers.length) return box.replaceChildren();
+      const g = servers.find((x) => x.id === S.guild) || servers[0];
+      S.guild = g.id;
+      box.replaceChildren(
+        h('label', { for: 'srvpick', class: 'lbl small' }, 'Server'),
+        servers.length > 1
+          ? h(
+              'select',
+              {
+                id: 'srvpick',
+                onchange: (e) => {
+                  S.guild = e.target.value;
+                  draw();
+                },
+              },
+              servers.map((x) => h('option', { value: x.id, selected: x.id === g.id }, x.name)),
+            )
+          : h('div', { id: 'srvpick', class: 'srvpick-one' }, g.name),
+      );
+    };
+    if (list.length) fill(list);
+    if (!S.serverAsked || Date.now() - S.serverAsked > 30000) {
+      S.serverAsked = Date.now();
+      call('servers')
+        .then((servers) => {
+          const changed =
+            JSON.stringify(servers.map((x) => [x.id, x.name])) !== JSON.stringify(list.map((x) => [x.id, x.name]));
+          if (changed) fill(servers);
+        })
+        .catch(() => {});
+    }
+    return box;
+  }
   function botPicker() {
     if (!manyBots()) return null;
     const now = S.bots.bots.find((b) => b.showing) || S.bots.bots[0];
@@ -1098,522 +1140,505 @@
     const avg = ([sum, n]) => (n ? sum / n : null);
     return { hours: byHour.map(avg), days: byDay.map(avg), peakVoice, busiestHour };
   }
-  function homeServer() {
+  function homeServer(side) {
     const greet = () => {
       const hr = new Date().getHours();
       return hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
     };
-    return withServer(greet(), 'Your server at a glance', async (guild) => {
-      const [p, servers, tk, cs] = await Promise.all([
-        call('pulse', { guild }),
-        call('servers'),
-        call('tickets', { guild, limit: 100 }).catch(() => null),
-        call('cases', { guild, limit: 5 }).catch(() => null),
-      ]);
-      const g = servers.find((x) => x.id === guild) || {};
-      const on = (g.modules || []).filter((m) => m.on);
-      const days = Math.max(1, Math.round(p.members.filter((v) => v != null).length / 24));
-      const series = (key, how) => daily(p[key], p.from, p.hourMs, how);
-      const today = series('messages', 'sum').slice(-1)[0];
-      const members = p.now.members ?? [...p.members].reverse().find((v) => v != null);
-      const card = (label, value, key, how, hint) => {
-        const pts = key ? series(key, how) : [];
-        const has = pts.filter((v) => v != null).length >= 2;
-        return h(
-          'div',
-          { class: 'stat spark-card' },
-          h('b', {}, value == null ? '—' : value.toLocaleString()),
-          h('span', {}, label),
-          key
-            ? [
-                sparkline(pts, `${label}, last ${days} day${days === 1 ? '' : 's'}`),
-                h(
-                  'small',
-                  { class: 'hint' },
-                  has
-                    ? `last ${days >= 14 ? '14 days' : `${days} day${days === 1 ? '' : 's'}`}`
-                    : 'collecting, check back in a few hours',
-                ),
-              ]
-            : h('small', { class: 'hint' }, hint),
-        );
-      };
-      // what needs you
-      const attn = [];
-      if (S.o.live.phase !== 'online')
-        attn.push({
-          level: 'crit',
-          title: S.o.live.phase === 'problem' ? 'The bot stopped with a problem' : 'The bot is not running',
-          text: S.o.live.problem || 'Nothing works in Discord until it is started.',
-          action: 'Check-up',
-          run: () => go(window.GB.web ? 'home' : 'checkup'),
-        });
-      for (const m of g.modules || [])
-        if (m.on && m.needs_setup)
+    return withServer(
+      greet(),
+      'Your server at a glance',
+      async (guild) => {
+        const [p, servers, tk, cs] = await Promise.all([
+          call('pulse', { guild }),
+          call('servers'),
+          call('tickets', { guild, limit: 100 }).catch(() => null),
+          call('cases', { guild, limit: 5 }).catch(() => null),
+        ]);
+        const g = servers.find((x) => x.id === guild) || {};
+        const on = (g.modules || []).filter((m) => m.on);
+        const days = Math.max(1, Math.round(p.members.filter((v) => v != null).length / 24));
+        const series = (key, how) => daily(p[key], p.from, p.hourMs, how);
+        const today = series('messages', 'sum').slice(-1)[0];
+        const members = p.now.members ?? [...p.members].reverse().find((v) => v != null);
+        const card = (label, value, key, how, hint) => {
+          const pts = key ? series(key, how) : [];
+          const has = pts.filter((v) => v != null).length >= 2;
+          return h(
+            'div',
+            { class: 'stat spark-card' },
+            h('b', {}, value == null ? '—' : value.toLocaleString()),
+            h('span', {}, label),
+            key
+              ? [
+                  sparkline(pts, `${label}, last ${days} day${days === 1 ? '' : 's'}`),
+                  h(
+                    'small',
+                    { class: 'hint' },
+                    has
+                      ? `last ${days >= 14 ? '14 days' : `${days} day${days === 1 ? '' : 's'}`}`
+                      : 'collecting, check back in a few hours',
+                  ),
+                ]
+              : h('small', { class: 'hint' }, hint),
+          );
+        };
+        // what needs you
+        const attn = [];
+        if (S.o.live.phase !== 'online')
           attn.push({
-            level: 'warn',
-            title: `${m.name} needs setting up`,
-            text: 'A setting it cannot work without is empty.',
-            action: 'Set up',
-            run: () => {
-              S.open = m.id;
-              S.scrollOpen = true;
-              go('servers');
-            },
+            level: 'crit',
+            title: S.o.live.phase === 'problem' ? 'The bot stopped with a problem' : 'The bot is not running',
+            text: S.o.live.problem || 'Nothing works in Discord until it is started.',
+            action: 'Check-up',
+            run: () => go(window.GB.web ? 'home' : 'checkup'),
           });
-      const open = (tk?.tickets || []).filter((t) => !t.closed_at);
-      const waiting = open.filter((t) => !t.claimed_by);
-      if (waiting.length)
-        attn.push({
-          level: 'crit',
-          title: `${plural(waiting.length, 'ticket', 'tickets')} nobody has claimed`,
-          text: `${open.length} open in total`,
-          action: 'Open tickets',
-          run: () => go('tickets'),
-        });
-      const list = h(
-        'ul',
-        { class: 'attn' },
-        attn.length
-          ? attn.map((x) =>
-              h(
+        for (const m of g.modules || [])
+          if (m.on && m.needs_setup)
+            attn.push({
+              level: 'warn',
+              title: `${m.name} needs setting up`,
+              text: 'A setting it cannot work without is empty.',
+              action: 'Set up',
+              run: () => {
+                S.open = m.id;
+                S.scrollOpen = true;
+                go('servers');
+              },
+            });
+        const open = (tk?.tickets || []).filter((t) => !t.closed_at);
+        const waiting = open.filter((t) => !t.claimed_by);
+        if (waiting.length)
+          attn.push({
+            level: 'crit',
+            title: `${plural(waiting.length, 'ticket', 'tickets')} nobody has claimed`,
+            text: `${open.length} open in total`,
+            action: 'Open tickets',
+            run: () => go('tickets'),
+          });
+        const list = h(
+          'ul',
+          { class: 'attn' },
+          attn.length
+            ? attn.map((x) =>
+                h(
+                  'li',
+                  {},
+                  h('i', { class: `bar ${x.level === 'crit' ? 'crit' : x.level === 'info' ? 'info' : ''}` }),
+                  h('div', {}, h('b', {}, x.title), h('span', {}, x.text)),
+                  h('button', { class: 'btn quiet', type: 'button', onclick: x.run }, x.action),
+                ),
+              )
+            : h(
                 'li',
                 {},
-                h('i', { class: `bar ${x.level === 'crit' ? 'crit' : x.level === 'info' ? 'info' : ''}` }),
-                h('div', {}, h('b', {}, x.title), h('span', {}, x.text)),
-                h('button', { class: 'btn quiet', type: 'button', onclick: x.run }, x.action),
+                h('i', { class: 'bar ok' }),
+                h('div', {}, h('b', {}, 'All good'), h('span', {}, 'Nothing needs you right now.')),
+                h('span'),
               ),
-            )
-          : h(
-              'li',
-              {},
-              h('i', { class: 'bar ok' }),
-              h('div', {}, h('b', {}, 'All good'), h('span', {}, 'Nothing needs you right now.')),
-              h('span'),
-            ),
-      );
-      // the tools, with a live word under each
-      const tool = (id, label, note) =>
-        h(
-          'button',
-          { class: 'quick', type: 'button', onclick: () => go(id) },
-          h('span', { class: 'qicon' }, icon(id)),
-          h('span', {}, h('strong', {}, label), h('small', {}, note)),
         );
-      const tools = h(
-        'div',
-        { class: 'quick-grid' },
-        tool('tickets', 'Tickets', open.length ? `${open.length} open` : 'none open'),
-        tool('cases', 'Moderation', cs ? `${cs.total} case${cs.total === 1 ? '' : 's'}` : 'warn, time out, kick, ban'),
-        tool('server', 'Members', 'boards and numbers'),
-        tool('economy', 'Economy', 'treasury and taxes'),
-        tool('shop', 'Shop', 'roles and items'),
-        tool('music', 'Music', 'player and playlists'),
-        tool('lists', 'Lists', 'giveaways, commands'),
-        tool('permissions', 'Permissions', 'who may use what'),
-      );
-      // what just happened, live
-      const feed = h('div', { class: 'list feed', 'aria-live': 'polite' });
-      let last = 0,
-        shown = [];
-      const row = (e) =>
-        h(
-          'div',
-          { class: 'case' },
-          h('span', { class: `dot ${ACT_DOT[e.kind] || ''}` }),
-          h('div', { class: 'text' }, h('span', {}, e.text)),
-          h(
-            'span',
-            { class: 'muted small' },
-            new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          ),
-        );
-      const load = async () => {
-        const r = await call('activity', { guild, sinceId: last });
-        if (r.last_id < last) {
+        // the tools, with a live word under each
+        // what just happened, live
+        const feed = h('div', { class: 'list feed', 'aria-live': 'polite' });
+        let last = 0,
           shown = [];
-          feed.replaceChildren();
-        }
-        last = r.last_id;
-        for (const e of r.entries) {
-          shown.push(e);
-          feed.prepend(row(e));
-        }
-        while (shown.length > 12) {
-          shown.shift();
-          feed.lastElementChild?.remove();
-        }
-        empty.hidden = shown.length > 0;
-      };
-      const empty = h('p', { class: 'muted small' }, 'Nothing yet. Things show up here as they happen.');
-      await load();
-      whileShown(feed, 3000, load);
-      const numbers = h(
-        'div',
-        { class: 'stats' },
-        card('Members', members, 'members', 'last'),
-        card('In voice now', p.now.voice, 'voice', 'max'),
-        card('Messages today', today, 'messages', 'sum'),
-        card('Modules on', null, null, null, `${on.length} of ${(g.modules || []).length}`),
-      );
-      numbers.children[3].querySelector('b').textContent = `${on.length} / ${(g.modules || []).length}`;
-      // the numbers follow the server: new ones every half minute
-      whileShown(numbers, 30000, async () => {
-        const q = await call('pulse', { guild });
-        const live = [q.now.members, q.now.voice];
-        const b = numbers.querySelectorAll('b');
-        if (live[0] != null) b[0].textContent = live[0].toLocaleString();
-        b[1].textContent = String(live[1]);
-      });
-      // the week in numbers, and when the server is busy
-      const N = p.messages.length,
-        WEEK = Math.min(N, 7 * 24);
-      const add = (arr, a, b) => arr.slice(Math.max(0, a), b).reduce((t, v) => t + (v || 0), 0);
-      const known = (arr, a, b) => arr.slice(Math.max(0, a), b).some((v) => v != null);
-      const thisWeek = add(p.messages, N - WEEK, N),
-        lastWeek = known(p.messages, N - 2 * WEEK, N - WEEK) ? add(p.messages, N - 2 * WEEK, N - WEEK) : 0;
-      const firstMembers = p.members.slice(N - WEEK).find((v) => v != null);
-      const grew = members != null && firstMembers != null ? members - firstMembers : null;
-      const rh = rhythm(p);
-      const bestHour = rh.hours.reduce((b, v, i) => (v != null && (b < 0 || v > rh.hours[b]) ? i : b), -1);
-      const bestDay = rh.days.reduce((b, v, i) => (v != null && (b < 0 || v > rh.days[b]) ? i : b), -1);
-      const perDay = series('messages', 'sum').filter((v) => v != null);
-      const cst =
-        cs && cs.stats
-          ? Object.values(cs.stats.kinds).reduce((a, k) => [a[0] + (k.day || 0), a[1] + (k.week || 0)], [0, 0])
-          : null;
-      const oldest = open.reduce((o, t) => (!o || t.opened_at < o.opened_at ? t : o), null);
-      const facts = h(
-        'div',
-        { class: 'card' },
-        h(
-          'div',
-          { class: 'row' },
-          h('h3', {}, 'This week'),
-          h('span', { class: 'muted small' }, 'The last 7 days, next to the 7 before'),
-        ),
-        h(
-          'div',
-          { class: 'facts' },
-          fact('Messages', thisWeek.toLocaleString(), versus(thisWeek, lastWeek)),
-          fact(
-            'A day, on average',
-            perDay.length ? Math.round(perDay.reduce((a, b) => a + b, 0) / perDay.length).toLocaleString() : '—',
-            perDay.length ? `best day ${Math.max(...perDay).toLocaleString()}` : 'collecting',
-          ),
-          fact(
-            'Members',
-            grew == null ? '—' : signed(grew),
-            grew == null
-              ? 'collecting'
-              : grew === 0
-                ? 'no change this week'
-                : `${grew > 0 ? 'more' : 'fewer'} than 7 days ago`,
-            grew > 0 ? 'good' : grew < 0 ? 'bad' : '',
-          ),
-          fact(
-            'Most in voice',
-            rh.peakVoice.n.toLocaleString(),
-            rh.peakVoice.at
-              ? `${new Date(rh.peakVoice.at).toLocaleDateString([], { weekday: 'short' })} around ${HOUR_WORD(new Date(rh.peakVoice.at).getHours())}`
-              : 'nobody yet',
-          ),
-          fact(
-            'Busiest hour',
-            bestHour < 0 ? '—' : HOUR_WORD(bestHour),
-            bestHour < 0 ? 'collecting' : `about ${Math.round(rh.hours[bestHour]).toLocaleString()} messages`,
-          ),
-          fact(
-            'Busiest day',
-            bestDay < 0 ? '—' : DAY_WORD(bestDay),
-            bestDay < 0 ? 'needs a whole day first' : `about ${Math.round(rh.days[bestDay]).toLocaleString()} messages`,
-          ),
-          fact(
-            'Moderation',
-            cst ? `${cst[0]} today` : '—',
-            cst ? `${cst[1]} this week, ${cs.total.toLocaleString()} in all` : null,
-          ),
-          fact(
-            'Tickets open',
-            open.length.toLocaleString(),
-            oldest ? `oldest waiting ${ago(oldest.opened_at)}` : 'none waiting',
-            waiting.length ? 'bad' : '',
-          ),
-          fact(
-            'Bot online for',
-            p.uptime_seconds != null ? ago(Date.now() - p.uptime_seconds * 1000) : '—',
-            S.o.live.servers != null ? `in ${plural(S.o.live.servers, 'server', 'servers')}` : null,
-          ),
-        ),
-      );
-      const dayBits = series('messages', 'sum').map((v, i, all) => {
-        const d = new Date(Date.now() - (all.length - 1 - i) * 864e5);
-        return {
-          value: v || 0,
-          tip: `${i === all.length - 1 ? 'Today' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}: ${v == null ? 'not counted' : `${v.toLocaleString()} messages`}`,
+        const row = (e) =>
+          h(
+            'div',
+            { class: 'case' },
+            h('span', { class: `dot ${ACT_DOT[e.kind] || ''}` }),
+            h('div', { class: 'text' }, h('span', {}, e.text)),
+            h(
+              'span',
+              { class: 'muted small' },
+              new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            ),
+          );
+        const load = async () => {
+          const r = await call('activity', { guild, sinceId: last });
+          if (r.last_id < last) {
+            shown = [];
+            feed.replaceChildren();
+          }
+          last = r.last_id;
+          for (const e of r.entries) {
+            shown.push(e);
+            feed.prepend(row(e));
+          }
+          while (shown.length > 12) {
+            shown.shift();
+            feed.lastElementChild?.remove();
+          }
+          empty.hidden = shown.length > 0;
         };
-      });
-      const charts = h(
-        'div',
-        { class: 'two' },
-        h(
+        const empty = h('p', { class: 'muted small' }, 'Nothing yet. Things show up here as they happen.');
+        await load();
+        whileShown(feed, 3000, load);
+        const numbers = h(
+          'div',
+          { class: 'stats' },
+          card('Members', members, 'members', 'last'),
+          card('In voice now', p.now.voice, 'voice', 'max'),
+          card('Messages today', today, 'messages', 'sum'),
+          card('Modules on', null, null, null, 'turned on in this server'),
+        );
+        numbers.children[3].querySelector('b').textContent = `${on.length} / ${(g.modules || []).length}`;
+        // the numbers follow the server: new ones every half minute
+        whileShown(numbers, 30000, async () => {
+          const q = await call('pulse', { guild });
+          const live = [q.now.members, q.now.voice];
+          const b = numbers.querySelectorAll('b');
+          if (live[0] != null) b[0].textContent = live[0].toLocaleString();
+          b[1].textContent = String(live[1]);
+        });
+        // the week in numbers, and when the server is busy
+        const N = p.messages.length,
+          WEEK = Math.min(N, 7 * 24);
+        const add = (arr, a, b) => arr.slice(Math.max(0, a), b).reduce((t, v) => t + (v || 0), 0);
+        const known = (arr, a, b) => arr.slice(Math.max(0, a), b).some((v) => v != null);
+        const thisWeek = add(p.messages, N - WEEK, N),
+          lastWeek = known(p.messages, N - 2 * WEEK, N - WEEK) ? add(p.messages, N - 2 * WEEK, N - WEEK) : 0;
+        const firstMembers = p.members.slice(N - WEEK).find((v) => v != null);
+        const grew = members != null && firstMembers != null ? members - firstMembers : null;
+        const rh = rhythm(p);
+        const bestHour = rh.hours.reduce((b, v, i) => (v != null && (b < 0 || v > rh.hours[b]) ? i : b), -1);
+        const bestDay = rh.days.reduce((b, v, i) => (v != null && (b < 0 || v > rh.days[b]) ? i : b), -1);
+        const perDay = series('messages', 'sum').filter((v) => v != null);
+        const cst =
+          cs && cs.stats
+            ? Object.values(cs.stats.kinds).reduce((a, k) => [a[0] + (k.day || 0), a[1] + (k.week || 0)], [0, 0])
+            : null;
+        const oldest = open.reduce((o, t) => (!o || t.opened_at < o.opened_at ? t : o), null);
+        const facts = h(
           'div',
           { class: 'card' },
           h(
             'div',
             { class: 'row' },
-            h('h3', {}, 'Messages each day'),
-            h('span', { class: 'muted small' }, `${(thisWeek + lastWeek).toLocaleString()} in 14 days`),
+            h('h3', {}, 'This week'),
+            h('span', { class: 'muted small' }, 'The last 7 days, next to the 7 before'),
           ),
-          barChart(dayBits, 'Messages each day, last 14 days', [`${dayBits.length - 1} days ago`, 'Today']),
-        ),
-        h(
-          'div',
-          { class: 'card' },
           h(
             'div',
-            { class: 'row' },
-            h('h3', {}, 'When people talk'),
-            h('span', { class: 'muted small' }, 'Messages an hour, on average'),
-          ),
-          barChart(
-            rh.hours.map((v, i) => ({
-              value: v || 0,
-              tip: `${HOUR_WORD(i)}: ${v == null ? 'not counted yet' : `about ${Math.round(v).toLocaleString()} messages`}`,
-              colour: i === bestHour ? 'var(--good)' : null,
-            })),
-            'Messages by hour of the day',
-            [HOUR_WORD(0), HOUR_WORD(12), HOUR_WORD(23)],
-          ),
-        ),
-      );
-      // every number, fact and chart opens its details and the settings behind it
-      const dayTip = (i, all) =>
-        i === all.length - 1
-          ? 'Today'
-          : new Date(Date.now() - (all.length - 1 - i) * 864e5).toLocaleDateString([], {
-              weekday: 'short',
-              day: 'numeric',
-              month: 'short',
-            });
-      const big = (key, how, label, unit, colour) => {
-        const bits = series(key, how).map((v, i, all) => ({
-          value: v || 0,
-          tip: `${dayTip(i, all)}: ${v == null ? 'not counted' : `${v.toLocaleString()} ${unit}`}`,
-        }));
-        return [
-          h('h3', {}, label),
-          barChart(bits, label, [`${Math.max(0, bits.length - 1)} days ago`, 'Today'], colour),
-        ];
-      };
-      const hoursChart = () => [
-        h('h3', {}, 'Messages by hour of the day'),
-        barChart(
-          rh.hours.map((v, i) => ({
-            value: v || 0,
-            tip: `${HOUR_WORD(i)}: ${v == null ? 'not counted yet' : `about ${Math.round(v).toLocaleString()}`}`,
-            colour: i === bestHour ? 'var(--good)' : null,
-          })),
-          'Messages by hour of the day',
-          [HOUR_WORD(0), HOUR_WORD(12), HOUR_WORD(23)],
-        ),
-      ];
-      const daysChart = () => [
-        h('h3', {}, 'Messages by day of the week'),
-        barChart(
-          rh.days.map((v, i) => ({
-            value: v || 0,
-            tip: `${DAY_WORD(i)}: ${v == null ? 'needs a whole day' : `about ${Math.round(v).toLocaleString()}`}`,
-            colour: i === bestDay ? 'var(--good)' : null,
-          })),
-          'Messages by day of the week',
-          [DAY_WORD(0).slice(0, 3), DAY_WORD(6).slice(0, 3)],
-        ),
-      ];
-      const avgDay = perDay.length ? Math.round(perDay.reduce((a, b) => a + b, 0) / perDay.length) : null;
-      const SPEC = {
-        members: () => ({
-          title: 'Members',
-          value: members == null ? '—' : members.toLocaleString(),
-          under: 'in the server now',
-          chart: big('members', 'last', 'Members each day', 'members'),
-          guild,
-          modules: ['member-management'],
-          facts: [
-            [
-              'This week',
+            { class: 'facts' },
+            fact('Messages', thisWeek.toLocaleString(), versus(thisWeek, lastWeek)),
+            fact(
+              'A day, on average',
+              perDay.length ? Math.round(perDay.reduce((a, b) => a + b, 0) / perDay.length).toLocaleString() : '—',
+              perDay.length ? `best day ${Math.max(...perDay).toLocaleString()}` : 'collecting',
+            ),
+            fact(
+              'Members',
               grew == null ? '—' : signed(grew),
-              grew == null ? 'collecting' : 'joined minus left',
+              grew == null
+                ? 'collecting'
+                : grew === 0
+                  ? 'no change this week'
+                  : `${grew > 0 ? 'more' : 'fewer'} than 7 days ago`,
               grew > 0 ? 'good' : grew < 0 ? 'bad' : '',
-            ],
-            [
-              'Messages a member, this week',
-              members ? (thisWeek / members).toFixed(1) : '—',
-              'all messages divided by members',
-            ],
-          ],
-          links: [
-            ['Members page', () => go('server')],
-            ['Who left', () => go('leavers')],
-            ['Quiet members', () => go('inactive')],
-          ],
-        }),
-        voice: () => ({
-          title: 'Voice',
-          value: String(p.now.voice ?? 0),
-          under: 'in voice right now',
-          chart: big('voice', 'max', 'Most in voice each day', 'at once', 'var(--sky, var(--accent))'),
-          guild,
-          modules: ['voice', 'tempvoice'],
-          facts: [
-            [
-              'Most at once',
+            ),
+            fact(
+              'Most in voice',
               rh.peakVoice.n.toLocaleString(),
               rh.peakVoice.at
-                ? new Date(rh.peakVoice.at).toLocaleString([], { weekday: 'short', hour: 'numeric' })
+                ? `${new Date(rh.peakVoice.at).toLocaleDateString([], { weekday: 'short' })} around ${HOUR_WORD(new Date(rh.peakVoice.at).getHours())}`
                 : 'nobody yet',
-            ],
-          ],
-          links: [['Music player', () => go('music')]],
-        }),
-        messages: () => ({
-          title: 'Messages',
-          value: (today ?? 0).toLocaleString(),
-          under: 'today so far',
-          chart: big('messages', 'sum', 'Messages each day', 'messages'),
-          guild,
-          modules: ['community', 'deadchat'],
-          facts: [
-            ['This week', thisWeek.toLocaleString(), versus(thisWeek, lastWeek)],
-            [
-              'A day, on average',
-              avgDay == null ? '—' : avgDay.toLocaleString(),
-              perDay.length ? `best day ${Math.max(...perDay).toLocaleString()}` : 'collecting',
-            ],
-            ['Busiest hour', bestHour < 0 ? '—' : HOUR_WORD(bestHour)],
-            ['Busiest day', bestDay < 0 ? '—' : DAY_WORD(bestDay)],
-          ],
-          links: [['Members page', () => go('server')]],
-        }),
-        rhythm: () => ({
-          title: 'When people talk',
-          value: bestHour < 0 ? null : HOUR_WORD(bestHour),
-          under: bestHour < 0 ? null : 'is the busiest hour',
-          chart: [...hoursChart(), ...daysChart()],
-          guild,
-          modules: ['deadchat'],
-          facts: [
-            [
+            ),
+            fact(
+              'Busiest hour',
+              bestHour < 0 ? '—' : HOUR_WORD(bestHour),
+              bestHour < 0 ? 'collecting' : `about ${Math.round(rh.hours[bestHour]).toLocaleString()} messages`,
+            ),
+            fact(
               'Busiest day',
               bestDay < 0 ? '—' : DAY_WORD(bestDay),
               bestDay < 0
                 ? 'needs a whole day first'
                 : `about ${Math.round(rh.days[bestDay]).toLocaleString()} messages`,
-            ],
-          ],
-        }),
-        modules: () => ({
-          title: 'Modules',
-          value: `${on.length} of ${(g.modules || []).length}`,
-          under: 'turned on',
-          facts: (g.modules || [])
-            .filter((m) => m.needs_setup)
-            .map((m) => [m.name, 'Needs setup', 'a setting it needs is empty', 'bad']),
-          links: [['Open modules', () => go('servers')]],
-        }),
-        moderation: () => ({
-          title: 'Moderation',
-          value: cst ? cst[0].toLocaleString() : '—',
-          under: 'cases today',
-          guild,
-          modules: ['moderation'],
-          keys: null,
-          facts: cst
-            ? [
-                ['This week', cst[1].toLocaleString()],
-                ['In all', cs.total.toLocaleString()],
-              ]
-            : [],
-          links: [
-            ['Moderation page', () => go('cases')],
-            ['AutoMod', () => go('automod')],
-          ],
-        }),
-        tickets: () => ({
-          title: 'Tickets',
-          value: open.length.toLocaleString(),
-          under: 'open now',
-          guild,
-          modules: ['support'],
-          facts: [
-            ['Nobody has claimed', waiting.length.toLocaleString(), null, waiting.length ? 'bad' : ''],
-            ['Oldest waiting', oldest ? ago(oldest.opened_at) : '—'],
-          ],
-          links: [
-            ['Tickets page', () => go('tickets')],
-            ['Ticket panel', () => go('panels')],
-          ],
-        }),
-        uptime: () => ({
-          title: 'The bot',
-          value: p.uptime_seconds != null ? ago(Date.now() - p.uptime_seconds * 1000) : '—',
-          under: 'online for',
-          links: [
-            ['Check-up', () => go(window.GB.web ? 'home' : 'checkup')],
-            ['Logs', () => go('activity')],
-            ['Settings', () => go('bot')],
-          ],
-        }),
-      };
-      [SPEC.members, SPEC.voice, SPEC.messages, SPEC.modules].forEach((sp, i) => pressable(numbers.children[i], sp));
-      [
-        SPEC.messages,
-        SPEC.messages,
-        SPEC.members,
-        SPEC.voice,
-        SPEC.rhythm,
-        SPEC.rhythm,
-        SPEC.moderation,
-        SPEC.tickets,
-        SPEC.uptime,
-      ].forEach((sp, i) => {
-        const el = facts.querySelector('.facts').children[i];
-        if (el) pressable(el, sp);
-      });
-      pressable(charts.children[0], SPEC.messages);
-      pressable(charts.children[1], SPEC.rhythm);
-      return [
-        numbers,
-        facts,
-        charts,
-        h(
-          'div',
-          { class: 'home-grid' },
-          h(
-            'div',
-            { class: 'home-col' },
-            h('div', { class: 'card' }, h('h3', {}, 'Needs attention'), list),
-            h('div', { class: 'card' }, h('h3', {}, 'Your tools'), tools),
-          ),
-          h(
-            'div',
-            { class: 'home-col' },
-            h(
-              'div',
-              { class: 'card' },
-              h(
-                'div',
-                { class: 'row' },
-                h('h3', {}, 'Recent activity'),
-                h('span', { class: 'live muted small' }, h('span', { class: 'dot on' }), 'Updates by itself'),
-              ),
-              empty,
-              feed,
+            ),
+            fact(
+              'Moderation',
+              cst ? `${cst[0]} today` : '—',
+              cst ? `${cst[1]} this week, ${cs.total.toLocaleString()} in all` : null,
+            ),
+            fact(
+              'Tickets open',
+              open.length.toLocaleString(),
+              oldest ? `oldest waiting ${ago(oldest.opened_at)}` : 'none waiting',
+              waiting.length ? 'bad' : '',
+            ),
+            fact(
+              'Bot online for',
+              p.uptime_seconds != null ? ago(Date.now() - p.uptime_seconds * 1000) : '—',
+              S.o.live.servers != null ? `in ${plural(S.o.live.servers, 'server', 'servers')}` : null,
             ),
           ),
-        ),
-      ];
-    });
+        );
+        const dayBits = series('messages', 'sum').map((v, i, all) => {
+          const d = new Date(Date.now() - (all.length - 1 - i) * 864e5);
+          return {
+            value: v || 0,
+            tip: `${i === all.length - 1 ? 'Today' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}: ${v == null ? 'not counted' : `${v.toLocaleString()} messages`}`,
+          };
+        });
+        const charts = h(
+          'div',
+          { class: 'two' },
+          h(
+            'div',
+            { class: 'card' },
+            h(
+              'div',
+              { class: 'row' },
+              h('h3', {}, 'Messages each day'),
+              h('span', { class: 'muted small' }, `${(thisWeek + lastWeek).toLocaleString()} in 14 days`),
+            ),
+            barChart(dayBits, 'Messages each day, last 14 days', [`${dayBits.length - 1} days ago`, 'Today']),
+          ),
+          h(
+            'div',
+            { class: 'card' },
+            h(
+              'div',
+              { class: 'row' },
+              h('h3', {}, 'When people talk'),
+              h('span', { class: 'muted small' }, 'Messages an hour, on average'),
+            ),
+            barChart(
+              rh.hours.map((v, i) => ({
+                value: v || 0,
+                tip: `${HOUR_WORD(i)}: ${v == null ? 'not counted yet' : `about ${Math.round(v).toLocaleString()} messages`}`,
+                colour: i === bestHour ? 'var(--good)' : null,
+              })),
+              'Messages by hour of the day',
+              [HOUR_WORD(0), HOUR_WORD(12), HOUR_WORD(23)],
+            ),
+          ),
+        );
+        // every number, fact and chart opens its details and the settings behind it
+        const dayTip = (i, all) =>
+          i === all.length - 1
+            ? 'Today'
+            : new Date(Date.now() - (all.length - 1 - i) * 864e5).toLocaleDateString([], {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short',
+              });
+        const big = (key, how, label, unit, colour) => {
+          const bits = series(key, how).map((v, i, all) => ({
+            value: v || 0,
+            tip: `${dayTip(i, all)}: ${v == null ? 'not counted' : `${v.toLocaleString()} ${unit}`}`,
+          }));
+          return [
+            h('h3', {}, label),
+            barChart(bits, label, [`${Math.max(0, bits.length - 1)} days ago`, 'Today'], colour),
+          ];
+        };
+        const hoursChart = () => [
+          h('h3', {}, 'Messages by hour of the day'),
+          barChart(
+            rh.hours.map((v, i) => ({
+              value: v || 0,
+              tip: `${HOUR_WORD(i)}: ${v == null ? 'not counted yet' : `about ${Math.round(v).toLocaleString()}`}`,
+              colour: i === bestHour ? 'var(--good)' : null,
+            })),
+            'Messages by hour of the day',
+            [HOUR_WORD(0), HOUR_WORD(12), HOUR_WORD(23)],
+          ),
+        ];
+        const daysChart = () => [
+          h('h3', {}, 'Messages by day of the week'),
+          barChart(
+            rh.days.map((v, i) => ({
+              value: v || 0,
+              tip: `${DAY_WORD(i)}: ${v == null ? 'needs a whole day' : `about ${Math.round(v).toLocaleString()}`}`,
+              colour: i === bestDay ? 'var(--good)' : null,
+            })),
+            'Messages by day of the week',
+            [DAY_WORD(0).slice(0, 3), DAY_WORD(6).slice(0, 3)],
+          ),
+        ];
+        const avgDay = perDay.length ? Math.round(perDay.reduce((a, b) => a + b, 0) / perDay.length) : null;
+        const SPEC = {
+          members: () => ({
+            title: 'Members',
+            value: members == null ? '—' : members.toLocaleString(),
+            under: 'in the server now',
+            chart: big('members', 'last', 'Members each day', 'members'),
+            guild,
+            modules: ['member-management'],
+            facts: [
+              [
+                'This week',
+                grew == null ? '—' : signed(grew),
+                grew == null ? 'collecting' : 'joined minus left',
+                grew > 0 ? 'good' : grew < 0 ? 'bad' : '',
+              ],
+              [
+                'Messages a member, this week',
+                members ? (thisWeek / members).toFixed(1) : '—',
+                'all messages divided by members',
+              ],
+            ],
+            links: [
+              ['Members page', () => go('server')],
+              ['Who left', () => go('leavers')],
+              ['Quiet members', () => go('inactive')],
+            ],
+          }),
+          voice: () => ({
+            title: 'Voice',
+            value: String(p.now.voice ?? 0),
+            under: 'in voice right now',
+            chart: big('voice', 'max', 'Most in voice each day', 'at once', 'var(--sky, var(--accent))'),
+            guild,
+            modules: ['voice', 'tempvoice'],
+            facts: [
+              [
+                'Most at once',
+                rh.peakVoice.n.toLocaleString(),
+                rh.peakVoice.at
+                  ? new Date(rh.peakVoice.at).toLocaleString([], { weekday: 'short', hour: 'numeric' })
+                  : 'nobody yet',
+              ],
+            ],
+            links: [['Music player', () => go('music')]],
+          }),
+          messages: () => ({
+            title: 'Messages',
+            value: (today ?? 0).toLocaleString(),
+            under: 'today so far',
+            chart: big('messages', 'sum', 'Messages each day', 'messages'),
+            guild,
+            modules: ['community', 'deadchat'],
+            facts: [
+              ['This week', thisWeek.toLocaleString(), versus(thisWeek, lastWeek)],
+              [
+                'A day, on average',
+                avgDay == null ? '—' : avgDay.toLocaleString(),
+                perDay.length ? `best day ${Math.max(...perDay).toLocaleString()}` : 'collecting',
+              ],
+              ['Busiest hour', bestHour < 0 ? '—' : HOUR_WORD(bestHour)],
+              ['Busiest day', bestDay < 0 ? '—' : DAY_WORD(bestDay)],
+            ],
+            links: [['Members page', () => go('server')]],
+          }),
+          rhythm: () => ({
+            title: 'When people talk',
+            value: bestHour < 0 ? null : HOUR_WORD(bestHour),
+            under: bestHour < 0 ? null : 'is the busiest hour',
+            chart: [...hoursChart(), ...daysChart()],
+            guild,
+            modules: ['deadchat'],
+            facts: [
+              [
+                'Busiest day',
+                bestDay < 0 ? '—' : DAY_WORD(bestDay),
+                bestDay < 0
+                  ? 'needs a whole day first'
+                  : `about ${Math.round(rh.days[bestDay]).toLocaleString()} messages`,
+              ],
+            ],
+          }),
+          modules: () => ({
+            title: 'Modules',
+            value: `${on.length} of ${(g.modules || []).length}`,
+            under: 'turned on',
+            facts: (g.modules || [])
+              .filter((m) => m.needs_setup)
+              .map((m) => [m.name, 'Needs setup', 'a setting it needs is empty', 'bad']),
+            links: [['Open modules', () => go('servers')]],
+          }),
+          moderation: () => ({
+            title: 'Moderation',
+            value: cst ? cst[0].toLocaleString() : '—',
+            under: 'cases today',
+            guild,
+            modules: ['moderation'],
+            keys: null,
+            facts: cst
+              ? [
+                  ['This week', cst[1].toLocaleString()],
+                  ['In all', cs.total.toLocaleString()],
+                ]
+              : [],
+            links: [
+              ['Moderation page', () => go('cases')],
+              ['AutoMod', () => go('automod')],
+            ],
+          }),
+          tickets: () => ({
+            title: 'Tickets',
+            value: open.length.toLocaleString(),
+            under: 'open now',
+            guild,
+            modules: ['support'],
+            facts: [
+              ['Nobody has claimed', waiting.length.toLocaleString(), null, waiting.length ? 'bad' : ''],
+              ['Oldest waiting', oldest ? ago(oldest.opened_at) : '—'],
+            ],
+            links: [
+              ['Tickets page', () => go('tickets')],
+              ['Ticket panel', () => go('panels')],
+            ],
+          }),
+          uptime: () => ({
+            title: 'The bot',
+            value: p.uptime_seconds != null ? ago(Date.now() - p.uptime_seconds * 1000) : '—',
+            under: 'online for',
+            links: [
+              ['Check-up', () => go(window.GB.web ? 'home' : 'checkup')],
+              ['Logs', () => go('activity')],
+              ['Settings', () => go('bot')],
+            ],
+          }),
+        };
+        [SPEC.members, SPEC.voice, SPEC.messages, SPEC.modules].forEach((sp, i) => pressable(numbers.children[i], sp));
+        [
+          SPEC.messages,
+          SPEC.messages,
+          SPEC.members,
+          SPEC.voice,
+          SPEC.rhythm,
+          SPEC.rhythm,
+          SPEC.moderation,
+          SPEC.tickets,
+          SPEC.uptime,
+        ].forEach((sp, i) => {
+          const el = facts.querySelector('.facts').children[i];
+          if (el) pressable(el, sp);
+        });
+        pressable(charts.children[0], SPEC.messages);
+        pressable(charts.children[1], SPEC.rhythm);
+        return [
+          numbers,
+          h(
+            'div',
+            { class: 'home-grid' },
+            h('div', { class: 'home-col' }, h('div', { class: 'card' }, h('h3', {}, 'Needs your attention'), list)),
+            h(
+              'div',
+              { class: 'home-col' },
+              h(
+                'div',
+                { class: 'card' },
+                h(
+                  'div',
+                  { class: 'row' },
+                  h('h3', {}, 'Recent activity'),
+                  h('span', { class: 'live muted small' }, h('span', { class: 'dot on' }), 'Updates by itself'),
+                ),
+                empty,
+                feed,
+              ),
+            ),
+          ),
+          facts,
+          charts,
+        ];
+      },
+      side,
+    );
   }
 
   function pageHome() {
@@ -1641,136 +1666,97 @@
       S.upd && S.upd.available
         ? h(
             'div',
-            { class: 'card note-card', role: 'status' },
+            { class: 'updbar', role: 'status' },
+            h(
+              'span',
+              {},
+              `Good Boy ${S.upd.available.version} is ready.`,
+              h('span', { class: 'rest' }, ' It installs in about a minute and keeps everything.'),
+            ),
+            h('button', { class: 'btn', type: 'button', onclick: () => go('updates') }, 'See update'),
+          )
+        : null;
+    const controls = () =>
+      h(
+        'div',
+        { class: 'btns' },
+        window.GB.web && !(o.web && o.web.owner)
+          ? null
+          : !o.token_saved
+            ? window.GB.web
+              ? h('span', { class: 'muted small' }, 'Add the token in the Good Boy app on the computer.')
+              : h('button', { class: 'btn', type: 'button', onclick: () => go('bot') }, 'Add token')
+            : running
+              ? [
+                  h(
+                    'button',
+                    {
+                      class: 'btn quiet',
+                      type: 'button',
+                      title:
+                        "Posts a heads-up in each server's announcements channel (Bot news): the bot restarts in 5 minutes",
+                      onclick: (e) =>
+                        busy(e.target, async () => {
+                          const n = await call('announce_restart', { minutes: 5 });
+                          toast(
+                            n
+                              ? `Told ${n} server${n === 1 ? '' : 's'} the bot restarts in 5 minutes.`
+                              : 'No server has an announcements channel set (Bot news), so nobody was told.',
+                          );
+                        }),
+                    },
+                    'Warn servers',
+                  ),
+                  h('button', { class: 'btn quiet', type: 'button', onclick: act('bot_restart') }, 'Restart'),
+                  h('button', { class: 'btn quiet', type: 'button', onclick: act('bot_stop') }, 'Stop'),
+                ]
+              : h('button', { class: 'btn', type: 'button', onclick: act('bot_start') }, 'Start'),
+      );
+    const online = live.phase === 'online' && o.data && S.o.web !== null;
+    const pill = online
+      ? h('div', { class: 'botstate' }, h('span', { class: `dot ${dot}` }), h('b', {}, line), controls())
+      : null;
+    return [
+      upd,
+      online && !live.notice
+        ? null
+        : h(
+            'div',
+            { class: 'card' },
             h(
               'div',
               { class: 'row' },
               h(
                 'div',
-                {},
-                h('b', {}, `Good Boy ${S.upd.available.version} is ready`),
-                h('p', { class: 'muted small' }, 'A new version is out. It installs in a minute and keeps everything.'),
+                { class: 'text' },
+                h('h2', { class: 'status' }, h('span', { class: `dot ${dot}` }), line),
+                h('p', { class: 'muted' }, sub),
               ),
-              h('button', { class: 'btn', type: 'button', onclick: () => go('updates') }, 'See update'),
+              controls(),
             ),
-          )
-        : null;
-    return [
-      upd,
-      h(
-        'div',
-        { class: 'hero', 'aria-label': 'Good Boy, a Discord bot by Basic Ghost Labs' },
-        h(
-          'div',
-          { class: 'hero-text' },
-          h('span', { class: 'hero-eyebrow' }, 'Discord bot'),
-          h('h1', {}, h('span', {}, 'Good'), h('span', { class: 'hero-boy' }, 'Boy')),
-          h(
-            'p',
-            {},
-            "Your server's best friend. Levels, tickets, moderation, music and games, in one bot you run yourself.",
+            live.problem ? h('p', { class: live.phase === 'problem' ? 'msg bad' : 'msg' }, live.problem) : null,
+            live.notice && live.phase === 'online' ? h('p', { class: 'note warn' }, live.notice) : null,
+            live.phase === 'problem'
+              ? h(
+                  'div',
+                  { class: 'btns' },
+                  h('button', { class: 'btn quiet', type: 'button', onclick: () => go('bot') }, 'Open Settings'),
+                  h(
+                    'button',
+                    {
+                      class: 'btn quiet',
+                      type: 'button',
+                      onclick: () => {
+                        S.topic = 'trouble';
+                        go('help');
+                      },
+                    },
+                    'See what to try',
+                  ),
+                )
+              : null,
           ),
-          h('small', {}, 'Basic Ghost Labs'),
-        ),
-        h('img', { src: 'mascot.png', alt: '', class: 'hero-art' }),
-      ),
-      h(
-        'div',
-        { class: 'card' },
-        h(
-          'div',
-          { class: 'row' },
-          h(
-            'div',
-            { class: 'text' },
-            h('h2', { class: 'status' }, h('span', { class: `dot ${dot}` }), line),
-            h('p', { class: 'muted' }, sub),
-          ),
-          h(
-            'div',
-            { class: 'btns' },
-            window.GB.web && !(o.web && o.web.owner)
-              ? null
-              : !o.token_saved
-                ? window.GB.web
-                  ? h('span', { class: 'muted small' }, 'Add the token in the Good Boy app on the computer.')
-                  : h('button', { class: 'btn', type: 'button', onclick: () => go('bot') }, 'Add token')
-                : running
-                  ? [
-                      h(
-                        'button',
-                        {
-                          class: 'btn quiet',
-                          type: 'button',
-                          title:
-                            "Posts a heads-up in each server's announcements channel (Bot news): the bot restarts in 5 minutes",
-                          onclick: (e) =>
-                            busy(e.target, async () => {
-                              const n = await call('announce_restart', { minutes: 5 });
-                              toast(
-                                n
-                                  ? `Told ${n} server${n === 1 ? '' : 's'} the bot restarts in 5 minutes.`
-                                  : 'No server has an announcements channel set (Bot news), so nobody was told.',
-                              );
-                            }),
-                        },
-                        'Warn servers',
-                      ),
-                      h('button', { class: 'btn quiet', type: 'button', onclick: act('bot_restart') }, 'Restart'),
-                      h('button', { class: 'btn quiet', type: 'button', onclick: act('bot_stop') }, 'Stop'),
-                    ]
-                  : h('button', { class: 'btn', type: 'button', onclick: act('bot_start') }, 'Start'),
-          ),
-        ),
-        live.problem ? h('p', { class: live.phase === 'problem' ? 'msg bad' : 'msg' }, live.problem) : null,
-        live.notice && live.phase === 'online' ? h('p', { class: 'note warn' }, live.notice) : null,
-        live.phase === 'problem'
-          ? h(
-              'div',
-              { class: 'btns' },
-              h('button', { class: 'btn quiet', type: 'button', onclick: () => go('bot') }, 'Open Settings'),
-              h(
-                'button',
-                {
-                  class: 'btn quiet',
-                  type: 'button',
-                  onclick: () => {
-                    S.topic = 'trouble';
-                    go('help');
-                  },
-                },
-                'See what to try',
-              ),
-            )
-          : null,
-      ),
-      o.data && S.o.web !== null ? homeServer() : null,
-      h(
-        'div',
-        { class: 'card' },
-        h(
-          'div',
-          { class: 'row' },
-          h(
-            'div',
-            { class: 'text' },
-            h('h3', {}, `Good Boy ${o.version}`),
-            h('p', { class: 'muted small' }, `This build runs ${listed(o.modules.map((m) => m.name))}.`),
-          ),
-          h(
-            'button',
-            {
-              class: 'btn quiet',
-              type: 'button',
-              onclick: () => {
-                S.topic = 'build';
-                go('help');
-              },
-            },
-            "What's in this build",
-          ),
-        ),
-      ),
+      o.data && S.o.web !== null ? homeServer(pill) : null,
     ];
   }
 
@@ -1916,13 +1902,12 @@
       ),
     );
   }
-  function withServer(title, sub, then) {
-    const body = h(
-      'div',
-      { class: 'stack big' },
-      h('div', { class: 'head' }, h('h1', {}, title), h('p', { class: 'muted' }, sub)),
-      h('p', { class: 'muted' }, 'Loading…'),
-    );
+  function withServer(title, sub, then, side) {
+    const head = (line) =>
+      side
+        ? h('div', { class: 'head homehead' }, h('div', {}, h('h1', {}, title), h('p', { class: 'muted' }, line)), side)
+        : h('div', { class: 'head' }, h('h1', {}, title), h('p', { class: 'muted' }, line));
+    const body = h('div', { class: 'stack big' }, head(sub), h('p', { class: 'muted' }, 'Loading…'));
     (async () => {
       let servers;
       try {
@@ -1953,7 +1938,7 @@
         servers.length > 1
           ? h(
               'div',
-              { class: 'field slim' },
+              { class: 'field slim page-guild' },
               h('label', { for: 'dguild' }, 'Server'),
               h(
                 'select',
@@ -1972,7 +1957,7 @@
       // with a single server there is no picker (an empty one printed the word "null" on every page)
       body.replaceChildren(
         ...[
-          h('div', { class: 'head' }, h('h1', {}, title), h('p', { class: 'muted' }, g.name + ' · ' + sub)),
+          head(g.name + ' · ' + sub),
           picker,
           MEMBER_TABS.some(([id]) => id === S.page) ? memberTabs() : null,
           inner,
@@ -7208,7 +7193,7 @@
         servers.length > 1
           ? h(
               'div',
-              { class: 'field slim' },
+              { class: 'field slim page-guild' },
               h('label', { for: 'guild' }, 'Server'),
               h(
                 'select',
@@ -7390,22 +7375,20 @@
       ),
     );
     const cats = h(
-      'div',
-      { class: 'chips', role: 'group', 'aria-label': 'Category' },
-      [[-1, 'Everything'], ...MOD_CATS.map((c, k) => [k, c])].map(([k, label]) =>
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'chip',
-            'aria-pressed': String(S.modc === k),
-            onclick: (e) => {
-              S.modc = k;
-              for (const b of cats.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
-              paint();
-            },
+      'label',
+      { class: 'mcat' },
+      h('span', { class: 'sr-only' }, 'Type'),
+      h(
+        'select',
+        {
+          'aria-label': 'Type of module',
+          onchange: (e) => {
+            S.modc = Number(e.target.value);
+            paint();
           },
-          label,
+        },
+        [[-1, 'All types'], ...MOD_CATS.map((c, k) => [k, c])].map(([k, label]) =>
+          h('option', { value: String(k), selected: S.modc === k }, label),
         ),
       ),
     );
@@ -7424,47 +7407,53 @@
       );
       list.replaceChildren(
         ...(groups.length
-          ? groups.flatMap(([c, ms]) => [
-              h('h3', { class: 'section-title' }, c),
+          ? [
               h(
                 'div',
                 { class: 'tiles' },
-                ms.map((m) =>
-                  h(
-                    'div',
-                    {
-                      class: 'tile',
-                      role: 'button',
-                      tabindex: '0',
-                      onclick: () => {
-                        S.open = m.id;
-                        S.modTab = null;
-                        draw();
-                      },
-                      onkeydown: (e) => {
-                        if (e.key === 'Enter') {
+                groups
+                  .flatMap(([, ms]) => ms)
+                  .map((m) =>
+                    h(
+                      'div',
+                      {
+                        class: 'tile',
+                        role: 'button',
+                        tabindex: '0',
+                        onclick: () => {
                           S.open = m.id;
                           S.modTab = null;
                           draw();
-                        }
+                        },
+                        onkeydown: (e) => {
+                          if (e.key === 'Enter') {
+                            S.open = m.id;
+                            S.modTab = null;
+                            draw();
+                          }
+                        },
                       },
-                    },
-                    h(
-                      'div',
-                      { class: 'ttop' },
                       h(
-                        'span',
-                        { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
-                        modIcon(m.id),
+                        'div',
+                        { class: 'ttop' },
+                        h(
+                          'span',
+                          { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
+                          modIcon(m.id),
+                        ),
+                        h(
+                          'span',
+                          { class: 'tname' },
+                          h('strong', {}, m.name),
+                          h('small', { class: 'tcat' }, MOD_CATS[MOD_CAT[m.id] ?? 9] || ''),
+                        ),
                       ),
-                      h('strong', {}, m.name),
+                      h('p', { class: 'tdesc' }, m.about),
+                      h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
                     ),
-                    h('p', { class: 'tdesc' }, m.about),
-                    h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
                   ),
-                ),
               ),
-            ])
+            ]
           : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]),
       );
     }
@@ -7484,12 +7473,12 @@
           { class: 'modtools' },
           picker,
           h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), search),
+          cats,
           seg,
           invite,
           move,
         ),
       ),
-      cats,
       list,
       g.waiting
         ? h(
@@ -11271,18 +11260,12 @@
     ['Bot', ['support', 'checkup', 'switch', 'activity', 'updates', 'whatsnew', 'access', 'bot', 'help']],
   ];
   function navMenu(pages) {
-    let kept = {};
-    try {
-      kept = JSON.parse(localStorage.getItem('gb-nav') || '{}');
-    } catch {
-      /* the choice is only a convenience */
-    }
     const known = SECTIONS.flatMap(([, ids]) => ids);
     const button = (id) =>
       h(
         'button',
         {
-          class: 'nav',
+          class: PHONE_TABS.includes(id) ? 'nav keep' : 'nav',
           type: 'button',
           'data-page': id,
           'aria-current': id === (NAV_AS[S.page] || S.page) ? 'page' : null,
@@ -11299,36 +11282,39 @@
         out.push(...shown.map(button));
         continue;
       }
-      const here = shown.includes(S.page);
-      const open = here || kept[name] === true;
-      const head = h(
-        'button',
-        {
-          class: 'navgroup navfold',
-          type: 'button',
-          'aria-expanded': String(open),
-          onclick: (e) => {
-            const now = e.currentTarget.getAttribute('aria-expanded') !== 'true';
-            e.currentTarget.setAttribute('aria-expanded', String(now));
-            e.currentTarget.nextElementSibling.hidden = !now;
-            kept[name] = now;
-            try {
-              localStorage.setItem('gb-nav', JSON.stringify(kept));
-            } catch {
-              /* ignore */
-            }
-          },
-        },
-        h('span', {}, name),
-        h('span', { class: 'chev', 'aria-hidden': 'true' }, '▾'),
+      out.push(
+        h('div', { class: 'navgroup', role: 'presentation' }, name),
+        h('div', { class: 'navsub' }, shown.map(button)),
       );
-      out.push(head, h('div', { class: 'navsub', hidden: !open }, shown.map(button)));
     }
     // pages that are in no section still get a place
     const rest = pages.filter((id) => PAGES[id] && !known.includes(id) && !NAV_AS[id]);
     if (rest.length) out.push(...rest.map(button));
+    // on a phone the bar holds four pages and More, which opens the whole menu over the page
+    const elsewhere = !PHONE_TABS.includes(NAV_AS[S.page] || S.page);
+    out.push(
+      h(
+        'button',
+        {
+          class: 'nav more-btn',
+          type: 'button',
+          'aria-expanded': 'false',
+          'aria-current': elsewhere ? 'page' : null,
+          onclick: (e) => {
+            const shell = e.currentTarget.closest('.shell');
+            const open = !shell.classList.contains('sheet');
+            shell.classList.toggle('sheet', open);
+            e.currentTarget.setAttribute('aria-expanded', String(open));
+            e.currentTarget.lastChild.textContent = open ? 'Close' : 'More';
+          },
+        },
+        icon('more'),
+        'More',
+      ),
+    );
     return out;
   }
+  const PHONE_TABS = ['home', 'servers', 'tickets', 'server'];
   function go(page) {
     if (page !== S.page) S.enter = true;
     S.page = page;
@@ -11495,15 +11481,9 @@
             h('span', {}, 'Good Boy'),
           ),
           botPicker(),
+          serverPicker(),
           navMenu(pages),
           h('span', { class: 'grow' }),
-          h(
-            'div',
-            { class: 'pup-corner' },
-            h('div', { class: 'pup-bubble', role: 'status' }),
-            h('div', { class: 'dog' }, h('img', { src: 'mascot.png', alt: '' })),
-            h('span', {}, 'On duty'),
-          ),
           h('div', { class: 'state' }, h('span', { class: `dot ${dot}` }), h('span', {}, line)),
           window.GB.web
             ? h(

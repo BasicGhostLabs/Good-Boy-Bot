@@ -217,7 +217,7 @@ a {
   min-width: 0;
 }
 .page {
-  max-width: 860px;
+  max-width: 1120px;
   margin: 0 auto;
   padding: 32px 32px 56px;
   display: grid;
@@ -3327,4 +3327,207 @@ details.fold > .card > h3 {
   .botpick {
     display: none;
   }
+}
+/* the server switcher in the sidebar; on a phone each page shows its own instead */
+.srvpick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 6px 12px;
+  margin-bottom: 4px;
+}
+.srvpick:empty {
+  display: none;
+}
+.srvpick .lbl {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+.srvpick select {
+  width: 100%;
+  min-width: 0;
+}
+.srvpick-one {
+  font-weight: 700;
+  padding: 6px 2px;
+}
+@media (min-width: 761px) {
+  .page-guild {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .srvpick {
+    display: none;
+  }
+}
+/* sidebar sections are always open: the heading is a label, not a button */
+div.navgroup {
+  cursor: default;
+}
+/* the update notice: one slim line at the top of Home */
+.updbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-radius: var(--r-sm, 10px);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.updbar span {
+  flex: 1;
+  min-width: 200px;
+}
+.updbar .btn {
+  background: var(--accent-ink);
+  color: var(--accent);
+  box-shadow: none;
+  min-height: 34px;
+  padding: 6px 14px;
+}
+/* Home's top line: greeting on the left, the bot's state and its buttons on the right */
+.homehead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.homehead h1 {
+  margin: 0;
+}
+.homehead .muted {
+  margin: 4px 0 0;
+}
+.botstate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+}
+.botstate b {
+  margin-right: 4px;
+}
+.botstate .btn {
+  min-height: 34px;
+  padding: 6px 14px;
+  border-radius: 999px;
+}
+.botstate .btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* phone menu: four pages and More along the bottom; More opens the whole menu over the page */
+.more-btn {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  .side .nav:not(.keep):not(.more-btn) {
+    display: none;
+  }
+  .side .more-btn {
+    display: flex !important;
+  }
+  .side {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    overflow: visible;
+  }
+  .side .navsub {
+    display: contents;
+  }
+  .side .nav {
+    min-width: 0;
+  }
+  .shell.sheet .side {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: max(20px, env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+    background: var(--bg);
+  }
+  .shell.sheet .side .navgroup {
+    display: block;
+    padding: 14px 8px 4px;
+  }
+  .shell.sheet .side .navsub {
+    display: block;
+  }
+  .shell.sheet .side .nav,
+  .shell.sheet .side .nav:not(.keep):not(.more-btn) {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    font-size: 16px;
+    min-height: 48px;
+    width: 100%;
+  }
+  .shell.sheet .side .more-btn {
+    order: -1;
+    align-self: flex-end;
+    width: auto !important;
+  }
+  .shell.sheet .side .srvpick {
+    display: flex;
+  }
+  .botstate {
+    border-radius: 16px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .botstate .btn[title] {
+    display: none;
+  }
+  .updbar .rest {
+    display: none;
+  }
+  .stat .spark {
+    max-height: 36px;
+  }
+}
+@media (max-width: 760px) {
+  .botstate .btn[title] {
+    display: none !important;
+  }
+  .shell.sheet .side .navgroup {
+    text-align: left;
+  }
+  .shell.sheet .side .nav[aria-current='page']::before {
+    display: none;
+  }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* Modules: one even grid; each card says its type */
+.tname {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tcat {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+.mcat select {
+  min-height: 44px;
 }

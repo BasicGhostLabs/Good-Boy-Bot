@@ -70,16 +70,14 @@ self.addEventListener('fetch', (e) => {
         return r;
       })
       .catch(() =>
-        caches
-          .match(e.request)
-          .then(
-            (m) =>
-              m ||
-              new Response('Good Boy cannot reach the server right now. Check your connection and try again.', {
-                status: 503,
-                headers: { 'content-type': 'text/plain; charset=utf-8' },
-              }),
-          ),
+        caches.match(e.request).then(
+          (m) =>
+            m ||
+            new Response('Good Boy cannot reach the server right now. Check your connection and try again.', {
+              status: 503,
+              headers: { 'content-type': 'text/plain; charset=utf-8' },
+            }),
+        ),
       ),
   );
 });
