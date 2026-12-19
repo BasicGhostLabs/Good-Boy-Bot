@@ -21,8 +21,9 @@ pub const PROVIDERS: &[(&str, &str)] = &[
     ("rss", "RSS / Atom feed URL"), ("youtube", "YouTube channel (ID, URL or @handle)"), ("github", "GitHub repo: owner/name[:releases|commits|tags]"),
     ("reddit", "Subreddit: r/name"), ("twitch", "Twitch channel: name or twitch.tv link (live alerts)"), ("bluesky", "Bluesky account: handle like name.bsky.social"),
     ("kick", "Kick channel: name or kick.com link (live alerts)"), ("mastodon", "Mastodon account: @name@server"),
+    ("freegames", "Free games: all, epic, steam or gog"),
 ];
-const PROVIDER_CHOICES: &[(&str, &str)] = &[("rss - RSS / Atom feed", "rss"), ("youtube - YouTube channel", "youtube"), ("github - GitHub repo", "github"), ("reddit - Subreddit", "reddit"), ("twitch - Twitch live alerts", "twitch"), ("bluesky - Bluesky account", "bluesky"), ("kick - Kick live alerts", "kick"), ("mastodon - Mastodon account", "mastodon")];
+const PROVIDER_CHOICES: &[(&str, &str)] = &[("rss - RSS / Atom feed", "rss"), ("youtube - YouTube channel", "youtube"), ("github - GitHub repo", "github"), ("reddit - Subreddit", "reddit"), ("twitch - Twitch live alerts", "twitch"), ("bluesky - Bluesky account", "bluesky"), ("kick - Kick live alerts", "kick"), ("mastodon - Mastodon account", "mastodon"), ("freegames - Free game alerts (Epic, Steam, GOG)", "freegames")];
 const NUM: Takes = Takes::Whole { min: 1, max: 1_000_000 };
 pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec { name: "feed", about: "Follow feeds in a channel", module: MODULE, options: &[], subs: &[
@@ -203,10 +204,30 @@ pub fn resolve_local(provider: &str, raw: &str) -> Result<String, String> {
             let server_ok = server.rsplit_once('.').is_some_and(|(a, t)| !a.is_empty() && t.len() >= 2) && server.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
             if word(&user, &|c| c.is_ascii_alphanumeric() || c == '_', 1, 30) && server_ok { Ok(format!("{user}@{}", server.to_lowercase())) } else { Err("Use a Mastodon address like `@name@mastodon.social`.".into()) }
         }
+        "freegames" => {
+            let t = raw.trim().to_lowercase();
+            let t = if t.is_empty() { "all".to_string() } else { t };
+            if ["all", "epic", "steam", "gog"].contains(&t.as_str()) { Ok(t) } else { Err("For free games, write `all`, `epic`, `steam` or `gog`.".into()) }
+        }
         _ => Err(format!("Unknown provider. Available: {}", PROVIDERS.iter().map(|p| p.0).collect::<Vec<_>>().join(", "))),
     }
 }
 /// The address of a provider's feed, for the ones that are plain feeds (None: looked up another way).
+/// Where free game alerts come from (GamerPower's public list, which asks to be credited).
+pub fn free_games_url(target: &str) -> String {
+    let platform = match target { "epic" => "epic-games-store", "steam" => "steam", "gog" => "gog", _ => "epic-games-store.steam.gog" };
+    format!("https://www.gamerpower.com/api/{}?type=game&platform={platform}", if platform.contains('.') { "filter" } else { "giveaways" })
+}
+/// GamerPower's answer as feed items: "🎁 Free: Title (worth $19.99, ends Dec 24)".
+pub fn free_games_items(json: &Value) -> Vec<FeedItem> {
+    json.as_array().into_iter().flatten().filter_map(|g| {
+        let id = g["id"].as_i64().map(|n| n.to_string()).or_else(|| g["id"].as_str().map(str::to_string))?;
+        let title = g["title"].as_str()?.trim_end_matches(" Giveaway").to_string();
+        let worth = g["worth"].as_str().filter(|w| !w.is_empty() && *w != "N/A").map(|w| format!(", worth {w}")).unwrap_or_default();
+        let ends = g["end_date"].as_str().filter(|e| !e.is_empty() && *e != "N/A").map(|e| format!(", ends {}", e.get(..10).unwrap_or(e))).unwrap_or_default();
+        Some(FeedItem { id: format!("fg-{id}"), title: format!("🎁 Free: {title}{worth}{ends}"), url: g["open_giveaway_url"].as_str().or(g["gamerpower_url"].as_str()).unwrap_or("").to_string(), author: format!("{} · via GamerPower", g["platforms"].as_str().unwrap_or("PC")) })
+    }).collect()
+}
 pub fn feed_url(provider: &str, target: &str) -> Option<String> {
     match provider {
         "rss" => Some(target.to_string()),

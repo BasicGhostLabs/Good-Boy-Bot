@@ -1,7 +1,7 @@
 //! Fetching for the integrations module: feeds and live checks, only from public internet addresses, with a size
 //! cap and a time limit (Good Boy 3's fetchText rules).
 
-use gb_core::integrations::{feed_url, looks_like_feed, parse_feed, FeedItem};
+use gb_core::integrations::{feed_url, free_games_items, free_games_url, looks_like_feed, parse_feed, FeedItem};
 use serde_json::Value;
 use std::net::IpAddr;
 use std::sync::Mutex;
@@ -93,6 +93,11 @@ pub async fn items(web: &reqwest::Client, provider: &str, target: &str) -> Resul
         "twitch" => twitch_live(web, target).await,
         "bluesky" => bluesky(web, target).await,
         "kick" => kick(web, target).await,
+        "freegames" => {
+            let body = text(web, &free_games_url(target), 2_000_000).await?;
+            // an empty list comes back as an object with a status message, which just means nothing is free right now
+            Ok(serde_json::from_str::<Value>(&body).map(|v| free_games_items(&v)).unwrap_or_default())
+        }
         p => match feed_url(p, target) { Some(u) => feed(web, &u).await, None => Err("Unknown provider.".into()) },
     }
 }
