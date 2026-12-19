@@ -67,6 +67,7 @@ pub struct Rank<'a> {
 }
 
 pub mod arcade;
+pub mod chart;
 pub mod fishui;
 pub mod games;
 pub mod greeting;

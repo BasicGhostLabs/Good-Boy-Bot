@@ -2183,6 +2183,16 @@ fn temporary_voice_like_good_boy_3() {
     let gone = bot.on_voice(G, &rowan, None, false);
     assert!(gone.iter().any(|a| matches!(a, Action::DeleteChannel { channel, .. } if channel == "800000000000000191")), "{gone:?}");
     assert!(text(&run(&bot, cmd(&admin, "voicehub", Some("list"), None, &[], NOW))[0]).contains("Open rooms: 0"));
+    // Kai's choices are saved; a member with saved choices gets them back in the next room (hidden is locked and hidden once made)
+    let saved = bot.db.get().data_get(G, "tempvoice", &format!("pref:{}", kai.id)).unwrap().unwrap();
+    assert_eq!((saved["name"].as_str(), saved["privacy"].as_str()), (Some("Chill 2"), Some("hidden")));
+    bot.db.get().data_set(G, "tempvoice", &format!("pref:{}", rowan.id), &saved).unwrap();
+    let again = bot.on_voice(G, &rowan, Some("800000000000000181"), false);
+    let Some(Action::OpenRoom { name, lock, note, .. }) = again.iter().find(|a| matches!(a, Action::OpenRoom { .. })) else { panic!("{again:?}") };
+    assert!(name == "Chill 2" && *lock && note.ends_with(":hidden"), "{again:?}");
+    assert!(bot.on_room_made(G, note, "800000000000000192").iter().any(|a| matches!(a, Action::Overwrite { role: true, deny, .. } if *deny == (1 << 20 | 1 << 10))));
+    bot.on_voice(G, &rowan, None, false);
+    assert!(text(&run(&bot, cmd(&kai, "room", Some("forget"), None, &[], NOW))[0]).contains("Forgot your saved room settings"));
     // an event hub from its popup: the panel, and a solo pair forming a team with a locked room
     bot.directory.set_channels(G, vec![named("800000000000000182", "general", "text"), named("800000000000000181", "Join to create", "voice")]);
     let made = bot.on_form(&gb_core::FormEvent { guild: G.into(), place: Place::channel("800000000000000182"), member: admin.clone(), id: "tvev:new".into(), values: [("name", "Battle Duos"), ("size", "2"), ("channel", "800000000000000182")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
@@ -2256,9 +2266,14 @@ fn engagement_like_good_boy_3() {
     assert!(text(&run(&bot, cmd(&kai, "suggest", None, None, &[("idea", "Again")], NOW + 1000))[0]).contains("Please wait 59s before another suggestion."));
     let up = press(&rowan, "sugg:up:1", "890000000000000001", vec![]);
     assert!(text(&up[0]).contains("👍 1   👎 0   (net +1)"), "{up:?}");
+    // staff can set the status from the card itself; a decision is also announced in its own channel
+    assert!(text(&press(&rowan, "sugg:review:1", "890000000000000001", vec![])[0]).contains("Only staff"));
+    assert!(matches!(&press(&admin, "sugg:review:1", "890000000000000001", vec![])[0], Action::Form { id, .. } if id == "eng:review:1"));
+    bot.settings.set(G, "engagement", "suggestionDoneChannel", &json!("800000000000000209")).unwrap();
     let st = run(&bot, cmd(&admin, "suggestion", Some("status"), None, &[("id", "1"), ("status", "approved"), ("note", "Coming soon")], NOW));
     assert!(text(&st[0]).contains("Suggestion #1 is now **Approved**."));
     assert!(st.iter().any(|a| matches!(a, Action::Dm { user, card, .. } if *user == kai.id && card.lines[0].contains("Your suggestion #1 is now **Approved**: Coming soon"))), "{st:?}");
+    assert!(st.iter().any(|a| matches!(a, Action::Send { channel, card, .. } if channel == "800000000000000209" && card.title.as_deref() == Some("✅ Suggestion #1 approved"))), "{st:?}");
     assert!(text(&press(&rowan, "sugg:down:1", "890000000000000001", vec![])[0]).contains("Voting on this suggestion is closed."));
     assert!(text(&run(&bot, cmd(&kai, "suggestion", Some("status"), None, &[("id", "1"), ("status", "denied")], NOW))[0]).contains("Only staff can do that"));
     // the starboard: setup, a message reaching the threshold is posted, then follows its stars, and goes if deleted

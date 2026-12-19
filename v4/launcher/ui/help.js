@@ -263,6 +263,8 @@ window.GBHelp = {
   'economy.exchangeFee': 'A fee on every exchange, either way, paid to the server treasury.',
   'counting.saveEvery': 'Every time a member counts this many right numbers they earn a save. A save stops them breaking the count once: the wrong number is ignored and the count carries on. 0 turns saves off.',
   'counting.maxSaves': 'The most saves one member can hold at a time, so nobody stockpiles them.',
+  'engagement.suggestionDoneChannel': 'When staff approve, finish or deny a suggestion, a copy is posted here so members can see what was decided. Leave empty to skip.',
+  'tempvoice.rememberRooms': 'When a member renames their room, sets a limit, changes privacy or invites friends, Good Boy remembers it and their next room starts the same way. Members can clear it with /room forget.',
   'giveaways.bonusRole': 'Members with this role get extra entries in every giveaway, so they are more likely to win. Pick your Server Booster role to thank boosters.',
   'giveaways.bonusEntries': 'How many entries a member with the bonus role gets. Everyone else gets one.',
   'economy.questReward': 'Every member gets three small quests a day (send messages, play games, go fishing...). This is what one quest pays; finishing all three pays a bonus of twice this. 0 turns quests off.',

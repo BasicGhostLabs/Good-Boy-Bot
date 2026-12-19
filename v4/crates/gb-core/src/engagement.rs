@@ -30,6 +30,7 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "suggestionCooldownSeconds", label: "Seconds between a member's suggestions", kind: Kind::Number { min: 0, max: 86400 }, default: Fallback::Int(60) },
     Def { key: "suggestionThreads", label: "Open a discussion thread for each suggestion", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "suggestionAllowAnonymous", label: "Allow anonymous suggestions", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "suggestionDoneChannel", label: "Where decided suggestions are announced (approved, implemented or denied)", kind: Kind::Channel, default: Fallback::None },
     Def { key: "timezoneOffset", label: "Timezone offset from UTC for scheduled dates (hours)", kind: Kind::Number { min: -12, max: 14 }, default: Fallback::Int(0) },
 ];
 const HOUR: i64 = 3_600_000;
@@ -59,6 +60,7 @@ pub const COMMANDS: &[CommandSpec] = &[
             Opt { name: "option5", about: "Fifth choice", takes: Takes::Text, required: false },
             Opt { name: "duration", about: "Auto-close after, e.g. 30m, 2h, 3d", takes: Takes::Text, required: false },
             Opt { name: "multiple", about: "Let people pick more than one option", takes: Takes::YesNo, required: false },
+            Opt { name: "picture", about: "Optional picture link shown on the poll (https://...)", takes: Takes::Text, required: false },
         ] },
         Sub { name: "end", about: "End a poll early", options: &[Opt { name: "message_id", about: "Poll message ID", takes: Takes::Text, required: true }] },
     ] },
@@ -271,11 +273,13 @@ impl Engagement<'_> {
         let mut card = Card::new(Area::General).title(format!("📊 {}", short(p["question"].as_str().unwrap_or(""), 250))).line(lines.join("\n\n"))
             .line(format!("-# {voters} voter(s){} · {}", if p["multi"].as_bool().unwrap_or(false) { " · pick several" } else { "" }, if closed { "Poll closed".to_string() } else if let Some(e) = ends { format!("Ends {}", tag(e, "R")) } else { "Open until ended".into() }));
         card.accent = Some(if closed { 0x95a5a6 } else { 0x5865f2 });
+        if let Some(pic) = p["picture"].as_str().filter(|u| u.starts_with("https://")) { card = card.image(pic); }
         for n in 0..options.len() { card = card.button_full(format!("poll:vote:{id}:{n}"), format!("{}", n + 1), ButtonStyle::Primary, None, off); }
         card
     }
     #[allow(clippy::too_many_arguments)]
-    fn create_poll(&self, by: &str, channel: &str, question: &str, options: &[String], dur_raw: Option<&str>, multi: bool, now: i64) -> Vec<Action> {
+    #[allow(clippy::too_many_arguments)]
+    fn create_poll(&self, by: &str, channel: &str, question: &str, options: &[String], dur_raw: Option<&str>, multi: bool, picture: Option<&str>, now: i64) -> Vec<Action> {
         let question = question.trim();
         if question.is_empty() { return private("A poll needs a question."); }
         if options.len() < 2 { return private("Give at least two choices, one per line."); }
@@ -285,8 +289,10 @@ impl Engagement<'_> {
         if lows.len() != options.len() { return private("Each option must be different."); }
         let dur = dur_raw.filter(|d| !d.is_empty()).map(crate::time::parse_duration);
         if let Some(d) = dur { if d.is_none_or(|d| d > 30 * DAY || d <= 0) { return private("Use a duration like `30m`, `2h` or `3d` (max 30 days)."); } }
+        let picture = picture.map(str::trim).filter(|p| !p.is_empty());
+        if picture.is_some_and(|p| !p.starts_with("https://")) { return private("The picture must be an https:// link."); }
         let token = format!("{:08x}", (now as u64).wrapping_mul(2_654_435_761) as u32 ^ options.len() as u32);
-        let p = json!({ "question": question, "options": options, "votes": {}, "author": by, "channelId": channel, "endsAt": dur.flatten().map(|d| now + d), "closed": false, "multi": multi });
+        let p = json!({ "question": question, "options": options, "votes": {}, "author": by, "channelId": channel, "endsAt": dur.flatten().map(|d| now + d), "closed": false, "multi": multi, "picture": picture });
         self.data().set(&format!("pollpending:{token}"), &p);
         let mut out = private("Poll started.");
         out.push(Action::Post { channel: channel.into(), card: Self::poll_card(&p, "new", false), note: format!("poll:{token}"), ping: Vec::new(), roles: Vec::new() });
@@ -327,6 +333,33 @@ impl Engagement<'_> {
         card = card.line(format!("-# {}", if s["anonymous"].as_bool().unwrap_or(false) { "Anonymous suggestion".to_string() } else { format!("by {}{}", s["authorTag"].as_str().unwrap_or(""), if s["edited"].as_bool().unwrap_or(false) { " · edited" } else { "" }) }));
         card.accent = Some(st.2);
         card.button_full(format!("sugg:up:{}", s["id"]), "", ButtonStyle::Plain, Some("👍".into()), !st.3).button_full(format!("sugg:down:{}", s["id"]), "", ButtonStyle::Plain, Some("👎".into()), !st.3)
+            .button_with(format!("sugg:review:{}", s["id"]), "Staff: set status", ButtonStyle::Plain, Some("🛠️".into()))
+    }
+    /// Sets a suggestion's status: saves it, updates its card, tells the author, and announces a decision.
+    fn set_status(&self, id: i64, status: &str, note: Option<String>, by: &str, now: i64) -> Vec<Action> {
+        let Some(mut s) = self.sugg(id) else { return private("No suggestion with that number.") };
+        if !STATUS.iter().any(|x| x.0 == status) { return private("Unknown status."); }
+        s["status"] = json!(status);
+        if let Some(n) = note { s["note"] = json!(n); }
+        let note = s["note"].as_str().map(str::to_string);
+        let mut h = s["history"].as_array().cloned().unwrap_or_default();
+        h.push(json!({ "status": status, "by": by, "at": now, "note": note }));
+        s["history"] = json!(h);
+        self.data().set(&format!("sugg:{id}"), &s);
+        let label = Self::status(&s).1;
+        let mut out = private(format!("Suggestion #{id} is now **{label}**."));
+        out.extend(self.refresh_sugg(&s));
+        let author = s["author"].as_str().unwrap_or("").to_string();
+        if notify::allowed(self.db, self.guild, &author, "dms") {
+            out.push(Action::Dm { user: author, card: Card::new(Area::General).line(format!("Your suggestion #{id} is now **{label}**{}", note.as_ref().map(|n| format!(": {}", short(n, 300))).unwrap_or_else(|| ".".into()))), or_in: None });
+        }
+        if let Some(done) = self.text("suggestionDoneChannel").filter(|_| ["approved", "implemented", "denied"].contains(&status)) {
+            let mut card = Self::sugg_card(&s);
+            card.buttons.clear();
+            card.title = Some(format!("{} Suggestion #{id} {}", match status { "denied" => "❌", "implemented" => "🚀", _ => "✅" }, label.to_lowercase()));
+            out.push(Action::Send { channel: done, card, ping: Vec::new(), roles: Vec::new() });
+        }
+        out
     }
     fn sugg(&self, id: i64) -> Option<Value> {
         self.data().get(&format!("sugg:{id}"))
@@ -388,7 +421,7 @@ impl Engagement<'_> {
                 if !self.can(&ev.member, POLL) { return Self::no(POLL); }
                 let options: Vec<String> = (1..=5).filter_map(|n| arg(&format!("option{n}"))).collect();
                 match arg("question") {
-                    Some(q) if options.len() >= 2 => self.create_poll(me, &ev.place.channel, &q, &options, arg("duration").as_deref(), yes("multiple"), ev.at_ms),
+                    Some(q) if options.len() >= 2 => self.create_poll(me, &ev.place.channel, &q, &options, arg("duration").as_deref(), yes("multiple"), arg("picture").as_deref(), ev.at_ms),
                     _ => vec![Self::poll_form()],
                 }
             }
@@ -421,7 +454,7 @@ impl Engagement<'_> {
         match sub {
             "status" | "delete" | "info" | "edit" => {
                 if sub != "info" && sub != "edit" && !staff { return private("Only staff can do that (`engagement.suggestions`)."); }
-                let Some(mut s) = self.sugg(id) else { return private("No suggestion with that number.") };
+                let Some(s) = self.sugg(id) else { return private("No suggestion with that number.") };
                 match sub {
                     "delete" => {
                         self.data().delete(&format!("sugg:{id}"));
@@ -429,25 +462,7 @@ impl Engagement<'_> {
                         if let (Some(c), Some(m)) = (s["channelId"].as_str(), s["messageId"].as_str()) { out.push(Action::Delete { channel: c.into(), message: m.into() }); }
                         out
                     }
-                    "status" => {
-                        let status = arg("status").unwrap_or_default();
-                        if !STATUS.iter().any(|x| x.0 == status) { return private("Unknown status."); }
-                        s["status"] = json!(status);
-                        if let Some(n) = arg("note") { s["note"] = json!(n); }
-                        let note = s["note"].as_str().map(str::to_string);
-                        let mut h = s["history"].as_array().cloned().unwrap_or_default();
-                        h.push(json!({ "status": status, "by": me, "at": ev.at_ms, "note": note }));
-                        s["history"] = json!(h);
-                        self.data().set(&format!("sugg:{id}"), &s);
-                        let label = Self::status(&s).1;
-                        let mut out = private(format!("Suggestion #{id} is now **{label}**."));
-                        out.extend(self.refresh_sugg(&s));
-                        let author = s["author"].as_str().unwrap_or("").to_string();
-                        if notify::allowed(self.db, self.guild, &author, "dms") {
-                            out.push(Action::Dm { user: author, card: Card::new(Area::General).line(format!("Your suggestion #{id} is now **{label}**{}", note.as_ref().map(|n| format!(": {}", short(n, 300))).unwrap_or_else(|| ".".into()))), or_in: None });
-                        }
-                        out
-                    }
+                    "status" => self.set_status(id, &arg("status").unwrap_or_default(), arg("note"), me, ev.at_ms),
                     "info" => {
                         let mut card = Self::sugg_card(&s);
                         card.buttons.clear();
@@ -604,6 +619,15 @@ impl Engagement<'_> {
                 self.data().set(&key, &poll);
                 vec![Action::Update { card: Self::poll_card(&poll, &ev.message, false) }]
             }
+            (Some("sugg"), Some("review")) => {
+                if !self.can(&ev.member, SUGGESTIONS) { return private("Only staff can change a suggestion's status (`engagement.suggestions`)."); }
+                let id = p.get(2).copied().unwrap_or("0");
+                let current = self.sugg(id.parse().unwrap_or(0)).map(|s| Self::status(&s).0.to_string());
+                vec![Action::Form { id: format!("eng:review:{id}"), title: format!("Suggestion #{id}"), fields: vec![
+                    Field { id: "status".into(), label: "Status".into(), kind: crate::FieldKind::Select(STATUS.iter().map(|x| (x.1.to_string(), x.0.to_string())).collect()), required: true, value: current, ..Default::default() },
+                    Field { id: "note".into(), label: "Note for everyone (optional)".into(), long: true, max: 500, ..Default::default() },
+                ] }]
+            }
             (Some("sugg"), Some(dir)) => {
                 let id: i64 = p.get(2).and_then(|n| n.parse().ok()).unwrap_or(0);
                 let Some(mut s) = self.sugg(id).filter(|s| Self::status(s).3) else { return private("Voting on this suggestion is closed.") };
@@ -644,7 +668,12 @@ impl Engagement<'_> {
                 if !self.can(&ev.member, POLL) { return Self::no(POLL); }
                 let options: Vec<String> = v("options").unwrap_or_default().lines().map(str::trim).filter(|o| !o.is_empty()).map(str::to_string).collect();
                 let multi = v("multiple").is_some_and(|m| matches!(m.to_lowercase().as_str(), "y" | "yes" | "true" | "1"));
-                self.create_poll(me, &ev.place.channel, &v("question").unwrap_or_default(), &options, v("duration").as_deref(), multi, ev.at_ms)
+                self.create_poll(me, &ev.place.channel, &v("question").unwrap_or_default(), &options, v("duration").as_deref(), multi, None, ev.at_ms)
+            }
+            id if id.starts_with("eng:review:") => {
+                if !self.can(&ev.member, SUGGESTIONS) { return private("Only staff can change a suggestion's status (`engagement.suggestions`)."); }
+                let n: i64 = id.trim_start_matches("eng:review:").parse().unwrap_or(0);
+                self.set_status(n, &v("status").unwrap_or_default(), v("note"), me, ev.at_ms)
             }
             "eng:idea" => {
                 let anon = self.data().get(&format!("anon:{me}")).and_then(|a| a.as_bool()).unwrap_or(false);

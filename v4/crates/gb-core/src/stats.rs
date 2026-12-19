@@ -330,7 +330,31 @@ impl Stats<'_> {
             .line(format!("**Busiest channels**\n{}", self.chan_lines(&top_c)))
             .line("-# Counts only: message text is not stored. Members can opt out with /stats optout.");
         card.accent = Some(0x38bdf8);
+        // the chart covers the recap's own days (up to 31)
+        let rows: HashMap<String, i64> = self.db.get().stats_per_day(self.guild, from).unwrap_or_default().into_iter().collect();
+        let mut bars = Vec::new();
+        let mut d = from.to_string();
+        while d.as_str() < to && bars.len() < 31 { bars.push((d.get(5..).unwrap_or(&d).replace('-', "/"), rows.get(&d).copied().unwrap_or(0))); d = add_days(&d, 1); }
+        if bars.len() >= 2 {
+            if let Some(png) = gb_art::chart::bars("Messages per day", label, &bars, "#38bdf8") { card = card.file("recap.png", png); }
+        }
         card
+    }
+    /// Messages per day for the last 30 days, as a bar chart.
+    pub fn day_chart(&self, now: i64) -> Option<Vec<u8>> {
+        let today = day_key(now, self.off());
+        let from = add_days(&today, -29);
+        let rows: HashMap<String, i64> = self.db.get().stats_per_day(self.guild, &from).unwrap_or_default().into_iter().collect();
+        let bars: Vec<(String, i64)> = (0..30).map(|i| { let d = add_days(&from, i); (d.get(5..).unwrap_or(&d).replace('-', "/"), rows.get(&d).copied().unwrap_or(0)) }).collect();
+        let total: i64 = bars.iter().map(|b| b.1).sum();
+        gb_art::chart::bars("Messages per day", &format!("last 30 days · {} in all", group(total)), &bars, "#38bdf8")
+    }
+    /// When the server is busiest: messages by hour of the day (server time), all time.
+    pub fn hour_chart(&self) -> Option<Vec<u8>> {
+        let rows: HashMap<i64, i64> = self.db.get().stats_hours(self.guild).unwrap_or_default().into_iter().collect();
+        let bars: Vec<(String, i64)> = (0..24).map(|h| (format!("{h}"), rows.get(&h).copied().unwrap_or(0))).collect();
+        let off = self.off();
+        gb_art::chart::bars("Busiest hours", &format!("messages by hour, UTC{}{off}", if off < 0 { "" } else { "+" }), &bars, "#fbbf24")
     }
     /// One member at a glance: this month, last month, all time, and the last 6 months one by one.
     pub fn member_report(&self, user: &str, name: &str, joined: Option<i64>, now: i64) -> Card {
@@ -421,7 +445,9 @@ impl Stats<'_> {
                         let top = self.db.get().stats_top_channels(self.guild, &from, &to, 5).unwrap_or_default();
                         let mut card = Card::new(Area::General).title(format!("📊 Server · {}", period_words(&period)))
                             .line(format!("**Messages** {} · **Voice hours** {} · **Reactions** {}\n**Active members** {} · **Joined / left** +{} / −{}", group(t.messages), hours(t.voice), group(t.reactions), t.people, t.joins, t.leaves))
-                            .line(format!("**Busiest channels**\n{}", self.chan_lines(&top))).line("-# See /stats coverage for what these numbers include.").private();
+                            .line(format!("**Busiest channels**\n{}", self.chan_lines(&top))).line("-# See /stats coverage for what these numbers include.").private()
+                            .button("st:hours", "Busiest hours", ButtonStyle::Plain);
+                        if let Some(png) = self.day_chart(ev.at_ms) { card = card.file("messages.png", png); }
                         card.accent = Some(0x38bdf8);
                         vec![Action::Reply { card }]
                     }
@@ -686,6 +712,10 @@ impl Stats<'_> {
     }
     /// The buttons and the kick list.
     pub fn press(&self, ev: &ButtonEvent) -> Vec<Action> {
+        if ev.id == "st:hours" {
+            let card = Card::new(Area::General).title("🕒 Busiest hours").line("When members send the most messages, by hour of the day.").private();
+            return vec![Action::Reply { card: match self.hour_chart() { Some(png) => card.file("hours.png", png), None => card.line("No numbers yet.") } }];
+        }
         let p: Vec<&str> = ev.id.split(':').collect();
         let (kind, owner) = (p.get(1).copied().unwrap_or(""), p.get(2).copied().unwrap_or(""));
         if owner != ev.member.id { return private("That list belongs to someone else. Run `/stats inactive` for your own."); }

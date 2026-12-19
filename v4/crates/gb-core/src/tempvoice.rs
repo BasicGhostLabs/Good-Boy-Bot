@@ -24,6 +24,7 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "maxRooms", label: "Most temporary rooms at once", kind: Kind::Number { min: 1, max: 100 }, default: Fallback::Int(40) },
     Def { key: "emptyDelaySeconds", label: "Seconds an empty room stays before it is deleted", kind: Kind::Number { min: 0, max: 600 }, default: Fallback::Int(5) },
     Def { key: "eventGraceSeconds", label: "Event hubs: seconds a new team room waits for its team", kind: Kind::Number { min: 30, max: 1800 }, default: Fallback::Int(180) },
+    Def { key: "rememberRooms", label: "Remember each member's room name, limit, privacy and invited friends for next time", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "ownerLeaves", label: "When the owner leaves a room others are in (transfer = to who was there longest, claim = wait for /room claim)", kind: Kind::Select(&["transfer", "claim"]), default: Fallback::Str("transfer") },
 ];
 const WHO: Opt = Opt { name: "member", about: "Who", takes: Takes::Member, required: true };
@@ -40,6 +41,7 @@ pub const COMMANDS: &[CommandSpec] = &[
         Sub { name: "transfer", about: "Give the room to someone inside", options: &[WHO] },
         Sub { name: "claim", about: "Take a room whose owner has left", options: &[] },
         Sub { name: "info", about: "About this room", options: &[] },
+        Sub { name: "forget", about: "Forget your saved room name, limit, privacy and friends", options: &[] },
     ] },
     CommandSpec { name: "voicehub", about: "Set up join-to-create lobbies", module: MODULE, options: &[], subs: &[
         Sub { name: "add", about: "Make a voice channel a lobby", options: &[LOBBY,
@@ -353,6 +355,25 @@ impl TempVoice<'_> {
     fn room(&self, id: &str) -> Option<Room> {
         self.data().get(&format!("room:{id}")).and_then(|v| serde_json::from_value(v).ok())
     }
+    /// Remembers one of a member's room choices for their next room (when the server allows it).
+    fn remember(&self, user: &str, key: &str, value: serde_json::Value) {
+        if !self.settings.bool(self.guild, MODULE, "rememberRooms") { return; }
+        let k = format!("pref:{user}");
+        let mut p = self.data().get(&k).unwrap_or_else(|| json!({}));
+        if key == "friend" {
+            let mut list: Vec<serde_json::Value> = p["friends"].as_array().cloned().unwrap_or_default();
+            if !list.contains(&value) { list.push(value); }
+            if list.len() > 10 { list.remove(0); }
+            p["friends"] = json!(list);
+        } else if key == "unfriend" {
+            let mut list: Vec<serde_json::Value> = p["friends"].as_array().cloned().unwrap_or_default();
+            list.retain(|f| *f != value);
+            p["friends"] = json!(list);
+        } else {
+            p[key] = value;
+        }
+        self.data().set(&k, &p);
+    }
     fn save_room(&self, r: &Room) {
         self.data().set(&format!("room:{}", r.id), &json!(r));
     }
@@ -431,7 +452,12 @@ impl TempVoice<'_> {
         self.data().set("counter", &json!(n));
         let template = lobby["template"].as_str().map(str::to_string).or_else(|| self.settings.text(self.guild, MODULE, "nameTemplate")).unwrap_or_default();
         let limit = lobby["limit"].as_i64().unwrap_or_else(|| self.int("defaultLimit")).clamp(0, 99);
-        vec![Action::OpenRoom { name: room_name(&template, &who.name, n), category: lobby["categoryId"].as_str().map(str::to_string), inherit_from: lobby_id.to_string(), limit: limit as u32, owner: Some(who.id.clone()), allow: Vec::new(), lock: false, move_in: vec![who.id.clone()], note: format!("tvroom:{lobby_id}:{n}:{}", who.id) }]
+        let pref = if self.settings.bool(self.guild, MODULE, "rememberRooms") { self.data().get(&format!("pref:{}", who.id)).unwrap_or_default() } else { serde_json::Value::Null };
+        let name = pref["name"].as_str().map(str::to_string).unwrap_or_else(|| room_name(&template, &who.name, n));
+        let limit = pref["limit"].as_i64().unwrap_or(limit).clamp(0, 99);
+        let privacy = pref["privacy"].as_str().filter(|p| ["locked", "hidden"].contains(p)).unwrap_or("public");
+        let friends: Vec<String> = pref["friends"].as_array().map(|a| a.iter().filter_map(|f| f.as_str().map(str::to_string)).collect()).unwrap_or_default();
+        vec![Action::OpenRoom { name, category: lobby["categoryId"].as_str().map(str::to_string), inherit_from: lobby_id.to_string(), limit: limit as u32, owner: Some(who.id.clone()), allow: friends, lock: privacy != "public", move_in: vec![who.id.clone()], note: format!("tvroom:{lobby_id}:{n}:{}:{privacy}", who.id) }]
     }
     /// Deletes a room that is empty (after the wait, unless `force`); gone rooms are forgotten.
     fn remove_if_empty(&self, id: &str, force: bool, ignore_grace: bool, now: i64) -> Vec<Action> {
@@ -467,6 +493,11 @@ impl TempVoice<'_> {
         let p: Vec<&str> = note.split(':').collect();
         match p.as_slice() {
             ["tvroom", lobby, n, owner] => { self.save_room(&Room { id: channel.into(), owner: Some((*owner).into()), lobby: Some((*lobby).into()), created_at: now, privacy: "public".into(), n: n.parse().unwrap_or(0), ..Default::default() }); Vec::new() }
+            ["tvroom", lobby, n, owner, privacy] => {
+                self.save_room(&Room { id: channel.into(), owner: Some((*owner).into()), lobby: Some((*lobby).into()), created_at: now, privacy: (*privacy).into(), n: n.parse().unwrap_or(0), ..Default::default() });
+                // a remembered hidden room is also hidden from view (locked rooms are locked when made)
+                if *privacy == "hidden" { vec![Action::Overwrite { channel: channel.into(), id: self.guild.into(), role: true, allow: 0, deny: CONNECT | VIEW, clear: CONNECT | VIEW }] } else { Vec::new() }
+            }
             ["tvteam", ev, n] => self.team_room_made(ev, n.parse().unwrap_or(0), channel, now),
             _ => Vec::new(),
         }
@@ -518,6 +549,11 @@ impl TempVoice<'_> {
             out.extend(self.set_owner(&mut room, me));
             return out;
         }
+        if sub == "forget" {
+            let had = self.data().get(&format!("pref:{me}")).is_some();
+            self.data().delete(&format!("pref:{me}"));
+            return private(if had { "Forgot your saved room settings. Your next room starts fresh." } else { "You have no saved room settings." });
+        }
         let mut room = match self.my_room(ev, true) { Ok(r) => r, Err(no) => return private(no) };
         let target = || -> Result<&crate::Member, String> {
             let u = ev.target.as_ref().ok_or("Pick someone.")?;
@@ -531,6 +567,7 @@ impl TempVoice<'_> {
                 if !ok { return private(format!("Discord only lets a room be renamed twice every 10 minutes. Try again <t:{}:R>.", (retry + 999) / 1000)); }
                 let name = sanitize_name(&arg("name").unwrap_or_default(), "Room");
                 memory().renames.insert(room.id.clone(), list);
+                self.remember(me, "name", json!(name));
                 let mut out = private(format!("Renamed to **{name}**."));
                 out.push(Action::RoomEdit { channel: room.id.clone(), name: Some(name), limit: None });
                 out
@@ -538,6 +575,7 @@ impl TempVoice<'_> {
             "limit" => {
                 let n = arg("people").and_then(|p| p.parse::<i64>().ok()).unwrap_or(-1);
                 if !(0..=99).contains(&n) { return private("Pick 0 (no limit) to 99."); }
+                self.remember(me, "limit", json!(n));
                 let mut out = private(if n > 0 { format!("Limit set to {n}.") } else { "Limit removed.".to_string() });
                 out.push(Action::RoomEdit { channel: room.id.clone(), name: None, limit: Some(n as u32) });
                 out
@@ -550,6 +588,7 @@ impl TempVoice<'_> {
                     "hidden" => (CONNECT | VIEW, "The room is hidden. Only people you invite can see and join it."),
                     _ => return private("Choose public, locked or hidden."),
                 };
+                self.remember(me, "privacy", json!(mode));
                 room.privacy = mode;
                 self.save_room(&room);
                 let mut out = private(text);
@@ -560,6 +599,7 @@ impl TempVoice<'_> {
                 let u = match target() { Ok(u) => u, Err(no) => return private(no) };
                 room.banned.retain(|b| *b != u.id);
                 self.save_room(&room);
+                self.remember(me, "friend", json!(u.id));
                 let mut out = private(format!("<@{}> can join.", u.id));
                 out.push(Action::Overwrite { channel: room.id.clone(), id: u.id.clone(), role: false, allow: VIEW | CONNECT, deny: 0, clear: 0 });
                 out
@@ -575,6 +615,7 @@ impl TempVoice<'_> {
                 let u = match target() { Ok(u) => u, Err(no) => return private(no) };
                 if !room.banned.contains(&u.id) { room.banned.push(u.id.clone()); }
                 self.save_room(&room);
+                self.remember(me, "unfriend", json!(u.id));
                 let mut out = private(format!("<@{}> can't join this room.", u.id));
                 out.push(Action::Overwrite { channel: room.id.clone(), id: u.id.clone(), role: false, allow: 0, deny: CONNECT | VIEW, clear: 0 });
                 if self.dir.voice_of(self.guild, &u.id).as_deref() == Some(room.id.as_str()) { out.push(Action::MoveMember { user: u.id.clone(), channel: None }); }
