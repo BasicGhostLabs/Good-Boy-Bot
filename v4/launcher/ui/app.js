@@ -1844,11 +1844,27 @@
       const t = typeBox({ id, value: d.value, max: d.max, long: (d.max || 0) > 120, label: d.label, save: (v, el) => save(v, el) });
       input = t.box; extra = t.extra;
     }
+    if (module === 'voice' && d.key === 'naturalVoice') extra = hearIt(guild, () => d.value);
     setInput = (v) => { if (input.setValues) return input.setValues(v); const box = input.matches('input,select,textarea') ? input : input.querySelector('.colourcode'); box.value = Array.isArray(v) ? v.join(', ') : v ?? ''; if (box.classList.contains('colourcode') && /^#[0-9a-f]{6}$/i.test(box.value)) input.querySelector('.colourwheel').value = box.value; };
     const hint = d.kind === 'number' ? `${d.min.toLocaleString()} to ${d.max.toLocaleString()}` : input.dataset.hint || null;
     return h('div', { class: 'setting field' }, h('div', { class: 'row tight' }, h('label', { for: id }, d.label, helpTip(window.GBHelp?.[`${module}.${d.key}`] || kindHelp(d), d.label)), note), input, extra, bad, hint ? h('span', { class: 'hint' }, hint) : null);
   }
 
+  /** "Hear it": the bot says a short line in the chosen voice, played right here. */
+  function hearIt(guild, voice) {
+    const note = h('span', { class: 'hint', 'aria-live': 'polite' });
+    let playing = null;
+    const btn = h('button', { class: 'btn quiet', type: 'button', onclick: () => busy(btn, async () => {
+      if (playing) { playing.pause(); playing = null; }
+      note.textContent = 'Getting the voice ready (the first time can take a minute)…';
+      try {
+        const r = await call('tts_sample', { guild, voice: voice() || null, sample: null });
+        note.textContent = r.note || '';
+        playing = new Audio(r.audio); await playing.play();
+      } catch (e) { note.textContent = ''; toast(e.message || String(e), true); }
+    }) }, '▶ Hear it');
+    return h('div', { class: 'row tight' }, btn, note);
+  }
   /** A module's settings. With headings, each group folds away so a long list stays short; the first is open. */
   function grouped(guild, module, r) {
     const groups = [];

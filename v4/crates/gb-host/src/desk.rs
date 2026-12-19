@@ -308,6 +308,27 @@ impl Desk {
         !key.is_empty() && self.licence_check(&key).has("whitelabel")
     }
     /// How the bot looks and whether the Good Boy look is in place. `licensed`: this install may use its own look.
+    /// A short sample of a voice, for the dashboard's "Hear it" button: the server's speech settings with this voice.
+    /// Gives a data: address the page can play. The first natural voice is downloaded on first use, which can take a minute.
+    pub async fn tts_sample(&self, guild: &str, voice: Option<String>, sample: Option<String>) -> Result<Value, String> {
+        let bot = self.bot()?;
+        let m = gb_core::tts::MODULE;
+        let provider = bot.settings.text(guild, m, "ttsProvider").unwrap_or_else(|| "auto".into());
+        let natural = voice.filter(|v| !v.is_empty()).or_else(|| bot.settings.text(guild, m, "naturalVoice")).unwrap_or_else(|| gb_core::tts::DEFAULT_VOICE.into());
+        let lang = bot.settings.text(guild, m, "ttsLanguage").unwrap_or_else(|| "en".into());
+        let rate = bot.settings.int(guild, m, "ttsRate");
+        let say: String = sample.filter(|t| !t.trim().is_empty()).unwrap_or_else(|| "Hi! This is how I sound when I read the chat out loud.".into()).chars().take(200).collect();
+        let web = reqwest::Client::builder().timeout(std::time::Duration::from_secs(120)).build().map_err(text)?;
+        let cache = self.folders.data.join("music-cache");
+        let _ = std::fs::create_dir_all(&cache);
+        let (file, used) = gb_discord::speech::synth(&web, &cache, &provider, &say, &lang, bot.settings.text(guild, m, "ttsVoice").as_deref(), &natural, rate, false).await?;
+        let bytes = std::fs::read(&file).map_err(text)?;
+        let _ = std::fs::remove_file(&file);
+        let mime = match file.extension().and_then(|e| e.to_str()) { Some("mp3") => "audio/mpeg", Some("ogg") => "audio/ogg", _ => "audio/wav" };
+        use base64::Engine as _;
+        let natural_used = used == "natural";
+        Ok(json!({ "audio": format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)), "engine": used, "note": if natural_used || provider == "windows" || provider == "google" { Value::Null } else { json!("The natural voice is still downloading, so this is the backup voice. Try again in a minute.") } }))
+    }
     pub async fn brand_status(&self) -> Result<Value, String> {
         let token = self.token().ok_or("Add the bot's token first.")?;
         let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(20)).build().map_err(text)?;

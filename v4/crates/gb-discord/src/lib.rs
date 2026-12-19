@@ -32,7 +32,7 @@ pub mod hub;
 mod dsp;
 mod feeds;
 mod lookup;
-mod speech;
+pub mod speech;
 mod voice;
 pub use lookup::{find_ytdlp, search_songs};
 mod links;

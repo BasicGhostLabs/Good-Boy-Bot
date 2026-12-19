@@ -360,6 +360,7 @@
     update_install: async () => { await wait(600); return { version: '4.0.2' }; },
     whatsnew: async () => { await wait(100); return { version: '4.1.1', sections: [{ title: '4.1.1', body: '**`/rank` works again.** It stopped with "something went wrong".\n\n**The phone dashboard uses the whole screen again.**' }, { title: '4.0.0', body: '**Good Boy, rebuilt.** The same bot, written again for speed.\n\n### Color pickers\n- A real color picker in the dashboard.\n- Swatches in Discord.' }] }; },
     announce_restart: async () => { await wait(200); return 2; },
+    tts_sample: async () => { await wait(400); throw 'Voice samples play in the real app (this is the pretend preview).'; },
     brand_status: async () => { await wait(150); return { licensed: false, name: 'Test Bot', description: '', missing: ['avatar', 'banner'], done: false, good_boy_name: 'Good Boy' }; },
     brand_keep: async (a) => { await wait(300); return { changed: a && a.newest ? ['avatar', 'banner', 'icon'] : ['avatar', 'banner'], problems: {} }; },
     brand_custom: async () => { await wait(300); return null; },
