@@ -75,7 +75,9 @@ fn the_rules_give_the_same_answers_as_good_boy_3() {
         let (a, b) = (s[0].as_str().unwrap(), s[1].as_str().unwrap());
         assert_eq!(json!([ship_percent(a, b), ship_name(a, b)]), theirs["ships"][i], "ship {a} {b}");
     }
-    assert_eq!(json!([EIGHT_BALL, TOPICS]), theirs["lists"]);
+    // the same lists, in American spelling
+    let theirs_lists: serde_json::Value = serde_json::from_str(&theirs["lists"].to_string().replace("favourite", "favorite")).unwrap();
+    assert_eq!(json!([EIGHT_BALL, TOPICS]), theirs_lists);
     for (i, d) in durations.iter().enumerate() {
         assert_eq!(json!(parse_duration(d)), theirs["durations"][i], "duration {d:?}");
     }
@@ -2249,7 +2251,7 @@ fn engagement_like_good_boy_3() {
     assert!(due.iter().any(|(_, a)| matches!(a, Action::Announce { text, .. } if text == "Daily reminder")));
     assert!(text(&run(&bot, cmd(&admin, "announce", Some("list"), None, &[], NOW + 3 * HOUR))[0]).contains("**#1**") );
     let cancelled = press(&admin, &format!("eng:cancel:{}", admin.id), "", vec!["1".into()]);
-    assert!(text(&cancelled[0]).contains("🗑️ Cancelled #1.") && text(&cancelled[0]).contains("Nothing scheduled."));
+    assert!(text(&cancelled[0]).contains("🗑️ Canceled #1.") && text(&cancelled[0]).contains("Nothing scheduled."));
     // a poll: made, voted (one vote each, changeable), ended
     assert!(text(&run(&bot, cmd(&kai, "poll", Some("create"), None, &[("question", "Pizza?"), ("option1", "Yes"), ("option2", "No")], NOW))[0]).contains("`engagement.poll`"));
     let made = run(&bot, cmd(&admin, "poll", Some("create"), None, &[("question", "Pizza?"), ("option1", "Yes"), ("option2", "No")], NOW));

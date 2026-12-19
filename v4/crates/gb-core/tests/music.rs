@@ -244,15 +244,15 @@ fn favourites_are_saved_per_member() {
     play(&bot, &kai, "https://example.com/music/Morning%20Song.mp3", NOW);
     let saved = music_cmd(&bot, &kai, "favorite add", &[], NOW + 1);
     assert!(said(&saved[0]).contains("Saved **Morning Song**"), "{saved:?}");
-    assert!(said(&music_cmd(&bot, &kai, "favorite add", &[], NOW + 2)[0]).contains("already in your favourites"));
+    assert!(said(&music_cmd(&bot, &kai, "favorite add", &[], NOW + 2)[0]).contains("already in your favorites"));
     assert!(said(&music_cmd(&bot, &kai, "favorite list", &[], NOW + 3)[0]).contains("1. **Morning Song**"));
-    assert!(said(&music_cmd(&bot, &rowan, "favorite list", &[], NOW + 3)[0]).contains("no favourites yet"));
+    assert!(said(&music_cmd(&bot, &rowan, "favorite list", &[], NOW + 3)[0]).contains("no favorites yet"));
     // playing one asks for it again (it is queued behind what is playing)
     let again = music_cmd(&bot, &kai, "favorite play", &[("number", "1")], NOW + 4);
     assert!(said(&again[0]).contains("queue") || said(&again[0]).contains("Playing"), "{again:?}");
-    assert!(said(&music_cmd(&bot, &kai, "favorite play", &[("number", "9")], NOW + 5)[0]).contains("don't have a favourite"));
+    assert!(said(&music_cmd(&bot, &kai, "favorite play", &[("number", "9")], NOW + 5)[0]).contains("don't have a favorite"));
     assert!(said(&music_cmd(&bot, &kai, "favorite remove", &[("number", "1")], NOW + 6)[0]).contains("Removed **Morning Song**"));
-    assert!(said(&music_cmd(&bot, &kai, "favorite list", &[], NOW + 7)[0]).contains("no favourites yet"));
+    assert!(said(&music_cmd(&bot, &kai, "favorite list", &[], NOW + 7)[0]).contains("no favorites yet"));
 }
 
 #[test]

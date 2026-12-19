@@ -319,7 +319,7 @@ window.GBHelp = {
   // quotes
   'quotes.motionQuotes': 'Makes every image quote a short animation with a slow zoom and a shine.',
   'quotes.animatedQuotes': 'Members with an animated profile picture get an animated quote.',
-  'quotes.quoteStyle': 'The look of image quotes. Custom lets you pick your own colors and font below (needs a licence).',
+  'quotes.quoteStyle': 'The look of image quotes. Custom lets you pick your own colors and font below (needs a license).',
   'quotes.pixelPictures': 'Draws profile pictures as pixel art on rank cards, family trees and pixel quotes.',
   'quotes.quoteColourBg': 'Background color for the custom quote style.',
   'quotes.quoteColourText': 'Text color for the custom quote style.',
@@ -334,7 +334,7 @@ window.GBHelp = {
   // roleplay
   'roleplay.pictures': 'Shows a GIF with roleplay actions such as /hug.',
   'roleplay.useTenor': 'Uses GIFs from Tenor when the person running the bot has set Tenor up.',
-  'roleplay.gifStyle': 'The kind of GIFs shown. Anime, animals and cartoon need a supporter licence.',
+  'roleplay.gifStyle': 'The kind of GIFs shown. Anime, animals and cartoon need a supporter license.',
   'roleplay.pingTarget': 'Mentions the member who receives the action.',
   // roles
   'roles.gameRoleRemove': 'Takes a game role away when the member stops playing that game.',

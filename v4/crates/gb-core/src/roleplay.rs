@@ -16,7 +16,7 @@ pub const USE: Perm = Perm { key: "roleplay.use", level: Level::Everyone };
 pub static SETTINGS: &[Def] = &[
     Def { key: "pictures", label: "Show GIFs with roleplay actions", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "useTenor", label: "Use Tenor GIFs when the bot owner has set them up", kind: Kind::Toggle, default: Fallback::Bool(true) },
-    Def { key: "gifStyle", label: "GIF style (anime, animals and cartoon need a supporter licence)", kind: Kind::Select(STYLES), default: Fallback::Str("furry") },
+    Def { key: "gifStyle", label: "GIF style (anime, animals and cartoon need a supporter license)", kind: Kind::Select(STYLES), default: Fallback::Str("furry") },
     Def { key: "pingTarget", label: "Ping the member who receives the action", kind: Kind::Toggle, default: Fallback::Bool(false) },
 ];
 pub const MIGRATIONS: &[(i64, &str)] = &[(1, "CREATE TABLE IF NOT EXISTS roleplay_counts (guild_id TEXT NOT NULL, from_id TEXT NOT NULL, to_id TEXT NOT NULL, action TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (guild_id, from_id, to_id, action));")];

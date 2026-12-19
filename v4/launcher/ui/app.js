@@ -290,7 +290,7 @@
       ];
     } else {
       const finish = (start) => (e) => busy(e.target, async () => { await call('prefs_set', { patch: { setup_done: true } }); if (start) await call('bot_start'); await refresh(); S.page = 'home'; draw(); if (!S.o.prefs.toured) setTimeout(() => window.GBTour.offer(), 500); });
-      body = [h('div', { class: 'head' }, h('h1', {}, 'You\'re set up'), h('p', { class: 'muted' }, S.who ? `Discord recognised the token: it belongs to ${S.who.name}.` : o.token_saved ? 'Your bot token is saved.' : 'You can add the bot token any time in Settings.')),
+      body = [h('div', { class: 'head' }, h('h1', {}, 'You\'re set up'), h('p', { class: 'muted' }, S.who ? `Discord recognized the token: it belongs to ${S.who.name}.` : o.token_saved ? 'Your bot token is saved.' : 'You can add the bot token any time in Settings.')),
         h('p', { class: 'muted' }, 'The Help page has a guide for everything in this app.'),
         h('div', { class: 'row end' }, o.token_saved ? h('button', { class: 'btn quiet', type: 'button', onclick: finish(false) }, 'Finish without starting') : null, h('button', { class: 'btn', type: 'button', onclick: finish(o.token_saved) }, o.token_saved ? 'Start the bot' : 'Finish'))];
     }
@@ -2531,7 +2531,7 @@
       if (!st.licensed) {
         slot.replaceChildren(
           h('p', {}, st.done ? 'Your bot wears the Good Boy look.' : `Not in place yet: ${st.missing.map((k) => WORDS[k] || k).join(', ')}. Good Boy puts it back by itself in the background.`),
-          h('p', { class: 'muted small' }, 'A licence lets you use your own name, picture, banner and description instead.'),
+          h('p', { class: 'muted small' }, 'A license lets you use your own name, picture, banner and description instead.'),
           h('div', { class: 'btns' },
             h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, async () => { say(await call('brand_keep', {})); await refresh(); draw(); }) }, 'Check and put back now'),
             h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, async () => { say(await call('brand_keep', { force: true })); }) }, 'Set everything again'),
@@ -2543,7 +2543,7 @@
       const pic = h('input', { type: 'file', id: 'brandpic', accept: 'image/png,image/jpeg,image/gif', 'aria-label': 'Profile picture' });
       const ban = h('input', { type: 'file', id: 'brandban', accept: 'image/png,image/jpeg,image/gif', 'aria-label': 'Banner' });
       slot.replaceChildren(
-        h('p', { class: 'muted' }, 'Your licence lets you choose how your bot looks on Discord. Leave a picture empty to keep the one it has. A short "Good Boy" credit line stays at the end of the description.'),
+        h('p', { class: 'muted' }, 'Your license lets you choose how your bot looks on Discord. Leave a picture empty to keep the one it has. A short "Good Boy" credit line stays at the end of the description.'),
         h('div', { class: 'field' }, h('label', { for: 'brandname' }, 'Name (2 to 32 characters)'), name),
         h('div', { class: 'field' }, h('label', { for: 'brandpic' }, 'Profile picture (PNG, JPG or GIF)'), pic),
         h('div', { class: 'field' }, h('label', { for: 'brandban' }, 'Banner (about 680 × 240)'), ban),
@@ -2558,18 +2558,18 @@
   }
   function licenceCard() {
     const l = S.o.licence || { has_key: false };
-    const box = h('input', { type: 'text', id: 'licencekey', placeholder: 'Paste your licence key (GB1.…)', 'aria-label': 'Licence key', autocomplete: 'off', spellcheck: 'false' });
+    const box = h('input', { type: 'text', id: 'licencekey', placeholder: 'Paste your license key (GB1.…)', 'aria-label': 'License key', autocomplete: 'off', spellcheck: 'false' });
     const save = async (key, msg) => { try { await call('licence_set', { key }); await refresh(); draw(); toast(msg); } catch (e) { toast(e.message, true); } };
     const ends = l.ends ? new Date(l.ends).toLocaleDateString() : 'never';
-    const status = !l.has_key ? h('p', { class: 'muted' }, 'No licence. Everything works; a licence adds your own name, picture and banner for the bot.')
-      : l.ok ? h('p', {}, h('b', {}, 'Licence active'), l.to ? ` for ${l.to}` : '', ` · ends ${ends} · unlocks ${l.features.map((f) => ({ whitelabel: 'your own bot name and pictures', supporter: 'supporter perks' })[f] ?? f).join(', ') || 'nothing'}`)
-      : h('p', { class: 'warn' }, l.error || 'This licence does not work.');
-    return h('div', { class: 'card' }, h('h2', {}, 'Licence'), status,
-      h('p', { class: 'muted small' }, 'A licence from version 3 carries over by itself because the bot and its token stay the same.'),
+    const status = !l.has_key ? h('p', { class: 'muted' }, 'No license. Everything works; a license adds your own name, picture and banner for the bot.')
+      : l.ok ? h('p', {}, h('b', {}, 'License active'), l.to ? ` for ${l.to}` : '', ` · ends ${ends} · unlocks ${l.features.map((f) => ({ whitelabel: 'your own bot name and pictures', supporter: 'supporter perks' })[f] ?? f).join(', ') || 'nothing'}`)
+      : h('p', { class: 'warn' }, l.error || 'This license does not work.');
+    return h('div', { class: 'card' }, h('h2', {}, 'License'), status,
+      h('p', { class: 'muted small' }, 'A license from version 3 carries over by itself because the bot and its token stay the same.'),
       h('div', { class: 'btns' }, box,
-        h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.target, () => save(box.value, 'Licence saved.')) }, 'Save'),
-        ...(l.has_key ? [h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, () => save('', 'Licence removed.')) }, 'Remove')] : []),
-        h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, async () => { try { await call('licence_refresh'); await refresh(); draw(); toast('Checked for a new key and for cancelled licences.'); } catch (err) { toast(err.message, true); } }) }, 'Check now')));
+        h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.target, () => save(box.value, 'License saved.')) }, 'Save'),
+        ...(l.has_key ? [h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, () => save('', 'License removed.')) }, 'Remove')] : []),
+        h('button', { class: 'btn quiet', type: 'button', onclick: (e) => busy(e.target, async () => { try { await call('licence_refresh'); await refresh(); draw(); toast('Checked for a new key and for canceled licenses.'); } catch (err) { toast(err.message, true); } }) }, 'Check now')));
   }
 
   /** Can people sign in? Checked with Discord when Settings opens (and on demand), so a wrong client secret or a missing

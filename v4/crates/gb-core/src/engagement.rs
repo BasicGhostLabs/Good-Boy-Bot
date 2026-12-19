@@ -85,7 +85,7 @@ pub const COMMANDS: &[CommandSpec] = &[
         Sub { name: "channel", about: "Change the starboard channel", options: &[CH] },
         Sub { name: "emoji", about: "Change the emoji", options: &[Opt { name: "emoji", about: "The emoji", takes: Takes::Text, required: true }] },
         Sub { name: "threshold", about: "Change how many stars are needed", options: &[Opt { name: "count", about: "Stars", takes: Takes::Whole { min: 1, max: 50 }, required: true }] },
-        Sub { name: "options", about: "Posting behaviour", options: &[
+        Sub { name: "options", about: "Posting behavior", options: &[
             Opt { name: "self_star", about: "Count the author's own star", takes: Takes::YesNo, required: false },
             Opt { name: "ignore_bots", about: "Ignore messages from bots", takes: Takes::YesNo, required: false },
             Opt { name: "remove_below", about: "Remove from the board if stars drop below the threshold", takes: Takes::YesNo, required: false },
@@ -567,7 +567,7 @@ impl Engagement<'_> {
                 let list: Vec<String> = self.settings.list(self.guild, MODULE, "starIgnoreChannels");
                 let mut card = Card::new(Area::General).title("Starboard status")
                     .line(format!("**Enabled** {}\n**Channel** {}\n**Emoji × threshold** {} × {}", b("starEnabled"), channel.as_ref().map(|c| format!("<#{c}>")).unwrap_or_else(|| "*not set*".into()), emoji(), thr()))
-                    .line(format!("**Behaviour**\nCount author's own star: {}\nIgnore bot messages: {}\nRemove from board when below threshold: {}\nAllow NSFW channels: {}", b("starSelf"), b("starIgnoreBots"), b("starRemoveBelow"), b("starAllowNsfw")))
+                    .line(format!("**Behavior**\nCount author's own star: {}\nIgnore bot messages: {}\nRemove from board when below threshold: {}\nAllow NSFW channels: {}", b("starSelf"), b("starIgnoreBots"), b("starRemoveBelow"), b("starAllowNsfw")))
                     .line(format!("**Ignored channels**\n{}", if list.is_empty() { "*none*".to_string() } else { list.iter().map(|c| format!("<#{c}>")).collect::<Vec<_>>().join(" ") }))
                     .line(format!("**Starred messages**\n{}", self.data().list("star:").len()))
                     .line(format!("**Checks**\n{}", if problems.is_empty() { "✅ everything looks right".to_string() } else { problems.iter().map(|p| format!("❌ {p}")).collect::<Vec<_>>().join("\n") })).private();
@@ -598,7 +598,7 @@ impl Engagement<'_> {
                 if !self.can(&ev.member, ANNOUNCE) { return Self::no(ANNOUNCE); }
                 let id = ev.values.first().cloned().unwrap_or_default();
                 let key = format!("sched:{id}");
-                let note = if self.data().get(&key).is_none() { "That one was already gone.".to_string() } else { self.data().delete(&key); format!("🗑️ Cancelled #{id}.") };
+                let note = if self.data().get(&key).is_none() { "That one was already gone.".to_string() } else { self.data().delete(&key); format!("🗑️ Canceled #{id}.") };
                 vec![Action::Update { card: self.schedule_list(Some(&note), me) }]
             }
             (Some("poll"), Some("vote")) => {

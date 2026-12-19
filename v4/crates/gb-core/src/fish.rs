@@ -188,7 +188,7 @@ impl Fishing<'_> {
         let keeps = F::RODS.iter().filter(|r| matches!(r.earn, Some(Earn::Collection(_))) && !p.rods.iter().any(|x| x == r.id)).count();
         let scr = gb_art::fishui::Screen { biome: b.id, place: b.label, title: "Your rods", subtitle: &format!("{} owned", owned.len()), stats: vec![("Owned".into(), owned.len().to_string())], meter: None, tiles, columns: 2,
             foot: if keeps > 0 { format!("{keeps} Keepsake rods: catch every fish in a place to earn its rod") } else { String::new() }, empty: "No rods yet." };
-        self.pictured(card, scr, vec!["-# Every rod has a perk and home places where it is stronger. Upgrade your favourites to five stars with coins and fish.".into()])
+        self.pictured(card, scr, vec!["-# Every rod has a perk and home places where it is stronger. Upgrade your favorites to five stars with coins and fish.".into()])
     }
     fn shop_card(&self, user: &str, note: Option<String>) -> Card {
         let card = self.shop_text(user, note.clone());
@@ -642,7 +642,7 @@ impl Fishing<'_> {
         if keeps > 0 { other.push(format!("🏅 **{keeps} Keepsake rods** · catch every fish in a place to earn its rod")); }
         let mut card = Card::new(Area::Games).title("🎣 Your rods").line(short(&owned.iter().map(line).collect::<Vec<_>>().join("\n"), 3000))
             .line(format!("**Rods to earn**\n{}", if other.is_empty() { "You have earned them all!".to_string() } else { short(&other.join("\n"), 1000) }))
-            .line("-# Every rod has a perk and home places where it is stronger. Upgrade your favourites to ★5 with coins and fish.");
+            .line("-# Every rod has a perk and home places where it is stronger. Upgrade your favorites to ★5 with coins and fish.");
         if !owned.is_empty() {
             card = card.select(Select { id: format!("frod:{user}"), placeholder: "Look at a rod or upgrade it...".into(), min: 1, max: 1,
                 options: owned.iter().take(25).map(|r| (short(&format!("{} · {} · {}", r.label, stars(*p.stars.get(r.id).unwrap_or(&1)), F::perk(r.perk).map(|x| x.1).unwrap_or("")), 100), r.id.to_string(), None)).collect() });

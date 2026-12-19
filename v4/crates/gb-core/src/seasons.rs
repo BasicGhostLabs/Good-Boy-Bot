@@ -131,7 +131,7 @@ impl Community<'_> {
         let mut parts = ev.id.splitn(3, ':').skip(1);
         let (what, rest) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
         match what {
-            "cancel" => vec![Action::Update { card: Card::new(Area::General).line("Cancelled. Nothing was changed.") }],
+            "cancel" => vec![Action::Update { card: Card::new(Area::General).line("Canceled. Nothing was changed.") }],
             "season-end" => {
                 if !perms::allowed(self.db, self.guild, &ev.member, crate::community::MANAGE) { return vec![crate::community::denied(crate::community::MANAGE)]; }
                 self.season_end(Some(&ev.member), now)

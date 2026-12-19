@@ -34,12 +34,12 @@ pub const EIGHT_BALL: &[&str] = &[
 ];
 pub const TOPICS: &[&str] = &[
     "What is a skill you wish you had?", "What was the best thing that happened to you this week?", "If you could live in any fictional world, which would it be?",
-    "What is your favourite comfort food?", "What game have you played the most hours of?", "What is a hobby you would like to try?", "If you had a pet dragon, what would you name it?",
+    "What is your favorite comfort food?", "What game have you played the most hours of?", "What is a hobby you would like to try?", "If you had a pet dragon, what would you name it?",
     "What is the best movie you have seen this year?", "Mountains or beach?", "What song is stuck in your head right now?", "What is your go-to snack when gaming?",
-    "If you could have any superpower, what would you pick?", "What is something small that always makes your day better?", "What was your favourite cartoon as a kid?",
+    "If you could have any superpower, what would you pick?", "What is something small that always makes your day better?", "What was your favorite cartoon as a kid?",
     "Would you rather explore space or the deep ocean?", "What is the most useless talent you have?", "Cats, dogs, or something weirder?", "What would your perfect day look like?",
     "What is an underrated game everyone should try?", "If you could instantly learn a language, which one?", "What is the best gift you have ever received?", "Morning person or night owl?",
-    "What is a food you could eat every day?", "If you could meet any historical figure, who would it be?", "What is your favourite season and why?", "What app do you use the most?",
+    "What is a food you could eat every day?", "If you could meet any historical figure, who would it be?", "What is your favorite season and why?", "What app do you use the most?",
     "What would you do with a free day and no responsibilities?", "What is the last thing that made you laugh out loud?", "Which emoji do you use the most?", "What is your dream holiday destination?",
 ];
 

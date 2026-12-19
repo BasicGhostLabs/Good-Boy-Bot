@@ -824,7 +824,7 @@ impl Mod<'_> {
             return out;
         }
         d.delete(&key);
-        if kind == "no" { return up("Cancelled. Nothing was deleted."); }
+        if kind == "no" { return up("Canceled. Nothing was deleted."); }
         if p.is_null() || now - p["at"].as_i64().unwrap_or(0) > 10 * 60_000 { return private("That confirmation expired. Run `/purge` again."); }
         let channel = p["channelId"].as_str().unwrap_or("").to_string();
         if p["method"] == "recreate" {

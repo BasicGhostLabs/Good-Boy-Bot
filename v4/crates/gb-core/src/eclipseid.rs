@@ -18,7 +18,7 @@ pub static SETTINGS: &[Def] = &[
 ];
 /// (id, label, most characters, who sees it at first)
 pub const FIELDS: &[(&str, &str, usize, &str)] = &[
-    ("bio", "About me", 300, "public"), ("games", "Favourite games", 200, "public"), ("platforms", "Platforms", 80, "public"),
+    ("bio", "About me", 300, "public"), ("games", "Favorite games", 200, "public"), ("platforms", "Platforms", 80, "public"),
     ("availability", "Play style and availability", 120, "public"), ("region", "Region or timezone", 40, "public"), ("links", "Linked game accounts", 0, "private"),
     ("seen", "Games and platforms picked up automatically", 0, "public"),
 ];
@@ -29,7 +29,7 @@ pub const LINKS: &[(&str, &str, &str)] = &[
     ("nintendo", "Nintendo Switch", "friend code like SW-1234-5678-9012"), ("epic", "Epic Games", "display name"), ("riot", "Riot ID", "Name#TAG"),
     ("battlenet", "Battle.net", "BattleTag like Name#1234"), ("roblox", "Roblox", "username"), ("minecraft", "Minecraft (Java)", "username"),
 ];
-const FIELD_CHOICES: &[(&str, &str)] = &[("About me", "bio"), ("Favourite games", "games"), ("Platforms", "platforms"), ("Play style and availability", "availability"), ("Picked up automatically", "seen"), ("Region or timezone", "region"), ("Linked game accounts", "links")];
+const FIELD_CHOICES: &[(&str, &str)] = &[("About me", "bio"), ("Favorite games", "games"), ("Platforms", "platforms"), ("Play style and availability", "availability"), ("Picked up automatically", "seen"), ("Region or timezone", "region"), ("Linked game accounts", "links")];
 const SHARE_CHOICES: &[(&str, &str)] = &[("Show my card in this server", "here"), ("Hide my card in this server", "hide"), ("Show my card in every server", "all"), ("Hide my card in every server", "none")];
 const WHO: &[(&str, &str)] = &[("everyone in the server", "public"), ("staff only", "staff"), ("only me", "private")];
 const LINK_CHOICES: &[(&str, &str)] = &[("Steam", "steam"), ("Xbox", "xbox"), ("PlayStation", "playstation"), ("Nintendo Switch", "nintendo"), ("Epic Games", "epic"), ("Riot ID", "riot"), ("Battle.net", "battlenet"), ("Roblox", "roblox"), ("Minecraft (Java)", "minecraft")];
@@ -223,7 +223,7 @@ pub fn card(db: &Db, guild: &str, user: &Member, own: bool, staff: bool, now: i6
     let mut hidden = Vec::new();
     let mut card = Card::new(Area::General).title(format!("🪪 {}", user.name)).picture(user.avatar.clone());
     let mut shown = false;
-    for (f, name) in [("bio", ""), ("games", "Favourite games"), ("platforms", "Platforms"), ("availability", "Play style & availability"), ("region", "Region")] {
+    for (f, name) in [("bio", ""), ("games", "Favorite games"), ("platforms", "Platforms"), ("availability", "Play style & availability"), ("region", "Region")] {
         let value = get(&p, f);
         if value.is_empty() { continue; }
         let v = vis_of(&vis, f);
@@ -267,7 +267,7 @@ pub fn command(db: &Db, ev: &CommandEvent, roblox_on: bool, auto_server: bool, a
         "edit" => {
             let f = |id: &str, label: &str, long: bool, max: u16, value: &str, hint: Option<&str>| Field { id: id.into(), label: label.into(), long, max, value: Some(value.to_string()).filter(|v| !v.is_empty()), placeholder: hint.map(str::to_string), ..Default::default() };
             vec![Action::Form { id: "eid:edit".into(), title: "Your Eclipse ID".into(), fields: vec![
-                f("bio", "About me", true, 300, &p.bio, None), f("games", "Favourite games", false, 200, &p.games, None),
+                f("bio", "About me", true, 300, &p.bio, None), f("games", "Favorite games", false, 200, &p.games, None),
                 f("platforms", "Platforms", false, 80, &p.platforms, Some("pc, playstation, xbox, switch, mobile, vr")),
                 f("availability", "Play style and availability", false, 120, &p.availability, None), f("region", "Region or timezone", false, 40, &p.region, None),
             ] }]

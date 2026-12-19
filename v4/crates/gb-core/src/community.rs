@@ -476,7 +476,7 @@ impl Community<'_> {
         if !ok { return vec![private("That confirmation expired or belongs to someone else. Run `/rep reset-all` again.")]; }
         self.data().delete(&key);
         if action == "cancel" {
-            return vec![Action::Update { card: Card::new(Area::General).line("Cancelled. Nothing was changed.") }];
+            return vec![Action::Update { card: Card::new(Area::General).line("Canceled. Nothing was changed.") }];
         }
         if !perms::allowed(self.db, g, &ev.member, REP_ADMIN) {
             return vec![private("You need the `community.rep-admin` permission for that.")];

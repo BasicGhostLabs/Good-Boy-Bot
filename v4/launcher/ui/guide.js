@@ -119,7 +119,7 @@ window.GBGuide = [
   { id: 'from3', title: 'Coming from version 3', blocks: [
     ['p', 'On first run Good Boy looks for Good Boy version 3 on this computer and offers to copy its data: servers, levels, coins, settings and your own art.'],
     ['list', ['The version 3 data is only read, never changed. Good Boy version 3 keeps working exactly as before.', 'Modules that have not been rebuilt yet keep their settings and data, ready for when they arrive.']],
-    ['p', 'Most people never do this by hand: Good Boy version 3 shows a card when version 4 is out, then moves your server over by itself (backup, download, hand over the bot and licence, start the new version, remove Good Boy version 3). If it does not come up, Good Boy version 3 is put back as it was. The backup is kept for 14 days.'],
+    ['p', 'Most people never do this by hand: Good Boy version 3 shows a card when version 4 is out, then moves your server over by itself (backup, download, hand over the bot and license, start the new version, remove Good Boy version 3). If it does not come up, Good Boy version 3 is put back as it was. The backup is kept for 14 days.'],
     ['note', 'Two programs cannot run the same bot at once. If Good Boy version 3 is still running this bot, close it first.'],
   ] },
   { id: 'phone', title: 'Using Good Boy on your phone', blocks: [
@@ -165,7 +165,7 @@ window.GBGuide = [
     ['note', 'Pages that act in Discord (moderation, tickets, music, inactive scans and removals) need the bot to be running.'],
   ] },
   { id: 'build', title: 'What is in this version', blocks: [
-    ['p', 'Since version 4, Good Boy is rebuilt from the ground up. It is the same bot: your settings, levels, coins, tickets, licence and token carried over from version 3.'],
+    ['p', 'Since version 4, Good Boy is rebuilt from the ground up. It is the same bot: your settings, levels, coins, tickets, license and token carried over from version 3.'],
     ['h', 'What it does'],
     ['list', ['Levels with rank cards, Money with a shop, pets, treasury and exchange, and games (slots, blackjack, the arcade and fishing)', 'Moderation with AutoMod, the strike ladder, server logs and appeals; Tickets with search and transcripts', 'Welcome, Role menus, Reminders, Giveaways, Custom commands, Counting, Fun, Family, Parties and image Quotes', 'Music with playlists, a sound filter, autoplay and vote skip, and a Music page that joins the call you are in', 'The dashboard in this window, and a phone web app (turn it on in Settings)', 'Your bot\'s token and client secret are kept by the operating system, not in a file']],
     ['h', 'Good to know'],

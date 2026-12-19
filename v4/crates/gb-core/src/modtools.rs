@@ -107,7 +107,7 @@ impl Mod<'_> {
             return private("That confirmation expired or belongs to someone else. Run `/massban` again.");
         };
         self.data().delete(&key);
-        if what != "yes" { return vec![Action::Update { card: Card::new(Area::Moderation).line("Cancelled. Nobody was banned.") }]; }
+        if what != "yes" { return vec![Action::Update { card: Card::new(Area::Moderation).line("Canceled. Nobody was banned.") }]; }
         if !perms::allowed(self.db, self.guild, member, BAN) { return private(format!("You don't have permission for that (`{}`).", BAN.key)); }
         let reason = job["reason"].as_str().unwrap_or("Raid cleanup").to_string();
         let ids: Vec<String> = job["ids"].as_array().map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();

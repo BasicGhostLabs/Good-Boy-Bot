@@ -297,7 +297,7 @@ impl Family<'_> {
                 let _ = self.db.get().family_adopt(self.guild, &from, &to, ev.at_ms);
                 vec![Action::Update { card: coloured(BLUE).title("🏡 Welcome to the family!").line(format!("<@{from}> adopted <@{to}>.")) }]
             }
-            "cancel" => done("Cancelled.".into()),
+            "cancel" => done("Canceled.".into()),
             _ if b != me => private("That button is for someone else."),
             "div" => {
                 if !self.db.get().family_divorce(self.guild, a, b).unwrap_or(false) { return done("You're not married to them any more.".into()); }

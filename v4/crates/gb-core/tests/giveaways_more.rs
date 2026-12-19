@@ -75,7 +75,7 @@ fn a_scheduled_giveaway_starts_by_itself_and_can_be_cancelled() {
     // cancelling another one before it starts
     let made = run(&bot, &admin(), "schedule", &[("prize", "Cake"), ("starts", "in 1 hour"), ("duration", "1h")], NOW);
     let Action::Reply { card } = &made[0] else { panic!() };
-    assert!(text(&press(&bot, &admin(), &card.buttons[0].id, NOW + 1, 0)[0]).contains("Cancelled"));
+    assert!(text(&press(&bot, &admin(), &card.buttons[0].id, NOW + 1, 0)[0]).contains("Canceled"));
     assert!(bot.on_tick(NOW + 2 * HOUR, &mut |lo, _| lo).iter().all(|(_, a)| !text(a).contains("Cake")));
 }
 

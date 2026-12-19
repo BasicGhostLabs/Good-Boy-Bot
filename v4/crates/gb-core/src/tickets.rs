@@ -919,7 +919,7 @@ impl Tickets<'_> {
                 if t["status"] != "open" { return private("This ticket is already closed."); }
                 vec![close_popup(arg)]
             }
-            "cancel" => vec![Action::Update { card: Card::new(Area::General).line("Cancelled.").private() }],
+            "cancel" => vec![Action::Update { card: Card::new(Area::General).line("Canceled.").private() }],
             "confirm" => {
                 if staff || !owner { return private(if staff { "Staff close tickets with the Close button (it asks for notes)." } else { "Only staff or the ticket owner can close this." }); }
                 if t["status"] != "open" { return vec![Action::Update { card: Card::new(Area::General).line("Already closed.").private() }]; }

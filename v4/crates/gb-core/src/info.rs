@@ -103,7 +103,7 @@ impl Bot {
                 let reads = self.directory.reads_messages();
                 let mut card = Card::new(Area::General).title("Health")
                     .line(format!("**Version** v{} · **Uptime** {} · **Servers** {}", botnews::VERSION, uptime(ev.at_ms), self.db.get().guilds().map(|x| x.len()).unwrap_or(0)))
-                    .line(format!("**Members here** {} · **Licence** {}", self.directory.members(g).map(|n| n.to_string()).unwrap_or_else(|| "?".into()), if self.directory.licensed() { "✅ good" } else { "⚠️ not checked or not valid" }))
+                    .line(format!("**Members here** {} · **License** {}", self.directory.members(g).map(|n| n.to_string()).unwrap_or_else(|| "?".into()), if self.directory.licensed() { "✅ good" } else { "⚠️ not checked or not valid" }))
                     .line(format!("**Privileged intents**\n{} Message Content{}\n{} Presence", tick(reads), if reads { "" } else { " *(custom commands, AutoMod words, highlights and counting need it)*" }, tick(self.directory.sees_presences())))
                     .line(format!("**Features on here ({})**\n{}", on.len(), if on.is_empty() { "*none*".to_string() } else { on.join(", ") }));
                 if !reads || !self.directory.sees_presences() { card = card.line("-# Turn missing intents on in the Discord Developer Portal → your bot → Bot, then restart it."); }

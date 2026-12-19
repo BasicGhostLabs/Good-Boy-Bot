@@ -95,7 +95,7 @@ pub fn command(db: &Db, settings: &Settings, dir: &crate::bot::Directory, ev: &C
                 return private("You don't have permission for that (`reminders.manage`).");
             }
             d.delete(&format!("r:{id}"));
-            private(format!("Cancelled reminder #{id}."))
+            private(format!("Canceled reminder #{id}."))
         }
         Some("me") => {
             let max = settings.int(&ev.guild, MODULE, "maxPersonal");

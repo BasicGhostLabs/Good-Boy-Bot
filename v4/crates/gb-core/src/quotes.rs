@@ -15,7 +15,7 @@ pub const USE: Perm = Perm { key: "quotes.use", level: Level::Everyone };
 pub static SETTINGS: &[Def] = &[
     Def { key: "motionQuotes", label: "Make every quote a GIF (normal profile pictures get a slow zoom and a shine)", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "animatedQuotes", label: "Animated quotes for members with an animated profile picture", kind: Kind::Toggle, default: Fallback::Bool(true) },
-    Def { key: "quoteStyle", label: "Look of image quotes: classic, midnight, paper, sunset, forest, pixel, or custom (needs a licence)", kind: Kind::Select(&["classic", "midnight", "paper", "sunset", "forest", "pixel", "custom"]), default: Fallback::Str("classic") },
+    Def { key: "quoteStyle", label: "Look of image quotes: classic, midnight, paper, sunset, forest, pixel, or custom (needs a license)", kind: Kind::Select(&["classic", "midnight", "paper", "sunset", "forest", "pixel", "custom"]), default: Fallback::Str("classic") },
     Def { key: "pixelPictures", label: "Draw profile pictures as pixel art on rank cards and family trees (and on pixel quotes)", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "quoteColourBg", label: "Custom quote: background color", kind: Kind::Colour, default: Fallback::Str("#101820") },
     Def { key: "quoteColourText", label: "Custom quote: text color", kind: Kind::Colour, default: Fallback::Str("#ffffff") },

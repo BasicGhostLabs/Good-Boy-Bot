@@ -67,10 +67,10 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec { name: "music", about: "Musi
     Sub { name: "voice move", about: "Move the bot to another voice channel (the music keeps playing)", options: &[Opt { name: "channel", about: "The voice channel (empty = the one you're in)", takes: Takes::AnyChannel, required: false }] },
     Sub { name: "voice stay", about: "Stay in voice even when nothing is playing (24/7)", options: &[Opt { name: "on", about: "Stay (yes) or leave when idle (no)", takes: Takes::YesNo, required: true }] },
     Sub { name: "grab", about: "Send yourself the song that's playing", options: &[] },
-    Sub { name: "favorite add", about: "Save the song that's playing to your favourites", options: &[] },
+    Sub { name: "favorite add", about: "Save the song that's playing to your favorites", options: &[] },
     Sub { name: "favorite list", about: "Your saved songs, and which number plays which", options: &[] },
     Sub { name: "favorite play", about: "Queue one of your saved songs", options: &[Opt { name: "number", about: "Its number in /music favorite list", takes: Takes::Whole { min: 1, max: 50 }, required: true }] },
-    Sub { name: "favorite remove", about: "Take a song off your favourites", options: &[Opt { name: "number", about: "Its number in /music favorite list", takes: Takes::Whole { min: 1, max: 50 }, required: true }] },
+    Sub { name: "favorite remove", about: "Take a song off your favorites", options: &[Opt { name: "number", about: "Its number in /music favorite list", takes: Takes::Whole { min: 1, max: 50 }, required: true }] },
     Sub { name: "voice bots", about: "The music bots this server can use", options: &[] },
 ] }];
 pub const AUDIO_EXT: &[&str] = &["mp3", "ogg", "oga", "opus", "wav", "flac", "m4a", "aac", "webm"];
@@ -794,30 +794,30 @@ impl Music<'_> {
         let Some(t) = self.players.with(&self.key(), |p| p.now.clone()) else { return private("Nothing is playing.") };
         let mut list = self.favorites(m);
         let same = |a: &Track| a.title == t.title && a.artist == t.artist;
-        if list.iter().any(same) { return private("That song is already in your favourites."); }
-        if list.len() >= 50 { return private("You can keep up to 50 favourites. Take one off first with `/music unfavorite`."); }
+        if list.iter().any(same) { return private("That song is already in your favorites."); }
+        if list.len() >= 50 { return private("You can keep up to 50 favorites. Take one off first with `/music unfavorite`."); }
         list.push(Track { by: m.id.clone(), ..t.clone() });
         self.data().set(&format!("fav:{}", m.id), &serde_json::to_value(&list).unwrap_or_default());
-        private(format!("⭐ Saved {} to your favourites ({} saved).", t.label(), list.len()))
+        private(format!("⭐ Saved {} to your favorites ({} saved).", t.label(), list.len()))
     }
     fn favorite_list(&self, m: &Member) -> Vec<Action> {
         let list = self.favorites(m);
-        if list.is_empty() { return private("You have no favourites yet. Press `/music favorite` while a song plays."); }
+        if list.is_empty() { return private("You have no favorites yet. Press `/music favorite` while a song plays."); }
         let lines: Vec<String> = list.iter().enumerate().map(|(k, t)| format!("{}. {}", k + 1, t.label())).collect();
-        vec![Action::Reply { card: Card::new(Area::Music).title("⭐ Your favourites").line(short(&lines.join("\n"), 3800)).line("-# Queue one with `/music playfavorite`, remove one with `/music unfavorite`.").private() }]
+        vec![Action::Reply { card: Card::new(Area::Music).title("⭐ Your favorites").line(short(&lines.join("\n"), 3800)).line("-# Queue one with `/music playfavorite`, remove one with `/music unfavorite`.").private() }]
     }
     fn favorite_play(&self, m: &Member, n: usize) -> Vec<Action> {
         let list = self.favorites(m);
-        let Some(t) = n.checked_sub(1).and_then(|k| list.get(k)) else { return private("You don't have a favourite with that number. See `/music favorite list`.") };
+        let Some(t) = n.checked_sub(1).and_then(|k| list.get(k)) else { return private("You don't have a favorite with that number. See `/music favorite list`.") };
         let query = t.page.clone().or(t.url.clone()).filter(|u| u.starts_with("http")).unwrap_or_else(|| t.label());
         self.ask(m, &query)
     }
     fn favorite_remove(&self, m: &Member, n: usize) -> Vec<Action> {
         let mut list = self.favorites(m);
-        let Some(k) = n.checked_sub(1).filter(|k| *k < list.len()) else { return private("You don't have a favourite with that number. See `/music favorite list`.") };
+        let Some(k) = n.checked_sub(1).filter(|k| *k < list.len()) else { return private("You don't have a favorite with that number. See `/music favorite list`.") };
         let gone = list.remove(k);
         self.data().set(&format!("fav:{}", m.id), &serde_json::to_value(&list).unwrap_or_default());
-        private(format!("Removed {} from your favourites.", gone.label()))
+        private(format!("Removed {} from your favorites.", gone.label()))
     }
     fn grab(&self, m: &Member) -> Vec<Action> {
         let Some(t) = self.players.with(&self.key(), |p| p.now.clone()) else { return private("Nothing is playing.") };

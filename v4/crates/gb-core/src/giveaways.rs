@@ -285,7 +285,7 @@ pub fn button(db: &Db, settings: &Settings, ev: &ButtonEvent, rest: &str, pay_co
         let key = format!("sched:{key}");
         let had = db.get().data_get(&ev.guild, MODULE, &key).ok().flatten().is_some();
         let _ = db.get().data_delete(&ev.guild, MODULE, &key);
-        return vec![Action::Update { card: Card::new(Area::Money).line(if had { "Cancelled. That giveaway won't start." } else { "That giveaway already started or was cancelled." }).private() }];
+        return vec![Action::Update { card: Card::new(Area::Money).line(if had { "Canceled. That giveaway won't start." } else { "That giveaway already started or was canceled." }).private() }];
     }
     if let Some(owner) = rest.strip_prefix("setup:") {
         if owner != ev.member.id { return private("That form belongs to someone else. Run the command yourself to get your own."); }
