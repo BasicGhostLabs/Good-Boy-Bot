@@ -623,7 +623,11 @@ impl Bot {
     /// Why a module's command or button cannot be used here, when it cannot.
     fn refused(&self, guild: &str, module: &str, place: &Place, member: &Member) -> Option<Action> {
         if !self.on(guild, module) {
-            return Some(private(format!("{} turned off in this server.", friendly(module))));
+            // an admin can switch it on right here instead of going to the dashboard
+            let admin = member.perms & (crate::perms::ADMINISTRATOR | crate::perms::MANAGE_GUILD) != 0;
+            let name = MODULES.iter().find(|m| m.id == module).map(|m| m.name).unwrap_or(module);
+            let card = Card::new(Area::General).line(format!("{} turned off in this server.", friendly(module))).private();
+            return Some(Action::Reply { card: if admin && MODULES.iter().any(|m| m.id == module) { card.button(format!("modon:{module}"), format!("Turn on {name}"), crate::ButtonStyle::Good) } else { card } });
         }
         // admins can always use a module, even in a channel it is switched off in (as in Good Boy 3)
         let admin = member.perms & (crate::perms::ADMINISTRATOR | crate::perms::MANAGE_GUILD) != 0;
@@ -2134,6 +2138,18 @@ impl Bot {
         if ev.id.starts_with("mig:") { return self.migrate_button(ev); }
         if ev.id.starts_with("setup:") {
             if let Some(out) = setup::button(&self.db, &ev.guild, &ev.id, &ev.member) { return out; }
+        }
+        // "Check what's wrong" under a refused action: the same check-up as /server health
+        if ev.id == "health:run" {
+            return self.on_command(&CommandEvent { guild: ev.guild.clone(), place: ev.place.clone(), member: ev.member.clone(), name: "health".into(), at_ms: ev.at_ms, ..Default::default() }, name_of, roll);
+        }
+        // "Turn on" under a "that is turned off" answer (admins only)
+        if let Some(module) = ev.id.strip_prefix("modon:") {
+            if ev.member.perms & (crate::perms::ADMINISTRATOR | crate::perms::MANAGE_GUILD) == 0 { return vec![private("Only admins can turn features on.")]; }
+            let Some(info) = MODULES.iter().find(|m| m.id == module) else { return vec![private("That feature no longer exists.")] };
+            let mut out = vec![Action::Update { card: Card::new(Area::General).line(format!("✅ **{}** is on now. Use the command again. Its settings are on the dashboard.", info.name)).private() }];
+            out.extend(self.set_module(&ev.guild, module, true, ev.at_ms).unwrap_or_default());
+            return out;
         }
         let old = || vec![private("That button is from an older message. Use the command again.")];
         self.db.seen().saw(&ev.guild, &ev.member.id, &ev.member.name);

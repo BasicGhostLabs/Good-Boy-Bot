@@ -2337,7 +2337,8 @@ impl Link {
             return;
         }
         match (failed, answer) {
-            (Some(why), _) => self.answer(i, &Card::new(gb_core::Area::Moderation).line(format!("That did not go through. {why}")).private(), false).await,
+            // the check-up says in plain words which permission or role order is missing, and how to fix it
+            (Some(why), _) => self.answer(i, &Card::new(gb_core::Area::Moderation).line(format!("That did not go through. {why}")).button("health:run", "Check what's wrong", gb_core::ButtonStyle::Plain).private(), false).await,
             (None, Some(Action::Reply { card })) => self.answer(i, &card, false).await,
             (None, Some(Action::Update { card })) => self.answer(i, &card, true).await,
             (None, Some(other)) => self.spawn(guild, other),

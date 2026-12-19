@@ -2420,7 +2420,13 @@
     };
     load();
     return h('div', { class: 'card' }, h('h2', {}, 'Music bots'),
-      h('p', { class: 'muted' }, 'Make another bot on Discord\'s developer page (no special settings), paste its token here, then add it to your servers. With more music bots, each voice channel can have its own music at once.'),
+      h('p', { class: 'muted' }, 'Make another bot on Discord\'s developer page (no special settings), paste its token here, then add it to your servers. With more music bots, each voice channel can have its own music at once. Members still use one set of music buttons: Good Boy sends a free music bot to whoever pressed.'),
+      h('details', { class: 'guide-steps' }, h('summary', {}, 'How to make a music bot (about 2 minutes)'),
+        h('ol', { class: 'small' },
+          h('li', {}, 'Open ', h('a', { href: 'https://discord.com/developers/applications', target: '_blank', rel: 'noopener' }, 'Discord\'s developer page'), ' and press New Application. Give it a name, like "Good Boy Music 2".'),
+          h('li', {}, 'Open Bot on the left, press Reset Token, and copy the token. Keep it secret, like a password.'),
+          h('li', {}, 'Paste the token below and press Check and add.'),
+          h('li', {}, 'Press the "Add … to a server" link that appears and pick your server. That\'s it: it joins voice channels by itself when needed.'))),
       list,
       h('div', { class: 'field' }, h('label', { for: 'in-musicbot' }, 'New music bot\'s token'), input),
       h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', onclick: (e) => busy(e.target, async () => { const r = await call('helper_add', { token: input.value }); input.value = ''; toast(r.restarted ? `${r.name} added. Good Boy restarted so it can join.` : `${r.name} added.`); await load(); }) }, 'Check and add')));
