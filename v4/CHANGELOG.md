@@ -29,6 +29,14 @@ the biggest Good Boy update yet 🎉 natural text-to-speech voices, one music pl
 
 **Updates you never have to think about.** Updates are signed by Basic Ghost Labs and only the parts that changed are downloaded, usually a few MB. The new version is set up beside the one you have, so the bot is only off for the few seconds it takes to switch. If a new version doesn't start properly, the one before it opens by itself and you're told once. The Updates page has a **Go back** button for the version before. Linux servers now update too: at night, and they watch the bots for a few minutes afterward and go back if one stops.
 
+**Music, more.** Picking a saved playlist shows its songs: choose one or several, or play or shuffle them all. Albums and playlists from Spotify, Deezer, Apple Music and other services keep their album covers, on the dashboard and big on the player in Discord. A song that won't download is tried again and then streamed instead, and "Couldn't play" notices remove themselves after half a minute.
+
+**AFK in voice.** Using `/afk` in a voice channel moves you to the AFK channel (the server's own, or a short-lived one the bot makes) and brings you back as soon as you send a message. Servers can choose deafening instead. The bot now asks for Move Members and Deafen Members when it's invited.
+
+**Welcome.** `{server}` shows the real server name in the dashboard preview, and names with symbols like `*` or `_` no longer change how the message looks. Pick several pictures and each new member gets one at random, like the random messages.
+
+**A cleaner look.** The bot's messages are split into parts with thin lines between them, and small print sits at the bottom like a footer.
+
 **Smaller things.** When a feature is off, admins get a **Turn on** button right in the answer. When Discord refuses something, **Check what's wrong** runs the check-up. If the bot can't DM someone, it tells them once how to open their DMs. Critters is retired; its data is kept.
 
 ## 4.3.0
