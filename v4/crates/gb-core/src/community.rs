@@ -657,7 +657,7 @@ impl Community<'_> {
                     self.data()
                         .set(&format!("repReset:{token}"), &json!({ "by": ev.member.id, "exp": now + REP_RESET_MS }));
                     return vec![Action::Reply { card: Card::new(Area::General)
-                        .line(format!("⚠️ This sets **{affected}** member(s)' reputation to **0** for the whole server. A database backup is taken first, but this can't be undone from Discord. Confirm within 60 seconds."))
+                        .line(format!("⚠️ This sets the reputation of **{}** to **0** for the whole server. A database backup is taken first, but this can't be undone from Discord. Confirm within 60 seconds.", crate::card::count(affected as i64, "member")))
                         .button(format!("rep:resetall:{token}"), "Yes, reset everyone", ButtonStyle::Danger)
                         .button(format!("rep:cancel:{token}"), "Cancel", ButtonStyle::Plain).private() }];
                 }
@@ -748,7 +748,10 @@ impl Community<'_> {
         let now = ev.at_ms;
         let min_days = self.settings.int(g, MODULE, "repMinMemberDays");
         if min_days > 0 && ev.member.joined_at.is_some_and(|j| now - j < min_days * 86_400_000) {
-            return no(format!("You need to have been in this server for {min_days} day(s) before giving reputation."));
+            return no(format!(
+                "You need to have been in this server for {} before giving reputation.",
+                crate::card::count(min_days, "day")
+            ));
         }
         let cooldown = self.settings.int(g, MODULE, "repCooldownHours") * 3_600_000;
         let last = self.data().get(&format!("user:{}", ev.member.id)).and_then(|v| v["lastRep"].as_i64()).unwrap_or(0);
@@ -852,8 +855,10 @@ impl Community<'_> {
             .map(|n| format!(" (`{}`)", n.to_string_lossy()))
             .unwrap_or_default();
         let mut out = vec![Action::Update {
-            card: Card::new(Area::General)
-                .line(format!("✅ Reset **{affected}** member(s) to 0. Backup saved{saved}.")),
+            card: Card::new(Area::General).line(format!(
+                "✅ Reset **{}** to 0. Backup saved{saved}.",
+                crate::card::count(affected as i64, "member")
+            )),
         }];
         out.extend(self.audit(format!("🧹 <@{}> reset ALL reputation ({affected} members).", ev.member.id)));
         out

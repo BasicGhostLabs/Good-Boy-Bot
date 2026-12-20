@@ -944,14 +944,14 @@ impl Mod<'_> {
                 let strikes = self.strikes(&user.id);
                 let ladder = self.steps();
                 let total = if ladder.is_empty() {
-                    format!("{strikes} warning(s) total")
+                    format!("{} in all", crate::card::count(strikes as i64, "warning"))
                 } else {
                     let next = ladder
                         .iter()
                         .find(|s| s.at > strikes)
                         .map(|s| format!(" · Next: {} at {}", step_words(s), s.at))
                         .unwrap_or_default();
-                    format!("{strikes} strike(s){next}")
+                    format!("{}{next}", crate::card::count(strikes as i64, "strike"))
                 };
                 let mut out = vec![Action::Reply { card: self.case_card("warn", &case, user, Some(me)).line(total) }];
                 out.extend(self.extras("warn", &case, user, Some(me), &format!("you were warned: {reason}")));
@@ -1186,9 +1186,9 @@ impl Mod<'_> {
                 let case = self.add_case("unwarn", user, Some(me), &reason, Some(note.clone()), ev.at_ms);
                 let mut out = vec![Action::Reply {
                     card: self.case_card("unwarn", &case, user, Some(me)).line(format!(
-                        "{note}. {} now has {} strike(s).",
+                        "{note}. {} now has {}.",
                         user.name,
-                        self.strikes(&user.id)
+                        crate::card::count(self.strikes(&user.id) as i64, "strike")
                     )),
                 }];
                 out.extend(self.extras(
@@ -1286,16 +1286,16 @@ impl Mod<'_> {
                     card: Card::new(Area::Moderation)
                         .title(format!("History for {}", user.name))
                         .line(format!(
-                            "{} warning(s), {} strike(s) now, {} case(s) in all",
-                            warnings(&d, &user.id),
-                            self.strikes(&user.id),
-                            hist.len()
+                            "{}, {} now, {} in all",
+                            crate::card::count(warnings(&d, &user.id) as i64, "warning"),
+                            crate::card::count(self.strikes(&user.id) as i64, "strike"),
+                            crate::card::count(hist.len() as i64, "case")
                         ))
                         .line(format!(
                             "{}{more}{}",
                             lines.join("\n"),
                             if notes > 0 {
-                                format!("\n-# 📝 {notes} private note(s): /note list")
+                                format!("\n-# 📝 {}: /note list", crate::card::count(notes as i64, "private note"))
                             } else {
                                 String::new()
                             }
@@ -1578,11 +1578,7 @@ impl Mod<'_> {
         let n = ex[rule.id]["roles"].as_array().map_or(0, Vec::len)
             + ex[rule.id]["channels"].as_array().map_or(0, Vec::len);
         let exemptions = if n > 0 {
-            format!(
-                " · {n} role{}/channel{} exemption(s)",
-                if n == 1 { "" } else { "s" },
-                if n == 1 { "" } else { "s" }
-            )
+            format!(" · {} (roles or channels)", crate::card::count(n as i64, "exemption"))
         } else {
             String::new()
         };
@@ -1690,19 +1686,20 @@ impl Mod<'_> {
             self.guild,
             "purges",
             Card::new(Area::Moderation).title("Purge").line(format!(
-                "<@{by}> deleted **{deleted}** message(s) in <#{channel}>{}{}.",
+                "<@{by}> deleted **{}** in <#{channel}>{}{}.",
+                crate::card::count(deleted as i64, "message"),
                 from.map(|u| format!(" from <@{u}>")).unwrap_or_default(),
                 if stopped { " (stopped early)" } else { "" }
             )),
         ));
         let text = if progress {
             format!(
-                "{}: deleted {} message(s) in <#{channel}>.",
+                "{}: deleted {} in <#{channel}>.",
                 if stopped { "⏹️ Stopped" } else { "✅ Done" },
-                crate::card::group(deleted as i64)
+                crate::card::count(deleted as i64, "message")
             )
         } else {
-            format!("🧹 Deleted {deleted} message(s).")
+            format!("🧹 Deleted {}.", crate::card::count(deleted as i64, "message"))
         };
         (text, out)
     }

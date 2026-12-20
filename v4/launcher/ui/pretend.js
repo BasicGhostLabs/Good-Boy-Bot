@@ -1365,7 +1365,7 @@
     },
     licence_set: ({ key }) => {
       const k = String(key || '').trim();
-      if (k && !/^GB1\.[\w-]+\.[\w-]+$/.test(k)) throw new Error('That is not a Good Boy licence key.');
+      if (k && !/^GB1\.[\w-]+\.[\w-]+$/.test(k)) throw new Error('That is not a Good Boy license key.');
       S.licence = k;
       return LICENCE();
     },

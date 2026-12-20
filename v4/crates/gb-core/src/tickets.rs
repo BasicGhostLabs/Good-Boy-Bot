@@ -445,8 +445,8 @@ impl Tickets<'_> {
         let mine = self.mine_open(user);
         (mine.len() >= max).then(|| {
             format!(
-                "You already have {} open ticket(s): {}",
-                mine.len(),
+                "You already have {}: {}",
+                crate::card::count(mine.len() as i64, "open ticket"),
                 mine.iter().map(|c| format!("<#{c}>")).collect::<Vec<_>>().join(" ")
             )
         })
@@ -1292,7 +1292,7 @@ impl Tickets<'_> {
                             t["questions"]
                                 .as_array()
                                 .filter(|q| !q.is_empty())
-                                .map(|q| format!(" - {} question(s)", q.len()))
+                                .map(|q| format!(" - {}", crate::card::count(q.len() as i64, "question")))
                                 .unwrap_or_default()
                         )
                     })
@@ -1347,7 +1347,7 @@ impl Tickets<'_> {
                     if questions.is_empty() {
                         String::new()
                     } else {
-                        format!(" with {} form question(s)", questions.len())
+                        format!(" with {}", crate::card::count(questions.len() as i64, "form question"))
                     },
                     if application {
                         format!(
@@ -1510,9 +1510,21 @@ impl Tickets<'_> {
             .map(|(_, r)| (r["stars"].as_i64().unwrap_or(0), r["at"].as_i64().unwrap_or(0)))
             .collect();
         let (rn, ravg) = R::rating_summary(&ratings, now, days);
-        let mut card = Card::new(Area::General).title("Ticket stats")
-            .line(format!("**Open now** {open} · **Opened (all time)** {} · **Closed (all time)** {}", s["opened"].as_i64().unwrap_or(0), s["closed"].as_i64().unwrap_or(0)))
-            .line(format!("**Last {days} days**\n{} ticket(s) · First reply {} · To close {}\n{} auto-closed · {} closed without notes", sum.total, dur(sum.avg_first_response_ms), dur(sum.avg_resolution_ms), sum.auto_closed, sum.without_notes));
+        let mut card = Card::new(Area::General)
+            .title("Ticket stats")
+            .line(format!(
+                "**Open now** {open} · **Opened (all time)** {} · **Closed (all time)** {}",
+                s["opened"].as_i64().unwrap_or(0),
+                s["closed"].as_i64().unwrap_or(0)
+            ))
+            .line(format!(
+                "**Last {days} days**\n{} · First reply {} · To close {}\n{} auto-closed · {} closed without notes",
+                crate::card::count(sum.total as i64, "ticket"),
+                dur(sum.avg_first_response_ms),
+                dur(sum.avg_resolution_ms),
+                sum.auto_closed,
+                sum.without_notes
+            ));
         if rn > 0 {
             card = card.line(format!(
                 "**Ratings**\n⭐ **{}** out of 5 from {rn} member{}",

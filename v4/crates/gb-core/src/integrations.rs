@@ -629,7 +629,7 @@ impl Integrations<'_> {
                             s["channelId"].as_str().unwrap_or(""),
                             match s["failures"].as_i64().unwrap_or(0) {
                                 0 => String::new(),
-                                n => format!(" ⚠️ {n} failure(s)"),
+                                n => format!(" ⚠️ {}", crate::card::count(n as i64, "failure")),
                             }
                         )
                     })
@@ -651,7 +651,7 @@ impl Integrations<'_> {
             }
             "check" => {
                 let subs = self.subs();
-                let mut out = private(format!("Checked {} feed(s).", subs.len()));
+                let mut out = private(format!("Checked {}.", crate::card::count(subs.len() as i64, "feed")));
                 out.extend(subs.into_iter().map(|(k, s)| self.poll_action(&k, &s, ev.at_ms)));
                 out
             }

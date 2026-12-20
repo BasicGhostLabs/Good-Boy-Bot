@@ -343,7 +343,7 @@ impl Desk {
                     let only_off = !own.on && own == Colours { on: false, ..next.colours.clone() };
                     if !only_off && !self.paid() {
                         return Err(
-                            "Your own colors are a supporter perk. Add a Supporter licence in Settings to use them."
+                            "Your own colors are a supporter perk. Add a Supporter license in Settings to use them."
                                 .into(),
                         );
                     }
@@ -416,7 +416,7 @@ impl Desk {
         if !key.is_empty() {
             let c = self.licence_check(key);
             if !c.ok {
-                return Err(c.error.unwrap_or_else(|| "That licence key does not work.".into()));
+                return Err(c.error.unwrap_or_else(|| "That license key does not work.".into()));
             }
         }
         let mut next = self.prefs();
@@ -550,7 +550,7 @@ impl Desk {
         banner: Option<String>,
     ) -> Result<(), String> {
         if !self.whitelabel() {
-            return Err("Your own name, picture, banner and description come with a white-label licence.".into());
+            return Err("Your own name, picture, banner and description come with a white-label license.".into());
         }
         let token = self.token().ok_or("Add the bot's token first.")?;
         // pictures arrive as base64 text from the screen

@@ -2156,7 +2156,7 @@
     );
     const pick = memberPicker(guild);
     const reason = h('textarea', { rows: 2, maxlength: 500, placeholder: 'The member and the mod log are told this' });
-    const length = h('input', { type: 'text', placeholder: 'e.g. 10m, 2h, 7d' });
+    const length = h('input', { type: 'text', placeholder: 'For example: 10m, 2h, 7d' });
     const lengthRow = f('How long', length, 'Timeouts: up to 28 days. Bans: leave empty to ban for good.');
     const sync = () => {
       lengthRow.hidden = !['timeout', 'ban'].includes(kind.value);
@@ -4415,8 +4415,8 @@
           );
         function give() {
           const pick = memberPicker(guild);
-          const amount = h('input', { type: 'text', placeholder: 'e.g. 500' });
-          const reason = h('input', { type: 'text', maxlength: 120, placeholder: 'e.g. Event winner' });
+          const amount = h('input', { type: 'text', placeholder: 'For example: 500' });
+          const reason = h('input', { type: 'text', maxlength: 120, placeholder: 'For example: Event winner' });
           const go = h('button', { class: 'btn', type: 'button' }, 'Pay out');
           go.addEventListener('click', () =>
             busy(go, async () => {
@@ -4450,7 +4450,7 @@
           );
         }
         function addCoins() {
-          const amount = h('input', { type: 'text', placeholder: 'e.g. 50000' });
+          const amount = h('input', { type: 'text', placeholder: 'For example: 50000' });
           const note = h('input', { type: 'text', maxlength: 100, placeholder: 'What it is for (optional)' });
           const go = h('button', { class: 'btn', type: 'button' }, 'Add to the treasury');
           go.addEventListener('click', () =>
@@ -6241,9 +6241,9 @@
           type: 'text',
           maxlength: 60,
           value: item ? item.name : '',
-          placeholder: 'e.g. VIP or Golden Bone',
+          placeholder: 'For example: VIP or Golden Bone',
         });
-        const price = h('input', { type: 'number', min: 1, value: item ? item.price : '', placeholder: 'e.g. 5000' });
+        const price = h('input', { type: 'number', min: 1, value: item ? item.price : '', placeholder: 'For example: 5000' });
         const emoji = h('input', {
           type: 'text',
           maxlength: 8,
@@ -9079,7 +9079,7 @@
       const prev = h('div', { class: 'picprev small' });
       const link = h('input', {
         type: 'url',
-        placeholder: 'or paste a picture link (https://…)',
+        placeholder: 'Or paste a picture link (https://…)',
         value: c && c.picture && c.picture.kind === 'link' ? c.picture.link : '',
         'aria-label': 'Picture link',
       });
@@ -10690,7 +10690,7 @@
           toast(
             who.restarted
               ? `Saved. ${who.name} restarted on the new token.`
-              : `Saved. Discord recognises it as ${who.name}.`,
+              : `Saved. Discord recognizes it as ${who.name}.`,
           );
         },
         onTest: async () => {

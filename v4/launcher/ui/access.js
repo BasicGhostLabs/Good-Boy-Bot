@@ -212,7 +212,7 @@
               h(
                 'li',
                 {},
-                'They cannot see or change your servers, members, messages, tickets or settings, and nobody can see the bot token, client secret or licence key over the web.',
+                'They cannot see or change your servers, members, messages, tickets or settings, and nobody can see the bot token, client secret or license key over the web.',
               ),
               h('li', {}, 'Every visit and everything they do is in the access log below.'),
             ),

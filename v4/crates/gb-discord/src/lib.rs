@@ -2320,7 +2320,8 @@ impl Link {
         }
         if failed > 0 {
             return Err(format!(
-                "Lockdown: {failed} channel(s) could not be changed (I need Manage Channels and Manage Roles there)."
+                "Lockdown: {} could not be changed (I need Manage Channels and Manage Roles there).",
+                gb_core::card::count(failed as i64, "channel")
             ));
         }
         Ok(())
@@ -3118,7 +3119,8 @@ impl Link {
             }
         }
         let Some(msg) = async { self.http.message(c, m).await.ok()?.model().await.ok() }.await else {
-            return say("I couldn't find that message (check the link, and that I can read that channel).".into()).await;
+            return say("I couldn't find that message (check the link, and that I can read that channel).".into())
+                .await;
         };
         // people may not quote themselves (unless the server allows it)
         if !q.may_quote(&msg.author.id.get().to_string()) {
@@ -3512,7 +3514,10 @@ impl Link {
         let Ok(c) = channel.parse::<Id<ChannelMarker>>() else { return };
         let mut lines = vec![text];
         if large > 0 {
-            lines.push(format!("{large} large file(s) are kept in the ticket archive on the bot's computer."));
+            lines.push(format!(
+                "{} kept in the ticket archive on the bot's computer.",
+                if large == 1 { "1 large file is".to_string() } else { format!("{large} large files are") }
+            ));
         }
         if !missed.is_empty() {
             lines.push(format!("Could not keep: {}", missed.join(", ")));

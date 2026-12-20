@@ -416,7 +416,7 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
             "name": who.name,
             "until": if who.support() { Some(who.expires) } else { None },
             "can": ["See the bot's health and check-up", "Start, stop and restart the bot", "Check for updates"],
-            "cannot": ["See or change your servers, members, messages, tickets or settings", "See the bot token, client secret or licence key", "Let anyone else in"],
+            "cannot": ["See or change your servers, members, messages, tickets or settings", "See the bot token, client secret or license key", "Let anyone else in"],
             "log": web.access.log(50).into_iter().filter(|l| l["role"] == "support").collect::<Vec<_>>(),
         })),
         "bot_start" => desk.start().map(|_| Value::Null),
@@ -802,7 +802,7 @@ async fn callback(State(web): State<Shared>, Query(q): Query<Callback>, headers:
     }
     if let Some(e) = q.error.as_deref() {
         return if e == "access_denied" {
-            again("Sign-in was cancelled on Discord. Press Sign in again and choose Authorize.")
+            again("Sign-in was canceled on Discord. Press Sign in again and choose Authorize.")
         } else {
             again("Discord did not let you sign in.")
         };
@@ -1301,7 +1301,7 @@ mod tests {
         assert!(h.get(header::CONTENT_SECURITY_POLICY).is_some());
         // canceled on Discord: said plainly
         let (_, body, _) = ask(&app, "GET", "/auth/callback?error=access_denied", None, None, false).await;
-        assert!(body.as_str().unwrap().contains("cancelled"));
+        assert!(body.as_str().unwrap().contains("canceled"));
         // someone already signed in who opens the sign-in (or comes back to it) goes straight to the dashboard
         let token = w.sign_in(session(true, &[]));
         let (code, _, h) = ask(&app, "GET", "/auth/login", Some(&token), None, false).await;

@@ -71,31 +71,31 @@ pub fn verify(key: &str, public_pem: &str, app_id: Option<&str>, now_ms: i64, re
     let key = key.trim();
     let parts: Vec<&str> = key.split('.').collect();
     if parts.len() != 3 || parts[0] != PREFIX {
-        return Check::bad("That is not a Good Boy licence key.");
+        return Check::bad("That is not a Good Boy license key.");
     }
     if key_bytes(public_pem).is_none() {
-        return Check::bad("Licences are not switched on in this version yet.");
+        return Check::bad("Licenses are not switched on in this version yet.");
     }
     if !signed_by(public_pem, format!("{PREFIX}.{}", parts[1]).as_bytes(), parts[2]) {
-        return Check::bad("This licence key is not genuine, or it was changed.");
+        return Check::bad("This license key is not genuine, or it was changed.");
     }
     let Some(p) = URL_SAFE_NO_PAD.decode(parts[1]).ok().and_then(|b| serde_json::from_slice::<Payload>(&b).ok()) else {
-        return Check::bad("That is not a Good Boy licence key.");
+        return Check::bad("That is not a Good Boy license key.");
     };
     let digits = |s: &str| (17..=20).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit());
     if p.v != 1 || !digits(&p.app) {
-        return Check::bad("That is not a Good Boy licence key.");
+        return Check::bad("That is not a Good Boy license key.");
     }
     let fail =
         |error: String, expired: bool| Check { ok: false, error: Some(error), expired, payload: Some(p.clone()) };
     if revoked.contains(&p.id) {
-        return fail("This licence was cancelled by Basic Ghost Labs.".into(), false);
+        return fail("This license was canceled by Basic Ghost Labs.".into(), false);
     }
     if app_id.is_some_and(|a| a != p.app) {
-        return fail("This licence is for a different bot.".into(), false);
+        return fail("This license is for a different bot.".into(), false);
     }
     if p.exp.is_some_and(|e| e <= now_ms) {
-        return fail("This licence has ended.".into(), true);
+        return fail("This license has ended.".into(), true);
     }
     Check { ok: true, error: None, expired: false, payload: Some(p) }
 }
@@ -208,7 +208,7 @@ mod tests {
         assert!(c.ok && c.has("whitelabel") && !c.has("other"), "{c:?}");
         assert_eq!(c.payload.as_ref().map(|p| p.to.as_str()), Some("Kai"));
         let other = verify(&k, &pem, Some("999999999999999999"), 1000, &[]);
-        assert!(!other.ok && other.error.as_deref() == Some("This licence is for a different bot."));
+        assert!(!other.ok && other.error.as_deref() == Some("This license is for a different bot."));
     }
     #[test]
     fn changed_cancelled_and_ended_keys_are_refused() {
@@ -218,7 +218,7 @@ mod tests {
         let ended = verify(&k, &pem, Some(APP), 5000, &[]);
         assert!(!ended.ok && ended.expired);
         let cancelled = verify(&k, &pem, Some(APP), 1, &["0123456789ab".into()]);
-        assert!(!cancelled.ok && cancelled.error.as_deref() == Some("This licence was cancelled by Basic Ghost Labs."));
+        assert!(!cancelled.ok && cancelled.error.as_deref() == Some("This license was canceled by Basic Ghost Labs."));
         // a changed payload no longer matches its signature
         let mut parts: Vec<String> = k.split('.').map(str::to_string).collect();
         parts[1] = URL_SAFE_NO_PAD.encode(serde_json::json!({ "v": 1, "id": "0123456789ab", "app": APP, "to": "Kai", "features": ["whitelabel"], "iat": 1, "exp": 999999999999i64 }).to_string());

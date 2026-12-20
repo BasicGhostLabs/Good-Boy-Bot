@@ -428,6 +428,10 @@ fn emoji_json(e: &str) -> Value {
 }
 
 /// 12345 -> "12,345"
+/// "1 warning", "3 warnings", "1,200 messages": a number with its word, singular or plural.
+pub fn count(n: i64, one: &str) -> String {
+    format!("{} {one}{}", group(n), if n == 1 { "" } else { "s" })
+}
 pub fn group(n: i64) -> String {
     let digits = n.abs().to_string();
     let mut out = String::new();

@@ -56,7 +56,7 @@ impl Shield {
             if settings.text(guild, MODULE, "newAccountAction").as_deref() == Some("kick") {
                 out.push(Action::Kick {
                     user: member.id.clone(),
-                    reason: format!("Account younger than {age_days} day(s)"),
+                    reason: format!("Account younger than {}", crate::card::count(age_days as i64, "day")),
                     case: 0,
                 });
             }
@@ -149,7 +149,7 @@ impl Shield {
                     remove: risky,
                     reason: "Anti-nuke: mass destructive actions".into(),
                 });
-                format!("removed {n} dangerous role(s)")
+                format!("removed {}", crate::card::count(n as i64, "dangerous role"))
             }
             "ban" => {
                 out.push(Action::Ban {

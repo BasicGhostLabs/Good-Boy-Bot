@@ -547,10 +547,10 @@ pub fn describe_matches(matches: &[Match], all: &[WatchEntry]) -> String {
                 })
                 .collect();
             format!(
-                "{}: {who}\n{}\n{} earlier report(s): {}",
+                "{}: {who}\n{}\n{}: {}",
                 if *exact { "**Exact match**" } else { "**Possible match** (names are not unique)" },
                 how_text(how),
-                mine.len(),
+                crate::card::count(mine.len() as i64, "earlier report"),
                 tally.join(", ")
             )
         })

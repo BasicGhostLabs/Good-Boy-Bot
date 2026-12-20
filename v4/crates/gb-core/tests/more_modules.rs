@@ -432,7 +432,7 @@ fn moderation_cases_ladder_timed_bans_and_refusals() {
 
     bot.settings.set(G, "moderation", "logChannel", &json!("800000000000000099")).unwrap();
     let first = run(&bot, cmd(&modr, "warn", None, Some(&kai), &[("reason", "Spamming")], NOW));
-    assert!(text(&first[0]).contains("Warn · Case #1") && text(&first[0]).contains("1 warning(s) total"));
+    assert!(text(&first[0]).contains("Warn · Case #1") && text(&first[0]).contains("1 warning in all"));
     assert!(
         matches!(&first[1], Action::Dm { user, .. } if user == &kai.id)
             && text(&first[1]).contains("**Ghost Town**: you were warned: Spamming")
@@ -448,7 +448,7 @@ fn moderation_cases_ladder_timed_bans_and_refusals() {
     );
     let history = text(&run(&bot, cmd(&modr, "modhistory", None, Some(&kai), &[], NOW))[0]);
     assert!(
-        history.contains("3 warning(s), 3 strike(s) now, 4 case(s) in all") && history.contains("automatic"),
+        history.contains("3 warnings, 3 strikes now, 4 cases in all") && history.contains("automatic"),
         "{history}"
     );
     // saved the way Good Boy 3 saves it: newest first, with the same field names
@@ -807,7 +807,7 @@ fn tickets_work_the_way_good_boy_3_does() {
         "{all}"
     );
     // the limit: two open tickets each (v3's default)
-    assert!(say(&press(&kai, CH, "ticket:open:other", NOW)).contains("You already have 2 open ticket(s)"));
+    assert!(say(&press(&kai, CH, "ticket:open:other", NOW)).contains("You already have 2 open tickets"));
 
     // claim; priority needs a reason
     let out = press(&staff, tch, "ticket:claim", NOW + 10);
@@ -907,7 +907,7 @@ fn tickets_work_the_way_good_boy_3_does() {
         ),
     );
     assert!(
-        say(&out).contains("Added ticket type **Staff application** with 2 form question(s). It's an application"),
+        say(&out).contains("Added ticket type **Staff application** with 2 form questions. It's an application"),
         "{}",
         say(&out)
     );
@@ -1656,7 +1656,7 @@ fn a_servers_own_strike_ladder() {
     };
     let one = strike();
     assert!(
-        text(&one[0]).contains("1 strike(s) · Next: 1 day timeout at 2")
+        text(&one[0]).contains("1 strike · Next: 1 day timeout at 2")
             && !one.iter().any(|a| matches!(a, Action::Timeout { .. })),
         "{}",
         text(&one[0])
@@ -1682,7 +1682,7 @@ fn a_servers_own_strike_ladder() {
     // an appeal: a strike is taken back, and is recorded as taken back
     let back = run(&bot, cmd(&modr, "unwarn", None, Some(&kai), &[("reason", "Appeal accepted")], clock.get() + 1));
     assert!(
-        text(&back[0]).contains("taken back") && text(&back[0]).contains("now has 3 strike(s)"),
+        text(&back[0]).contains("taken back") && text(&back[0]).contains("now has 3 strikes"),
         "{}",
         text(&back[0])
     );
@@ -1898,7 +1898,7 @@ fn raid_protection_young_accounts_and_anti_nuke_like_good_boy_3() {
     let fresh = (((now - 1_420_070_400_000) as u64) << 22).to_string();
     let out = bot.on_member(G, &member(&fresh, "newbie", 0), true);
     assert!(say(&out).contains("New account joined"), "{}", say(&out));
-    assert!(out.iter().any(|a| matches!(a, Action::Kick { reason, .. } if reason == "Account younger than 7 day(s)")));
+    assert!(out.iter().any(|a| matches!(a, Action::Kick { reason, .. } if reason == "Account younger than 7 days")));
     set("minAccountAgeDays", json!(0));
     // raid: 3 joins in the window with a threshold of 3 times out all three
     set("raidProtection", json!(true));
@@ -1938,7 +1938,7 @@ fn raid_protection_young_accounts_and_anti_nuke_like_good_boy_3() {
     assert!(
         say(&out).contains("🛡️ Anti-nuke triggered")
             && say(&out).contains("performed **3** destructive actions within 30s.")
-            && say(&out).contains("Response: **removed 1 dangerous role(s)**."),
+            && say(&out).contains("Response: **removed 1 dangerous role**."),
         "{}",
         say(&out)
     );
@@ -1988,7 +1988,7 @@ fn purge_works_the_way_good_boy_3_does() {
     let out = press(&format!("mpurge:stop:{}", admin.id));
     assert!(say(&out).contains("⏹️ Stopping…") && matches!(&out[1], Action::PurgeStop { .. }));
     let (text, log) = bot.on_purged(G, CH, &admin.id, None, 1234, true, true);
-    assert_eq!(text, "⏹️ Stopped: deleted 1,234 message(s) in <#800000000000000001>.");
+    assert_eq!(text, "⏹️ Stopped: deleted 1,234 messages in <#800000000000000001>.");
     assert!(log.is_empty(), "no mod log channel set");
     // recreate: not with an amount; confirm, then the channel is recreated and settings follow it
     assert!(say(&run(&bot, cmd(&admin, "purge", None, None, &[("method", "recreate"), ("amount", "5")], NOW)))
@@ -4796,7 +4796,7 @@ fn engagement_like_good_boy_3() {
     assert_eq!(card.buttons.iter().map(|b| b.label.as_str()).collect::<Vec<_>>(), ["1", "2"]);
     bot.on_posted(G, note, "880000000000000001");
     let v1 = press(&kai, "poll:vote:880000000000000001:0", "880000000000000001", vec![]);
-    assert!(text(&v1[0]).contains("1 (100%)") && text(&v1[0]).contains("1 voter(s)"), "{v1:?}");
+    assert!(text(&v1[0]).contains("1 (100%)") && text(&v1[0]).contains("1 voter"), "{v1:?}");
     let v2 = press(&kai, "poll:vote:880000000000000001:1", "880000000000000001", vec![]);
     assert!(
         text(&v2[0]).contains("**1. Yes**") && text(&v2[0]).contains("**2. No**\n▰▰▰▰▰▰▰▰▰▰▰▰▰▰ 1 (100%)"),
@@ -5132,7 +5132,7 @@ fn community_like_good_boy_3() {
     assert!(text(&run(&bot, cmd(&admin, "leaderboard", None, None, &[("type", "rep")], base))[0])
         .contains("<@900000000000000203> - -4 rep"));
     let ask = run(&bot, cmd(&admin, "rep", Some("reset-all"), None, &[], base));
-    assert!(text(&ask[0]).contains("sets **1** member(s)' reputation to **0**"));
+    assert!(text(&ask[0]).contains("sets the reputation of **1 member** to **0**"));
     let id = bot_button_id(&ask[0]);
     let press = |who: &Member, id: &str| {
         bot.on_button(
@@ -5150,7 +5150,7 @@ fn community_like_good_boy_3() {
         )
     };
     assert!(text(&press(&kai, &id)[0]).contains("expired or belongs to someone else"));
-    assert!(text(&press(&admin, &id)[0]).contains("✅ Reset **1** member(s) to 0."));
+    assert!(text(&press(&admin, &id)[0]).contains("✅ Reset **1 member** to 0."));
     // /xp: set, ignore, boost; /levels reward
     assert!(text(&run(&bot, cmd(&kai, "xp", Some("set"), Some(&rowan), &[("amount", "10")], base))[0])
         .contains("`community.manage`"));
