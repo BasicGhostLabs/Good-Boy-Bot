@@ -1570,7 +1570,8 @@ impl Bot {
         kind: &str,
         ov: &serde_json::Value,
     ) -> Option<(Option<crate::GreetingArt>, String)> {
-        self.members(guild, "").greeting_preview(kind, ov)
+        let server = self.server_name(guild);
+        self.members(guild, &server).greeting_preview(kind, ov)
     }
     pub fn greeting_image_set(
         &self,

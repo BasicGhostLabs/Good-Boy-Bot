@@ -6745,6 +6745,13 @@
   // Settings that turn a module's only feature on or off: the module's own switch does that, so they only show when they
   // were switched off (paused) in Discord, to switch back on.
   const PAUSE_ONLY = ['altwatch.enabled', 'deadchat.enabled'];
+  // Pictures are picked in the welcome and goodbye designer, not typed as file names.
+  const DESIGNER_ONLY = [
+    'member-management.welcomeImage',
+    'member-management.goodbyeImage',
+    'member-management.welcomeMorePictures',
+    'member-management.goodbyeMorePictures',
+  ];
   // Picking the channel switches the feature on.
   const AUTO_ON = {
     'member-management.welcomeChannel': ['welcomeEnabled', 'Welcome messages'],
@@ -6900,6 +6907,7 @@
   function settingRow(guild, module, d, lists) {
     const full = `${module}.${d.key}`;
     if (PAUSE_ONLY.includes(full) && d.value !== false) return null;
+    if (DESIGNER_ONLY.includes(full)) return null;
     const id = `s-${module}-${d.key}`;
     const save = async (value, el) => {
       try {
@@ -8658,8 +8666,10 @@
   ];
   /** Discord shows **words** in bold; the preview does the same (and nothing else, so nothing can be injected). */
   function boldWords(text) {
+    // names are sent with their formatting marks made plain (a backslash before them); the preview shows them plain
     return String(text)
-      .split('**')
+      .split(/(?<!\\)\*\*/)
+      .map((part) => part.replace(/\\([*_~`|\\>#])/g, '$1'))
       .map((part, i) => (i % 2 ? h('b', {}, part) : part));
   }
   function greetingPicturesCard(g, r) {
@@ -8678,9 +8688,14 @@
       const v = {};
       for (const [f, key] of Object.entries(keys)) v[f] = get(key) ?? '';
       if (!v.look) v.look = 'plain';
-      let pics;
+      const moreKey = `${kind}MorePictures`;
+      let more = [...(get(moreKey) || [])];
+      let pics, gallery;
       try {
-        pics = await call('images_view', { guild: g.id });
+        [pics, gallery] = await Promise.all([
+          call('images_view', { guild: g.id }),
+          call('gallery_view', { guild: g.id }),
+        ]);
       } catch (e) {
         root.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e)));
         return;
@@ -8873,6 +8888,52 @@
             : null,
         ),
       );
+      // more pictures: one of them (or the main one) is picked at random for each member
+      const moreTiles = h('div', { class: 'pic-picks' });
+      const drawMore = () =>
+        moreTiles.replaceChildren(
+          ...gallery.pictures.map((p) =>
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'pic-pick',
+                'aria-pressed': String(more.includes(p.id)),
+                title: p.name,
+                onclick: () => {
+                  more = more.includes(p.id) ? more.filter((x) => x !== p.id) : [...more, p.id];
+                  drawMore();
+                },
+              },
+              p.preview ? h('img', { src: p.preview, alt: '' }) : null,
+              h('span', {}, p.name),
+            ),
+          ),
+          gallery.pictures.length ? null : h('p', { class: 'muted small' }, 'No pictures in the gallery yet.'),
+        );
+      drawMore();
+      const morePictures = h(
+        'div',
+        { class: 'field' },
+        h('label', {}, 'More pictures, picked at random'),
+        h(
+          'p',
+          { class: 'muted small' },
+          'Pick a few and each member gets one of them (or the picture above) at random, like the random messages.',
+        ),
+        moreTiles,
+        h(
+          'div',
+          { class: 'btns' },
+          ...pictureButton('Add a picture', async (f) => {
+            const id = await call('gallery_add', { guild: g.id, name: f.name, data: f.data });
+            gallery = await call('gallery_view', { guild: g.id });
+            if (id && !more.includes(id)) more.push(id);
+            drawMore();
+            toast('Picture added. Press Save to use it.');
+          }),
+        ),
+      );
       const save = h(
         'button',
         {
@@ -8880,8 +8941,9 @@
           type: 'button',
           onclick: (e) =>
             busy(e.target, async () => {
-              for (const [f, key] of Object.entries(keys)) {
-                const kept = await call('setting_set', { guild: g.id, module: 'member-management', key, value: v[f] });
+              for (const [f, key] of Object.entries({ ...keys, more: moreKey })) {
+                const value = f === 'more' ? more : v[f];
+                const kept = await call('setting_set', { guild: g.id, module: 'member-management', key, value });
                 const d = r.settings.find((x) => x.key === key);
                 if (d) d.value = kept;
               }
@@ -8929,6 +8991,7 @@
             'div',
             { class: 'stack' },
             picture,
+            morePictures,
             field('Look', look),
             field('Message', message, 'The words members read above the picture.'),
             holes,

@@ -542,6 +542,10 @@ window.GBHelp = {
     'The picture used with welcome messages. Set it on the Images page or with /greeting image.',
   'member-management.goodbyeImage':
     'The picture used with goodbye messages. Set it on the Images page or with /greeting image.',
+  'member-management.welcomeMorePictures':
+    'Gallery pictures to pick from at random for each welcome, along with the main picture. Pick them in the welcome designer.',
+  'member-management.goodbyeMorePictures':
+    'Gallery pictures to pick from at random for each goodbye, along with the main picture. Pick them in the welcome designer.',
   'member-management.verificationRole':
     'The role members get after they verify. Give this role access to your channels.',
   'member-management.unverifiedRole':

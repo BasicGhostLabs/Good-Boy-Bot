@@ -43,6 +43,8 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "goodbyeCardTheme", label: "Goodbye card: colors behind your picture", kind: Kind::Select(THEME_IDS), default: Fallback::Str("dark") },
     Def { key: "welcomeImage", label: "Welcome picture", kind: Kind::Text { max_len: 200 }, default: Fallback::Str("") },
     Def { key: "goodbyeImage", label: "Goodbye picture", kind: Kind::Text { max_len: 200 }, default: Fallback::Str("") },
+    Def { key: "welcomeMorePictures", label: "More welcome pictures, picked at random", kind: Kind::List, default: Fallback::None },
+    Def { key: "goodbyeMorePictures", label: "More goodbye pictures, picked at random", kind: Kind::List, default: Fallback::None },
     Def { key: "verificationRole", label: "Role given after verifying", kind: Kind::Role, default: Fallback::None },
     Def { key: "unverifiedRole", label: "Role new members get until verified", kind: Kind::Role, default: Fallback::None },
     Def { key: "verifyCaptcha", label: "Captcha on verify", kind: Kind::Toggle, default: Fallback::Bool(false) },
@@ -266,13 +268,33 @@ fn ts(ms: i64) -> String {
 }
 
 /// Puts a member's details into a message (Good Boy 3's fillTemplate): only these four words; anything else is left.
+/// Names are written so Discord shows them as they are: a `*` or `_` in a server or member name would otherwise turn
+/// the rest of the message bold or slanted.
 pub fn fill(template: &str, member: &Member, server: &str, count: Option<u64>) -> String {
+    fill_with(template, member, &escape_md(server), &escape_md(&member.name), count)
+}
+/// The same for words drawn on a picture, where nothing is formatted.
+fn fill_plain(template: &str, member: &Member, server: &str, count: Option<u64>) -> String {
+    fill_with(template, member, server, &member.name, count)
+}
+fn fill_with(template: &str, member: &Member, server: &str, name: &str, count: Option<u64>) -> String {
     let filled = template
         .replace("{user}", &format!("<@{}>", member.id))
-        .replace("{username}", &member.name)
+        .replace("{username}", name)
         .replace("{server}", server)
         .replace("{count}", &count.map(|n| n.to_string()).unwrap_or_else(|| "?".into()));
     filled.chars().take(1900).collect()
+}
+/// A name with Discord's formatting marks made plain.
+pub fn escape_md(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if matches!(c, '*' | '_' | '~' | '`' | '|' | '\\' | '>' | '#') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
 }
 /// Good Boy 3's sanitizeName: no control characters, no @ # or backticks, single spaces, up to `max`.
 pub fn sanitize_name(s: &str, max: usize) -> String {
@@ -353,11 +375,13 @@ impl Members<'_> {
         };
         // the picture is words only, so a mention is written as the person's name
         let plain =
-            |t: String| fill(&t, member, self.server, count).replace(&format!("<@{}>", member.id), &member.name);
+            |t: String| fill_plain(&t, member, self.server, count).replace(&format!("<@{}>", member.id), &member.name);
+        // a real greeting can use any of the pictures; the dashboard's preview always shows the main one
+        let background = if ov.is_null() { self.greeting_picture(kind, member) } else { self.greeting_image(kind) };
         crate::GreetingArt {
             name: member.name.clone(),
             avatar_url: member.avatar.clone().map(|a| a.replace("size=128", "size=256")),
-            background: self.greeting_image(kind).map(|(_, bytes)| std::sync::Arc::from(bytes)),
+            background: background.map(|(_, bytes)| std::sync::Arc::from(bytes)),
             title: plain(pick("title", "Title")),
             line: plain(pick("line", "Line")),
             accent: Some(pick("accent", "Accent")).filter(|a| !a.is_empty()),
@@ -382,6 +406,34 @@ impl Members<'_> {
             .or_else(|| self.text(&format!("{kind}Look")))
             .unwrap_or_else(|| "plain".into());
         Some((if look == "card" { Some(self.greeting_art(kind, &sample, Some(123), ov)) } else { None }, text))
+    }
+    /// The picture for one greeting: the main picture or one of the extra gallery pictures, picked at random.
+    pub fn greeting_picture(&self, kind: &str, member: &Member) -> Option<(String, Vec<u8>)> {
+        let kind = greet_kind(kind)?;
+        let more = self.settings.list(self.guild, MODULE, &format!("{kind}MorePictures"));
+        let main = self.text(&format!("{kind}Image"));
+        let count = more.len() + usize::from(main.is_some());
+        if count > 1 {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos() as u64)
+                .unwrap_or(0);
+            let pick = (member.id.bytes().fold(now, |h, b| h.wrapping_mul(131).wrapping_add(b as u64)) % count as u64)
+                as usize;
+            let gallery = crate::gallery::Gallery { db: self.db, guild: self.guild };
+            if pick < more.len() {
+                if let Some(bytes) = gallery.bytes(&more[pick]) {
+                    return Some((more[pick].clone(), bytes));
+                }
+            }
+        }
+        match self.greeting_image(kind) {
+            Some(p) => Some(p),
+            // no main picture: the first extra one that is still in the gallery
+            None => more.iter().find_map(|id| {
+                crate::gallery::Gallery { db: self.db, guild: self.guild }.bytes(id).map(|b| (id.clone(), b))
+            }),
+        }
     }
     /// The welcome or goodbye picture as it is kept: its file name and bytes. None when there is none (or it is gone).
     pub fn greeting_image(&self, kind: &str) -> Option<(String, Vec<u8>)> {
@@ -571,11 +623,7 @@ impl Members<'_> {
             card.art = Some(crate::Art::Greeting(self.greeting_art(kind, member, count, &Value::Null)));
             return card;
         }
-        let picture = self.text(&format!("{kind}Image")).and_then(|name| {
-            let bytes = std::fs::read(self.greet_dir()?.join(&name)).ok()?;
-            Some((name, bytes))
-        });
-        match picture {
+        match self.greeting_picture(kind, member) {
             None => Card::new(Area::General).line(text),
             Some((name, bytes)) => {
                 let mention = if kind == "welcome" { format!("<@{}>\n", member.id) } else { String::new() };

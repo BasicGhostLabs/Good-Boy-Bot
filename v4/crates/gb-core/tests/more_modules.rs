@@ -1166,6 +1166,27 @@ fn the_welcome_card_look_carries_the_servers_picture_and_words_and_the_preview_m
         ("Hi Alex", "", Some("#00ff00"), Some("forest"), "Hey @Alex, you are #123")
     );
     assert!(bot.greeting_preview(G, "nope", &json!({})).is_none());
+    // the preview fills in the server's real name, and formatting marks in names don't spill into the message
+    let (_, said) = bot.greeting_preview(G, "welcome", &json!({ "message": "Welcome to **{server}**!" })).unwrap();
+    assert_eq!(said, "Welcome to **Ghost Town**!");
+    bot.on_server(G, "the_*best*_place");
+    let (_, said) = bot.greeting_preview(G, "welcome", &json!({ "message": "**{server}**" })).unwrap();
+    assert_eq!(said, "**the\\_\\*best\\*\\_place**");
+    bot.on_server(G, "Ghost Town");
+    // more pictures: each greeting uses one of them, or the main one
+    let a = bot.gallery_add(G, "a.png", &[0x89, b'P', b'N', b'G', 0, 0, 0, 1], 2).unwrap();
+    let b = bot.gallery_add(G, "b.png", &[0x89, b'P', b'N', b'G', 0, 0, 0, 2], 3).unwrap();
+    set("welcomeMorePictures", json!([a, b]));
+    let mut seen = std::collections::HashSet::new();
+    for _ in 0..60 {
+        if let Action::Send { card, .. } = &bot.on_member(G, &kai, true)[0] {
+            if let Some(Art::Greeting(g)) = &card.art {
+                seen.insert(g.background.as_deref().map(|b| b[7]).unwrap_or(9));
+            }
+        }
+    }
+    assert!(seen.len() >= 2 && seen.iter().all(|b| [0, 1, 2].contains(b)), "{seen:?}");
+    set("welcomeMorePictures", json!([]));
     // only the two looks are accepted
     assert!(bot.settings.set(G, "member-management", "welcomeLook", &json!("hologram")).is_err());
 }
