@@ -2809,6 +2809,36 @@ details.fold > .card > h3 {
   background: color-mix(in srgb, var(--line) 60%, transparent);
 }
 
+/* the notes of an update waiting to be installed (Updates page), drawn like What's new */
+.notes {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.notes p,
+.notes ul {
+  margin: 0;
+  line-height: 1.55;
+}
+.notes ul {
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+.notes .news-topic {
+  margin: 6px 0 0;
+  font-size: 1rem;
+}
+.notes code {
+  font-size: 0.82em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--line) 60%, transparent);
+}
+
 /* the ? beside a setting, and what it says when pressed (app.js helpTip) */
 .qhelp {
   display: inline-grid;

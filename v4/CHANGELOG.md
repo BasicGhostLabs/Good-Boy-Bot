@@ -1,8 +1,12 @@
 # Good Boy changes
 
+## 4.4.1
+
+**Update notes are easy to read.** The notes of a waiting update on the Updates page are shown with headings, bold words and lists, and wrap to fit the screen, the same way as What's new.
+
 ## 4.4.0
 <!-- members -->
-the biggest Good Boy update yet 🎉 natural text-to-speech voices, one music player for every music bot, confessions, events, board games, item trading, a Minecraft chat bridge and new features in almost every module
+The biggest Good Boy update yet 🎉 Natural text-to-speech voices, one music player for every music bot, confessions, events, board games, item trading, a Minecraft chat bridge and new features in almost every module
 <!-- /members -->
 
 **Text-to-speech sounds like a person.** Natural voices now read the chat aloud. They download once, the first time they are used, and run on the bot's computer. Members pick their own voice and a nickname to be read as with `/tts voice` and `/tts nickname`. On the dashboard, **Hear it** plays the chosen voice before you save it.

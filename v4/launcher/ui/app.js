@@ -11105,12 +11105,7 @@
               : `You have the newest version (${u.current}).`,
           ),
           a && a.notes
-            ? h(
-                'details',
-                {},
-                h('summary', {}, 'What is in it'),
-                h('pre', { class: 'small' }, a.notes.replace(/\*\*(.+?)\*\*/g, '$1')),
-              )
+            ? h('details', {}, h('summary', {}, 'What is in it'), h('div', { class: 'notes' }, noteBlocks(a.notes)))
             : null,
           bar,
           h(
@@ -11262,49 +11257,65 @@
       box,
     ];
   }
+  // Release notes as page elements (never as HTML): paragraphs, headings, "- " lists, **bold** and `code`.
+  // The version's own "# Good Boy x.y.z" title is left out, since the card already says which version it is.
+  function noteInline(t) {
+    return t
+      .split(/(\*\*.+?\*\*|`[^`]+`)/)
+      .filter(Boolean)
+      .map((p) =>
+        p.startsWith('**') && p.endsWith('**') && p.length > 4
+          ? h('b', {}, noteInline(p.slice(2, -2)))
+          : p.startsWith('`') && p.endsWith('`') && p.length > 2
+            ? h('code', {}, p.slice(1, -1))
+            : p,
+      );
+  }
+  function noteBlocks(body) {
+    const out = [];
+    let list = null;
+    // the short summary for the Discord news post sits between <!-- members --> and <!-- /members -->
+    let summary = false;
+    for (const raw of String(body || '').split('\n')) {
+      const t = raw.trim();
+      if (t.startsWith('<!--')) {
+        if (/^<!--\s*members\s*-->$/.test(t)) summary = true;
+        if (/^<!--\s*\/members\s*-->$/.test(t)) summary = false;
+        continue;
+      }
+      if (summary) continue;
+      if (!t) {
+        list = null;
+        continue;
+      }
+      if (/^[-*] /.test(t)) {
+        if (!list) {
+          list = h('ul', {});
+          out.push(list);
+        }
+        list.append(h('li', {}, noteInline(t.slice(2))));
+        continue;
+      }
+      list = null;
+      const head = /^(#{1,4}) (.*)$/.exec(t);
+      if (head && head[1].length === 1) continue;
+      if (head) out.push(h('h3', { class: 'news-topic' }, noteInline(head[2])));
+      else out.push(h('p', {}, noteInline(t)));
+    }
+    return out.length ? out : [h('p', { class: 'muted' }, 'No notes for this version.')];
+  }
   function pageWhatsNew() {
     const box = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading…'));
     call('whatsnew').then(
       (r) => {
-        // **bold** and `code` inside a line, as page elements (never as HTML)
-        const inline = (t) =>
-          t
-            .split(/(\*\*.+?\*\*|`[^`]+`)/)
-            .filter(Boolean)
-            .map((p) =>
-              p.startsWith('**') && p.endsWith('**') && p.length > 4
-                ? h('b', {}, inline(p.slice(2, -2)))
-                : p.startsWith('`') && p.endsWith('`') && p.length > 2
-                  ? h('code', {}, p.slice(1, -1))
-                  : p,
-            );
-        // paragraphs, "### topic" headings and "- " lists
-        const blocks = (body) => {
-          const out = [];
-          let list = null;
-          for (const raw of body.split('\n')) {
-            const t = raw.trim();
-            if (!t) {
-              list = null;
-              continue;
-            }
-            if (/^[-*] /.test(t)) {
-              if (!list) {
-                list = h('ul', {});
-                out.push(list);
-              }
-              list.append(h('li', {}, inline(t.slice(2))));
-              continue;
-            }
-            list = null;
-            if (t.startsWith('### ')) out.push(h('h3', { class: 'news-topic' }, inline(t.slice(4))));
-            else if (!t.startsWith('<!--')) out.push(h('p', {}, inline(t)));
-          }
-          return out.length ? out : [h('p', { class: 'muted' }, 'No notes for this version.')];
-        };
         box.replaceChildren(
           ...r.sections.map((s, i) =>
-            h('details', { class: 'card news', open: i < 2 }, h('summary', {}, h('b', {}, s.title)), blocks(s.body)),
+            h(
+              'details',
+              { class: 'card news', open: i < 2 },
+              h('summary', {}, h('b', {}, s.title)),
+              noteBlocks(s.body),
+            ),
           ),
         );
       },
