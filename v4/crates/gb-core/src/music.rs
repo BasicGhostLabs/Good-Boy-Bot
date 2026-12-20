@@ -557,8 +557,10 @@ pub fn starts_music(what: &str) -> bool {
     matches!(
         what,
         "add" | "start" | "play" | "playnext" | "pl" | "playlists" | "lists" | "favorite play" | "voice join"
-    )
+    ) || ["pls:", "plall:", "plshuf:"].iter().any(|p| what.starts_with(p))
 }
+/// Songs shown at once in a playlist's song picker (Discord allows 25 choices in one dropdown).
+const PICK_PAGE: usize = 25;
 impl Music<'_> {
     fn data(&self) -> Data<'_> {
         Data { db: self.db, guild: self.guild, module: MODULE }
@@ -961,7 +963,24 @@ impl Music<'_> {
     pub fn button(&self, ev: &ButtonEvent, rest: &str) -> Vec<Action> {
         if rest == "pl" {
             let Some(id) = ev.values.first() else { return private("Pick a playlist.") };
-            return self.play_playlist(&ev.member, id, ev.at_ms);
+            return self.song_picker(id, 0);
+        }
+        if let Some(r) = rest.strip_prefix("plpg:") {
+            let (id, page) = r.rsplit_once(':').unwrap_or((r, "0"));
+            return self.song_picker(id, page.parse().unwrap_or(0));
+        }
+        if let Some(id) = rest.strip_prefix("plall:") {
+            return self.play_playlist(&ev.member, id, None, false, ev.at_ms);
+        }
+        if let Some(id) = rest.strip_prefix("plshuf:") {
+            return self.play_playlist(&ev.member, id, None, true, ev.at_ms);
+        }
+        if let Some(r) = rest.strip_prefix("pls:") {
+            let picked: Vec<usize> = ev.values.iter().filter_map(|v| v.parse().ok()).collect();
+            if picked.is_empty() {
+                return private("Pick at least one song.");
+            }
+            return self.play_playlist(&ev.member, r, Some(picked), false, ev.at_ms);
         }
         self.press(&ev.member, rest, ev.at_ms, true)
     }
@@ -1683,28 +1702,90 @@ impl Music<'_> {
         vec![Action::Reply {
             card: Card::new(Area::Music)
                 .title("🎶 Playlists")
-                .line("Pick one to add it to the queue.")
+                .line("Pick one to see its songs.")
                 .select(Select { id: self.mu("pl"), placeholder: "Choose a playlist".into(), min: 1, max: 1, options })
                 .private(),
         }]
     }
-    fn play_playlist(&self, m: &Member, id: &str, now: i64) -> Vec<Action> {
+    /// A playlist's songs to pick from: one or more from the dropdown, or all of them (in order or shuffled). Long
+    /// playlists are shown 25 songs at a time.
+    fn song_picker(&self, id: &str, page: usize) -> Vec<Action> {
         let Some(pl) = self.data().get(&format!("pl:{id}")) else { return private("That playlist was deleted.") };
-        let Some(voice) = self.dir.voice_of(self.guild, &m.id) else {
-            return private("Join a voice channel first, then pick a playlist.");
-        };
         let tracks: Vec<Track> = pl["tracks"]
             .as_array()
             .cloned()
             .unwrap_or_default()
             .into_iter()
             .filter_map(|t| serde_json::from_value::<Track>(t).ok())
+            .collect();
+        if tracks.is_empty() {
+            return private("That playlist is empty.");
+        }
+        let pages = tracks.len().div_ceil(PICK_PAGE);
+        let page = page.min(pages - 1);
+        let start = page * PICK_PAGE;
+        let options: Vec<(String, String, Option<String>)> = tracks
+            .iter()
+            .enumerate()
+            .skip(start)
+            .take(PICK_PAGE)
+            .map(|(i, t)| {
+                let artist = t.artist.as_deref().filter(|a| !a.is_empty()).map(|a| format!(" · {a}")).unwrap_or_default();
+                (short(&format!("{}. {}{artist}", i + 1, t.title), 100), i.to_string(), None)
+            })
+            .collect();
+        let name = short(pl["name"].as_str().unwrap_or("Playlist"), 60);
+        let n = tracks.len();
+        let mut card = Card::new(Area::Music)
+            .title(format!("🎶 {name}"))
+            .line(format!(
+                "{} · Pick one or more songs to play, or play them all.{}",
+                crate::card::count(n as i64, "song"),
+                if pages > 1 { format!(" Page {} of {pages}.", page + 1) } else { String::new() }
+            ))
+            .picture(tracks.iter().find_map(|t| t.art.clone()))
+            .select(Select {
+                id: self.mu(&format!("pls:{id}")),
+                placeholder: "Pick songs to play".into(),
+                min: 1,
+                max: options.len() as u8,
+                options,
+            })
+            .button(self.mu(&format!("plall:{id}")), "▶ Play all", ButtonStyle::Primary)
+            .button(self.mu(&format!("plshuf:{id}")), "🔀 Shuffle all", ButtonStyle::Plain);
+        if page > 0 {
+            card = card.button(self.mu(&format!("plpg:{id}:{}", page - 1)), "◀ Back", ButtonStyle::Plain);
+        }
+        if page + 1 < pages {
+            card = card.button(self.mu(&format!("plpg:{id}:{}", page + 1)), "More ▶", ButtonStyle::Plain);
+        }
+        vec![Action::Update { card: card.private() }]
+    }
+    /// Queues a playlist: the picked songs (by their place in it), or all of them, shuffled when asked.
+    fn play_playlist(&self, m: &Member, id: &str, picked: Option<Vec<usize>>, shuffle: bool, now: i64) -> Vec<Action> {
+        let Some(pl) = self.data().get(&format!("pl:{id}")) else { return private("That playlist was deleted.") };
+        let Some(voice) = self.dir.voice_of(self.guild, &m.id) else {
+            return private("Join a voice channel first, then pick a playlist.");
+        };
+        let mut tracks: Vec<Track> = pl["tracks"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| picked.as_ref().is_none_or(|p| p.contains(i)))
+            .filter_map(|(_, t)| serde_json::from_value::<Track>(t).ok())
             .filter(|t| t.source != "media" || self.media_on())
             .map(|mut t| {
                 t.uid.clear();
                 t
             })
             .collect();
+        if shuffle {
+            for i in (1..tracks.len()).rev() {
+                tracks.swap(i, (fastrand_u64() % (i as u64 + 1)) as usize);
+            }
+        }
         if tracks.is_empty() {
             return private("Nothing in that playlist can play here (its songs need media links, which are off).");
         }

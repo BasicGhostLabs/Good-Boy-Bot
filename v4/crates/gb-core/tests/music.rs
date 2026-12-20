@@ -835,3 +835,59 @@ fn pause_carries_on_when_paused_and_seek_takes_plus_and_minus() {
         music.subs.iter().map(|s| s.name.split(' ').next().unwrap()).collect();
     assert!(parts.len() <= 21, "{parts:?}");
 }
+
+#[test]
+fn picking_a_saved_playlist_shows_its_songs_to_pick_from_or_play_all() {
+    let (_tmp, bot) = bot();
+    let kai = member("1");
+    bot.on_voice(G, &kai, Some(VC), true);
+    for (i, s) in ["a", "b", "c"].iter().enumerate() {
+        play(&bot, &kai, &format!("https://example.com/{s}.mp3"), NOW + i as i64);
+    }
+    let cmd = |sub: &str, args: &[(&str, &str)]| {
+        let ev = CommandEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: kai.clone(),
+            name: "music".into(),
+            sub: Some(sub.into()),
+            args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            at_ms: NOW + 10,
+            from_form: true,
+            ..Default::default()
+        };
+        bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
+    };
+    assert!(said(&cmd("save", &[("name", "Chill")])[0]).contains("Saved **Chill** with 3 songs"));
+    let press = |id: &str, values: &[&str]| {
+        let ev = gb_core::ButtonEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: kai.clone(),
+            id: id.into(),
+            values: values.iter().map(|v| v.to_string()).collect(),
+            at_ms: NOW + 20,
+            ..Default::default()
+        };
+        bot.on_button(&ev, &|_| None, &mut |lo, _| lo)
+    };
+    let lists = cmd("playlists", &[]);
+    let Action::Reply { card } = &lists[0] else { panic!("{lists:?}") };
+    let pl = card.select.as_ref().unwrap().options[0].1.clone();
+    // picking the playlist shows its songs (in place of the list), with play all and shuffle all
+    let shown = press("mu:pl", &[&pl]);
+    let Action::Update { card } = &shown[0] else { panic!("{shown:?}") };
+    let labels: Vec<&str> = card.select.as_ref().unwrap().options.iter().map(|o| o.0.as_str()).collect();
+    assert_eq!(labels.len(), 3, "{labels:?}");
+    assert!(labels[0].starts_with("1. ") && card.select.as_ref().unwrap().max == 3);
+    assert!(card.buttons.iter().any(|b| b.label.contains("Play all")));
+    card.to_discord().unwrap();
+    // two picked songs are queued
+    bot.players.with(G, |p| p.queue.clear());
+    let picked = press(&format!("mu:pls:{pl}"), &["0", "2"]);
+    assert!(said(&picked[0]).contains("2"), "{picked:?}");
+    bot.players.with(G, |p| assert_eq!(p.queue.len(), 2));
+    bot.players.with(G, |p| p.queue.clear());
+    press(&format!("mu:plall:{pl}"), &[]);
+    bot.players.with(G, |p| assert_eq!(p.queue.len(), 3));
+}
