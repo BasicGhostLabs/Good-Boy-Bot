@@ -28,22 +28,30 @@ pub struct Handoff {
 pub fn read(file: &Path) -> Result<Handoff, String> {
     let text = std::fs::read_to_string(file).map_err(|_| "The handover from version 3 could not be read.".to_string());
     let _ = std::fs::remove_file(file);
-    let h: Handoff = serde_json::from_str(&text?).map_err(|_| "The handover from version 3 was not in the form expected.".to_string())?;
-    if h.v != 1 || h.token.is_empty() { return Err("The handover from version 3 had no bot token in it.".into()); }
+    let h: Handoff = serde_json::from_str(&text?)
+        .map_err(|_| "The handover from version 3 was not in the form expected.".to_string())?;
+    if h.v != 1 || h.token.is_empty() {
+        return Err("The handover from version 3 had no bot token in it.".into());
+    }
     Ok(h)
 }
 
 /// Tells Good Boy 3 the bot is running (it checks for this file, then removes itself).
 pub fn mark_started(marker: &str) -> Result<(), String> {
-    if marker.is_empty() { return Ok(()); }
+    if marker.is_empty() {
+        return Ok(());
+    }
     let path = PathBuf::from(marker);
-    if let Some(dir) = path.parent() { std::fs::create_dir_all(dir).map_err(|e| e.to_string())?; }
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
     std::fs::write(path, b"{\"started\":true}").map_err(|e| e.to_string())
 }
 
 /// The folder name every Good Boy 3 backup of this kind has; nothing else is ever removed.
 pub fn is_backup(path: &Path) -> bool {
-    path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("before-v4-")) && path.join("backup.json").is_file()
+    path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("before-v4-"))
+        && path.join("backup.json").is_file()
 }
 
 #[cfg(test)]
@@ -62,7 +70,10 @@ mod tests {
         let f = d.join("handoff-v4.json");
         std::fs::write(&f, r#"{"v":1,"token":"abc.def.ghi","license":"GB1.a.b","marker":"x/started.json","backup":"b","from":"4.0.0","data":"d"}"#).unwrap();
         let h = read(&f).unwrap();
-        assert_eq!((h.token.as_str(), h.license.as_str(), h.marker.as_str()), ("abc.def.ghi", "GB1.a.b", "x/started.json"));
+        assert_eq!(
+            (h.token.as_str(), h.license.as_str(), h.marker.as_str()),
+            ("abc.def.ghi", "GB1.a.b", "x/started.json")
+        );
         assert!(!f.exists(), "a token must not stay on disk");
         assert!(read(&f).is_err());
         let _ = std::fs::remove_dir_all(&d);

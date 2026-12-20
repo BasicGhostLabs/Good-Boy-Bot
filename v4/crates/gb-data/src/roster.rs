@@ -75,9 +75,21 @@ impl Store {
     /// Remembers a member's name (and when they joined and what roles they hold). A member who was marked as gone
     /// is marked as back, and their latest leave record learns when they returned.
     #[allow(clippy::too_many_arguments)]
-    pub fn roster_seen(&self, guild: &str, user: &str, name: &str, avatar: Option<&str>, bot: bool, joined_at: Option<i64>, roles: Option<&[String]>, now: i64) -> Result<()> {
+    pub fn roster_seen(
+        &self,
+        guild: &str,
+        user: &str,
+        name: &str,
+        avatar: Option<&str>,
+        bot: bool,
+        joined_at: Option<i64>,
+        roles: Option<&[String]>,
+        now: i64,
+    ) -> Result<()> {
         let name = name.trim();
-        if name.is_empty() { return Ok(()); }
+        if name.is_empty() {
+            return Ok(());
+        }
         let roles_json = roles.map(|r| serde_json::to_string(r).unwrap_or_default());
         self.conn().execute(
             "INSERT INTO roster_members (guild_id, user_id, name, avatar, bot, joined_at, roles, first_seen, last_seen) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
@@ -93,9 +105,12 @@ impl Store {
     /// Names for some ids: whoever the roster knows.
     pub fn roster_names(&self, guild: &str, ids: &[String]) -> Result<HashMap<String, String>> {
         let mut out = HashMap::new();
-        let mut st = self.conn().prepare_cached("SELECT name FROM roster_members WHERE guild_id = ? AND user_id = ?")?;
+        let mut st =
+            self.conn().prepare_cached("SELECT name FROM roster_members WHERE guild_id = ? AND user_id = ?")?;
         for id in ids.iter().take(500) {
-            if let Some(n) = st.query_row([guild, id.as_str()], |r| r.get::<_, String>(0)).optional()? { out.insert(id.clone(), n); }
+            if let Some(n) = st.query_row([guild, id.as_str()], |r| r.get::<_, String>(0)).optional()? {
+                out.insert(id.clone(), n);
+            }
         }
         Ok(out)
     }
@@ -106,13 +121,17 @@ impl Store {
         let mut st = self.conn().prepare(
             "SELECT user_id, name, avatar, bot FROM roster_members WHERE guild_id = ?1 AND left_at IS NULL AND (?3 OR bot = 0) AND (?2 = '' OR LOWER(name) LIKE '%' || ?2 || '%')
              ORDER BY (LOWER(name) LIKE ?2 || '%') DESC, last_seen DESC LIMIT ?4")?;
-        let rows = st.query_map(params![guild, q, include_bots, limit.min(50) as i64], |r| Ok(Known { id: r.get(0)?, name: r.get(1)?, avatar: r.get(2)?, bot: r.get::<_, i64>(3)? != 0 }))?;
+        let rows = st.query_map(params![guild, q, include_bots, limit.min(50) as i64], |r| {
+            Ok(Known { id: r.get(0)?, name: r.get(1)?, avatar: r.get(2)?, bot: r.get::<_, i64>(3)? != 0 })
+        })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     /// How many members hold each of these roles (as far as the roster knows their roles).
     pub fn roster_role_counts(&self, guild: &str, roles: &[String]) -> Result<HashMap<String, i64>> {
         let mut out = HashMap::new();
-        let mut st = self.conn().prepare_cached("SELECT COUNT(*) FROM roster_members WHERE guild_id = ?1 AND left_at IS NULL AND roles LIKE ?2")?;
+        let mut st = self.conn().prepare_cached(
+            "SELECT COUNT(*) FROM roster_members WHERE guild_id = ?1 AND left_at IS NULL AND roles LIKE ?2",
+        )?;
         for r in roles.iter().filter(|r| r.bytes().all(|b| b.is_ascii_digit())).take(50) {
             out.insert(r.clone(), st.query_row(params![guild, format!("%\"{r}\"%")], |row| row.get::<_, i64>(0))?);
         }
@@ -120,10 +139,28 @@ impl Store {
     }
     /// What the roster remembers about one member (for a leave record).
     pub fn roster_get(&self, guild: &str, user: &str) -> Result<Option<Remembered>> {
-        Ok(self.conn().query_row("SELECT name, avatar, joined_at, roles FROM roster_members WHERE guild_id = ? AND user_id = ?", [guild, user], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<i64>>(2)?, list(r.get(3)?)))).optional()?)
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT name, avatar, joined_at, roles FROM roster_members WHERE guild_id = ? AND user_id = ?",
+                [guild, user],
+                |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, Option<String>>(1)?,
+                        r.get::<_, Option<i64>>(2)?,
+                        list(r.get(3)?),
+                    ))
+                },
+            )
+            .optional()?)
     }
     pub fn roster_count(&self, guild: &str) -> Result<i64> {
-        Ok(self.conn().query_row("SELECT COUNT(*) FROM roster_members WHERE guild_id = ? AND left_at IS NULL", [guild], |r| r.get(0))?)
+        Ok(self.conn().query_row(
+            "SELECT COUNT(*) FROM roster_members WHERE guild_id = ? AND left_at IS NULL",
+            [guild],
+            |r| r.get(0),
+        )?)
     }
     /// Writes down that someone left. A second event for the same leaving (within a minute) is the same record.
     pub fn roster_left(&self, guild: &str, l: &Leaving) -> Result<i64> {
@@ -140,7 +177,16 @@ impl Store {
     #[allow(clippy::too_many_arguments)]
     /// Says how someone's latest leaving went ("kicked", "banned"), if it was within `within` ms of `now`. Gives
     /// whether a record was found.
-    pub fn roster_how(&self, guild: &str, user: &str, how: &str, by: Option<&str>, reason: Option<&str>, now: i64, within: i64) -> Result<bool> {
+    pub fn roster_how(
+        &self,
+        guild: &str,
+        user: &str,
+        how: &str,
+        by: Option<&str>,
+        reason: Option<&str>,
+        now: i64,
+        within: i64,
+    ) -> Result<bool> {
         let n = self.conn().execute(
             "UPDATE roster_leaves SET how = ?3, by_user = COALESCE(?4, by_user), reason = COALESCE(?5, reason) WHERE id = (SELECT id FROM roster_leaves WHERE guild_id = ?1 AND user_id = ?2 AND left_at >= ?6 ORDER BY left_at DESC, id DESC LIMIT 1)",
             params![guild, user, how, by, reason.map(|r| r.chars().take(200).collect::<String>()), now - within])?;
@@ -152,32 +198,69 @@ impl Store {
         let mut st = self.conn().prepare(
             "SELECT id, user_id, name, avatar, left_at, joined_at, roles, how, by_user, reason, strikes, cases, flags, returned_at FROM roster_leaves
              WHERE guild_id = ?1 AND left_at >= ?2 AND (?3 = '' OR LOWER(name) LIKE '%' || ?3 || '%') ORDER BY left_at DESC, id DESC LIMIT ?4")?;
-        let rows = st.query_map(params![guild, since, q, limit.min(1000) as i64], |r| Ok(Left {
-            id: r.get(0)?, user: r.get(1)?, name: r.get(2)?, avatar: r.get(3)?, left_at: r.get(4)?, joined_at: r.get(5)?, roles: list(r.get(6)?), how: r.get(7)?, by: r.get(8)?, reason: r.get(9)?,
-            strikes: r.get(10)?, cases: r.get(11)?, flags: list(r.get(12)?), returned_at: r.get(13)? }))?;
+        let rows = st.query_map(params![guild, since, q, limit.min(1000) as i64], |r| {
+            Ok(Left {
+                id: r.get(0)?,
+                user: r.get(1)?,
+                name: r.get(2)?,
+                avatar: r.get(3)?,
+                left_at: r.get(4)?,
+                joined_at: r.get(5)?,
+                roles: list(r.get(6)?),
+                how: r.get(7)?,
+                by: r.get(8)?,
+                reason: r.get(9)?,
+                strikes: r.get(10)?,
+                cases: r.get(11)?,
+                flags: list(r.get(12)?),
+                returned_at: r.get(13)?,
+            })
+        })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     /// Their earlier leavings, newest first (for a member who joined again).
     pub fn roster_history(&self, guild: &str, user: &str) -> Result<Vec<Left>> {
         let mut st = self.conn().prepare("SELECT id, user_id, name, avatar, left_at, joined_at, roles, how, by_user, reason, strikes, cases, flags, returned_at FROM roster_leaves WHERE guild_id = ? AND user_id = ? ORDER BY left_at DESC, id DESC LIMIT 20")?;
-        let rows = st.query_map([guild, user], |r| Ok(Left {
-            id: r.get(0)?, user: r.get(1)?, name: r.get(2)?, avatar: r.get(3)?, left_at: r.get(4)?, joined_at: r.get(5)?, roles: list(r.get(6)?), how: r.get(7)?, by: r.get(8)?, reason: r.get(9)?,
-            strikes: r.get(10)?, cases: r.get(11)?, flags: list(r.get(12)?), returned_at: r.get(13)? }))?;
+        let rows = st.query_map([guild, user], |r| {
+            Ok(Left {
+                id: r.get(0)?,
+                user: r.get(1)?,
+                name: r.get(2)?,
+                avatar: r.get(3)?,
+                left_at: r.get(4)?,
+                joined_at: r.get(5)?,
+                roles: list(r.get(6)?),
+                how: r.get(7)?,
+                by: r.get(8)?,
+                reason: r.get(9)?,
+                strikes: r.get(10)?,
+                cases: r.get(11)?,
+                flags: list(r.get(12)?),
+                returned_at: r.get(13)?,
+            })
+        })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     /// Forgets leave records older than the cutoff, and the names of members who left before it. Gives how many
     /// leave records went.
     pub fn roster_prune(&self, guild: &str, before: i64) -> Result<usize> {
         self.batch(|s| {
-            let n = s.conn().execute("DELETE FROM roster_leaves WHERE guild_id = ? AND left_at < ?", params![guild, before])?;
-            s.conn().execute("DELETE FROM roster_members WHERE guild_id = ? AND left_at IS NOT NULL AND left_at < ?", params![guild, before])?;
+            let n = s
+                .conn()
+                .execute("DELETE FROM roster_leaves WHERE guild_id = ? AND left_at < ?", params![guild, before])?;
+            s.conn().execute(
+                "DELETE FROM roster_members WHERE guild_id = ? AND left_at IS NOT NULL AND left_at < ?",
+                params![guild, before],
+            )?;
             Ok(n)
         })
     }
     /// Erases everything about one person (they asked, or staff decided).
     pub fn roster_forget(&self, guild: &str, user: &str) -> Result<usize> {
         self.batch(|s| {
-            let n = s.conn().execute("DELETE FROM roster_leaves WHERE guild_id = ? AND user_id = ?", params![guild, user])?;
+            let n = s
+                .conn()
+                .execute("DELETE FROM roster_leaves WHERE guild_id = ? AND user_id = ?", params![guild, user])?;
             s.conn().execute("DELETE FROM roster_members WHERE guild_id = ? AND user_id = ?", params![guild, user])?;
             Ok(n)
         })
@@ -215,7 +298,10 @@ mod tests {
         assert_eq!(s.roster_search("g", "", false, 2).unwrap().len(), 2);
         assert!(s.roster_search("g", "100%", false, 10).unwrap().is_empty(), "wildcards are plain text");
         let names = s.roster_names("g", &["1".into(), "3".into(), "nobody".into()]).unwrap();
-        assert_eq!((names.get("1").map(String::as_str), names.get("3").map(String::as_str), names.len()), (Some("Kai"), Some("Rowan"), 2));
+        assert_eq!(
+            (names.get("1").map(String::as_str), names.get("3").map(String::as_str), names.len()),
+            (Some("Kai"), Some("Rowan"), 2)
+        );
         // a renamed member keeps their first-seen time and the avatar they had
         s.roster_seen("g", "2", "Kaitlyn B", None, false, None, None, 20).unwrap();
         assert_eq!(s.roster_get("g", "2").unwrap().unwrap().0, "Kaitlyn B");
@@ -225,7 +311,11 @@ mod tests {
         s.roster_seen("g", "6", "Ira", None, false, None, Some(&["123".into(), "456".into()]), 15).unwrap();
         s.roster_seen("g", "7", "Jo", None, false, None, Some(&["123".into()]), 16).unwrap();
         let counts = s.roster_role_counts("g", &["123".into(), "456".into(), "789".into(), "x\"y".into()]).unwrap();
-        assert_eq!((counts.get("123"), counts.get("456"), counts.get("789"), counts.len()), (Some(&2), Some(&1), Some(&0), 3), "only plain ids are counted");
+        assert_eq!(
+            (counts.get("123"), counts.get("456"), counts.get("789"), counts.len()),
+            (Some(&2), Some(&1), Some(&0), 3),
+            "only plain ids are counted"
+        );
         assert_eq!(s.roster_forget("g", "3").unwrap(), 0);
         assert!(s.roster_names("g", &["3".into()]).unwrap().is_empty());
     }
@@ -235,19 +325,35 @@ mod tests {
         const DAY: i64 = 86_400_000;
         s.roster_seen("g", "1", "Kai", None, false, Some(1000), Some(&["mod".into()]), 10).unwrap();
         let flags = vec!["left within a day of joining".to_string()];
-        let l = Leaving { user: "1", name: "Kai", avatar: None, at: 100 * DAY, joined_at: Some(1000), roles: &["mod".into()], strikes: 2, cases: 3, flags: &flags };
+        let l = Leaving {
+            user: "1",
+            name: "Kai",
+            avatar: None,
+            at: 100 * DAY,
+            joined_at: Some(1000),
+            roles: &["mod".into()],
+            strikes: 2,
+            cases: 3,
+            flags: &flags,
+        };
         let id = s.roster_left("g", &l).unwrap();
         // someone who left is not offered by the picker, and the same leaving is one record
         assert!(s.roster_search("g", "kai", false, 5).unwrap().is_empty());
         assert_eq!(s.roster_left("g", &Leaving { at: 100 * DAY + 5_000, ..l.clone() }).unwrap(), id);
         let all = s.roster_leaves("g", 0, "", 10).unwrap();
-        assert_eq!((all.len(), all[0].how.as_str(), all[0].strikes, all[0].roles.clone(), all[0].flags.clone()), (1, "left", 2, vec!["mod".to_string()], flags.clone()));
+        assert_eq!(
+            (all.len(), all[0].how.as_str(), all[0].strikes, all[0].roles.clone(), all[0].flags.clone()),
+            (1, "left", 2, vec!["mod".to_string()], flags.clone())
+        );
         // a ban that follows turns it into a ban, with who and why; one long after does not
         assert!(s.roster_how("g", "1", "banned", Some("mod9"), Some("raiding"), 100 * DAY + 2_000, 120_000).unwrap());
         assert!(!s.roster_how("g", "1", "banned", None, None, 101 * DAY, 120_000).unwrap());
         assert!(!s.roster_how("g", "2", "banned", None, None, 100 * DAY, 120_000).unwrap(), "no such leaving");
         let r = &s.roster_leaves("g", 0, "KA", 10).unwrap()[0];
-        assert_eq!((r.how.as_str(), r.by.as_deref(), r.reason.as_deref(), r.returned_at), ("banned", Some("mod9"), Some("raiding"), None));
+        assert_eq!(
+            (r.how.as_str(), r.by.as_deref(), r.reason.as_deref(), r.returned_at),
+            ("banned", Some("mod9"), Some("raiding"), None)
+        );
         // coming back is noticed
         s.roster_seen("g", "1", "Kai", None, false, None, None, 110 * DAY).unwrap();
         s.roster_returned("g", "1", 110 * DAY).unwrap();

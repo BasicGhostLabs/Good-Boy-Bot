@@ -22,16 +22,29 @@ impl Store {
         })
     }
     pub fn backups(&self, guild: &str) -> Result<Vec<BackupRow>> {
-        let mut st = self.conn().prepare_cached("SELECT id, created_at, by, roles, channels FROM backup_snapshots WHERE guild_id = ? ORDER BY id DESC")?;
+        let mut st = self.conn().prepare_cached(
+            "SELECT id, created_at, by, roles, channels FROM backup_snapshots WHERE guild_id = ? ORDER BY id DESC",
+        )?;
         let rows = st.query_map([guild], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     /// A backup: (when, its layout as JSON).
     pub fn backup(&self, guild: &str, id: i64) -> Result<Option<(i64, String)>> {
-        Ok(self.conn().query_row("SELECT created_at, data FROM backup_snapshots WHERE guild_id = ? AND id = ?", params![guild, id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT created_at, data FROM backup_snapshots WHERE guild_id = ? AND id = ?",
+                params![guild, id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?)
     }
     /// When the last automatic backup was made (0 for never).
     pub fn last_auto_backup(&self, guild: &str) -> Result<i64> {
-        Ok(self.conn().query_row("SELECT COALESCE(MAX(created_at), 0) FROM backup_snapshots WHERE guild_id = ? AND by = 'auto'", [guild], |r| r.get(0))?)
+        Ok(self.conn().query_row(
+            "SELECT COALESCE(MAX(created_at), 0) FROM backup_snapshots WHERE guild_id = ? AND by = 'auto'",
+            [guild],
+            |r| r.get(0),
+        )?)
     }
 }

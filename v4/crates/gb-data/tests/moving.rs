@@ -30,7 +30,9 @@ fn one_server_moves_to_its_own_bot_and_nothing_else_goes_with_it() {
     assert_eq!(own.config_get(A, "music", "volume").unwrap(), None, "what the new bot had is replaced");
     assert!(own.module_enabled(A, "levels").unwrap());
     assert_eq!(own.data_get(A, "tickets", "ticket:1").unwrap(), Some(json!({ "n": 1, "g": A })));
-    if let Ok(id) = b1 { assert!(own.backup(A, id).unwrap().is_some(), "row numbers are kept where they are free"); }
+    if let Ok(id) = b1 {
+        assert!(own.backup(A, id).unwrap().is_some(), "row numbers are kept where they are free");
+    }
 
     // a code made in another server is refused, and so is a package that is not one
     assert!(own.import_server(B, &pack).unwrap_err().contains("different server"));

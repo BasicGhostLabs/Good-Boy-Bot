@@ -1871,7 +1871,7 @@ dependencies = [
 
 [[package]]
 name = "gb-art"
-version = "4.1.11"
+version = "4.4.0"
 dependencies = [
  "gif",
  "resvg",
@@ -1880,12 +1880,13 @@ dependencies = [
 
 [[package]]
 name = "gb-cli"
-version = "4.1.11"
+version = "4.4.0"
 dependencies = [
  "gb-core",
  "gb-data",
  "gb-discord",
  "gb-host",
+ "neonconnect",
  "rpassword",
  "serde_json",
  "tempfile",
@@ -1894,7 +1895,7 @@ dependencies = [
 
 [[package]]
 name = "gb-core"
-version = "4.1.11"
+version = "4.4.0"
 dependencies = [
  "gb-art",
  "gb-data",
@@ -1910,7 +1911,7 @@ dependencies = [
 
 [[package]]
 name = "gb-data"
-version = "4.1.11"
+version = "4.4.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -1921,7 +1922,7 @@ dependencies = [
 
 [[package]]
 name = "gb-discord"
-version = "4.1.11"
+version = "4.4.0"
 dependencies = [
  "async-trait",
  "base64 0.21.7",
@@ -1952,7 +1953,7 @@ dependencies = [
 
 [[package]]
 name = "gb-host"
-version = "4.1.11"
+version = "4.4.0"
 dependencies = [
  "axum",
  "base64 0.21.7",
@@ -1965,6 +1966,7 @@ dependencies = [
  "getrandom 0.2.17",
  "http-body-util",
  "keyring",
+ "neonconnect",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
@@ -1977,7 +1979,7 @@ dependencies = [
 
 [[package]]
 name = "gb-launcher"
-version = "4.1.11"
+version = "4.4.0"
 dependencies = [
  "gb-host",
  "serde_json",
@@ -3687,6 +3689,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "neonconnect"
+version = "1.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "ed25519-dalek",
+ "getrandom 0.3.4",
+ "rustls 0.23.46",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ureq",
+ "zstd",
+]
+
+[[package]]
 name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5249,6 +5266,7 @@ version = "0.23.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
 dependencies = [
+ "log",
  "once_cell",
  "ring",
  "rustls-pki-types",
@@ -7644,6 +7662,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
+name = "ureq"
+version = "3.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ac5cecf619ca81f66a96482db09687c9f7465af65f4300a8c30cca05bd5a59d"
+dependencies = [
+ "base64 0.23.1",
+ "log",
+ "percent-encoding",
+ "rustls 0.23.46",
+ "rustls-pki-types",
+ "ureq-proto",
+ "utf8-zero",
+ "webpki-roots 1.0.12",
+]
+
+[[package]]
+name = "ureq-proto"
+version = "0.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cab9375d563e483ef4fa1268fbd7c0fefc0e39598920872e1e7eff4f05210b57"
+dependencies = [
+ "base64 0.23.1",
+ "http",
+ "httparse",
+ "log",
+]
+
+[[package]]
 name = "url"
 version = "2.5.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7700,6 +7746,12 @@ name = "utf-8"
 version = "0.7.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09cc8ee72d2a9becf2f2febe0205bbed8fc6615b7cb429ad062dc7b7ddd036a9"
+
+[[package]]
+name = "utf8-zero"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b8c0a043c9540bae7c578c88f91dda8bd82e59ae27c21baca69c8b191aaf5a6e"
 
 [[package]]
 name = "utf8_iter"
@@ -8842,6 +8894,15 @@ dependencies = [
  "crc32fast",
  "log",
  "simd-adler32",
+]
+
+[[package]]
+name = "zstd"
+version = "0.13.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cdb02c3132d251ab1606e9fc913a7da6c6ed08cc263df15edf082e1dc497d157"
+dependencies = [
+ "zstd-safe",
 ]
 
 [[package]]

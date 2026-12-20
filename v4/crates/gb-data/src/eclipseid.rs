@@ -49,7 +49,23 @@ pub struct Profile {
 impl Store {
     /// A person's card: bio, games, platforms, availability, region and who may see each. None when they have none.
     pub fn eid_profile(&self, user: &str) -> Result<Option<Profile>> {
-        Ok(self.conn().query_row("SELECT bio, games, platforms, availability, region, vis FROM eclipseid_person WHERE user_id = ?", [user], |r| Ok(Profile { bio: r.get(0)?, games: r.get(1)?, platforms: r.get(2)?, availability: r.get(3)?, region: r.get(4)?, vis: r.get(5)? })).optional()?)
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT bio, games, platforms, availability, region, vis FROM eclipseid_person WHERE user_id = ?",
+                [user],
+                |r| {
+                    Ok(Profile {
+                        bio: r.get(0)?,
+                        games: r.get(1)?,
+                        platforms: r.get(2)?,
+                        availability: r.get(3)?,
+                        region: r.get(4)?,
+                        vis: r.get(5)?,
+                    })
+                },
+            )
+            .optional()?)
     }
     /// Saves a person's card. A brand new card is shared in every server (the person can change that); a card that was
     /// carried over from the old per-server version keeps the servers it was in.
@@ -61,8 +77,21 @@ impl Store {
     }
     /// Does this person share their card in this server? A choice for the server wins; otherwise their general choice.
     pub fn eid_shared(&self, user: &str, guild: &str) -> Result<bool> {
-        if let Some(v) = self.conn().query_row("SELECT shared FROM eclipseid_share WHERE user_id = ? AND guild_id = ?", [user, guild], |r| r.get::<_, i64>(0)).optional()? { return Ok(v != 0); }
-        Ok(self.conn().query_row("SELECT share_default FROM eclipseid_person WHERE user_id = ?", [user], |r| r.get::<_, i64>(0)).optional()?.unwrap_or(1) != 0)
+        if let Some(v) = self
+            .conn()
+            .query_row("SELECT shared FROM eclipseid_share WHERE user_id = ? AND guild_id = ?", [user, guild], |r| {
+                r.get::<_, i64>(0)
+            })
+            .optional()?
+        {
+            return Ok(v != 0);
+        }
+        Ok(self
+            .conn()
+            .query_row("SELECT share_default FROM eclipseid_person WHERE user_id = ?", [user], |r| r.get::<_, i64>(0))
+            .optional()?
+            .unwrap_or(1)
+            != 0)
     }
     /// Share (or stop sharing) in one server.
     pub fn eid_set_share(&self, user: &str, guild: &str, shared: bool) -> Result<()> {
@@ -71,41 +100,62 @@ impl Store {
     }
     /// Share (or stop sharing) everywhere: the general choice, and every choice made for one server is cleared.
     pub fn eid_set_share_all(&self, user: &str, shared: bool) -> Result<()> {
-        self.conn().execute("UPDATE eclipseid_person SET share_default = ? WHERE user_id = ?", params![shared as i64, user])?;
+        self.conn()
+            .execute("UPDATE eclipseid_person SET share_default = ? WHERE user_id = ?", params![shared as i64, user])?;
         self.conn().execute("DELETE FROM eclipseid_share WHERE user_id = ?", [user])?;
         Ok(())
     }
     /// Linked names: (platform, name, who may see it).
     pub fn eid_links(&self, user: &str) -> Result<Vec<(String, String, String)>> {
-        let mut st = self.conn().prepare_cached("SELECT platform, value, visibility FROM eclipseid_person_link WHERE user_id = ? ORDER BY platform")?;
+        let mut st = self.conn().prepare_cached(
+            "SELECT platform, value, visibility FROM eclipseid_person_link WHERE user_id = ? ORDER BY platform",
+        )?;
         let rows = st.query_map([user], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     pub fn eid_link(&self, user: &str, platform: &str, value: &str, vis: &str, now: i64) -> Result<()> {
-        self.conn().execute("INSERT OR IGNORE INTO eclipseid_person (user_id, updated_at) VALUES (?, ?)", params![user, now])?;
+        self.conn().execute(
+            "INSERT OR IGNORE INTO eclipseid_person (user_id, updated_at) VALUES (?, ?)",
+            params![user, now],
+        )?;
         self.conn().execute("INSERT INTO eclipseid_person_link (user_id, platform, value, visibility, added_at) VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(user_id, platform) DO UPDATE SET value = excluded.value, visibility = excluded.visibility, added_at = excluded.added_at", params![user, platform, value, vis, now])?;
         Ok(())
     }
     pub fn eid_unlink(&self, user: &str, platform: &str) -> Result<bool> {
-        Ok(self.conn().execute("DELETE FROM eclipseid_person_link WHERE user_id = ? AND platform = ?", [user, platform])? > 0)
+        Ok(self
+            .conn()
+            .execute("DELETE FROM eclipseid_person_link WHERE user_id = ? AND platform = ?", [user, platform])?
+            > 0)
     }
     /// Who may see linked names: one platform, or all of them.
     pub fn eid_link_vis(&self, user: &str, platform: Option<&str>, vis: &str) -> Result<()> {
         match platform {
-            Some(p) => self.conn().execute("UPDATE eclipseid_person_link SET visibility = ? WHERE user_id = ? AND platform = ?", [vis, user, p])?,
-            None => self.conn().execute("UPDATE eclipseid_person_link SET visibility = ? WHERE user_id = ?", [vis, user])?,
+            Some(p) => self.conn().execute(
+                "UPDATE eclipseid_person_link SET visibility = ? WHERE user_id = ? AND platform = ?",
+                [vis, user, p],
+            )?,
+            None => {
+                self.conn().execute("UPDATE eclipseid_person_link SET visibility = ? WHERE user_id = ?", [vis, user])?
+            }
         };
         Ok(())
     }
     /// Does this person let Good Boy pick up what they play from their Discord status? On unless they said no.
     pub fn eid_auto(&self, user: &str) -> Result<bool> {
-        Ok(self.conn().query_row("SELECT enabled FROM eclipseid_auto WHERE user_id = ?", [user], |r| r.get::<_, i64>(0)).optional()?.unwrap_or(1) != 0)
+        Ok(self
+            .conn()
+            .query_row("SELECT enabled FROM eclipseid_auto WHERE user_id = ?", [user], |r| r.get::<_, i64>(0))
+            .optional()?
+            .unwrap_or(1)
+            != 0)
     }
     /// Turns picking things up on or off for a person. Turning it off also erases what was picked up.
     pub fn eid_set_auto(&self, user: &str, on: bool) -> Result<()> {
         self.conn().execute("INSERT INTO eclipseid_auto (user_id, enabled) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET enabled = excluded.enabled", params![user, on as i64])?;
-        if !on { self.eid_forget_seen(user)?; }
+        if !on {
+            self.eid_forget_seen(user)?;
+        }
         Ok(())
     }
     /// Notes that a person was seen with a game or a platform. The same thing counts at most once every ten minutes, and only
@@ -134,23 +184,34 @@ impl Store {
     }
     /// The people who have shown up in a server, newest first.
     pub fn eid_here_users(&self, guild: &str, limit: usize) -> Result<Vec<String>> {
-        let mut st = self.conn().prepare_cached("SELECT user_id FROM eclipseid_here WHERE guild_id = ? ORDER BY at DESC LIMIT ?")?;
+        let mut st = self
+            .conn()
+            .prepare_cached("SELECT user_id FROM eclipseid_here WHERE guild_id = ? ORDER BY at DESC LIMIT ?")?;
         let rows = st.query_map(params![guild, limit as i64], |r| r.get(0))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     /// Numbers for a server's Eclipse ID page: (cards made by anyone, people who showed up here, people here with games picked up).
     pub fn eid_counts(&self, guild: &str) -> Result<(i64, i64, i64)> {
         let c = self.conn();
-        let one = |sql: &str, args: &[&str]| -> Result<i64> { Ok(c.query_row(sql, rusqlite::params_from_iter(args.iter()), |r| r.get(0))?) };
+        let one = |sql: &str, args: &[&str]| -> Result<i64> {
+            Ok(c.query_row(sql, rusqlite::params_from_iter(args.iter()), |r| r.get(0))?)
+        };
         Ok((one("SELECT COUNT(*) FROM eclipseid_person WHERE bio != '' OR games != '' OR platforms != '' OR availability != '' OR region != ''", &[])?,
             one("SELECT COUNT(*) FROM eclipseid_here WHERE guild_id = ?", &[guild])?,
             one("SELECT COUNT(DISTINCT s.user_id) FROM eclipseid_seen s JOIN eclipseid_here h ON h.user_id = s.user_id WHERE h.guild_id = ?", &[guild])?))
     }
     /// Erases a person's card, linked names and sharing choices everywhere. (The old per-server copies are erased too.)
     pub fn eid_delete(&self, user: &str) -> Result<()> {
-        for sql in ["DELETE FROM eclipseid_seen WHERE user_id = ?", "DELETE FROM eclipseid_auto WHERE user_id = ?", "DELETE FROM eclipseid_here WHERE user_id = ?",
-                    "DELETE FROM eclipseid_person WHERE user_id = ?", "DELETE FROM eclipseid_person_link WHERE user_id = ?", "DELETE FROM eclipseid_share WHERE user_id = ?",
-                    "DELETE FROM eclipseid_profile WHERE user_id = ?", "DELETE FROM eclipseid_link WHERE user_id = ?"] {
+        for sql in [
+            "DELETE FROM eclipseid_seen WHERE user_id = ?",
+            "DELETE FROM eclipseid_auto WHERE user_id = ?",
+            "DELETE FROM eclipseid_here WHERE user_id = ?",
+            "DELETE FROM eclipseid_person WHERE user_id = ?",
+            "DELETE FROM eclipseid_person_link WHERE user_id = ?",
+            "DELETE FROM eclipseid_share WHERE user_id = ?",
+            "DELETE FROM eclipseid_profile WHERE user_id = ?",
+            "DELETE FROM eclipseid_link WHERE user_id = ?",
+        ] {
             self.conn().execute(sql, [user])?;
         }
         Ok(())
@@ -181,8 +242,16 @@ mod tests {
         s.module_migrate("eclipseid", MIGRATIONS).unwrap();
 
         let p = s.eid_profile("u1").unwrap().expect("a card");
-        assert_eq!((p.bio.as_str(), p.games.as_str(), p.platforms.as_str(), p.region.as_str()), ("newest bio", "Halo, Celeste", "pc", "UK"), "the newest card wins");
-        assert_eq!(s.eid_links("u1").unwrap(), vec![("steam".to_string(), "newname".to_string(), "public".to_string())], "the newest name for each platform wins");
+        assert_eq!(
+            (p.bio.as_str(), p.games.as_str(), p.platforms.as_str(), p.region.as_str()),
+            ("newest bio", "Halo, Celeste", "pc", "UK"),
+            "the newest card wins"
+        );
+        assert_eq!(
+            s.eid_links("u1").unwrap(),
+            vec![("steam".to_string(), "newname".to_string(), "public".to_string())],
+            "the newest name for each platform wins"
+        );
         // shown only where it was made, not in a server that never had it
         assert!(s.eid_shared("u1", "g1").unwrap() && s.eid_shared("u1", "g2").unwrap());
         assert!(!s.eid_shared("u1", "g9").unwrap(), "a carried-over card is not suddenly shown in other servers");
@@ -203,13 +272,22 @@ mod tests {
         s.module_migrate("eclipseid", MIGRATIONS).unwrap();
         assert_eq!(s.eid_profile("u1").unwrap(), None);
         s.eid_save("u1", &Profile { bio: "hi".into(), games: "Celeste".into(), ..Default::default() }, 1).unwrap();
-        assert!(s.eid_shared("u1", "any").unwrap() && s.eid_shared("u1", "other").unwrap(), "a new card is shared in every server");
+        assert!(
+            s.eid_shared("u1", "any").unwrap() && s.eid_shared("u1", "other").unwrap(),
+            "a new card is shared in every server"
+        );
         s.eid_set_share("u1", "other", false).unwrap();
-        assert!(s.eid_shared("u1", "any").unwrap() && !s.eid_shared("u1", "other").unwrap(), "hidden in one server only");
+        assert!(
+            s.eid_shared("u1", "any").unwrap() && !s.eid_shared("u1", "other").unwrap(),
+            "hidden in one server only"
+        );
         s.eid_set_share_all("u1", false).unwrap();
         assert!(!s.eid_shared("u1", "any").unwrap() && !s.eid_shared("u1", "other").unwrap(), "hidden everywhere");
         s.eid_set_share("u1", "any", true).unwrap();
-        assert!(s.eid_shared("u1", "any").unwrap() && !s.eid_shared("u1", "other").unwrap(), "shown in one server again");
+        assert!(
+            s.eid_shared("u1", "any").unwrap() && !s.eid_shared("u1", "other").unwrap(),
+            "shown in one server again"
+        );
         // linking a name before any card makes the card, and editing the card keeps the names
         s.eid_link("u2", "riot", "Name#1234", "public", 5).unwrap();
         s.eid_save("u2", &Profile { bio: "x".into(), ..Default::default() }, 6).unwrap();

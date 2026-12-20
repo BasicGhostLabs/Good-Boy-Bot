@@ -2,7 +2,7 @@
 # Basic Ghost Labs - Good Boy 4 on a Linux server. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
 #
 # Puts Good Boy 4 on a Linux server (Ubuntu, Debian, Raspberry Pi OS, anything with systemd) as a service that starts
-# at boot and restarts by itself. Run it again to add another bot or to update the program.
+# at boot and restarts by itself, and keeps itself up to date. Run it again to add another bot.
 #
 #   sudo bash install.sh                          asks a few questions, then starts a bot called "main"
 #   sudo bash install.sh --name ari --web https://ari.example.com
@@ -39,7 +39,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 say "1/5 The program"
 case "$(uname -m)" in x86_64|amd64) ARCH=x86_64;; aarch64|arm64) ARCH=aarch64;; *) echo "This processor ($(uname -m)) is not supported yet."; exit 1;; esac
 install -d -m 0755 /opt/goodboy
-if [ -n "$BINARY" ]; then
+if [ -f /opt/goodboy/neonconnect.json ]; then
+  # already installed with updates on: the update service keeps the program current, so it is left alone here
+  echo "Good Boy is already installed and keeps itself up to date. To update right now: sudo /opt/goodboy/goodboy update --now"
+elif [ -n "$BINARY" ]; then
   install -m 0755 "$BINARY" /opt/goodboy/goodboy.new
 elif [ -x "$HERE/goodboy" ]; then
   install -m 0755 "$HERE/goodboy" /opt/goodboy/goodboy.new
@@ -54,16 +57,25 @@ else
   tar -xzf "$TMP/$FILE" -C "$TMP"
   install -m 0755 "$TMP/goodboy" /opt/goodboy/goodboy.new
 fi
-mv -f /opt/goodboy/goodboy.new /opt/goodboy/goodboy
-/opt/goodboy/goodboy --version >/dev/null 2>&1 || true
-echo "Installed /opt/goodboy/goodboy."
+if [ -f /opt/goodboy/goodboy.new ]; then
+  mv -f /opt/goodboy/goodboy.new /opt/goodboy/goodboy
+  /opt/goodboy/goodboy --version >/dev/null 2>&1 || true
+  echo "Installed /opt/goodboy/goodboy."
+fi
 if ! command -v ffmpeg >/dev/null; then
   if command -v apt-get >/dev/null; then echo "Installing ffmpeg (for music)..."; apt-get install -y ffmpeg >/dev/null 2>&1 || echo "ffmpeg could not be installed; music will not play until it is."; fi
 fi
 
 say "2/5 The service"
 install -m 0644 "$HERE/goodboy4@.service" /etc/systemd/system/goodboy4@.service
+# updates: a new version is downloaded beside the running one and switched to at night; a bot that stops working on
+# it goes back to the version before by itself
+install -m 0644 "$HERE/goodboy-update.service" /etc/systemd/system/goodboy-update.service
+install -m 0644 "$HERE/goodboy-update.timer" /etc/systemd/system/goodboy-update.timer
+install -d -m 0755 /etc/goodboy
+[ -f /etc/goodboy/update.env ] || printf '%s\n' "# When Good Boy switches to a new version: night (3 to 5 AM, the default), any (as soon as it is downloaded) or off." "GOODBOY_UPDATE_WHEN=night" > /etc/goodboy/update.env
 systemctl daemon-reload
+systemctl enable --now goodboy-update.timer >/dev/null 2>&1 || echo "The update timer could not be turned on; run: sudo systemctl enable --now goodboy-update.timer"
 
 say "3/5 Settings for \"$NAME\""
 install -d -m 0755 /etc/goodboy
@@ -121,6 +133,7 @@ Good Boy "$NAME" is set up.
   See what it is doing:   journalctl -u goodboy4@$NAME -f
   Restart / stop:         sudo systemctl restart goodboy4@$NAME   /   sudo systemctl stop goodboy4@$NAME
   Its data:               /var/lib/goodboy/$NAME
+  Updates:                automatic, at night (settings in /etc/goodboy/update.env; now: sudo /opt/goodboy/goodboy update --now)
 MSG
 if [ -n "$WEB" ]; then cat <<MSG
   Web dashboard:          $WEB  (listens on 127.0.0.1:$PORT; put https in front, see Caddyfile.example)

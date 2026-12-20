@@ -1,5 +1,60 @@
 # Good Boy changes
 
+## 4.4.0
+<!-- members -->
+the biggest Good Boy update yet 🎉 natural text-to-speech voices, one music player for every music bot, confessions, events, board games, item trading, a Minecraft chat bridge and new features in almost every module
+<!-- /members -->
+
+**Text-to-speech sounds like a person.** Natural voices now read the chat aloud. They download once, the first time they are used, and run on the bot's computer. Members pick their own voice and a nickname to be read as with `/tts voice` and `/tts nickname`. On the dashboard, **Hear it** plays the chosen voice before you save it.
+
+**One music player for all your music bots.** With several music bots, there is one set of buttons. Whoever presses play gets a free music bot sent to their voice channel, and the buttons always control the bot in that person's call. A music request channel turns any message there into a song request, and music picks up where it stopped after a restart. Settings shows how to make another music bot in about two minutes.
+
+**Levels.** `/xp import` brings levels over from MEE6 (its public leaderboard) or from a file. Seasons reset the board on a schedule and keep last season's winners. Prestige lets members start again at level 1 with a badge. Rank cards have four new looks, and leaderboards have page buttons.
+
+**Tickets, moderation and welcome.** Staff keep saved replies for tickets. Moderation has reason presets, quarantine (one button takes every role away and puts them back later) and a careful mass ban. Welcome messages gained more choices.
+
+**Money and games.** Members can give items or sell them to each other for coins from their inventory; nothing moves until the buyer accepts. Daily quests and server goals give coins something to work toward. New games: tic-tac-toe and Connect Four (against a friend or the bot), a daily word puzzle, would you rather, truth or dare and never have I ever. Counting earns saves that forgive a wrong number.
+
+**Giveaways.** Drops (the first person to press wins), giveaways scheduled for later, and a role that earns extra entries.
+
+**Reminders.** Times can be typed in plain words ("tomorrow 8pm", "friday", "in 2 hours"), and a reminder can be snoozed from its message. Right-click any message, then **Apps** and **Save message**, to get a copy in your DMs and a reminder about it later.
+
+**New: confessions and events.** `/confess` posts anonymously, with optional staff approval first. `/events` plans game nights and meetups, with Going, Maybe and No buttons and a reminder before it starts.
+
+**Community.** Suggestions get a review button and a channel for decided ones. Polls can have a picture. `/stats server` shows charts. Temporary voice rooms remember each owner's settings. Free game alerts (Epic, Steam, GOG) can post in a channel. Invite rewards give a role or coins for bringing friends. Custom commands can have buttons and random replies. `/say build` makes a message with a preview before posting.
+
+**Minecraft chat bridge.** Messages in a chosen channel show up in the game, and the game's chat, joins and advancements show up in Discord. Integrations has the settings: the server's RCON address and password, and its log file when the bot runs on the same computer as the server.
+
+**Settings are safer to change.** Every change is kept in a history with an Undo button (`/backup history`), and a server's settings can be saved to a file and loaded into another server (`/backup settings`). Passwords are left out of the file.
+
+**Updates you never have to think about.** Updates are signed by Basic Ghost Labs and only the parts that changed are downloaded, usually a few MB. The new version is set up beside the one you have, so the bot is only off for the few seconds it takes to switch. If a new version doesn't start properly, the one before it opens by itself and you're told once. The Updates page has a **Go back** button for the version before. Linux servers now update too: at night, and they watch the bots for a few minutes afterward and go back if one stops.
+
+**Music, more.** Picking a saved playlist shows its songs: choose one or several, or play or shuffle them all. Albums and playlists from Spotify, Deezer, Apple Music and other services keep their album covers, on the dashboard and big on the player in Discord. A song that won't download is tried again and then streamed instead, and "Couldn't play" notices remove themselves after half a minute.
+
+**AFK in voice.** Using `/afk` in a voice channel moves you to the AFK channel (the server's own, or a short-lived one the bot makes) and brings you back as soon as you send a message. Servers can choose deafening instead. The bot now asks for Move Members and Deafen Members when it's invited.
+
+**Welcome.** `{server}` shows the real server name in the dashboard preview, and names with symbols like `*` or `_` no longer change how the message looks. Pick several pictures and each new member gets one at random, like the random messages.
+
+**A cleaner look.** The bot's messages are split into parts with thin lines between them, and small print sits at the bottom like a footer.
+
+**Smaller things.** When a feature is off, admins get a **Turn on** button right in the answer. When Discord refuses something, **Check what's wrong** runs the check-up. If the bot can't DM someone, it tells them once how to open their DMs. Critters is retired; its data is kept.
+
+## 4.3.0
+<!-- members -->
+one Good Boy app can now run several bots, each with its own name and picture, and a server can move between them with one button
+<!-- /members -->
+
+**Run more than one bot from one app.** Settings has a new **Your bots** list. Press **Add a bot**, paste the new bot's token, and it runs alongside the first one with its own name, picture, servers, data, licence and phone link. Use it to give each server or community a bot of its own. A **Bot** menu at the top of the sidebar switches which bot the app shows. With only one bot, nothing changes and the menu stays hidden. Each bot needs its own application on Discord's developer page.
+
+**Move a server to another bot with one button.** On the Modules page, **Move to another bot** sends everything the bot keeps for that server (settings, levels, coins, warnings, tickets and the rest) to another bot in the same app. Nothing goes over the internet and no code is needed. If the other bot isn't in the server yet, **Add it to** opens Discord's invite with the server already picked. Ticket panels are posted again from the new bot, and the old bot deletes its copy and leaves the server. The button only shows when the app runs more than one bot. Moving to a bot on another computer still works with `/server move` and a code.
+
+## 4.2.0
+<!-- members -->
+good boy keeps itself up to date now, new versions install on their own within half an hour of coming out
+<!-- /members -->
+
+**Updates install by themselves.** Good Boy now looks for a new version every 30 minutes instead of every six hours, and installs it straight away. Before, it only showed that an update was ready and waited for someone to press **Update now**. The bot goes offline for a few seconds while the new version starts, and your settings, data and token stay as they are. To go back to installing updates yourself, turn off **Install updates by themselves** on the Updates page.
+
 ## 4.1.11
 <!-- members -->
 the dashboard works on phones without any setup now 📱 open it from the Good Boy hub with Manage and you're in, no Tailscale needed
@@ -97,26 +152,25 @@ commands are way easier to find now 🐾 type `/mod ban`, `/money pay` or `/game
 
 ## 4.1.4
 <!-- members -->
-The dashboard sign-in and bot migration tools have been improved. Server admins can now complete supported migration fixes directly from the scan, with clearer feedback when member discovery is incomplete.
+Dashboard sign-in works again, and the migration scan can fix what it finds by itself.
 <!-- /members -->
 
-**Discord OAuth callback and dashboard sign-in fixes.** The dashboard now uses the `/auth/callback` route consistently and continues to accept the legacy `/callback` route.
+**Dashboard sign-in.** Sign-in uses `/auth/callback` everywhere. The old `/callback` address still works.
 
-**Migration scan improvements.** Supported migration findings are applied automatically. Bot discovery checks the server's members and reports when discovery is incomplete; Medal is excluded from migration discovery.
+**Migration scan.** Fixes the scan can make are made for you. Finding other bots now checks the server's members and says when it couldn't see all of them. Medal is no longer listed as a bot to replace.
 
-**Role hierarchy handling.** Role position comparisons now use Discord.js's role comparison API, avoiding incorrect hierarchy checks.
+**Role order.** Checks for which role sits above another use Discord.js's own comparison, so they're no longer wrong in some servers.
 
-**OAuth diagnostics.** Authentication failures include a sanitized diagnostic detail to make sign-in problems easier to identify.
+**Sign-in errors.** When sign-in fails, the message now says why (with nothing secret in it).
 
 ## 4.1.3
 <!-- members -->
-Server admins can now find the verification-panel publishing controls in the dashboard's dedicated Panels tab, making it easier to put the verification panel where new members can use it.
+The button that posts the verification panel is now on its own Panels tab in the dashboard.
 <!-- /members -->
 
-**Verification panel is easier to find.** The launcher now has a dedicated Panels tab for modules that can publish panels, including verification. The action is no longer hidden inside Setup.
+**Panels tab.** Modules that post a panel, like verification, have their button on a new Panels tab instead of inside Setup.
 
-**Welcome and goodbye connection recovery.** When Discord only accepts a reduced-intent connection, Good Boy now retries the full intent set automatically every minute. This allows member join and leave events to recover after Server Members Intent is enabled, without a manual restart. Discord action failures now include the server ID in the process log.
-
+**Welcome and goodbye come back on their own.** If Discord only allows a limited connection, Good Boy tries the full one again every minute, so join and leave messages start working as soon as Server Members Intent is turned on, without a restart. When Discord refuses an action, the log now names the server.
 
 The product is **Good Boy**; each heading below is a version of it. "Version 3" means the older 3.x app.
 

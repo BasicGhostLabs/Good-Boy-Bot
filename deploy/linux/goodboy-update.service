@@ -1,0 +1,18 @@
+# Basic Ghost Labs - Good Boy 4 on a Linux server. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
+#
+# Keeps Good Boy up to date (run by goodboy-update.timer). The bots themselves can't change the program, so this job
+# does it as root: it downloads a new version beside the running one, switches at night, restarts the bots and goes
+# back to the version before if any of them stops working. Settings: /etc/goodboy/update.env.
+[Unit]
+Description=Good Boy 4 updates
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/goodboy/goodboy update
+EnvironmentFile=-/etc/goodboy/update.env
+# the starter opens the current version once for this job, without counting it as a start of the bots
+Environment=NEONCONNECT_SUPERVISOR=1
+TimeoutStartSec=30min
+Nice=10

@@ -1,6 +1,4 @@
-//! Basic Ghost Labs - Good Boy. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
-//!
-//! The welcome and goodbye picture: the server's own background picture (or a colour theme), the member's profile picture
+//! The welcome and goodbye picture: the server's own background picture (or a color theme), the member's profile picture
 //! in a ring, and two lines of text. 1000 x 360, so it sits well in a Discord channel. The dashboard draws the very same
 //! picture for its preview, so what the server owner sees is what members get.
 
@@ -12,7 +10,7 @@ pub struct Greeting<'a> {
     /// Shown as initials when there is no profile picture.
     pub name: &'a str,
     pub avatar: Option<&'a [u8]>,
-    /// The server's background picture (raw bytes); None draws the colour theme.
+    /// The server's background picture (raw bytes); None draws the color theme.
     pub background: Option<&'a [u8]>,
     pub title: &'a str,
     pub line: &'a str,
@@ -30,9 +28,13 @@ const GRID: u32 = 60;
 fn fit(text: &str, size: f32, room: f32) -> String {
     let mut chars: Vec<char> = text.chars().collect();
     let full = chars.len();
-    while width(DISPLAY_700, size, &chars.iter().collect::<String>()) > room && chars.len() > 3 { chars.truncate(chars.len() - 2); }
+    while width(DISPLAY_700, size, &chars.iter().collect::<String>()) > room && chars.len() > 3 {
+        chars.truncate(chars.len() - 2);
+    }
     let mut out: String = chars.iter().collect();
-    if chars.len() != full { out.push('…'); }
+    if chars.len() != full {
+        out.push('…');
+    }
     out
 }
 
@@ -41,14 +43,18 @@ pub fn greeting_svg(g: &Greeting) -> String {
     let t = g.theme.and_then(|id| THEMES.iter().find(|t| t.id == id)).unwrap_or(&THEMES[0]);
     let light = t.id == "light";
     let accent = g.accent.and_then(crate::hex).unwrap_or_else(|| "#6b93ff".into());
-    let mut s = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="360" viewBox="0 0 1000 360">
+    let mut s = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="360" viewBox="0 0 1000 360">
 <defs>
 <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="360"><stop offset="0" stop-color="{b0}"/><stop offset="1" stop-color="{b1}"/></linearGradient>
 <clipPath id="card"><rect width="1000" height="360" rx="28"/></clipPath>
 <clipPath id="face"><circle cx="500" cy="118" r="76"/></clipPath>
 </defs>
 <rect width="1000" height="360" rx="28" fill="url(#bg)"/>
-"##, b0 = t.bg[0], b1 = t.bg[1]);
+"##,
+        b0 = t.bg[0],
+        b1 = t.bg[1]
+    );
     // the server's picture fills the card (cropped to fit), dimmed so the words stay readable
     if let Some((bytes, uri)) = g.background.and_then(|b| Some((b, data_uri(b)?))) {
         if let Some((pw, ph)) = picture_size(bytes) {
@@ -93,11 +99,23 @@ mod tests {
 
     #[test]
     fn a_greeting_card_is_drawn_with_or_without_pictures() {
-        let plain = Greeting { name: "Alex", avatar: None, background: None, title: "Welcome, Alex!", line: "You are member #123", accent: Some("#fd78f7"), theme: Some("midnight"), pixel: false };
+        let plain = Greeting {
+            name: "Alex",
+            avatar: None,
+            background: None,
+            title: "Welcome, Alex!",
+            line: "You are member #123",
+            accent: Some("#fd78f7"),
+            theme: Some("midnight"),
+            pixel: false,
+        };
         let png = greeting_card(&plain).expect("drawn");
         assert!(png.starts_with(&[0x89, b'P', b'N', b'G']));
         // a very long name is shortened, never overflowing
-        let long = Greeting { title: "Welcome, A Person With An Extraordinarily Long Display Name That Would Never Fit!", ..plain };
+        let long = Greeting {
+            title: "Welcome, A Person With An Extraordinarily Long Display Name That Would Never Fit!",
+            ..plain
+        };
         let svg = greeting_svg(&long);
         assert!(svg.contains('…'), "shortened with an ellipsis");
         assert!(greeting_card(&long).is_some());
@@ -105,7 +123,7 @@ mod tests {
         let sneaky = Greeting { title: "<b>&\"</b>", line: "", ..plain };
         assert!(greeting_svg(&sneaky).contains("&lt;b&gt;&amp;&quot;&lt;/b&gt;"));
         assert!(greeting_card(&sneaky).is_some());
-        // an unknown theme and a bad colour fall back to the defaults
+        // an unknown theme and a bad color fall back to the defaults
         assert!(greeting_card(&Greeting { theme: Some("nope"), accent: Some("red"), ..plain }).is_some());
     }
 
@@ -113,7 +131,16 @@ mod tests {
     fn a_background_picture_fills_the_card_and_is_dimmed() {
         // a tiny 2x1 PNG made here (white and black), stretched over the whole card
         let bg = png_of_two_pixels();
-        let g = Greeting { name: "Alex", avatar: None, background: Some(&bg), title: "Welcome!", line: "Hi", accent: None, theme: None, pixel: false };
+        let g = Greeting {
+            name: "Alex",
+            avatar: None,
+            background: Some(&bg),
+            title: "Welcome!",
+            line: "Hi",
+            accent: None,
+            theme: None,
+            pixel: false,
+        };
         let svg = greeting_svg(&g);
         assert!(svg.contains("data:image/png;base64,") && svg.contains("rgba(8,10,18,0.50)"));
         assert!(greeting_card(&g).is_some());
@@ -135,7 +162,12 @@ mod tests {
             c.extend(kind);
             c.extend(data);
             let mut crc = 0xFFFF_FFFFu32;
-            for b in kind.iter().chain(data) { crc ^= *b as u32; for _ in 0..8 { crc = if crc & 1 != 0 { 0xEDB8_8320 ^ (crc >> 1) } else { crc >> 1 }; } }
+            for b in kind.iter().chain(data) {
+                crc ^= *b as u32;
+                for _ in 0..8 {
+                    crc = if crc & 1 != 0 { 0xEDB8_8320 ^ (crc >> 1) } else { crc >> 1 };
+                }
+            }
             c.extend((!crc).to_be_bytes());
             c
         };
@@ -145,7 +177,10 @@ mod tests {
         let mut z = vec![0x78, 0x01, 0x01, raw.len() as u8, 0, !(raw.len() as u8), 0xFF];
         z.extend(raw);
         let (mut a, mut b) = (1u32, 0u32);
-        for x in raw { a = (a + x as u32) % 65521; b = (b + a) % 65521; }
+        for x in raw {
+            a = (a + x as u32) % 65521;
+            b = (b + a) % 65521;
+        }
         z.extend(((b << 16) | a).to_be_bytes());
         out.extend(chunk(b"IDAT", &z));
         out.extend(chunk(b"IEND", &[]));

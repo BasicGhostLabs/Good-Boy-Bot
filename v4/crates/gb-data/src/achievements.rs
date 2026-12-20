@@ -42,7 +42,9 @@ impl Store {
     }
     /// Unlocked achievements, oldest first: (id, when).
     pub fn ach_unlocked(&self, guild: &str, user: &str) -> Result<Vec<(String, i64)>> {
-        let mut st = self.conn().prepare_cached("SELECT achievement, at FROM achievements_unlock WHERE guild_id = ? AND user_id = ? ORDER BY at")?;
+        let mut st = self.conn().prepare_cached(
+            "SELECT achievement, at FROM achievements_unlock WHERE guild_id = ? AND user_id = ? ORDER BY at",
+        )?;
         let rows = st.query_map([guild, user], |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -51,10 +53,15 @@ impl Store {
         Ok(self.conn().execute("INSERT OR IGNORE INTO achievements_unlock (guild_id, user_id, achievement, at, source) VALUES (?, ?, ?, ?, ?)", params![guild, user, id, now, source])? > 0)
     }
     pub fn ach_revoke(&self, guild: &str, user: &str, id: &str) -> Result<bool> {
-        Ok(self.conn().execute("DELETE FROM achievements_unlock WHERE guild_id = ? AND user_id = ? AND achievement = ?", [guild, user, id])? > 0)
+        Ok(self.conn().execute(
+            "DELETE FROM achievements_unlock WHERE guild_id = ? AND user_id = ? AND achievement = ?",
+            [guild, user, id],
+        )? > 0)
     }
     pub fn ach_customs(&self, guild: &str) -> Result<Vec<Custom>> {
-        let mut st = self.conn().prepare_cached("SELECT id, name, description, emoji FROM achievements_custom WHERE guild_id = ? ORDER BY created_at")?;
+        let mut st = self.conn().prepare_cached(
+            "SELECT id, name, description, emoji FROM achievements_custom WHERE guild_id = ? ORDER BY created_at",
+        )?;
         let rows = st.query_map([guild], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -68,14 +75,37 @@ impl Store {
         Ok(())
     }
     pub fn ach_opted_out(&self, guild: &str, user: &str) -> Result<bool> {
-        Ok(self.conn().query_row("SELECT 1 FROM achievements_optout WHERE guild_id = ? AND user_id = ?", [guild, user], |_| Ok(())).optional()?.is_some())
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT 1 FROM achievements_optout WHERE guild_id = ? AND user_id = ?",
+                [guild, user],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
     }
     pub fn ach_set_optout(&self, guild: &str, user: &str, out: bool) -> Result<()> {
-        if out { self.conn().execute("INSERT OR IGNORE INTO achievements_optout (guild_id, user_id) VALUES (?, ?)", [guild, user])?; } else { self.conn().execute("DELETE FROM achievements_optout WHERE guild_id = ? AND user_id = ?", [guild, user])?; }
+        if out {
+            self.conn().execute(
+                "INSERT OR IGNORE INTO achievements_optout (guild_id, user_id) VALUES (?, ?)",
+                [guild, user],
+            )?;
+        } else {
+            self.conn().execute("DELETE FROM achievements_optout WHERE guild_id = ? AND user_id = ?", [guild, user])?;
+        }
         Ok(())
     }
     pub fn ach_visibility(&self, guild: &str, user: &str) -> Result<String> {
-        Ok(self.conn().query_row("SELECT visibility FROM achievements_privacy WHERE guild_id = ? AND user_id = ?", [guild, user], |r| r.get(0)).optional()?.unwrap_or_else(|| "public".into()))
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT visibility FROM achievements_privacy WHERE guild_id = ? AND user_id = ?",
+                [guild, user],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or_else(|| "public".into()))
     }
     pub fn ach_set_visibility(&self, guild: &str, user: &str, v: &str) -> Result<()> {
         self.conn().execute("INSERT INTO achievements_privacy (guild_id, user_id, visibility) VALUES (?, ?, ?) ON CONFLICT(guild_id, user_id) DO UPDATE SET visibility = excluded.visibility", [guild, user, v])?;

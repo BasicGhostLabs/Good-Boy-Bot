@@ -65,7 +65,11 @@ impl Shelf {
 /// Loud peaks are rounded off instead of cracking.
 fn soft(x: f32) -> f32 {
     let t = 0.8;
-    if x.abs() <= t { x } else { x.signum() * (t + (1.0 - t) * ((x.abs() - t) / (1.0 - t)).tanh()) }
+    if x.abs() <= t {
+        x
+    } else {
+        x.signum() * (t + (1.0 - t) * ((x.abs() - t) / (1.0 - t)).tanh())
+    }
 }
 
 /// Plays the frames back faster (`speed` above 1) or slower, reading between frames.
@@ -132,20 +136,35 @@ impl Wav {
 
 /// Reads `src`, applies `filter` and writes `dst` (a WAV). Blocking: run it where blocking is fine.
 pub fn apply_file(src: &Path, dst: &Path, filter: Filter) -> Result<(), String> {
-    if filter == Filter::Off { return Err("no filter".into()); }
+    if filter == Filter::Off {
+        return Err("no filter".into());
+    }
     let file = File::open(src).map_err(|e| format!("the song could not be opened ({e})"))?;
     let mut hint = Hint::new();
-    if let Some(ext) = src.extension().and_then(|e| e.to_str()) { hint.with_extension(ext); }
+    if let Some(ext) = src.extension().and_then(|e| e.to_str()) {
+        hint.with_extension(ext);
+    }
     let probed = symphonia::default::get_probe()
-        .format(&hint, MediaSourceStream::new(Box::new(file), Default::default()), &FormatOptions::default(), &MetadataOptions::default())
+        .format(
+            &hint,
+            MediaSourceStream::new(Box::new(file), Default::default()),
+            &FormatOptions::default(),
+            &MetadataOptions::default(),
+        )
         .map_err(|_| "that song's format cannot be filtered".to_string())?;
     let mut format = probed.format;
     let track = format.default_track().ok_or("that song has no sound")?.clone();
-    let mut decoder = symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default()).map_err(|_| "that song's sound cannot be read for filtering".to_string())?;
+    let mut decoder = symphonia::default::get_codecs()
+        .make(&track.codec_params, &DecoderOptions::default())
+        .map_err(|_| "that song's sound cannot be read for filtering".to_string())?;
     let rate = track.codec_params.sample_rate.ok_or("that song does not say its sample rate")?;
     let mut wav = Wav::create(dst, rate).map_err(|e| e.to_string())?;
     let mut shelf = Shelf::low(rate as f32, 100.0, 11.0);
-    let mut speed = match filter { Filter::Nightcore => Some(Speed { step: 1.25, at: 0.0, held: Vec::new() }), Filter::Slowed => Some(Speed { step: 0.85, at: 0.0, held: Vec::new() }), _ => None };
+    let mut speed = match filter {
+        Filter::Nightcore => Some(Speed { step: 1.25, at: 0.0, held: Vec::new() }),
+        Filter::Slowed => Some(Speed { step: 0.85, at: 0.0, held: Vec::new() }),
+        _ => None,
+    };
     let mut samples: Option<SampleBuffer<f32>> = None;
     let (mut frames, mut moved): (Vec<[f32; 2]>, Vec<[f32; 2]>) = (Vec::new(), Vec::new());
     loop {
@@ -155,7 +174,9 @@ pub fn apply_file(src: &Path, dst: &Path, filter: Filter) -> Result<(), String> 
             Err(SymError::ResetRequired) => break,
             Err(e) => return Err(format!("the song could not be read to the end ({e})")),
         };
-        if packet.track_id() != track.id { continue; }
+        if packet.track_id() != track.id {
+            continue;
+        }
         let decoded = match decoder.decode(&packet) {
             Ok(d) => d,
             Err(SymError::DecodeError(_)) => continue, // one bad packet is skipped
@@ -164,7 +185,9 @@ pub fn apply_file(src: &Path, dst: &Path, filter: Filter) -> Result<(), String> 
         let spec = *decoded.spec();
         let channels = spec.channels.count().max(1);
         let buf = samples.get_or_insert_with(|| SampleBuffer::<f32>::new(decoded.capacity() as u64, spec));
-        if buf.capacity() < decoded.capacity() * channels { *buf = SampleBuffer::<f32>::new(decoded.capacity() as u64, spec); }
+        if buf.capacity() < decoded.capacity() * channels {
+            *buf = SampleBuffer::<f32>::new(decoded.capacity() as u64, spec);
+        }
         buf.copy_interleaved_ref(decoded);
         frames.clear();
         for chunk in buf.samples().chunks_exact(channels) {
@@ -172,15 +195,23 @@ pub fn apply_file(src: &Path, dst: &Path, filter: Filter) -> Result<(), String> 
             frames.push([l, r]);
         }
         if filter == Filter::BassBoost {
-            for f in frames.iter_mut() { *f = [soft(shelf.run(0, f[0] * 0.8)), soft(shelf.run(1, f[1] * 0.8))]; }
+            for f in frames.iter_mut() {
+                *f = [soft(shelf.run(0, f[0] * 0.8)), soft(shelf.run(1, f[1] * 0.8))];
+            }
         }
         match speed.as_mut() {
-            Some(s) => { moved.clear(); s.feed(&frames, &mut moved); wav.push(&moved).map_err(|e| e.to_string())?; }
+            Some(s) => {
+                moved.clear();
+                s.feed(&frames, &mut moved);
+                wav.push(&moved).map_err(|e| e.to_string())?;
+            }
             None => wav.push(&frames).map_err(|e| e.to_string())?,
         }
     }
     let n = wav.finish().map_err(|e| e.to_string())?;
-    if n == 0 { return Err("that song had no sound to filter".into()); }
+    if n == 0 {
+        return Err("that song had no sound to filter".into());
+    }
     Ok(())
 }
 
@@ -192,7 +223,12 @@ mod tests {
     fn tone(path: &Path, hz: f32, secs: f32, rate: u32) {
         let mut w = Wav::create(path, rate).unwrap();
         let n = (secs * rate as f32) as usize;
-        let frames: Vec<[f32; 2]> = (0..n).map(|i| { let s = (2.0 * std::f32::consts::PI * hz * i as f32 / rate as f32).sin() * 0.3; [s, s] }).collect();
+        let frames: Vec<[f32; 2]> = (0..n)
+            .map(|i| {
+                let s = (2.0 * std::f32::consts::PI * hz * i as f32 / rate as f32).sin() * 0.3;
+                [s, s]
+            })
+            .collect();
         w.push(&frames).unwrap();
         w.finish().unwrap();
     }
@@ -201,7 +237,8 @@ mod tests {
         let b = std::fs::read(path).unwrap();
         let rate = u32::from_le_bytes(b[24..28].try_into().unwrap()) as f32;
         let data = &b[44..];
-        let peak = data.as_chunks::<2>().0.iter().map(|c| (i16::from_le_bytes(*c) as f32 / 32767.0).abs()).fold(0.0, f32::max);
+        let peak =
+            data.as_chunks::<2>().0.iter().map(|c| (i16::from_le_bytes(*c) as f32 / 32767.0).abs()).fold(0.0, f32::max);
         (data.len() as f32 / 4.0 / rate, peak)
     }
 
@@ -253,8 +290,28 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         for (ext, codec) in [("mp3", "libmp3lame"), ("ogg", "libvorbis"), ("flac", "flac"), ("m4a", "aac")] {
             let src = tmp.path().join(format!("s.{ext}"));
-            let made = std::process::Command::new("ffmpeg").args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=3", "-ac", "2", "-ar", "44100", "-c:a", codec]).arg(&src).status();
-            if !made.is_ok_and(|s| s.success()) { eprintln!("no ffmpeg or no {codec} here: skipping {ext}"); continue; }
+            let made = std::process::Command::new("ffmpeg")
+                .args([
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=frequency=220:duration=3",
+                    "-ac",
+                    "2",
+                    "-ar",
+                    "44100",
+                    "-c:a",
+                    codec,
+                ])
+                .arg(&src)
+                .status();
+            if !made.is_ok_and(|s| s.success()) {
+                eprintln!("no ffmpeg or no {codec} here: skipping {ext}");
+                continue;
+            }
             let out = tmp.path().join(format!("o-{ext}.wav"));
             apply_file(&src, &out, Filter::Nightcore).unwrap_or_else(|e| panic!("{ext}: {e}"));
             let (secs, peak) = measure(&out);

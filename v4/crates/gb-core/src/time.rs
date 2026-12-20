@@ -44,7 +44,8 @@ pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 
 /// A moment someone typed: a delay ("2h") from `now`, or "2026-12-31 18:30" in the server's timezone offset.
 pub fn parse_when(input: &str, offset_hours: i64, now_ms: i64) -> Result<i64, &'static str> {
-    const HOW: &str = "Use a delay like `2h` or `1d`, or a date like `2026-12-31 18:30` (in the server's timezone offset setting).";
+    const HOW: &str =
+        "Use a delay like `2h` or `1d`, or a date like `2026-12-31 18:30` (in the server's timezone offset setting).";
     if let Some(ms) = parse_duration(input) {
         return Ok(now_ms + ms);
     }
@@ -53,7 +54,13 @@ pub fn parse_when(input: &str, offset_hours: i64, now_ms: i64) -> Result<i64, &'
     let d: Vec<&str> = date.split('-').collect();
     let (h, min) = time.split_once(':').ok_or(HOW)?;
     let digits = |s: &str, lens: &[usize]| lens.contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit());
-    if d.len() != 3 || !digits(d[0], &[4]) || !digits(d[1], &[2]) || !digits(d[2], &[2]) || !digits(h, &[1, 2]) || !digits(min, &[2]) {
+    if d.len() != 3
+        || !digits(d[0], &[4])
+        || !digits(d[1], &[2])
+        || !digits(d[2], &[2])
+        || !digits(h, &[1, 2])
+        || !digits(min, &[2])
+    {
         return Err(HOW);
     }
     let n = |s: &str| s.parse::<i64>().unwrap_or(0);
@@ -91,14 +98,24 @@ pub fn in_words(ms: i64) -> String {
     // whole weeks are said in weeks; anything else in days ("30 days", not "4 weeks 2 days")
     let days = left / 86400;
     let week = if days > 0 && days % 7 == 0 { 604800 } else { i64::MAX };
-    for (size, one, many) in [(week, "week", "weeks"), (86400, "day", "days"), (3600, "hour", "hours"), (60, "minute", "minutes"), (1, "second", "seconds")] {
+    for (size, one, many) in [
+        (week, "week", "weeks"),
+        (86400, "day", "days"),
+        (3600, "hour", "hours"),
+        (60, "minute", "minutes"),
+        (1, "second", "seconds"),
+    ] {
         let n = left / size;
         left %= size;
         if n > 0 && parts.len() < 2 {
             parts.push(format!("{n} {}", if n == 1 { one } else { many }));
         }
     }
-    if parts.is_empty() { "a moment".into() } else { parts.join(" ") }
+    if parts.is_empty() {
+        "a moment".into()
+    } else {
+        parts.join(" ")
+    }
 }
 
 #[cfg(test)]
@@ -125,6 +142,9 @@ mod tests {
         assert_eq!(in_words(2 * HOUR + 5 * MINUTE + 3 * SECOND), "2 hours 5 minutes");
         assert_eq!(in_words(DAY), "1 day");
         assert_eq!((in_words(30 * DAY), in_words(14 * DAY)), ("30 days".to_string(), "2 weeks".to_string()));
-        assert_eq!((date(1798741800000), date(0), date(951782400000)), ("2026-12-31".to_string(), "1970-01-01".to_string(), "2000-02-29".to_string()));
+        assert_eq!(
+            (date(1798741800000), date(0), date(951782400000)),
+            ("2026-12-31".to_string(), "1970-01-01".to_string(), "2000-02-29".to_string())
+        );
     }
 }

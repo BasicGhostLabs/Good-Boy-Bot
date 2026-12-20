@@ -5,7 +5,11 @@ use crate::{Action, Db};
 use serde_json::{json, Value};
 
 fn short(s: &str, n: usize) -> String {
-    if s.chars().count() <= n { s.to_string() } else { format!("{}…", s.chars().take(n.saturating_sub(1)).collect::<String>()) }
+    if s.chars().count() <= n {
+        s.to_string()
+    } else {
+        format!("{}…", s.chars().take(n.saturating_sub(1)).collect::<String>())
+    }
 }
 fn when(ms: i64) -> String {
     let secs = ms / 1000;
@@ -63,25 +67,40 @@ pub fn view(db: &Db, guild: &str, panel: &str) -> Result<Value, String> {
                 json!({ "id": id.to_string(), "title": format!("Backup #{id}"), "lines": [when(at), format!("{roles} roles, {channels} channels"), match by.as_deref() { Some("auto") | None => "made automatically".to_string(), Some(u) => format!("by {}", name(u)) }], "actions": [] })
             }).collect()
         }),
-        "inviters" => ("Top inviters", "Nobody's invites have been tracked yet. They count from when invite tracking was turned on.", {
-            db.get().top_inviters(guild, 25).unwrap_or_default().into_iter().enumerate().map(|(k, (id, here, joined))| {
+        "inviters" => (
+            "Top inviters",
+            "Nobody's invites have been tracked yet. They count from when invite tracking was turned on.",
+            {
+                db.get().top_inviters(guild, 25).unwrap_or_default().into_iter().enumerate().map(|(k, (id, here, joined))| {
                 json!({ "id": id.clone(), "title": format!("{}. {}", k + 1, name(&id)), "lines": [format!("{here} still here"), format!("{joined} joined")], "actions": [] })
             }).collect()
-        }),
+            },
+        ),
         "counting" => ("Counting and word chain", "No game channels yet. Use /counting in a channel in Discord.", {
             let d = Data { db, guild, module: crate::counting::MODULE };
             let games = d.get("channels").and_then(|v| v.as_object().cloned()).unwrap_or_default();
-            games.iter().map(|(c, kind)| {
-                let kind = kind.as_str().unwrap_or("count");
-                let lines = if kind == "count" {
-                    let st = d.get(&format!("count:{c}")).unwrap_or_default();
-                    vec!["counting game".to_string(), format!("now at {}", st["n"].as_i64().unwrap_or(0)), format!("best {}", st["record"].as_i64().unwrap_or(0))]
-                } else {
-                    let st = d.get(&format!("chain:{c}")).unwrap_or_default();
-                    vec!["word chain".to_string(), format!("{} words so far", st["used"].as_array().map_or(0, Vec::len)), format!("best {}", st["record"].as_i64().unwrap_or(0))]
-                };
-                json!({ "id": c, "channel": c, "title": "A channel", "lines": lines, "actions": [] })
-            }).collect()
+            games
+                .iter()
+                .map(|(c, kind)| {
+                    let kind = kind.as_str().unwrap_or("count");
+                    let lines = if kind == "count" {
+                        let st = d.get(&format!("count:{c}")).unwrap_or_default();
+                        vec![
+                            "counting game".to_string(),
+                            format!("now at {}", st["n"].as_i64().unwrap_or(0)),
+                            format!("best {}", st["record"].as_i64().unwrap_or(0)),
+                        ]
+                    } else {
+                        let st = d.get(&format!("chain:{c}")).unwrap_or_default();
+                        vec![
+                            "word chain".to_string(),
+                            format!("{} words so far", st["used"].as_array().map_or(0, Vec::len)),
+                            format!("best {}", st["record"].as_i64().unwrap_or(0)),
+                        ]
+                    };
+                    json!({ "id": c, "channel": c, "title": "A channel", "lines": lines, "actions": [] })
+                })
+                .collect()
         }),
         _ => return Err("There is no such page.".into()),
     };
@@ -90,25 +109,42 @@ pub fn view(db: &Db, guild: &str, panel: &str) -> Result<Value, String> {
 
 /// An action on a row. Gives what the bot should do in Discord.
 #[allow(clippy::too_many_arguments)]
-pub fn act(db: &Db, guild: &str, panel: &str, row: &str, action: &str, pay_coins: bool, now: i64, roll: &mut dyn FnMut(i64, i64) -> i64) -> Result<Vec<Action>, String> {
+pub fn act(
+    db: &Db,
+    guild: &str,
+    panel: &str,
+    row: &str,
+    action: &str,
+    pay_coins: bool,
+    now: i64,
+    roll: &mut dyn FnMut(i64, i64) -> i64,
+) -> Result<Vec<Action>, String> {
     match (panel, action) {
         ("giveaways", "end") | ("giveaways", "reroll") => {
             let id: i64 = row.parse().map_err(|_| "That giveaway is gone.".to_string())?;
             let g = db.get().giveaway(guild, id).map_err(|e| e.to_string())?.ok_or("That giveaway is gone.")?;
             if action == "end" {
-                if g.ended_at.is_some() { return Err("That giveaway already ended.".into()); }
+                if g.ended_at.is_some() {
+                    return Err("That giveaway already ended.".into());
+                }
                 Ok(crate::giveaways::finish(db, &g, 0, now, pay_coins, roll).0)
             } else {
-                if g.ended_at.is_none() { return Err("End it first, then pick another winner.".into()); }
+                if g.ended_at.is_none() {
+                    return Err("End it first, then pick another winner.".into());
+                }
                 let (actions, won) = crate::giveaways::finish(db, &g, 1, now, pay_coins, roll);
-                if won.is_empty() { return Err("Nobody else is eligible.".into()); }
+                if won.is_empty() {
+                    return Err("Nobody else is eligible.".into());
+                }
                 Ok(actions)
             }
         }
         ("commands", "delete") => {
             let d = Data { db, guild, module: crate::tags::MODULE };
             let key = format!("cc:{}", row.to_lowercase());
-            if d.get(&key).is_none() { return Err("That custom command is already gone.".into()); }
+            if d.get(&key).is_none() {
+                return Err("That custom command is already gone.".into());
+            }
             d.delete(&key);
             Ok(Vec::new())
         }

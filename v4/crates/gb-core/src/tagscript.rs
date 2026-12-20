@@ -15,10 +15,24 @@ const CLOSE: char = '\u{2}';
 const BAR: char = '\u{3}';
 
 fn inert(v: &str) -> String {
-    v.chars().map(|c| match c { '{' => OPEN, '}' => CLOSE, '|' => BAR, c => c }).collect()
+    v.chars()
+        .map(|c| match c {
+            '{' => OPEN,
+            '}' => CLOSE,
+            '|' => BAR,
+            c => c,
+        })
+        .collect()
 }
 fn restore(s: &str) -> String {
-    s.chars().map(|c| match c { OPEN => '{', CLOSE => '}', BAR => '|', c => c }).collect()
+    s.chars()
+        .map(|c| match c {
+            OPEN => '{',
+            CLOSE => '}',
+            BAR => '|',
+            c => c,
+        })
+        .collect()
 }
 fn is_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
@@ -34,14 +48,22 @@ fn test(cond: &str) -> bool {
             ("!=", 2)
         } else if chars[i] == '=' {
             ("=", 1)
-        } else if lower.len() == chars.len() && lower[i..].starts_with(&word) && (i == 0 || !is_word(chars[i - 1])) && chars.get(i + 8).is_none_or(|c| !is_word(*c)) {
+        } else if lower.len() == chars.len()
+            && lower[i..].starts_with(&word)
+            && (i == 0 || !is_word(chars[i - 1]))
+            && chars.get(i + 8).is_none_or(|c| !is_word(*c))
+        {
             ("contains", 8)
         } else {
             continue;
         };
         let a: String = chars[..i].iter().collect::<String>().trim().to_lowercase();
         let b: String = chars[i + len..].iter().collect::<String>().trim().to_lowercase();
-        return match op { "=" => a == b, "!=" => a != b, _ => a.contains(&b) };
+        return match op {
+            "=" => a == b,
+            "!=" => a != b,
+            _ => a.contains(&b),
+        };
     }
     !cond.trim().is_empty()
 }
@@ -49,12 +71,16 @@ fn test(cond: &str) -> bool {
 fn after<'a>(inner: &'a str, name: &str) -> Option<&'a str> {
     let t = inner.trim_start();
     let head = t.get(..name.len())?;
-    if !head.eq_ignore_ascii_case(name) { return None; }
+    if !head.eq_ignore_ascii_case(name) {
+        return None;
+    }
     t[name.len()..].trim_start().strip_prefix(':')
 }
 fn whole(s: &str) -> Option<i64> {
     let digits = s.strip_prefix('-').unwrap_or(s);
-    (!digits.is_empty() && digits.len() <= 9 && digits.bytes().all(|b| b.is_ascii_digit())).then(|| s.parse().ok()).flatten()
+    (!digits.is_empty() && digits.len() <= 9 && digits.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| s.parse().ok())
+        .flatten()
 }
 
 /// Fills in a custom command's text. `roll(lo, hi)` picks a whole number between the two.
@@ -67,7 +93,9 @@ pub fn run(template: &str, vars: &HashMap<String, String>, roll: &mut dyn FnMut(
         }
         if let Some(rest) = after(inner, "random") {
             let options: Vec<&str> = rest.split('|').map(str::trim).collect();
-            return Some(options[roll(0, options.len() as i64 - 1).clamp(0, options.len() as i64 - 1) as usize].to_string());
+            return Some(
+                options[roll(0, options.len() as i64 - 1).clamp(0, options.len() as i64 - 1) as usize].to_string(),
+            );
         }
         if let Some(rest) = after(inner, "number") {
             // "lo-hi": the dash that separates them is the first one after the first number
@@ -93,11 +121,20 @@ pub fn run(template: &str, vars: &HashMap<String, String>, roll: &mut dyn FnMut(
         while i < chars.len() {
             // an innermost block: an opening brace with a closing one before any other brace
             if chars[i] == '{' {
-                if let Some(len) = chars[i + 1..].iter().position(|c| *c == '{' || *c == '}').filter(|p| chars[i + 1 + p] == '}') {
+                if let Some(len) =
+                    chars[i + 1..].iter().position(|c| *c == '{' || *c == '}').filter(|p| chars[i + 1 + p] == '}')
+                {
                     let inner: String = chars[i + 1..i + 1 + len].iter().collect();
                     match resolve(&inner) {
-                        Some(r) => { changed = true; out.push_str(&r); }
-                        None => { out.push(OPEN); out.push_str(&inner); out.push(CLOSE); }
+                        Some(r) => {
+                            changed = true;
+                            out.push_str(&r);
+                        }
+                        None => {
+                            out.push(OPEN);
+                            out.push_str(&inner);
+                            out.push(CLOSE);
+                        }
                     }
                     i += len + 2;
                     continue;
@@ -107,7 +144,9 @@ pub fn run(template: &str, vars: &HashMap<String, String>, roll: &mut dyn FnMut(
             i += 1;
         }
         s = out;
-        if !changed { break; }
+        if !changed {
+            break;
+        }
     }
     restore(&s)
 }

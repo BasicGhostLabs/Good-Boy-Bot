@@ -14,6 +14,7 @@ gb-data = { path = "../gb-data" }
 gb-core = { path = "../gb-core" }
 gb-discord = { path = "../gb-discord" }
 gb-host = { path = "../gb-host" }
+neonconnect = { path = "../../../vendor/neonconnect/crates/neonconnect" }
 tokio = { version = "1", features = ["rt-multi-thread", "signal"] }
 serde_json.workspace = true
 rpassword = "7"

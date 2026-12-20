@@ -67,12 +67,28 @@ access log, and the owner can turn support access off on the Access page at any 
 goodboy serve [data folder]                    run the bot (and the dashboard if GOODBOY_WEB_ADDRESS is set)
 goodboy secret set <bot-token|client-secret>   save a secret outside systemd (to GOODBOY_SECRETS_DIR, owner-only)
 goodboy data check <folder>                    check a Good Boy database
+goodboy update [--now]                         as root: install a new version now (the update timer does this itself)
 goodboy --version
 ```
 
 Settings (`/etc/goodboy/<name>.env`): `GOODBOY_WEB_ADDRESS`, `GOODBOY_WEB_PORT` (default 47890), `GOODBOY_WEB_BIND`
 (`local` or `all`), `GOODBOY_OWNER_IDS`, `DISCORD_HELPER_TOKENS` (extra music bots), `GOODBOY_HOSTED_ID`,
 `GOODBOY_MAINTAIN_KEY`.
+
+## Updates
+
+Good Boy keeps itself up to date. Every half hour `goodboy-update.timer` asks basicghostlabs.com for a new version
+(signed, so nothing else can pose as an update) and downloads only what changed, beside the running version. Between 3
+and 5 AM (the server's clock) it switches, restarts the bots and watches them for a few minutes. If a bot stops or keeps
+restarting, every bot goes back to the version before by itself, and that version is skipped from then on.
+
+- When it switches: `GOODBOY_UPDATE_WHEN` in `/etc/goodboy/update.env`: `night` (default), `any` or `off`. Urgent fixes
+  don't wait for the night.
+- Right now: `sudo /opt/goodboy/goodboy update --now`
+- What it did: `journalctl -u goodboy-update`
+
+The versions live side by side in `/opt/goodboy/versions/`, and `/opt/goodboy/goodboy` is a small starter that opens the
+current one, so the service never changes.
 
 ## Moving a bot from Windows
 

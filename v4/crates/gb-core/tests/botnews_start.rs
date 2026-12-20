@@ -12,9 +12,16 @@ fn bot() -> (tempfile::TempDir, Bot) {
     (tmp, bot)
 }
 fn admin_posts(out: &[(String, Action)]) -> Vec<String> {
-    out.iter().filter_map(|(_, a)| match a { Action::Send { channel, card, .. } if channel == ADMIN => card.title.clone(), _ => None }).collect()
+    out.iter()
+        .filter_map(|(_, a)| match a {
+            Action::Send { channel, card, .. } if channel == ADMIN => card.title.clone(),
+            _ => None,
+        })
+        .collect()
 }
-fn this_version() -> String { format!("Good Boy updated to {}", gb_core::botnews::VERSION) }
+fn this_version() -> String {
+    format!("Good Boy updated to {}", gb_core::botnews::VERSION)
+}
 
 #[test]
 fn an_update_is_posted_to_the_admin_channel() {
@@ -35,10 +42,20 @@ fn set_up_since_the_last_start_still_hears_about_this_version() {
     bot.set_module(G, "botnews", true, 0).unwrap();
     bot.settings.set(G, "botnews", "adminChannel", &serde_json::json!(ADMIN)).unwrap();
     let posts = admin_posts(&bot.on_started(1));
-    assert_eq!(posts.iter().filter(|t| t.starts_with("Good Boy updated to")).collect::<Vec<_>>(), vec![&this_version()], "only this version's notes, not every old one");
-    let members = gb_core::botnews::sections(gb_core::botnews::CHANGELOG).into_iter().find(|(v, _)| v == gb_core::botnews::VERSION).is_some_and(|(_, b)| b.contains("<!-- members -->"));
+    assert_eq!(
+        posts.iter().filter(|t| t.starts_with("Good Boy updated to")).collect::<Vec<_>>(),
+        vec![&this_version()],
+        "only this version's notes, not every old one"
+    );
+    let members = gb_core::botnews::sections(gb_core::botnews::CHANGELOG)
+        .into_iter()
+        .find(|(v, _)| v == gb_core::botnews::VERSION)
+        .is_some_and(|(_, b)| b.contains("<!-- members -->"));
     let draft = posts.iter().any(|t| t.starts_with("Draft for the announcements channel"));
-    assert_eq!(draft, members, "a members draft waits in the admin channel only when the version has news for members: {posts:?}");
+    assert_eq!(
+        draft, members,
+        "a members draft waits in the admin channel only when the version has news for members: {posts:?}"
+    );
 }
 
 #[test]
@@ -58,5 +75,8 @@ fn nothing_set_up_only_remembers() {
     let (_t, bot) = bot();
     bot.set_module(G, "botnews", true, 0).unwrap();
     assert!(bot.on_started(1).is_empty());
-    assert_eq!(bot.db.get().data_get(G, "botnews", "lastVersion").unwrap(), Some(serde_json::json!(gb_core::botnews::VERSION)));
+    assert_eq!(
+        bot.db.get().data_get(G, "botnews", "lastVersion").unwrap(),
+        Some(serde_json::json!(gb_core::botnews::VERSION))
+    );
 }

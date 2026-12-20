@@ -15,12 +15,17 @@ pub fn folders(var: &dyn Fn(&str) -> Option<String>, os: &str) -> Result<Folders
     let path = |name: &str| var(name).filter(|v| !v.trim().is_empty()).map(PathBuf::from);
     if let Some(custom) = path("GOODBOY_DATA_DIR") {
         // a chosen folder: look for Good Boy 3 in the usual place for this system all the same
-        let old = match os { "windows" => path("APPDATA"), "macos" => path("HOME").map(|h| h.join("Library/Application Support")), _ => path("HOME").map(|h| h.join(".config")) };
+        let old = match os {
+            "windows" => path("APPDATA"),
+            "macos" => path("HOME").map(|h| h.join("Library/Application Support")),
+            _ => path("HOME").map(|h| h.join(".config")),
+        };
         return Ok(Folders { data: custom, old_app_data: old });
     }
     match os {
         "windows" => {
-            let roaming = path("APPDATA").ok_or("Windows did not say where application data is kept (APPDATA is not set).")?;
+            let roaming =
+                path("APPDATA").ok_or("Windows did not say where application data is kept (APPDATA is not set).")?;
             Ok(Folders { data: roaming.join("Good Boy 4").join("data"), old_app_data: Some(roaming) })
         }
         "macos" => {
@@ -52,7 +57,8 @@ pub fn prepare_data(f: &Folders) -> Result<Prepared, String> {
     let old = f.old_app_data.as_deref().map(find_3x_data).unwrap_or_default();
     match old.first() {
         Some(from) => {
-            let report = import_3x(from, &f.data).map_err(|e| format!("Your version 3 data could not be copied: {e}\nNothing was changed."))?;
+            let report = import_3x(from, &f.data)
+                .map_err(|e| format!("Your version 3 data could not be copied: {e}\nNothing was changed."))?;
             Ok(Prepared::CameFromGoodBoy3 { from: from.clone(), summary: report.summary, files: report.files })
         }
         None => {
@@ -84,7 +90,10 @@ mod tests {
         let m = folders(&env(&[("HOME", "/Users/kai")]), "macos").unwrap();
         assert_eq!(m.data, PathBuf::from("/Users/kai/Library/Application Support/Good Boy 4/data"));
         let l = folders(&env(&[("HOME", "/home/kai")]), "linux").unwrap();
-        assert_eq!((l.data, l.old_app_data), (PathBuf::from("/home/kai/.local/share/good-boy-4/data"), Some(PathBuf::from("/home/kai/.config"))));
+        assert_eq!(
+            (l.data, l.old_app_data),
+            (PathBuf::from("/home/kai/.local/share/good-boy-4/data"), Some(PathBuf::from("/home/kai/.config")))
+        );
         let custom = folders(&env(&[("GOODBOY_DATA_DIR", "/srv/gb"), ("HOME", "/home/kai")]), "linux").unwrap();
         assert_eq!(custom.data, PathBuf::from("/srv/gb"));
         assert!(folders(&env(&[]), "windows").is_err());

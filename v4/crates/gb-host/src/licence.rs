@@ -5,13 +5,16 @@
 //! cannot be moved to another bot or have its date changed. Because Good Boy 4 keeps the same bot and token, a
 //! licence carries over from Good Boy 3 unchanged.
 
-use base64::{engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}, Engine};
+use base64::{
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+    Engine,
+};
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde::Deserialize;
 
 /// The public key every Good Boy checks licences with (the same file Good Boy 3 ships).
 pub const PUBLIC_KEY_PEM: &str = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAqqEyB1bxUMqXHZloy4OrSZFbRRcXPjAyNrYvmpqqVEo=\n-----END PUBLIC KEY-----\n";
-/// Where the owner publishes the list of cancelled licences (signed by Licence Studio).
+/// Where the owner publishes the list of canceled licences (signed by Licence Studio).
 pub const CANCEL_LIST_URL: &str = "https://goodboyhub.pages.dev/v1/cancel-list/goodboy";
 /// Where a bot's newest key waits once it was paid for on the website (the bot's application ID goes on the end).
 pub const KEY_URL: &str = "https://goodboyhub.pages.dev/v1/licence/";
@@ -40,9 +43,13 @@ pub struct Check {
     pub payload: Option<Payload>,
 }
 impl Check {
-    fn bad(error: &str) -> Check { Check { ok: false, error: Some(error.into()), expired: false, payload: None } }
+    fn bad(error: &str) -> Check {
+        Check { ok: false, error: Some(error.into()), expired: false, payload: None }
+    }
     /// Whether the key is good and unlocks `feature`.
-    pub fn has(&self, feature: &str) -> bool { self.ok && self.payload.as_ref().is_some_and(|p| p.features.iter().any(|f| f == feature)) }
+    pub fn has(&self, feature: &str) -> bool {
+        self.ok && self.payload.as_ref().is_some_and(|p| p.features.iter().any(|f| f == feature))
+    }
 }
 
 /// The 32 bytes of an Ed25519 public key from a PEM (SubjectPublicKeyInfo) file.
@@ -59,27 +66,47 @@ fn signed_by(public_pem: &str, message: &[u8], signature: &str) -> bool {
     key.verify(message, &sig).is_ok()
 }
 
-/// Checks a key. `app_id`: the bot this install runs (the key must be for it). `revoked`: IDs of cancelled keys.
+/// Checks a key. `app_id`: the bot this install runs (the key must be for it). `revoked`: IDs of canceled keys.
 pub fn verify(key: &str, public_pem: &str, app_id: Option<&str>, now_ms: i64, revoked: &[String]) -> Check {
     let key = key.trim();
     let parts: Vec<&str> = key.split('.').collect();
-    if parts.len() != 3 || parts[0] != PREFIX { return Check::bad("That is not a Good Boy licence key."); }
-    if key_bytes(public_pem).is_none() { return Check::bad("Licences are not switched on in this version yet."); }
-    if !signed_by(public_pem, format!("{PREFIX}.{}", parts[1]).as_bytes(), parts[2]) { return Check::bad("This licence key is not genuine, or it was changed."); }
-    let Some(p) = URL_SAFE_NO_PAD.decode(parts[1]).ok().and_then(|b| serde_json::from_slice::<Payload>(&b).ok()) else { return Check::bad("That is not a Good Boy licence key.") };
+    if parts.len() != 3 || parts[0] != PREFIX {
+        return Check::bad("That is not a Good Boy license key.");
+    }
+    if key_bytes(public_pem).is_none() {
+        return Check::bad("Licenses are not switched on in this version yet.");
+    }
+    if !signed_by(public_pem, format!("{PREFIX}.{}", parts[1]).as_bytes(), parts[2]) {
+        return Check::bad("This license key is not genuine, or it was changed.");
+    }
+    let Some(p) = URL_SAFE_NO_PAD.decode(parts[1]).ok().and_then(|b| serde_json::from_slice::<Payload>(&b).ok()) else {
+        return Check::bad("That is not a Good Boy license key.");
+    };
     let digits = |s: &str| (17..=20).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit());
-    if p.v != 1 || !digits(&p.app) { return Check::bad("That is not a Good Boy licence key."); }
-    let fail = |error: String, expired: bool| Check { ok: false, error: Some(error), expired, payload: Some(p.clone()) };
-    if revoked.contains(&p.id) { return fail("This licence was cancelled by Basic Ghost Labs.".into(), false); }
-    if app_id.is_some_and(|a| a != p.app) { return fail("This licence is for a different bot.".into(), false); }
-    if p.exp.is_some_and(|e| e <= now_ms) { return fail("This licence has ended.".into(), true); }
+    if p.v != 1 || !digits(&p.app) {
+        return Check::bad("That is not a Good Boy license key.");
+    }
+    let fail =
+        |error: String, expired: bool| Check { ok: false, error: Some(error), expired, payload: Some(p.clone()) };
+    if revoked.contains(&p.id) {
+        return fail("This license was canceled by Basic Ghost Labs.".into(), false);
+    }
+    if app_id.is_some_and(|a| a != p.app) {
+        return fail("This license is for a different bot.".into(), false);
+    }
+    if p.exp.is_some_and(|e| e <= now_ms) {
+        return fail("This license has ended.".into(), true);
+    }
     Check { ok: true, error: None, expired: false, payload: Some(p) }
 }
 
 /// The key in the website's answer to `KEY_URL` (`{ key, exp, features }`, or `{ key: null }` when there is none).
 pub fn read_fresh_key(text: &str) -> Option<String> {
     let key = serde_json::from_str::<serde_json::Value>(text).ok()?.get("key")?.as_str()?.trim().to_string();
-    (key.starts_with("GB1.") && key.len() <= 2048 && key.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))).then_some(key)
+    (key.starts_with("GB1.")
+        && key.len() <= 2048
+        && key.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)))
+    .then_some(key)
 }
 
 /// Whether a key from the website should take the place of the saved one. It must be good for this bot and not one the
@@ -88,24 +115,45 @@ pub fn read_fresh_key(text: &str) -> Option<String> {
 /// while the saved key still works.
 pub fn take_fresh(saved: &Check, fresh: &Check, skip: &str) -> bool {
     let Some(f) = fresh.payload.as_ref().filter(|_| fresh.ok) else { return false };
-    if !skip.is_empty() && f.id == skip { return false; }
+    if !skip.is_empty() && f.id == skip {
+        return false;
+    }
     let Some(s) = saved.payload.as_ref().filter(|_| saved.ok) else { return true };
-    if f.id == s.id { return false; }
+    if f.id == s.id {
+        return false;
+    }
     f.iat > s.iat && s.features.iter().all(|x| f.features.contains(x))
 }
 
 #[derive(Deserialize)]
-struct CancelFile { body: String, sig: String }
+struct CancelFile {
+    body: String,
+    sig: String,
+}
 #[derive(Deserialize)]
-struct CancelBody { v: u32, at: i64, revoked: Vec<String> }
+struct CancelBody {
+    v: u32,
+    at: i64,
+    revoked: Vec<String>,
+}
 
-/// Reads a cancel list from Licence Studio. Returns (when it was made, the cancelled IDs) only if it was signed with
+/// Reads a cancel list from Licence Studio. Returns (when it was made, the canceled IDs) only if it was signed with
 /// the owner's key.
 pub fn read_cancel_list(text: &str, public_pem: &str) -> Option<(i64, Vec<String>)> {
     let f: CancelFile = serde_json::from_str(text).ok()?;
-    if f.body.len() > 500_000 || !signed_by(public_pem, f.body.as_bytes(), &f.sig) { return None; }
+    if f.body.len() > 500_000 || !signed_by(public_pem, f.body.as_bytes(), &f.sig) {
+        return None;
+    }
     let b: CancelBody = serde_json::from_str(&f.body).ok()?;
-    (b.v == 1).then(|| (b.at, b.revoked.into_iter().filter(|x| x.len() == 12 && x.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())).collect()))
+    (b.v == 1).then(|| {
+        (
+            b.at,
+            b.revoked
+                .into_iter()
+                .filter(|x| x.len() == 12 && x.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()))
+                .collect(),
+        )
+    })
 }
 
 /// The licence key Good Boy 3's app kept, found next to its bot data (`from` is the folder that holds eclipse.db; the
@@ -113,7 +161,10 @@ pub fn read_cancel_list(text: &str, public_pem: &str) -> Option<(i64, Vec<String
 pub fn read_3x_licence(from: &std::path::Path) -> Option<String> {
     let text = std::fs::read_to_string(from.parent()?.join("settings.json")).ok()?;
     let key = serde_json::from_str::<serde_json::Value>(&text).ok()?.get("license")?.as_str()?.trim().to_string();
-    (key.starts_with("GB1.") && key.len() <= 2048 && key.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))).then_some(key)
+    (key.starts_with("GB1.")
+        && key.len() <= 2048
+        && key.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)))
+    .then_some(key)
 }
 
 /// The bot's application ID, read from the first part of its token (there is no secret in it).
@@ -126,8 +177,8 @@ pub fn app_id_of(token: &str) -> Option<String> {
 mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
-  
-  /// A key pair made for the tests, and a licence signed with it.
+
+    /// A key pair made for the tests, and a licence signed with it.
     fn pair() -> (SigningKey, String) {
         let sk = SigningKey::from_bytes(&[7u8; 32]);
         let mut der = vec![0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00];
@@ -157,7 +208,7 @@ mod tests {
         assert!(c.ok && c.has("whitelabel") && !c.has("other"), "{c:?}");
         assert_eq!(c.payload.as_ref().map(|p| p.to.as_str()), Some("Kai"));
         let other = verify(&k, &pem, Some("999999999999999999"), 1000, &[]);
-        assert!(!other.ok && other.error.as_deref() == Some("This licence is for a different bot."));
+        assert!(!other.ok && other.error.as_deref() == Some("This license is for a different bot."));
     }
     #[test]
     fn changed_cancelled_and_ended_keys_are_refused() {
@@ -167,7 +218,7 @@ mod tests {
         let ended = verify(&k, &pem, Some(APP), 5000, &[]);
         assert!(!ended.ok && ended.expired);
         let cancelled = verify(&k, &pem, Some(APP), 1, &["0123456789ab".into()]);
-        assert!(!cancelled.ok && cancelled.error.as_deref() == Some("This licence was cancelled by Basic Ghost Labs."));
+        assert!(!cancelled.ok && cancelled.error.as_deref() == Some("This license was canceled by Basic Ghost Labs."));
         // a changed payload no longer matches its signature
         let mut parts: Vec<String> = k.split('.').map(str::to_string).collect();
         parts[1] = URL_SAFE_NO_PAD.encode(serde_json::json!({ "v": 1, "id": "0123456789ab", "app": APP, "to": "Kai", "features": ["whitelabel"], "iat": 1, "exp": 999999999999i64 }).to_string());
@@ -175,7 +226,9 @@ mod tests {
         // a key from someone else's key pair
         let (other_sk, _) = (SigningKey::from_bytes(&[9u8; 32]), ());
         assert!(!verify(&licence(&other_sk, APP, None), &pem, Some(APP), 1, &[]).ok);
-        for junk in ["", "GB1.x", "hello.world.now", "GB1.a.b"] { assert!(!verify(junk, &pem, None, 1, &[]).ok, "{junk}"); }
+        for junk in ["", "GB1.x", "hello.world.now", "GB1.a.b"] {
+            assert!(!verify(junk, &pem, None, 1, &[]).ok, "{junk}");
+        }
     }
     #[test]
     fn a_cancel_list_counts_only_when_signed() {
@@ -208,8 +261,13 @@ mod tests {
     }
     #[test]
     fn the_websites_key_is_read_from_its_answer() {
-        assert_eq!(read_fresh_key(r#"{"key":"GB1.abc.def","exp":null,"features":["supporter"]}"#).as_deref(), Some("GB1.abc.def"));
-        for none in [r#"{"key":null}"#, r#"{"key":"<b>"}"#, "not json", r#"{"error":"Unknown product or target."}"#] { assert_eq!(read_fresh_key(none), None, "{none}"); }
+        assert_eq!(
+            read_fresh_key(r#"{"key":"GB1.abc.def","exp":null,"features":["supporter"]}"#).as_deref(),
+            Some("GB1.abc.def")
+        );
+        for none in [r#"{"key":null}"#, r#"{"key":"<b>"}"#, "not json", r#"{"error":"Unknown product or target."}"#] {
+            assert_eq!(read_fresh_key(none), None, "{none}");
+        }
     }
     #[test]
     fn a_renewal_or_upgrade_comes_in_but_nothing_is_taken_away() {
@@ -219,7 +277,13 @@ mod tests {
         let supporter = check(&made(&sk, APP, "aaaaaaaaaaaa", &["supporter"], 10, Some(5000)));
         let renewed = check(&made(&sk, APP, "bbbbbbbbbbbb", &["supporter"], 20, Some(9000)));
         let plus = check(&made(&sk, APP, "cccccccccccc", &["supporter", "whitelabel"], 30, Some(9000)));
-        let ended = verify(&made(&sk, APP, "dddddddddddd", &["supporter", "whitelabel"], 5, Some(500)), &pem, Some(APP), 1000, &[]);
+        let ended = verify(
+            &made(&sk, APP, "dddddddddddd", &["supporter", "whitelabel"], 5, Some(500)),
+            &pem,
+            Some(APP),
+            1000,
+            &[],
+        );
         let other_bot = check(&made(&sk, "999999999999999999", "eeeeeeeeeeee", &["supporter"], 40, None));
         // a first key, a renewal, an upgrade, and a key that replaces one that ended
         assert!(take_fresh(&nothing, &supporter, ""));

@@ -35,14 +35,20 @@ impl Pulse {
                 let mut all = self.cur.lock().unwrap_or_else(|p| p.into_inner());
                 let c = all.entry(g.id.clone()).or_default();
                 c.voice_peak = c.voice_peak.max(voice);
-                if now - c.saved_at < SAVE_EVERY { continue; }
+                if now - c.saved_at < SAVE_EVERY {
+                    continue;
+                }
                 let out = (c.messages, c.voice_peak);
-                c.messages = 0; c.voice_peak = voice; c.saved_at = now;
+                c.messages = 0;
+                c.voice_peak = voice;
+                c.saved_at = now;
                 out
             };
             let _ = db.get().pulse_add(&g.id, hour, dir.members(&g.id).map(|m| m as i64), peak, messages);
         }
-        if hour % 24 == 0 { let _ = db.get().pulse_prune(hour - KEEP_HOURS); }
+        if hour % 24 == 0 {
+            let _ = db.get().pulse_prune(hour - KEEP_HOURS);
+        }
     }
     /// Two weeks, hour by hour (as Good Boy 3's dashboard drew them): { from, hourMs, members, voice, messages }. A number is
     /// null for an hour the bot was not running.
@@ -55,7 +61,11 @@ impl Pulse {
         let mut messages = members.clone();
         for (h, m, v, n) in rows {
             let i = (h - from) as usize;
-            if i < members.len() { members[i] = m.map(Value::from).unwrap_or(Value::Null); voice[i] = json!(v); messages[i] = json!(n); }
+            if i < members.len() {
+                members[i] = m.map(Value::from).unwrap_or(Value::Null);
+                voice[i] = json!(v);
+                messages[i] = json!(n);
+            }
         }
         json!({ "from": from * HOUR, "hourMs": HOUR, "members": members, "voice": voice, "messages": messages })
     }
