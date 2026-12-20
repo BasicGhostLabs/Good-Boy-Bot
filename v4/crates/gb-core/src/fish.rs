@@ -180,7 +180,7 @@ impl Fishing<'_> {
             let streak = self.live_streak(&p, now);
             card = card.line(format!(
                 "📜 {done}/3 today{}{}",
-                if weekly { " · weekly ✅" } else { "" },
+                if weekly { " · Weekly ✅" } else { "" },
                 if streak > 0 { format!(" · 🔥 {streak}") } else { String::new() }
             ));
         }
@@ -263,7 +263,7 @@ impl Fishing<'_> {
             let streak = self.live_streak(&p, now);
             stats.push((
                 "Challenges".to_string(),
-                format!("{done}/3 today{}", if streak > 0 { format!(" · streak {streak}") } else { String::new() }),
+                format!("{done}/3 today{}", if streak > 0 { format!(" · Streak {streak}") } else { String::new() }),
             ));
         }
         let tile = |title: &str, sub: &str, accent: &str| gb_art::fishui::Tile {
@@ -300,7 +300,7 @@ impl Fishing<'_> {
             card,
             scr,
             vec![format!(
-                "-# Level {} · bag {} fish worth {} · {} of {} casts caught",
+                "-# Level {} · Bag {} fish worth {} · {} of {} casts caught",
                 lv.level,
                 group(bag_n),
                 group(bag_v),
@@ -330,7 +330,7 @@ impl Fishing<'_> {
         self.pictured(
             card,
             scr,
-            vec![note.unwrap_or_default(), format!("-# {} fish · worth {} in total", group(n), group(v))],
+            vec![note.unwrap_or_default(), format!("-# {} fish · Worth {} in total", group(n), group(v))],
         )
     }
     fn rods_card(&self, user: &str) -> Card {
@@ -429,7 +429,7 @@ impl Fishing<'_> {
             let have = stock.get(bt.id).copied().unwrap_or(0);
             tiles.push(gb_art::fishui::Tile {
                 title: bt.label.into(),
-                sub: format!("luck +{}% · you have {}", (bt.luck * 100.0).round(), have),
+                sub: format!("luck +{}% · You have {}", (bt.luck * 100.0).round(), have),
                 right: format!("{} each", group(bt.price)),
                 accent: "#58b368".into(),
                 tag: "BAIT".into(),
@@ -482,7 +482,7 @@ impl Fishing<'_> {
             biome: b.id,
             place: b.label,
             title: "Fishing challenges",
-            subtitle: &format!("{done_today}/3 done today · streak {streak} day{}", if streak == 1 { "" } else { "s" }),
+            subtitle: &format!("{done_today}/3 done today · Streak {streak} day{}", if streak == 1 { "" } else { "s" }),
             stats: vec![("Today".into(), format!("{done_today}/3")), ("Streak".into(), streak.to_string())],
             meter: None,
             tiles,
@@ -494,7 +494,7 @@ impl Fishing<'_> {
             card,
             scr,
             vec![format!(
-                "-# Daily challenges refresh <t:{}:R> · weekly <t:{}:R>",
+                "-# Daily challenges refresh <t:{}:R> · Weekly <t:{}:R>",
                 CH::next_day_at(now) / 1000,
                 CH::next_week_at(now) / 1000
             )],
@@ -519,7 +519,7 @@ impl Fishing<'_> {
                 .map(|f| match seen.get(&f.id) {
                     Some((count, best)) => gb_art::fishui::Tile {
                         title: f.name.clone(),
-                        sub: format!("best {} kg · caught {}", crate::fishchallenges::js_number(*best), group(*count)),
+                        sub: format!("best {} kg · Caught {}", crate::fishchallenges::js_number(*best), group(*count)),
                         accent: Self::rarity_hex(f.rarity),
                         tag: F::rarity_by_id(f.rarity).label.to_string(),
                         ..Default::default()
@@ -544,7 +544,7 @@ impl Fishing<'_> {
                     format!(
                         "{have} of {} found{}",
                         list.len(),
-                        if pages > 1 { format!(" · page {} of {pages}", page + 1) } else { String::new() }
+                        if pages > 1 { format!(" · Page {} of {pages}", page + 1) } else { String::new() }
                     ),
                 )),
                 tiles,
@@ -688,7 +688,7 @@ impl Fishing<'_> {
                     format!(
                         "Luck +{}%{}",
                         (b.luck * 100.0).round(),
-                        if b.corruption > 0.0 { " · draws corruption" } else { "" }
+                        if b.corruption > 0.0 { " · Draws corruption" } else { "" }
                     )
                 }
             })
@@ -914,7 +914,7 @@ impl Fishing<'_> {
             }),
         };
         card = card.line(format!(
-            "-# {} · {} · {} · keep the fish inside the green zone and Reel · Slack lets tension off",
+            "-# {} · {} · {} · Keep the fish inside the green zone and Reel · Slack lets tension off",
             F::rod_by_id(&s.rod).label,
             F::bait_by_id(s.bait.as_deref().unwrap_or("none")).label,
             F::tackle_by_id(&s.tackle).label
@@ -1023,7 +1023,7 @@ impl Fishing<'_> {
                             &rar_color,
                             &format!("{name}{}", if tags.is_empty() { String::new() } else { format!(" · {tags}") }),
                             &format!(
-                                "{} kg · worth {} · +{xp} XP",
+                                "{} kg · Worth {} · +{xp} XP",
                                 crate::fishchallenges::js_number(s.fish.weight),
                                 group(s.fish.value)
                             ),
@@ -1315,9 +1315,9 @@ impl Fishing<'_> {
         );
         let when = |ms: i64| format!("<t:{}:R>", ms / 1000);
         let card = Card::new(Area::Games).title("📜 Fishing challenges")
-            .line(format!("Challenges count every fish you land (and fish you sell). Rewards are paid the moment you finish one.\n🔥 Streak: **{streak}** day{}{}", if streak == 1 { "" } else { "s" }, if done_today == 3 { " · all done today!".to_string() } else { format!(" · finish all 3 today for +{} and {} {}", fmt(bonus.coins), bonus.bait_qty, F::bait_by_id(bonus.bait).label) }))
-            .line(format!("**Today · {done_today}/3 · new {}**\n{}", when(CH::next_day_at(now)), daily.iter().map(line).collect::<Vec<_>>().join("\n")))
-            .line(format!("**This week · new {}**\n{}", when(CH::next_week_at(now)), weekly.iter().map(line).collect::<Vec<_>>().join("\n")))
+            .line(format!("Challenges count every fish you land (and fish you sell). Rewards are paid the moment you finish one.\n🔥 Streak: **{streak}** day{}{}", if streak == 1 { "" } else { "s" }, if done_today == 3 { " · All done today!".to_string() } else { format!(" · Finish all 3 today for +{} and {} {}", fmt(bonus.coins), bonus.bait_qty, F::bait_by_id(bonus.bait).label) }))
+            .line(format!("**Today · {done_today}/3 · New {}**\n{}", when(CH::next_day_at(now)), daily.iter().map(line).collect::<Vec<_>>().join("\n")))
+            .line(format!("**This week · New {}**\n{}", when(CH::next_week_at(now)), weekly.iter().map(line).collect::<Vec<_>>().join("\n")))
             .button_with(format!("fh:{user}:cast"), "Cast", ButtonStyle::Good, Some("🎣".into()));
         self.button_row(card, user, "hub", "Back", "↩️").private()
     }
@@ -1335,10 +1335,10 @@ impl Fishing<'_> {
             .title("🎒 Your bag")
             .line([note, Some(body)].into_iter().flatten().collect::<Vec<_>>().join("\n\n"))
             .line(format!(
-                "-# {} fish · worth {} in total{}",
+                "-# {} fish · Worth {} in total{}",
                 group(n),
                 group(v),
-                if n > 10 { " · showing the 10 most valuable" } else { "" }
+                if n > 10 { " · Showing the 10 most valuable" } else { "" }
             ));
         let pick = self.db.get().fish_bag_top(self.guild, user, 25).unwrap_or_default();
         if !pick.is_empty() {
@@ -1422,7 +1422,7 @@ impl Fishing<'_> {
             .map(|r| format!("🔒 **{}** · {}", r.label, F::earn_text(r)))
             .collect();
         if keeps > 0 {
-            other.push(format!("🏅 **{keeps} Keepsake rods** · catch every fish in a place to earn its rod"));
+            other.push(format!("🏅 **{keeps} Keepsake rods** · Catch every fish in a place to earn its rod"));
         }
         let mut card = Card::new(Area::Games).title("🎣 Your rods").line(short(&owned.iter().map(line).collect::<Vec<_>>().join("\n"), 3000))
             .line(format!("**Rods to earn**\n{}", if other.is_empty() { "You have earned them all!".to_string() } else { short(&other.join("\n"), 1000) }))
@@ -1481,7 +1481,7 @@ impl Fishing<'_> {
                     .join("\n"),
             )
             .line(format!(
-                "**Anywhere**\nLuck +{}% · zone {} · power {} · line {}",
+                "**Anywhere**\nLuck +{}% · Zone {} · Power {} · Line {}",
                 (st.luck * 100.0).round(),
                 st.control,
                 st.power,
@@ -1489,7 +1489,7 @@ impl Fishing<'_> {
             ));
         if home.home {
             card = card.line(format!(
-                "**At home**\nLuck +{}% · zone {} · power {} · line {}",
+                "**At home**\nLuck +{}% · Zone {} · Power {} · Line {}",
                 (home.luck * 100.0).round(),
                 home.control,
                 home.power,
@@ -1556,7 +1556,7 @@ impl Fishing<'_> {
             .rev()
             .map(|r| {
                 format!(
-                    "{} **{}** · {} · level {}{}",
+                    "{} **{}** · {} · Level {}{}",
                     if owns(r.id) {
                         "✅"
                     } else if r.level > lv {
@@ -1589,11 +1589,11 @@ impl Fishing<'_> {
             .filter(|b| b.price > 0)
             .map(|b| {
                 format!(
-                    "🪱 **{}** · {} each · luck +{}%{} · you have {}",
+                    "🪱 **{}** · {} each · Luck +{}%{} · You have {}",
                     b.label,
                     group(b.price),
                     (b.luck * 100.0).round(),
-                    if b.corruption > 0.0 { " · draws corruption" } else { "" },
+                    if b.corruption > 0.0 { " · Draws corruption" } else { "" },
                     stock.get(b.id).copied().unwrap_or(0)
                 )
             })
@@ -1701,7 +1701,7 @@ impl Fishing<'_> {
                 .take(DEX_PAGE)
                 .map(|f| match seen.get(&f.id) {
                     Some((count, best)) => format!(
-                        "✅ **{}** · {} · best {} kg · caught {}",
+                        "✅ **{}** · {} · Best {} kg · Caught {}",
                         f.name,
                         F::rarity_by_id(f.rarity).label,
                         crate::fishchallenges::js_number(*best),

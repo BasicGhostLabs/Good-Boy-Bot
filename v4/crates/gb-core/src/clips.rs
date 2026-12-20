@@ -197,7 +197,7 @@ impl Clips<'_> {
     }
     fn line(&self, c: &Clip) -> String {
         format!(
-            "{} **{}** · clip by <@{}>{}",
+            "{} **{}** · Clip by <@{}>{}",
             self.emoji(),
             c.votes,
             c.user,

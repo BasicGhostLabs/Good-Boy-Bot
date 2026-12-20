@@ -2083,7 +2083,7 @@
       if (module === 'games')
         return card(
           16757038,
-          '### 🕹️ Arcade\nPick a game. Each button opens a private popup just for you.\n🎰 **Slots** · jackpot pool **5,000** 🪙\n🃏 **Blackjack** · pays 3 to 2\n🪙 **Coin flip** · call it right to double up\n🎣 **Fishing** · cast, reel and collect\n🏓 **Paddle Duel** · a rally against Good Boy\n🗼 **Treasure Climb** · climb 8 floors, up to 19.54x\n💣 **Bomb Squad** · cut the safe wires, up to 4.8x\n🔢 **Bingo** · a line in 4 draws pays 20x\n🃏 **Memory** · match the pairs, up to 2.5x\n🎈 **Balloon Rescue** · guess the word, up to 2.7x\n❓ **Trivia** · answer fast, streaks pay up to 2.1x\n-# Play money only. Coins cannot be bought or cashed out.',
+          '### 🕹️ Arcade\nPick a game. Each button opens a private popup just for you.\n🎰 **Slots** · Jackpot pool **5,000** 🪙\n🃏 **Blackjack** · Pays 3 to 2\n🪙 **Coin flip** · Call it right to double up\n🎣 **Fishing** · Cast, reel and collect\n🏓 **Paddle Duel** · a rally against Good Boy\n🗼 **Treasure Climb** · Climb 8 floors, up to 19.54x\n💣 **Bomb Squad** · Cut the safe wires, up to 4.8x\n🔢 **Bingo** · a line in 4 draws pays 20x\n🃏 **Memory** · Match the pairs, up to 2.5x\n🎈 **Balloon Rescue** · Guess the word, up to 2.7x\n❓ **Trivia** · Answer fast, streaks pay up to 2.1x\n-# Play money only. Coins cannot be bought or cashed out.',
           [
             ['slots', '🎰', 'Slots', 1],
             ['blackjack', '🃏', 'Blackjack', 1],

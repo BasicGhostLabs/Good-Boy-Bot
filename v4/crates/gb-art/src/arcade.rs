@@ -873,7 +873,7 @@ fn memory_svg(g: &Memory, flip: f32, burst: bool, phase: u32) -> String {
         "#86a7b5",
         "middle",
         "Figtree 600",
-        &format!("Mistakes {} · paying {} · best combo x{}", g.mistakes, g.pays, g.best),
+        &format!("Mistakes {} · Paying {} · Best combo x{}", g.mistakes, g.pays, g.best),
     );
     let (cw, ch, gap) = (126.0, 72.0, 14.0);
     let x0 = (W - (4.0 * cw + 3.0 * gap)) / 2.0;

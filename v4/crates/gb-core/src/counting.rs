@@ -327,14 +327,14 @@ pub fn command(db: &Db, ev: &CommandEvent) -> Vec<Action> {
                 if kind == "count" {
                     let st = d.get(&format!("count:{c}")).unwrap_or_default();
                     format!(
-                        "🔢 <#{c}> · now **{}** · best **{}**",
+                        "🔢 <#{c}> · Now **{}** · Best **{}**",
                         st["n"].as_i64().unwrap_or(0),
                         st["record"].as_i64().unwrap_or(0)
                     )
                 } else {
                     let st = d.get(&format!("chain:{c}")).unwrap_or_default();
                     format!(
-                        "🔤 <#{c}> · chain of **{}** · best **{}**",
+                        "🔤 <#{c}> · Chain of **{}** · Best **{}**",
                         st["used"].as_array().map_or(0, Vec::len),
                         st["record"].as_i64().unwrap_or(0)
                     )

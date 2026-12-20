@@ -549,7 +549,7 @@ impl Members<'_> {
                         i + 1,
                         p.name,
                         crate::gallery::size_words(p.size),
-                        if uses.is_empty() { String::new() } else { format!(" · in use: {}", uses.join(", ")) }
+                        if uses.is_empty() { String::new() } else { format!(" · In use: {}", uses.join(", ")) }
                     ));
                 }
                 if pics.len() > 25 {

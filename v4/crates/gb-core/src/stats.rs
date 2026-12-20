@@ -1053,7 +1053,7 @@ impl Stats<'_> {
         short.then(|| format!("⚠️ Activity has only been tracked for **{covered} days**, less than {days}. \"No activity on record\" may just mean before tracking began. Run `/stats backfill` to count older messages."))
     }
     fn last_text(q: &Quiet) -> String {
-        q.last.as_ref().map(|l| format!("last active {l}")).unwrap_or_else(|| "no activity on record".into())
+        q.last.as_ref().map(|l| format!("Last active {l}")).unwrap_or_else(|| "No activity on record".into())
     }
     #[allow(clippy::too_many_arguments)]
     fn inactive_card(
@@ -1081,9 +1081,9 @@ impl Stats<'_> {
                     r.id,
                     Self::last_text(r),
                     if r.total > 0 { format!(" · {} msgs", group(r.total)) } else { String::new() },
-                    r.joined.map(|j| format!(" · joined <t:{}:R>", j / 1000)).unwrap_or_default(),
-                    if r.why == "unverified" { " · never got past verification" } else { "" },
-                    if r.kickable { "" } else { " · can't kick" }
+                    r.joined.map(|j| format!(" · Joined <t:{}:R>", j / 1000)).unwrap_or_default(),
+                    if r.why == "unverified" { " · Never got past verification" } else { "" },
+                    if r.kickable { "" } else { " · Can't kick" }
                 )
             })
             .collect();
@@ -1116,7 +1116,7 @@ impl Stats<'_> {
             _ => "all quiet members",
         };
         let mut card = Card::new(Area::General).title(format!("🧹 Inactive for {days}+ days · {} member{}", list.len(), if list.len() == 1 { "" } else { "s" })).line(body)
-            .line(format!("-# Showing: {label} · page {}/{pages} · not listed: bots, staff, exempt or kept members, new members. `/stats keep` protects someone.", page + 1)).private();
+            .line(format!("-# Showing: {label} · Page {}/{pages} · Not listed: bots, staff, exempt or kept members, new members. `/stats keep` protects someone.", page + 1)).private();
         card.accent = Some(0xe67e22);
         let kickable: Vec<&&&Quiet> = slice.iter().filter(|r| r.kickable).collect();
         if !kickable.is_empty() {

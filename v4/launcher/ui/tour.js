@@ -24,7 +24,7 @@
         box(
           '#57f287',
           'Kai reached level 12',
-          '<span class="mention">@Kai</span> is now level <b>12</b> · rank #4<br><span class="bar">▰▰▰▱▱▱▱▱▱▱</span> 180 of 1,000 XP to level 13',
+          '<span class="mention">@Kai</span> is now level <b>12</b> · Rank #4<br><span class="bar">▰▰▰▱▱▱▱▱▱▱</span> 180 of 1,000 XP to level 13',
           '<span>View rank</span>',
         ),
       ),
@@ -39,7 +39,7 @@
         box(
           '#f2b33d',
           'Daily reward',
-          'Day 4 streak 🔥<br>You got <b>288</b> 🪙 · wallet <b>2,140</b> 🪙',
+          'Day 4 streak 🔥<br>You got <b>288</b> 🪙 · Wallet <b>2,140</b> 🪙',
           '<span class="g">Work</span><span>Rich list</span>',
         ),
       ),
@@ -53,8 +53,8 @@
       demo: msg(
         box(
           '#ed4245',
-          'Warn · case #41',
-          '<b>User</b> Kai · <b>Moderator</b> <span class="mention">@Mo</span><br><b>Reason</b> Spamming invites<br>2 strike(s) · next: 1 week timeout at 4<br>Reached 2 strikes - timed out for 1 day.',
+          'Warn · Case #41',
+          '<b>User</b> Kai · <b>Moderator</b> <span class="mention">@Mo</span><br><b>Reason</b> Spamming invites<br>2 strike(s) · Next: 1 week timeout at 4<br>Reached 2 strikes - timed out for 1 day.',
         ),
       ),
     },
@@ -85,7 +85,7 @@
         box(
           '#ed4245',
           'Message deleted',
-          'In <span class="mention">#general</span> by <span class="mention">@Kai</span> · sent 2 minutes ago<br>the original words<br><span class="sub">Author ID 9000… · message ID 7000…</span>',
+          'In <span class="mention">#general</span> by <span class="mention">@Kai</span> · Sent 2 minutes ago<br>the original words<br><span class="sub">Author ID 9000… · Message ID 7000…</span>',
         ),
       ),
     },

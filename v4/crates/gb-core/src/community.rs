@@ -471,7 +471,7 @@ impl Community<'_> {
         let (_, text, title) = self.board_page(board, 1, self.live_size());
         let fingerprint = format!("{ch}|{}|{text}", board.id());
         let card = Card::new(Area::General)
-            .title(format!("{title} · live"))
+            .title(format!("{title} · Live"))
             .line(text)
             .line(format!("-# Updates automatically · {}", stamp(now, "R")));
         let mut out = Vec::new();

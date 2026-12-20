@@ -452,7 +452,7 @@ pub fn panel(ev: &Event) -> Card {
             let inv = if t.invited.is_empty() {
                 String::new()
             } else {
-                format!(" · invited {}", t.invited.iter().map(|u| format!("<@{u}>")).collect::<Vec<_>>().join(" "))
+                format!(" · Invited {}", t.invited.iter().map(|u| format!("<@{u}>")).collect::<Vec<_>>().join(" "))
             };
             let space = ev.size - t.members.len() as i64 - t.invited.len() as i64;
             format!(
@@ -986,10 +986,10 @@ impl TempVoice<'_> {
                 .map(|c| c.name)
                 .unwrap_or_else(|| "room".into());
             return private(format!(
-                "**{name}** · owner <@{}> · {} inside · {}{}",
+                "**{name}** · Owner <@{}> · {} inside · {}{}",
                 room.owner.clone().unwrap_or_default(),
                 self.humans(&room.id).len(),
-                room.privacy,
+                format!("{}{}", room.privacy[..1].to_uppercase(), &room.privacy[1..]),
                 if room.banned.is_empty() { String::new() } else { format!(" · {} banned", room.banned.len()) }
             ));
         }
@@ -1176,7 +1176,7 @@ impl TempVoice<'_> {
                     .map(|(_, l)| {
                         let limit = l["limit"].as_i64().unwrap_or_else(|| self.int("defaultLimit"));
                         format!(
-                            "<#{}> · name \"{}\" · limit {}{}",
+                            "<#{}> · Name \"{}\" · Limit {}{}",
                             l["id"].as_str().unwrap_or(""),
                             l["template"]
                                 .as_str()
@@ -1184,7 +1184,7 @@ impl TempVoice<'_> {
                                 .or_else(|| self.settings.text(self.guild, MODULE, "nameTemplate"))
                                 .unwrap_or_default(),
                             if limit > 0 { limit.to_string() } else { "none".into() },
-                            l["categoryId"].as_str().map(|c| format!(" · in <#{c}>")).unwrap_or_default()
+                            l["categoryId"].as_str().map(|c| format!(" · In <#{c}>")).unwrap_or_default()
                         )
                     })
                     .collect();
@@ -1194,13 +1194,13 @@ impl TempVoice<'_> {
                     .filter(|e| !e.ended)
                     .map(|e| {
                         format!(
-                            "**{}** · teams of {} · {}/{} teams · panel in <#{}>{}",
+                            "**{}** · Teams of {} · {}/{} teams · Panel in <#{}>{}",
                             e.name,
                             e.size,
                             e.teams.len(),
                             e.max_teams,
                             e.channel_id.clone().unwrap_or_default(),
-                            if e.locked { " · locked" } else { "" }
+                            if e.locked { " · Locked" } else { "" }
                         )
                     })
                     .collect();

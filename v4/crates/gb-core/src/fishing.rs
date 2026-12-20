@@ -442,7 +442,7 @@ pub fn challenge_rods_due(streak: i64, weeklies: i64, owned: &[String]) -> Vec<&
 /// How a rod is earned, in words.
 pub fn earn_text(r: &RodDef) -> String {
     match r.earn {
-        None if r.price != 0 => format!("Shop · {} coins · level {}", crate::card::group(r.price), r.level),
+        None if r.price != 0 => format!("Shop · {} coins · Level {}", crate::card::group(r.price), r.level),
         None => "Everyone starts with it".into(),
         Some(Earn::Collection(b)) => format!("Catch every fish in {}", biome_by_id(b).label),
         Some(Earn::Sunken(_)) => "Fished up in Ironwreck Graveyard (rare)".into(),

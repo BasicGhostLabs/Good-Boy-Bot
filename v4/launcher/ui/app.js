@@ -1656,7 +1656,7 @@
     const running = live.phase === 'online' || live.phase === 'starting';
     const sub =
       live.phase === 'online'
-        ? `In ${plural(live.servers, 'server', 'servers')} · online for ${ago(live.online_since_ms)}${live.start_took_ms != null ? ` · started in ${(live.start_took_ms / 1000).toFixed(1)} s` : ''}`
+        ? `In ${plural(live.servers, 'server', 'servers')} · Online for ${ago(live.online_since_ms)}${live.start_took_ms != null ? ` · Started in ${(live.start_took_ms / 1000).toFixed(1)} s` : ''}`
         : live.phase === 'starting'
           ? 'Connecting to Discord.'
           : !o.token_saved
@@ -2279,7 +2279,7 @@
           'p',
           { class: 'muted small' },
           c.reason || 'No reason given.',
-          ' · by ',
+          ' · By ',
           byWho(c),
           c.durationMs ? ` · ${lengthWords(c.durationMs)}` : '',
         ),
@@ -2813,7 +2813,7 @@
                   icon: 'copy',
                   run: () =>
                     window.BGLMenu.copy(
-                      `Case #${c.id} · ${CASE_WORDS[c.type] || c.type} · ${name} · ${c.reason || 'No reason given'} · by ${byWho(c)}${c.at ? ` · ${when(c.at)}` : ''}`,
+                      `Case #${c.id} · ${CASE_WORDS[c.type] || c.type} · ${name} · ${c.reason || 'No reason given'} · By ${byWho(c)}${c.at ? ` · ${when(c.at)}` : ''}`,
                       'Case copied.',
                     ),
                 },
@@ -3528,7 +3528,7 @@
             ? h(
                 'span',
                 { class: 'muted small' },
-                ` · last: ${last.text} (${new Date(last.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
+                ` · Last: ${last.text} (${new Date(last.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
               )
             : null,
         );
@@ -3916,7 +3916,7 @@
               ? h(
                   'p',
                   { class: 'muted small' },
-                  `Last scan ${when(snap.at)} · looking back ${snap.days} days${snap.short ? ` · ⚠ activity has only been tracked for ${snap.covered} days, so "never spoke" may just mean before tracking began` : ''}`,
+                  `Last scan ${when(snap.at)} · Looking back ${snap.days} days${snap.short ? ` · ⚠ activity has only been tracked for ${snap.covered} days, so "never spoke" may just mean before tracking began` : ''}`,
                 )
               : h(
                   'p',
@@ -10320,7 +10320,7 @@
             {},
             h('b', {}, 'License active'),
             l.to ? ` for ${l.to}` : '',
-            ` · ends ${ends} · unlocks ${l.features.map((f) => ({ whitelabel: 'your own bot name and pictures', supporter: 'supporter perks' })[f] ?? f).join(', ') || 'nothing'}`,
+            ` · Ends ${ends} · Unlocks ${l.features.map((f) => ({ whitelabel: 'your own bot name and pictures', supporter: 'supporter perks' })[f] ?? f).join(', ') || 'nothing'}`,
           )
         : h('p', { class: 'warn' }, l.error || 'This license does not work.');
     return h(

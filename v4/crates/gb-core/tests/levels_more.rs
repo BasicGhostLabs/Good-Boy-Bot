@@ -136,7 +136,7 @@ fn a_season_ends_announces_the_winners_and_starts_everyone_over() {
     let rec = bot.db.get().data_get(G, "community", &format!("user:{KAI}")).unwrap().unwrap();
     assert_eq!(rec["allTimeXp"], 5000);
     let history = text(&run(&bot, &admin, "xp", Some("season history"), None)[0]);
-    assert!(history.contains("**Season 2**") && history.contains("**Season 1** · ended"), "{history}");
+    assert!(history.contains("**Season 2**") && history.contains("**Season 1** · Ended"), "{history}");
     // automatic seasons end on the 1st of the month
     bot.settings.set(G, "community", "seasonEvery", &json!("monthly")).unwrap();
     set_xp(&bot, ROWAN, 50);

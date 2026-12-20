@@ -481,7 +481,7 @@ pub fn free_games_items(json: &Value) -> Vec<FeedItem> {
                 id: format!("fg-{id}"),
                 title: format!("🎁 Free: {title}{worth}{ends}"),
                 url: g["open_giveaway_url"].as_str().or(g["gamerpower_url"].as_str()).unwrap_or("").to_string(),
-                author: format!("{} · via GamerPower", g["platforms"].as_str().unwrap_or("PC")),
+                author: format!("{} · Via GamerPower", g["platforms"].as_str().unwrap_or("PC")),
             })
         })
         .collect()

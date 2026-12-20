@@ -238,7 +238,7 @@ pub fn party_card(p: &Party) -> Card {
         "🎮 {}{}",
         p.game,
         if closed {
-            " · closed"
+            " · Closed"
         } else if p.status == "full" {
             " · FULL"
         } else {
@@ -442,7 +442,7 @@ impl PartyFinder<'_> {
                     .iter()
                     .map(|p| {
                         format!(
-                            "**#{}** {} · {}/{} · host <@{}>{} · [open](https://discord.com/channels/{}/{}/{})",
+                            "**#{}** {} · {}/{} · Host <@{}>{} · [open](https://discord.com/channels/{}/{}/{})",
                             p.id,
                             p.game,
                             p.members.len(),
@@ -603,7 +603,7 @@ impl PartyFinder<'_> {
             // the voice channel first, so the post shows it; the post follows (`voice_made`, or `voice_failed`)
             let category = self.settings.text(self.guild, MODULE, "voiceCategory").filter(|c| !c.is_empty());
             out.push(Action::OpenVoice {
-                name: format!("{game} · party {id}").chars().take(100).collect(),
+                name: format!("{game} · Party {id}").chars().take(100).collect(),
                 category,
                 limit: slots as u32,
                 note: format!("party:{id}"),

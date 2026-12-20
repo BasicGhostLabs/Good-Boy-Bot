@@ -545,7 +545,7 @@ impl Tickets<'_> {
         let Some(id) = id else {
             let name = fallback.unwrap_or("Unknown");
             return (
-                vec![format!("**{name}** · no user ID given")],
+                vec![format!("**{name}** · No user ID given")],
                 json!({ "id": null, "name": fallback, "created": null, "joined": null, "inServer": false }),
             );
         };
@@ -580,14 +580,14 @@ impl Tickets<'_> {
         let confirmed = reports.iter().filter(|r| r.status == "confirmed").count();
         let mut lines = vec![
             format!(
-                "Warnings **{}** · timeouts **{}** · kicks **{}** · bans **{}**",
+                "Warnings **{}** · Timeouts **{}** · Kicks **{}** · Bans **{}**",
                 count("warn"),
                 count("timeout"),
                 count("kick"),
                 count("ban")
             ),
             format!(
-                "Reported **{}** time{} before{} · opened **{tickets}** ticket{}",
+                "Reported **{}** time{} before{} · Opened **{tickets}** ticket{}",
                 reports.len(),
                 if reports.len() == 1 { "" } else { "s" },
                 if reports.is_empty() { String::new() } else { format!(" ({confirmed} confirmed)") },
@@ -1392,7 +1392,7 @@ impl Tickets<'_> {
                     .take(15)
                     .map(|e| {
                         format!(
-                            "**#{}** {} · {} · ticket {} · {}",
+                            "**#{}** {} · {} · Ticket {} · {}",
                             e.id,
                             Self::watch_label(e),
                             R::outcome_label(&e.status),
@@ -1413,7 +1413,7 @@ impl Tickets<'_> {
                     .line(format!(
                         "{}{}",
                         Self::watch_label(&e),
-                        e.target_alias.as_ref().map(|a| format!(" · account name `{a}`")).unwrap_or_default()
+                        e.target_alias.as_ref().map(|a| format!(" · Account name `{a}`")).unwrap_or_default()
                     ))
                     .line(format!(
                         "**Outcome**\n{}{}{}",
@@ -1512,7 +1512,7 @@ impl Tickets<'_> {
         let (rn, ravg) = R::rating_summary(&ratings, now, days);
         let mut card = Card::new(Area::General).title("Ticket stats")
             .line(format!("**Open now** {open} · **Opened (all time)** {} · **Closed (all time)** {}", s["opened"].as_i64().unwrap_or(0), s["closed"].as_i64().unwrap_or(0)))
-            .line(format!("**Last {days} days**\n{} ticket(s) · first reply {} · to close {}\n{} auto-closed · {} closed without notes", sum.total, dur(sum.avg_first_response_ms), dur(sum.avg_resolution_ms), sum.auto_closed, sum.without_notes));
+            .line(format!("**Last {days} days**\n{} ticket(s) · First reply {} · To close {}\n{} auto-closed · {} closed without notes", sum.total, dur(sum.avg_first_response_ms), dur(sum.avg_resolution_ms), sum.auto_closed, sum.without_notes));
         if rn > 0 {
             card = card.line(format!(
                 "**Ratings**\n⭐ **{}** out of 5 from {rn} member{}",
@@ -1584,7 +1584,7 @@ impl Tickets<'_> {
         );
         let u = R::urgency(t["priority"].as_str().unwrap_or("normal"));
         let mut card =
-            Card::new(colour_area(u.0)).title(format!("Ticket {} · staff view", number_tag(t))).line(format!(
+            Card::new(colour_area(u.0)).title(format!("Ticket {} · Staff view", number_tag(t))).line(format!(
                 "**Category** {} {} · **Urgency** {} · **Opened by** <@{}> {}",
                 cat.as_ref().map(|c| c.emoji.clone()).unwrap_or_default(),
                 t["typeLabel"].as_str().unwrap_or(""),
@@ -2141,7 +2141,7 @@ impl Tickets<'_> {
                 );
                 out.extend(self.refresh(here, &t));
                 out.extend(self.staff_log(
-                    Card::new(colour_area(to.0)).title(format!("Priority changed · ticket {}", number_tag(&t))).line(
+                    Card::new(colour_area(to.0)).title(format!("Priority changed · Ticket {}", number_tag(&t))).line(
                         format!("{} → {} by <@{}>\n**Reason:** {}", f.1, to.1, ev.member.id, short(&reason, 900)),
                     ),
                     Vec::new(),
@@ -2192,7 +2192,7 @@ impl Tickets<'_> {
                 });
                 all.extend(self.refresh(here, &t));
                 all.extend(self.log(
-                    Card::new(Area::General).title(format!("{word} {arg} · ticket {}", number_tag(&t))).line(format!(
+                    Card::new(Area::General).title(format!("{word} {arg} · Ticket {}", number_tag(&t))).line(format!(
                         "By <@{}> for <@{opener}>\n**Reason:** {}",
                         ev.member.id,
                         short(reason, 900)
@@ -2220,7 +2220,7 @@ impl Tickets<'_> {
                 if !store.watch_set(self.guild, id, status, &ev.member.id, Some(&reason), ev.at_ms).unwrap_or(false) {
                     return private("That entry no longer exists.");
                 }
-                private(format!("Entry #{id} is now **{}**.", R::outcome_label(status)))
+                private(format!("Entry #{id} is now **{}**.", R::outcome_label(status).to_lowercase()))
             }
             ["add", id, name] => {
                 let id = (!id.is_empty()).then_some(*id);
@@ -2488,8 +2488,8 @@ impl Tickets<'_> {
         let opener_reports = self.db.get().watch_about(self.guild, &opener.id).unwrap_or_default().len();
         if rid.is_some() || t["report"].is_object() || opener_reports > 0 {
             let mut bg = Card::new(colour_area(u.0))
-                .title(format!("Ticket {} · background", number_tag(&t)))
-                .line(format!("<#{channel}> · only staff see this."));
+                .title(format!("Ticket {} · Background", number_tag(&t)))
+                .line(format!("<#{channel}> · Only staff see this."));
             if let Some(l) = &about_lines {
                 let facts = rid
                     .as_deref()
@@ -2509,7 +2509,7 @@ impl Tickets<'_> {
         }
         let urgent = if cat.as_ref().is_some_and(|c| c.urgency == "urgent") { "🚨 " } else { "" };
         out.extend(self.log(Card::new(colour_area(u.0)).title(format!("{urgent}Ticket opened")).line(format!(
-            "{} ({}) · {} · by <@{}> → <#{channel}>{}",
+            "{} ({}) · {} · By <@{}> → <#{channel}>{}",
             number_tag(&t),
             t["typeLabel"].as_str().unwrap_or(""),
             u.1,
@@ -2518,7 +2518,7 @@ impl Tickets<'_> {
         ))));
         if !matches.is_empty() {
             let mut card = Card::new(Area::Moderation)
-                .title(format!("⚠️ Watch-log match · ticket {}", number_tag(&t)))
+                .title(format!("⚠️ Watch-log match · Ticket {}", number_tag(&t)))
                 .line(format!(
                     "{}\n\nTicket: <#{channel}> - this is only shown to staff.",
                     R::describe_matches(&matches, &earlier)
@@ -2645,7 +2645,7 @@ impl Tickets<'_> {
         let mut e = Card::new(Area::Moderation)
             .title(format!("Ticket {} closed · {}", number_tag(t), R::close_kind_label(kind)))
             .line(format!(
-                "{} · opened by <@{opener}> · {}",
+                "{} · Opened by <@{opener}> · {}",
                 t["typeLabel"].as_str().unwrap_or(""),
                 if kind == "auto" { "closed automatically".into() } else { format!("closed by <@{closer}>") }
             ));
@@ -2766,8 +2766,8 @@ impl Tickets<'_> {
             Area::General
         };
         let log = self.log(
-            Card::new(area).title(format!("{} rating · ticket #{number:04}", "⭐".repeat(stars as usize))).line(
-                format!("From <@{user}>{}", claimed.map(|c| format!(" · handled by <@{c}>")).unwrap_or_default()),
+            Card::new(area).title(format!("{} rating · Ticket #{number:04}", "⭐".repeat(stars as usize))).line(
+                format!("From <@{user}>{}", claimed.map(|c| format!(" · Handled by <@{c}>")).unwrap_or_default()),
             ),
         );
         (format!("Thanks! You gave {}.", "⭐".repeat(stars as usize)), log)
@@ -2793,7 +2793,7 @@ impl Tickets<'_> {
             },
         );
         self.bump("closed");
-        self.log(Card::new(Area::General).title(format!("Ticket {} closed without notes", number_tag(&t))).line(format!("{} · opened by <@{}>\nIts channel was deleted while the ticket was still open, so nobody wrote close notes.", t["typeLabel"].as_str().unwrap_or(""), t["opener"].as_str().unwrap_or("")))).into_iter().collect()
+        self.log(Card::new(Area::General).title(format!("Ticket {} closed without notes", number_tag(&t))).line(format!("{} · Opened by <@{}>\nIts channel was deleted while the ticket was still open, so nobody wrote close notes.", t["typeLabel"].as_str().unwrap_or(""), t["opener"].as_str().unwrap_or("")))).into_iter().collect()
     }
     /// A message in a ticket channel: kept in the archive (with its files), and the ticket's activity and first reply.
     pub fn on_message(&self, ev: &MessageEvent) -> Vec<Action> {
@@ -3060,7 +3060,7 @@ h1{{font-size:20px}}.meta{{color:#949ba4;margin-bottom:16px}}.msg{{display:flex;
 .why{{background:#2b2d31;border-radius:8px;padding:12px 16px;margin-bottom:18px}}.why h2{{font-size:15px;margin:0 0 8px}}
 .why dl{{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}}.why dt{{color:#949ba4}}.why dd{{margin:0;white-space:pre-wrap;word-break:break-word}}</style></head><body>
 <h1>Ticket #{n} · {label}</h1>
-<div class="meta">{guild} · opened by {opener} · {count} message(s)</div>
+<div class="meta">{guild} · Opened by {opener} · {count} message(s)</div>
 {why}
 {rows}
 </body></html>"#,

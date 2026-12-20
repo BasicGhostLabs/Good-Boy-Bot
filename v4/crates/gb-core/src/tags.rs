@@ -386,7 +386,7 @@ pub fn command(
                     let name = c["name"].as_str().unwrap_or("");
                     let t = c["trigger"].as_str().unwrap_or("command");
                     format!(
-                        "{} · used {}×",
+                        "{} · Used {}×",
                         if t == "command" {
                             format!("`{first}{name}`")
                         } else {

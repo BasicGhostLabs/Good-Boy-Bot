@@ -109,7 +109,7 @@ fn a_scheduled_giveaway_starts_by_itself_and_can_be_cancelled() {
         NOW,
     );
     assert!(text(&made[0]).contains("Giveaway scheduled") && text(&made[0]).contains("1 day"), "{}", text(&made[0]));
-    assert!(text(&run(&bot, &admin(), "list", &[], NOW)[0]).contains("🗓️ Nitro · starts"));
+    assert!(text(&run(&bot, &admin(), "list", &[], NOW)[0]).contains("🗓️ Nitro · Starts"));
     assert!(bot.on_tick(NOW + HOUR, &mut |lo, _| lo).is_empty(), "not yet");
     let started = bot.on_tick(NOW + 2 * HOUR + 1, &mut |lo, _| lo);
     assert!(matches!(&started[0].1, Action::Post { note, .. } if note == "gw:1"), "{started:?}");

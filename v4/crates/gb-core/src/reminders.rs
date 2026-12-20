@@ -172,7 +172,7 @@ pub fn command(db: &Db, settings: &Settings, dir: &crate::bot::Directory, ev: &C
                     let repeat =
                         r["repeat"].as_str().filter(|x| *x != "none").map(|x| format!(" ({x})")).unwrap_or_default();
                     let by = if staff && r["by"].as_str() != Some(me) {
-                        format!(" · by <@{}>", r["by"].as_str().unwrap_or(""))
+                        format!(" · By <@{}>", r["by"].as_str().unwrap_or(""))
                     } else {
                         String::new()
                     };

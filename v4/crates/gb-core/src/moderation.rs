@@ -702,7 +702,7 @@ impl Mod<'_> {
         d.delete(&format!("tempban:{user}"));
     }
     fn case_card(&self, kind: &str, case: &Value, user: &Member, moderator: Option<&str>) -> Card {
-        let title = format!("{}{} · case #{}", kind[..1].to_uppercase(), &kind[1..], case["id"]);
+        let title = format!("{}{} · Case #{}", kind[..1].to_uppercase(), &kind[1..], case["id"]);
         let mut card = Card::new(Area::Moderation)
             .title(title)
             .line(format!(
@@ -949,7 +949,7 @@ impl Mod<'_> {
                     let next = ladder
                         .iter()
                         .find(|s| s.at > strikes)
-                        .map(|s| format!(" · next: {} at {}", step_words(s), s.at))
+                        .map(|s| format!(" · Next: {} at {}", step_words(s), s.at))
                         .unwrap_or_default();
                     format!("{strikes} strike(s){next}")
                 };
@@ -1586,7 +1586,7 @@ impl Mod<'_> {
         } else {
             String::new()
         };
-        let limit = rule.limit.map(|l| format!(" · limit {}", self.num(l))).unwrap_or_default();
+        let limit = rule.limit.map(|l| format!(" · Limit {}", self.num(l))).unwrap_or_default();
         let caught = counts.get(rule.id).copied().unwrap_or(0);
         format!(
             "{} **{}**{limit}\n   {action}{exemptions} · {} this week",
@@ -1774,8 +1774,8 @@ impl Mod<'_> {
                             e["userId"].as_str().unwrap_or(""),
                             e["channelId"].as_str().unwrap_or(""),
                             e["name"].as_str().unwrap_or(""),
-                            am::action_words(e["action"].as_str().unwrap_or("")),
-                            e["caseId"].as_i64().map(|c| format!(" · case #{c}")).unwrap_or_default(),
+                            am::action_label(e["action"].as_str().unwrap_or("")),
+                            e["caseId"].as_i64().map(|c| format!(" · Case #{c}")).unwrap_or_default(),
                             e["snippet"].as_str().map(|s| format!("\n   > {s}")).unwrap_or_default()
                         )
                     })
@@ -1869,14 +1869,14 @@ impl Mod<'_> {
                 let action = if own == "default" {
                     format!("Server default ({})", am::action_words(&server))
                 } else {
-                    am::action_words(&own).to_string()
+                    am::action_label(&own)
                 };
                 private(format!(
                     "**{}** is now {} · {action}{}.",
                     rule.label,
                     if self.rule_on(rule) { "on" } else { "off" },
                     rule.limit
-                        .map(|l| format!(" · limit {}", self.num(l)))
+                        .map(|l| format!(" · Limit {}", self.num(l)))
                         .filter(|_| rule.limit.is_some_and(|l| self.num(l) > 0))
                         .unwrap_or_default()
                 ))

@@ -4558,7 +4558,7 @@ impl Link {
                 Ok((out, from)) => Card::new(gb_core::Area::General)
                     .title(format!("🌐 Translated{} to {to}", from.map(|f| format!(" from {f}")).unwrap_or_default()))
                     .line(out.chars().take(4000).collect::<String>())
-                    .line("-# Google Translate · only you can see this"),
+                    .line("-# Google Translate · Only you can see this"),
                 Err(why) => Card::new(gb_core::Area::General).line(why),
             };
             if let Ok(parts) = components(&card) {
@@ -6079,7 +6079,7 @@ mod tests {
     }
     #[test]
     fn the_cores_cards_are_layouts_discords_library_accepts() {
-        let plain = Card::new(Area::General).title("XP leaderboard").line("🥇 Kai · level 12");
+        let plain = Card::new(Area::General).title("XP leaderboard").line("🥇 Kai · Level 12");
         let with_picture = Card::new(Area::Games)
             .title("Kai reached level 12")
             .line("Rank 4")

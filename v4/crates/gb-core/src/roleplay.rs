@@ -262,7 +262,7 @@ pub fn post(
     };
     let mut card = Card::new(Area::Games)
         .line(format!("{emoji} {line}!"))
-        .line(format!("-# {foot}{}", if gif.is_some() { " · via Tenor" } else { "" }));
+        .line(format!("-# {foot}{}", if gif.is_some() { " · Via Tenor" } else { "" }));
     if let Some(g) = gif {
         card = card.image(g);
     }

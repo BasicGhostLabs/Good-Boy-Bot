@@ -47,6 +47,12 @@ pub fn action_words(a: &str) -> &'static str {
     }
 }
 
+/// The same words with a capital letter, for the start of a line or after a "·".
+pub fn action_label(a: &str) -> String {
+    let w = action_words(a);
+    format!("{}{}", w[..1].to_uppercase(), &w[1..])
+}
+
 fn id_of(x: &Value) -> String {
     x.as_str().unwrap_or("").chars().filter(|c| !"<>#@&!".contains(*c)).collect::<String>().trim().to_string()
 }

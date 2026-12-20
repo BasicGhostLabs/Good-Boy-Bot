@@ -701,7 +701,7 @@ impl Engagement<'_> {
             .line(lines.join("\n\n"))
             .line(format!(
                 "-# {voters} voter(s){} · {}",
-                if p["multi"].as_bool().unwrap_or(false) { " · pick several" } else { "" },
+                if p["multi"].as_bool().unwrap_or(false) { " · Pick several" } else { "" },
                 if closed {
                     "Poll closed".to_string()
                 } else if let Some(e) = ends {
@@ -853,7 +853,7 @@ impl Engagement<'_> {
                 format!(
                     "by {}{}",
                     s["authorTag"].as_str().unwrap_or(""),
-                    if s["edited"].as_bool().unwrap_or(false) { " · edited" } else { "" }
+                    if s["edited"].as_bool().unwrap_or(false) { " · Edited" } else { "" }
                 )
             }
         ));

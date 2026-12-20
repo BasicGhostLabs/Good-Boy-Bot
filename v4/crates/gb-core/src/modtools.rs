@@ -61,7 +61,7 @@ impl Mod<'_> {
         let lines: Vec<String> =
             rows.iter().take(15).map(|(m, total, parts)| format!("<@{m}> · **{total}** · {parts}")).collect();
         let mut card = Card::new(Area::Moderation)
-            .title(format!("Moderation · last {days} days"))
+            .title(format!("Moderation · Last {days} days"))
             .line(if lines.is_empty() { "No moderation actions in that time.".to_string() } else { lines.join("\n") });
         if automatic > 0 {
             card = card.line(format!("🤖 **{automatic}** automatic (AutoMod, the strike ladder, raid protection)"));

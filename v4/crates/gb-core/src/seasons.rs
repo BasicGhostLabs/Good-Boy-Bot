@@ -94,7 +94,7 @@ impl Community<'_> {
             .enumerate()
             .map(|(i, (id, xp))| {
                 format!(
-                    "{} <@{id}> · level {} · {xp} XP",
+                    "{} <@{id}> · Level {} · {xp} XP",
                     medals.get(i).map(|m| m.to_string()).unwrap_or_else(|| format!("**{}.**", i + 1)),
                     level_of(*xp).level
                 )
@@ -160,7 +160,7 @@ impl Community<'_> {
                         .map(|a| a.iter().take(3).filter_map(|w| w[0].as_str().map(|id| format!("<@{id}>"))).collect())
                         .unwrap_or_default();
                     format!(
-                        "**Season {}** · ended <t:{}:d> · {}",
+                        "**Season {}** · Ended <t:{}:d> · {}",
                         v["n"].as_i64().unwrap_or(0),
                         v["end"].as_i64().unwrap_or(0) / 1000,
                         if top.is_empty() { "no winners".into() } else { top.join(", ") }

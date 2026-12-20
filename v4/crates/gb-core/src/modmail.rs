@@ -121,7 +121,7 @@ impl Modmail<'_> {
             }];
         };
         let created = crate::ticketrules::account_created(&dm.member.id).unwrap_or(dm.at);
-        let joined = dm.member.joined_at.map(|j| format!(" · joined <t:{}:R>", j / 1000)).unwrap_or_default();
+        let joined = dm.member.joined_at.map(|j| format!(" · Joined <t:{}:R>", j / 1000)).unwrap_or_default();
         let role = self.settings.text(self.guild, MODULE, "pingRole").filter(|r| !r.is_empty());
         let mut head = Card::new(Area::General)
             .title(format!("📬 Modmail from {}", dm.member.name))

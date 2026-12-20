@@ -198,7 +198,7 @@ impl Confessions<'_> {
                     card: Card::new(Area::General)
                         .title(format!("{} #{n}", if approved { "✅ Approved" } else { "❌ Denied" }))
                         .line(short(&text, 1500))
-                        .line(format!("-# Sent by <@{by}> · handled by <@{}>", ev.member.id)),
+                        .line(format!("-# Sent by <@{by}> · Handled by <@{}>", ev.member.id)),
                 }];
                 if approved {
                     if let Some(ch) = self.settings.text(self.guild, MODULE, "channel") {

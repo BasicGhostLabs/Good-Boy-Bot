@@ -998,7 +998,7 @@ impl Games<'_> {
             "cashed" => format!("Cashed out at {}", x(cash)),
             _ if s.safe_cuts() == 0 => format!("Pick a wire. The first safe cut pays {}", x(wires_next(s))),
             _ => format!(
-                "{} safe cut{} · cash out {} · next cut pays {}",
+                "{} safe cut{} · Cash out {} · Next cut pays {}",
                 s.safe_cuts(),
                 if s.safe_cuts() == 1 { "" } else { "s" },
                 x(cash),
@@ -1276,7 +1276,7 @@ impl Games<'_> {
             card = card
                 .line(if live {
                     format!(
-                        "**{} of 8 pairs** · mistakes **{}** · paying **{}** right now",
+                        "**{} of 8 pairs** · Mistakes **{}** · Paying **{}** right now",
                         s.found.len() / 2,
                         s.mistakes,
                         x(now_pays)
@@ -1287,7 +1287,7 @@ impl Games<'_> {
                 .line(if s.streak >= 2 && live {
                     format!("🔥 Combo ×{}! Three in a row adds 0.2x, five adds 0.5x.", s.streak)
                 } else {
-                    format!("Best combo: ×{} · three matches in a row add 0.2x, five add 0.5x", s.best)
+                    format!("Best combo: ×{} · Three matches in a row add 0.2x, five add 0.5x", s.best)
                 });
             if live {
                 card = card.line("-# 6 or fewer mistakes: 2x · 10 or fewer: 1.4x · 14 or fewer: your bet back");
@@ -1705,7 +1705,7 @@ impl Games<'_> {
     fn panel(&self) -> Card {
         let mut card = Card::new(Area::Games).title("🕹️ Arcade")
             .line("Pick a game. Each button opens a private popup just for you.")
-            .line(format!("🎰 **Slots** · jackpot pool {}\n🃏 **Blackjack** · pays 3 to 2\n🪙 **Coin flip** · call it right to double up\n🎣 **Fishing** · cast, reel and collect\n🏓 **Paddle Duel** · a rally against Good Boy", self.coins(self.pool())))
+            .line(format!("🎰 **Slots** · Jackpot pool {}\n🃏 **Blackjack** · Pays 3 to 2\n🪙 **Coin flip** · Call it right to double up\n🎣 **Fishing** · Cast, reel and collect\n🏓 **Paddle Duel** · a rally against Good Boy", self.coins(self.pool())))
             .line(MINI.iter().filter(|m| self.on(m.0)).map(|m| format!("{} **{}** · {}", m.1, m.2, m.3)).collect::<Vec<_>>().join("\n"))
             .line("-# Play money only. Coins cannot be bought or cashed out.");
         for (id, emoji, label) in [

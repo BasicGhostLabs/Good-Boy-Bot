@@ -522,7 +522,7 @@ impl BotNews<'_> {
         }
         let (admin, ann, role) = (arg("admin_channel"), arg("announce_channel"), arg("ping_role"));
         private(format!("Admin channel: {} · Announcements: {}{}\nChoose what gets posted with `/modules` → botnews → Edit settings. Try it with `/botnews test`.",
-            admin.map(|c| format!("<#{c}>")).unwrap_or_else(|| "*not set*".into()), ann.map(|c| format!("<#{c}>")).unwrap_or_else(|| "*not set*".into()), role.map(|r| format!(" · pinging <@&{r}>")).unwrap_or_default()))
+            admin.map(|c| format!("<#{c}>")).unwrap_or_else(|| "*not set*".into()), ann.map(|c| format!("<#{c}>")).unwrap_or_else(|| "*not set*".into()), role.map(|r| format!(" · Pinging <@&{r}>")).unwrap_or_default()))
     }
     /// Edit & post, Post as it is, Skip on a draft.
     pub fn press(&self, ev: &ButtonEvent) -> Vec<Action> {

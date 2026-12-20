@@ -505,9 +505,9 @@ fn how_text(how: &str) -> &'static str {
 }
 pub fn outcome_label(s: &str) -> String {
     match s {
-        "open" => "not reviewed yet".into(),
-        "confirmed" => "confirmed by staff".into(),
-        "unfounded" => "marked unfounded by staff".into(),
+        "open" => "Not reviewed yet".into(),
+        "confirmed" => "Confirmed by staff".into(),
+        "unfounded" => "Marked unfounded by staff".into(),
         other => other.into(),
     }
 }

@@ -155,7 +155,7 @@ impl AltWatch<'_> {
             .line(format!("<@{}> looks like a member who was removed from this server.", who.id));
         for m in found.iter().take(3) {
             card = card.line(format!(
-                "**{}** ({}, <@{}>) · {} · score **{}** of {threshold}\n{}",
+                "**{}** ({}, <@{}>) · {} · Score **{}** of {threshold}\n{}",
                 m.name,
                 m.how,
                 m.user,

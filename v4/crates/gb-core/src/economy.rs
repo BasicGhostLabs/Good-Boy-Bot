@@ -495,7 +495,7 @@ impl Economy<'_> {
             self.money(t.paid_out)
         )];
         lines.push(if rates.is_empty() && !self.on("shopToTreasury") && !self.on("gemsEnabled") { "No taxes or fees are switched on, so nothing is collected yet. Admins can set them in the launcher under Economy.".to_string() } else {
-            format!("**Taxes** {}{}{}", if rates.is_empty() { "none".to_string() } else { rates.join(" · ") }, if self.on("shopToTreasury") { " · shop sales" } else { "" }, if self.on("gemsEnabled") { format!(" · {}% exchange fee", self.int("exchangeFee")) } else { String::new() })
+            format!("**Taxes** {}{}{}", if rates.is_empty() { "none".to_string() } else { rates.join(" · ") }, if self.on("shopToTreasury") { " · Shop sales" } else { "" }, if self.on("gemsEnabled") { format!(" · {}% exchange fee", self.int("exchangeFee")) } else { String::new() })
         });
         if !week.is_empty() {
             let word = |k: &str| -> String {
@@ -541,7 +541,7 @@ impl Economy<'_> {
         let gems = self.db.get().gems(self.guild, &me.id).unwrap_or(0);
         let (rate, fee) = (self.int("exchangeRate").max(1), self.int("exchangeFee"));
         Card::new(Area::Money)
-            .title(format!("💱 Exchange · coins and {}", self.gem_name()))
+            .title(format!("💱 Exchange · Coins and {}", self.gem_name()))
             .line(format!("**You have** {}  ·  {}", self.money(w.coins), self.gem(gems)))
             .line(format!(
                 "**Rate** {} = {}{}",
@@ -665,12 +665,12 @@ impl Economy<'_> {
             let mut l = format!("{} **{}** · {}", it.emoji.as_deref().unwrap_or("🎁"), it.name, self.money(it.price));
             if let Some(r) = &it.role_id {
                 l += &format!(
-                    " · gives <@&{r}>{}",
+                    " · Gives <@&{r}>{}",
                     if it.hours > 0 { format!(" for {} h", it.hours) } else { String::new() }
                 );
             }
             if let Some(s) = it.stock {
-                l += &if s > 0 { format!(" · {s} left") } else { " · **sold out**".to_string() };
+                l += &if s > 0 { format!(" · {s} left") } else { " · **Sold out**".to_string() };
             }
             if let Some(d) = &it.description {
                 l += &format!("\n-# {}", short(d, 150));
@@ -973,7 +973,7 @@ impl Economy<'_> {
         lines.push(format!("💼 Adds **+{}%** to /work", pet_bonus(Some(p), now)));
         self.quiet(
             Card::new(Area::Money)
-                .title(format!("{emoji} {} · level {}", p.name, pet_level(p.xp)))
+                .title(format!("{emoji} {} · Level {}", p.name, pet_level(p.xp)))
                 .line(lines.join("\n"))
                 .line("-# Feed (50 coins) and play every 30 minutes. A fed, happy pet helps more."),
         )
@@ -1030,7 +1030,7 @@ impl Economy<'_> {
             .title(format!("{emoji} {label} · {}", if scope == "global" { "Global" } else { self.server }))
             .line(lines)
             .line(format!("**You** {you}"))
-            .line(format!("-# {} · page {} of {pages} · live", plural(total, "entry", "entries"), page + 1))
+            .line(format!("-# {} · Page {} of {pages} · Live", plural(total, "entry", "entries"), page + 1))
             .select(Select {
                 id: nav("board"),
                 placeholder: "Choose a leaderboard".into(),
@@ -1186,7 +1186,7 @@ impl Economy<'_> {
         let card = Card::new(Area::Money)
             .title(format!("🔥 Day {} streak", c.streak))
             .line(lines.join("\n"))
-            .line(format!("-# Streak bonus: +{extra}% · it grows every day you come back"));
+            .line(format!("-# Streak bonus: +{extra}% · It grows every day you come back"));
         vec![Action::Reply { card: self.quick_row(self.quiet(card), &me.id, false) }]
     }
     fn work(&self, me: &Member, now: i64, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {

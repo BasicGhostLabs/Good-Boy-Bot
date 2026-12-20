@@ -705,7 +705,7 @@ impl Games<'_> {
         let line = if r.jackpot {
             format!("💥 **JACKPOT!** You won {}!", self.coins(r.payout))
         } else if r.payout >= r.bet * 5 {
-            format!("🎉 **Big win!** {}x · you won {}", r.multiplier, self.coins(r.payout))
+            format!("🎉 **Big win!** {}x · You won {}", r.multiplier, self.coins(r.payout))
         } else if r.payout > r.bet {
             format!("🪙 You won {} ({}x)", self.coins(r.payout), r.multiplier)
         } else if r.payout > 0 {
@@ -756,7 +756,7 @@ impl Games<'_> {
             card = card.line(n);
         }
         card = card.line(format!(
-            "Wallet {} · jackpot pool {}{}",
+            "Wallet {} · Jackpot pool {}{}",
             self.coins(r.balance),
             self.coins(r.pool),
             if net != 0 { format!(" · {}{}", if net > 0 { "+" } else { "" }, group(net)) } else { String::new() }
@@ -806,7 +806,7 @@ impl Games<'_> {
         let Some(r) = last else { return private("Nothing was spun.") };
         let note = (auto && spent > bet).then(|| {
             format!(
-                "Auto spins: {} spins · bet {} · won back {} · {}{}",
+                "Auto spins: {} spins · Bet {} · Won back {} · {}{}",
                 spent / bet,
                 self.coins(spent),
                 self.coins(got),
@@ -922,7 +922,7 @@ impl Games<'_> {
             let mark = if t.hands.len() > 1 && k == t.active && !t.done { "▶ " } else { "" };
             let name = if t.hands.len() > 1 { format!("Hand {}", k + 1) } else { "Your hand".to_string() };
             let mut l = format!(
-                "{mark}**{name}** · {v}{} · bet {}{}\n{}",
+                "{mark}**{name}** · {v}{} · Bet {}{}\n{}",
                 if soft && v < 21 { " soft" } else { "" },
                 group(h.bet),
                 if h.doubled { " (doubled)" } else { "" },
@@ -975,7 +975,7 @@ impl Games<'_> {
                             label: format!(
                                 "{name} · {v}{}{}",
                                 if soft && v < 21 { " soft" } else { "" },
-                                if h.doubled { " · doubled" } else { "" }
+                                if h.doubled { " · Doubled" } else { "" }
                             ),
                             cards: &h.cards,
                             result,
@@ -985,7 +985,7 @@ impl Games<'_> {
                     .collect();
                 let dealer_label =
                     format!("Dealer · {}", if hide { points(&t.dealer[0]).to_string() } else { dv.to_string() });
-                let footer = "Blackjack pays 3 to 2 · dealer stands on 17";
+                let footer = "Blackjack pays 3 to 2 · Dealer stands on 17";
                 match film.filter(|_| self.animated()) {
                     Some(deal) => gb_art::games::blackjack_film(
                         &dealer_label,
@@ -1024,9 +1024,9 @@ impl Games<'_> {
                 group(t.insurance),
                 if t.done {
                     if t.insurance_payout > 0 {
-                        " · the dealer had blackjack: paid 2 to 1".to_string()
+                        " · The dealer had blackjack: paid 2 to 1".to_string()
                     } else {
-                        " · lost".to_string()
+                        " · Lost".to_string()
                     }
                 } else {
                     String::new()

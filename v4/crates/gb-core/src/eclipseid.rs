@@ -29,6 +29,18 @@ pub const FIELDS: &[(&str, &str, usize, &str)] = &[
 ];
 pub const PLATFORMS: &[&str] = &["pc", "playstation", "xbox", "switch", "mobile", "vr"];
 /// (id, label, what it should look like)
+/// How a platform key is written for people: "pc" is "PC", "playstation" is "PlayStation".
+fn platform_name(p: &str) -> String {
+    match p {
+        "pc" => "PC".into(),
+        "playstation" => "PlayStation".into(),
+        "xbox" => "Xbox".into(),
+        "switch" => "Switch".into(),
+        "mobile" => "Mobile".into(),
+        "vr" => "VR".into(),
+        other => other.into(),
+    }
+}
 pub const LINKS: &[(&str, &str, &str)] = &[
     ("steam", "Steam", "profile name (vanity) or 17-digit Steam ID"),
     ("xbox", "Xbox", "gamertag"),
@@ -474,8 +486,11 @@ pub fn card(
         if !can_see(&v, own, staff) {
             continue;
         }
-        let value =
-            if f == "platforms" { value.split(',').map(str::trim).collect::<Vec<_>>().join(" · ") } else { value };
+        let value = if f == "platforms" {
+            value.split(',').map(|p| platform_name(p.trim())).collect::<Vec<_>>().join(" · ")
+        } else {
+            value
+        };
         card = card.line(if name.is_empty() {
             value.chars().take(300).collect()
         } else {
@@ -550,10 +565,10 @@ pub fn card(
         });
     }
     card.line(format!(
-        "-# {} · members choose what to share · linked accounts are not verified{}",
+        "-# {} · Members choose what to share · Linked accounts are not verified{}",
         eid_code(&user.id),
         if own && !hidden.is_empty() {
-            format!(" · hidden from others: {}", hidden.join(", "))
+            format!(" · Hidden from others: {}", hidden.join(", "))
         } else {
             String::new()
         }
@@ -775,7 +790,7 @@ pub fn command(
                         .any(|g| g.0.to_lowercase().contains(&term));
                 if listed || seen {
                     let plats = if can_see(&vis_of(&vis, "platforms"), false, staff) {
-                        prof.platforms.replace(',', " ·")
+                        prof.platforms.split(',').map(|p| platform_name(p.trim())).collect::<Vec<_>>().join(" · ")
                     } else {
                         String::new()
                     };

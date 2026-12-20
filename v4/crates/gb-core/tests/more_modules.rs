@@ -279,7 +279,7 @@ fn counting_in_a_channel() {
     );
     assert!(matches!(say(&kai, "1").as_slice(), [Action::React { .. }]));
     let stats = text(&run(&bot, cmd(&kai, "counting", Some("stats"), None, &[], NOW))[0]);
-    assert!(stats.contains("now **1** · best **2**") && stats.contains("1. <@900000000000000001> · 2"), "{stats}");
+    assert!(stats.contains("Now **1** · Best **2**") && stats.contains("1. <@900000000000000001> · 2"), "{stats}");
     // a message with no text (Message Content is off) never breaks a count
     assert!(say(&rowan, "").is_empty());
     // the latest number deleted: Good Boy 3 says it so the count isn't lost (message 5 was Kai's "1")
@@ -432,7 +432,7 @@ fn moderation_cases_ladder_timed_bans_and_refusals() {
 
     bot.settings.set(G, "moderation", "logChannel", &json!("800000000000000099")).unwrap();
     let first = run(&bot, cmd(&modr, "warn", None, Some(&kai), &[("reason", "Spamming")], NOW));
-    assert!(text(&first[0]).contains("Warn · case #1") && text(&first[0]).contains("1 warning(s) total"));
+    assert!(text(&first[0]).contains("Warn · Case #1") && text(&first[0]).contains("1 warning(s) total"));
     assert!(
         matches!(&first[1], Action::Dm { user, .. } if user == &kai.id)
             && text(&first[1]).contains("**Ghost Town**: you were warned: Spamming")
@@ -473,7 +473,7 @@ fn moderation_cases_ladder_timed_bans_and_refusals() {
         &bot,
         cmd(&modr, "ban", None, Some(&rowan), &[("duration", "7d"), ("reason", "Raiding"), ("delete_days", "1")], NOW),
     );
-    assert!(text(&ban[0]).contains("Ban · case #5") && text(&ban[0]).contains("1 week"));
+    assert!(text(&ban[0]).contains("Ban · Case #5") && text(&ban[0]).contains("1 week"));
     assert!(text(&ban[1]).contains(&format!("you were banned until <t:{}:f>: Raiding", (NOW + 7 * DAY) / 1000)));
     let Some(Action::Ban { delete_days: 1, case: 5, .. }) = ban.last() else { panic!("{ban:?}") };
     assert!(bot.on_tick(NOW + 6 * DAY, &mut |lo, _| lo).is_empty());
@@ -597,7 +597,7 @@ fn giveaways_enter_draw_reroll_and_coin_prizes() {
         .contains("already ended"));
     assert!(text(&press(&with_role(&rowan))[0]).contains("has ended"));
     assert!(text(&run(&bot, cmd(&admin, "giveaway", Some("list"), None, &[], NOW))[0])
-        .contains("**#1** 5000 coins · ended · 1 entries"));
+        .contains("**#1** 5000 coins · Ended · 1 entries"));
 }
 fn text_of_edit(a: &Action) -> String {
     let Action::Edit { card, .. } = a else { panic!("not an edit: {a:?}") };
@@ -773,7 +773,7 @@ fn tickets_work_the_way_good_boy_3_does() {
             && all.contains("Account made"),
         "{all}"
     );
-    assert!(all.contains("Ticket #001 · background") && all.contains("Warnings **0**"), "{all}");
+    assert!(all.contains("Ticket #001 · Background") && all.contains("Warnings **0**"), "{all}");
     assert!(out.iter().any(
         |a| matches!(a, Action::KeepFiles { files, post: Some(_), .. } if files[0].stored == "evidence-0-shot.png")
     ));
@@ -789,8 +789,8 @@ fn tickets_work_the_way_good_boy_3_does() {
     let watch = run(&bot, cmd(&admin, "ticket", Some("watch list"), None, &[], NOW));
     assert!(
         say(&watch).contains("<@123456789012345678>")
-            && say(&watch).contains("not reviewed yet")
-            && say(&watch).contains("ticket #1"),
+            && say(&watch).contains("Not reviewed yet")
+            && say(&watch).contains("Ticket #1"),
         "{}",
         say(&watch)
     );
@@ -801,7 +801,7 @@ fn tickets_work_the_way_good_boy_3_does() {
     let Action::OpenChannel { note, .. } = &out[0] else { panic!("{out:?}") };
     let all = say(&bot.on_channel_made(G, note, "820000000000000002"));
     assert!(
-        all.contains("⚠️ Watch-log match · ticket #002")
+        all.contains("⚠️ Watch-log match · Ticket #002")
             && all.contains("**Exact match**")
             && all.contains("A report is an accusation, not proof."),
         "{all}"
@@ -862,7 +862,7 @@ fn tickets_work_the_way_good_boy_3_does() {
     assert!(out.iter().any(|a| matches!(a, Action::Dm { card, .. } if card.buttons.len() == 5 && card.buttons[0].id == format!("rate:{G}:1:1"))));
     // the watch log now says confirmed
     assert!(say(&run(&bot, cmd(&admin, "ticket", Some("watch view"), None, &[("id", "1")], NOW)))
-        .contains("confirmed by staff"));
+        .contains("Confirmed by staff"));
     // the rating, once
     assert_eq!(bot.on_rate(G, 1, &kai.id, 5, NOW).0, "Thanks! You gave ⭐⭐⭐⭐⭐.");
     assert_eq!(bot.on_rate(G, 1, &kai.id, 4, NOW).0, "You already rated this ticket. Thank you!");
@@ -1040,7 +1040,7 @@ fn custom_commands_reply_the_way_good_boy_3_does() {
     assert!(say("?rules", NOW + 10_000).is_empty(), "on cooldown in this channel");
     assert_eq!(say("!rules", NOW + 31_000).len(), 1);
     assert!(say("rules", NOW + 90_000).is_empty());
-    assert!(text(&run(&bot, cmd(&kai, "tags", Some("list"), None, &[], NOW))[0]).contains("`?rules` · used 2×"));
+    assert!(text(&run(&bot, cmd(&kai, "tags", Some("list"), None, &[], NOW))[0]).contains("`?rules` · Used 2×"));
     assert!(text(&run(&bot, cmd(&kai, "tags", Some("use"), None, &[("name", "RULES")], NOW))[0])
         .contains("Asked 3 time(s)"));
     assert!(
@@ -1355,7 +1355,7 @@ fn automod_in_a_server() {
             )
         )[0]
     )
-    .contains("**Word filter** is now on · delete only"));
+    .contains("**Word filter** is now on · Delete only"));
     assert!(text(
         &run(&bot, cmd(&admin, "automod", Some("word"), None, &[("what", "add"), ("word", "meanie")], NOW))[0]
     )
@@ -1390,7 +1390,7 @@ fn automod_in_a_server() {
             ),
         )[0],
     );
-    assert!(t.contains("**Server invites only (other links are fine)** is now on · delete + timeout"), "{t}");
+    assert!(t.contains("**Server invites only (other links are fine)** is now on · Delete + timeout"), "{t}");
     bot.directory.set_own_invites(G, vec!["OurServer".to_string()]);
     bot.settings.set(G, "moderation", "allowedInvites", &json!(["https://discord.gg/partner1"])).unwrap();
     let promo = say(&kai, "join my server discord.gg/coolserver", NOW + 1_000);
@@ -1427,13 +1427,13 @@ fn automod_in_a_server() {
     // what was removed is listed, and the status shows the counts
     let recent = text(&run(&bot, cmd(&modr, "automod", Some("recent"), None, &[], NOW))[0]);
     assert!(
-        recent.contains("**spam** · delete + warn · case #") && recent.contains("**scam link** · delete + timeout"),
+        recent.contains("**spam** · Delete + warn · Case #") && recent.contains("**scam link** · Delete + timeout"),
         "{recent}"
     );
     let status = text(&run(&bot, cmd(&modr, "automod", Some("status"), None, &[], NOW + 13_000))[0]);
     assert!(
         status.contains("🟢 **Word filter**")
-            && status.contains("🟢 **Spam (too many messages too fast)** · limit 5")
+            && status.contains("🟢 **Spam (too many messages too fast)** · Limit 5")
             && status.contains("1 caught"),
         "{status}"
     );
@@ -1656,7 +1656,7 @@ fn a_servers_own_strike_ladder() {
     };
     let one = strike();
     assert!(
-        text(&one[0]).contains("1 strike(s) · next: 1 day timeout at 2")
+        text(&one[0]).contains("1 strike(s) · Next: 1 day timeout at 2")
             && !one.iter().any(|a| matches!(a, Action::Timeout { .. })),
         "{}",
         text(&one[0])
@@ -2099,7 +2099,7 @@ fn warning_form_like_good_boy_3() {
         ..Default::default()
     };
     let done = bot.on_form(&form, &|_| None, &mut |lo, _| lo);
-    assert!(text(&done[0]).contains("Warn · case #1"), "{done:?}");
+    assert!(text(&done[0]).contains("Warn · Case #1"), "{done:?}");
     let saved = bot.db.get().data_get(G, "moderation", &format!("hist:{}", kai.id)).unwrap().unwrap();
     assert_eq!((saved[0]["severity"].as_str(), saved[0]["reason"].as_str()), (Some("high"), Some("Spamming")));
     // the next warning form starts with what was typed, for 30 minutes
@@ -2185,7 +2185,7 @@ fn reason_popups_like_good_boy_3() {
     );
     let done = send(id, &[("duration", "2h"), ("preset", "Spam"), ("reason", "")]);
     assert!(
-        text(&done[0]).contains("Timeout · case #1") && text(&done[0]).contains("**Duration** 2 hours"),
+        text(&done[0]).contains("Timeout · Case #1") && text(&done[0]).contains("**Duration** 2 hours"),
         "{}",
         text(&done[0])
     );
@@ -2592,7 +2592,7 @@ fn the_picture_gallery_keeps_uploads_and_uses_them_for_welcome_goodbye_and_rank_
     let listed = text(&run(&bot, cmd(&admin, "images", Some("list"), None, &[], NOW))[0]);
     assert!(
         listed.contains("`1` **everyone Sunrise 1**")
-            && listed.contains("in use: Welcome message")
+            && listed.contains("In use: Welcome message")
             && listed.contains("`2` **Third**"),
         "{listed}"
     );
@@ -2777,7 +2777,7 @@ fn economy_shop_bank_pets_rob_events_like_good_boy_3() {
     // pets: adopt, feed, play, and the /work bonus
     let a = run(&bot, cmd(&kai, "pet", Some("adopt"), None, &[("kind", "puppy"), ("name", "Rex")], NOW));
     assert!(
-        text(&a[0]).contains("🐶 Rex · level 0") && text(&a[0]).contains("🎉 Welcome home, **Rex**!"),
+        text(&a[0]).contains("🐶 Rex · Level 0") && text(&a[0]).contains("🎉 Welcome home, **Rex**!"),
         "{}",
         text(&a[0])
     );
@@ -3062,7 +3062,7 @@ fn roleplay_like_good_boy_3() {
     let shown = card.to_discord().unwrap().to_string();
     assert!(
         shown.contains("🤗 <@900000000000000001> hugged <@900000000000000002>!")
-            && shown.contains("That's for the first time. · via Tenor"),
+            && shown.contains("That's for the first time. · Via Tenor"),
         "{shown}"
     );
     assert_eq!(card.buttons[0].label, "Hug back");
@@ -3591,10 +3591,10 @@ fn eclipse_id_like_good_boy_3() {
     let mine = text(&run(&bot, cmd(&kai, "id", Some("show"), None, &[], NOW))[0]);
     assert!(
         mine.contains("Night owl")
-            && mine.contains("pc · playstation")
+            && mine.contains("PC · PlayStation")
             && mine.contains("ghostly *(only you)*")
             && mine.contains(&eid_code("900000000000000001"))
-            && mine.contains("hidden from others: region or timezone, linked accounts"),
+            && mine.contains("Hidden from others: region or timezone, linked accounts"),
         "{mine}"
     );
     let theirs = text(&run(&bot, cmd(&rowan, "id", Some("show"), Some(&kai), &[], NOW))[0]);
@@ -3702,7 +3702,7 @@ fn eclipse_id_picks_up_games_with_two_off_switches_moves_by_code_and_finds_playe
     let found = id(&rowan, "find", &[("game", "celeste")]);
     assert!(
         found.contains("<@900000000000000001>")
-            && found.contains("pc · playstation")
+            && found.contains("PC · PlayStation")
             && !found.contains("<@900000000000000002>"),
         "{found}"
     );
@@ -4166,13 +4166,13 @@ fn clips_like_good_boy_3() {
     assert!(bot.clip_votes(G, "810000000000000003", 1).is_empty());
     let best = bot.clip_votes(G, "810000000000000003", 2);
     assert!(
-        matches!(&best[..], [Action::SendText { channel, text, video_from: Some(_), note: Some(n), .. }] if channel == "800000000000000066" && text.starts_with("🏆 🔥 **2** · clip by <@900000000000000081> · Rocket League 2026.mp4") && n == "clipbest:810000000000000003"),
+        matches!(&best[..], [Action::SendText { channel, text, video_from: Some(_), note: Some(n), .. }] if channel == "800000000000000066" && text.starts_with("🏆 🔥 **2** · Clip by <@900000000000000081> · Rocket League 2026.mp4") && n == "clipbest:810000000000000003"),
         "{best:?}"
     );
     bot.on_posted(G, "clipbest:810000000000000003", "820000000000000001");
     assert!(bot.clip_votes(G, "810000000000000003", 3).is_empty());
     let top = text(&run(&bot, cmd(&kai, "clips", Some("top"), None, &[("period", "week")], NOW))[0]);
-    assert!(top.contains("🎬 Top clips this week") && top.contains("**1.** 🔥 **3** · clip by"), "{top}");
+    assert!(top.contains("🎬 Top clips this week") && top.contains("**1.** 🔥 **3** · Clip by"), "{top}");
 }
 
 #[test]
@@ -4319,7 +4319,7 @@ fn party_finder_like_good_boy_3() {
     let ended = bot.on_tick(NOW + 61 * MINUTE, &mut |lo, _| lo);
     assert!(
         ended.iter().any(
-            |(_, a)| matches!(a, Action::Edit { card, .. } if card.title.as_deref() == Some("🎮 Valorant · closed"))
+            |(_, a)| matches!(a, Action::Edit { card, .. } if card.title.as_deref() == Some("🎮 Valorant · Closed"))
         ),
         "{ended:?}"
     );
@@ -4579,7 +4579,7 @@ fn temporary_voice_like_good_boy_3() {
     bot.on_room_made(G, note, "800000000000000191");
     bot.on_voice(G, &kai, Some("800000000000000191"), false);
     assert!(text(&run(&bot, cmd(&kai, "room", Some("info"), None, &[], NOW))[0])
-        .contains("owner <@900000000000000162> · 1 inside · public"));
+        .contains("Owner <@900000000000000162> · 1 inside · Public"));
     assert!(text(&run(&bot, cmd(&rowan, "room", Some("info"), None, &[], NOW))[0])
         .contains("Join one of your temporary rooms first"));
     // controls: rename (twice only), privacy, invite, and others can't
@@ -4984,7 +4984,7 @@ fn activity_stats_like_good_boy_3() {
     let shown = text(&listed[0]);
     assert!(
         shown.contains("🧹 Inactive for 30+ days · 2 members")
-            && shown.contains("<@900000000000000191> · no activity on record")
+            && shown.contains("<@900000000000000191> · No activity on record")
             && !shown.contains("New one")
             && !shown.contains("moderator"),
         "{shown}"
@@ -5322,7 +5322,7 @@ fn moderation_upgrades() {
     // a warning, an appeal, and a staff decision
     let warned =
         run(&bot, cmd(&mod1, "warn", None, Some(&kai), &[("reason", "spamming"), ("severity", "low")], base + 5000));
-    assert!(text(&warned[0]).contains("case #"), "{warned:?}");
+    assert!(text(&warned[0]).contains("Case #"), "{warned:?}");
     let appeal =
         run(&bot, cmd(&kai, "appeal", None, None, &[("case", "1"), ("why", "It was a joke, sorry")], base + 6000));
     assert!(text(&appeal[0]).contains("Your appeal (#1) was sent to staff"), "{appeal:?}");
@@ -5643,7 +5643,7 @@ fn fishing_from_the_hub_to_the_bag_and_shop() {
     assert!(
         t.contains("🎣 Fishing")
             && t.contains("attachment://fishing-")
-            && t.contains("Level 1 · bag 0 fish")
+            && t.contains("Level 1 · Bag 0 fish")
             && t.contains("fh:900000000000000601:cast"),
         "{t}"
     );
@@ -6236,7 +6236,7 @@ fn the_inactive_clean_up_has_every_tool_an_owner_needs() {
             && !t.contains("<@900000000000000301>"),
         "{t}"
     );
-    assert!(t.contains("never got past verification") && t.contains("2 never spoke"), "{t}");
+    assert!(t.contains("Never got past verification") && t.contains("2 never spoke"), "{t}");
 
     // a kept member is never listed, and keeping can be undone
     let keep = |who: &str, what: &str| {

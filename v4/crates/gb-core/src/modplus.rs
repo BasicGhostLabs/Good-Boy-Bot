@@ -259,7 +259,7 @@ impl ModPlus<'_> {
                 .iter()
                 .map(|(k, v)| {
                     format!(
-                        "<@{}> · since {}{}",
+                        "<@{}> · Since {}{}",
                         &k[6..],
                         stamp(v["at"].as_i64().unwrap_or(0), "d"),
                         v["reason"]
@@ -361,7 +361,7 @@ impl ModPlus<'_> {
     fn appeal_card(&self, id: i64, a: &Value, case: &Value, done: Option<&str>) -> Card {
         let votes = self.settings.int(self.guild, MODULE, "appealVotes").max(1);
         let mut card =
-            Card::new(Area::Moderation).title(format!("📨 Appeal #{id} · case #{}", a["case"])).line(format!(
+            Card::new(Area::Moderation).title(format!("📨 Appeal #{id} · Case #{}", a["case"])).line(format!(
                 "**From** <@{}>\n**Case** {} · {}\n**Their reason for the appeal**\n{}",
                 a["user"].as_str().unwrap_or("?"),
                 case["type"].as_str().unwrap_or("?"),
@@ -599,7 +599,7 @@ impl ModPlus<'_> {
                 short(hit["name"].as_str().unwrap_or("?"), 40),
                 hit["case"],
                 stamp(created, "R"),
-                if fresh { " · **less than 30 days old**" } else { "" }
+                if fresh { " · **Less than 30 days old**" } else { "" }
             ))
             .line("-# A matching name is only a hint. Look at the account before doing anything.");
         self.to_staff("logChannel", card).into_iter().collect()

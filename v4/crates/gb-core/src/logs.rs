@@ -310,9 +310,9 @@ impl Logs<'_> {
             _ => "*Good Boy had not seen this message (it was sent before message logging was on, or more than a week ago).*".into(),
         };
         let author = kept.as_ref().and_then(|k| k.author.clone());
-        let sent = kept.as_ref().map(|k| format!(" · sent <t:{}:R>", k.at / 1000)).unwrap_or_default();
+        let sent = kept.as_ref().map(|k| format!(" · Sent <t:{}:R>", k.at / 1000)).unwrap_or_default();
         let foot = match &author {
-            Some(a) => format!("Author ID {a} · message ID {id}"),
+            Some(a) => format!("Author ID {a} · Message ID {id}"),
             None => format!("Message ID {id}"),
         };
         self.mod_log(

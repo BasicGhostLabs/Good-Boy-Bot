@@ -205,7 +205,7 @@ fn card(g: &Giveaway, entries: usize) -> Card {
         "-# Giveaway #{} · {entries} {}{}",
         g.id,
         if entries == 1 { "entry" } else { "entries" },
-        if ended { " · ended" } else { "" }
+        if ended { " · Ended" } else { "" }
     ));
     let c = Card::new(if ended { Area::General } else { Area::Money })
         .title(format!("🎉 {}", short(&g.prize, 200)))
@@ -497,7 +497,7 @@ pub fn command(
             .iter()
             .map(|(k, v)| {
                 format!(
-                    "🗓️ {} · starts <t:{}:R> · <#{}>",
+                    "🗓️ {} · Starts <t:{}:R> · <#{}>",
                     short(v["prize"].as_str().unwrap_or("?"), 60),
                     k.split(':').nth(1).and_then(|n| n.parse::<i64>().ok()).unwrap_or(0) / 1000,
                     v["channel"].as_str().unwrap_or("")
@@ -512,7 +512,7 @@ pub fn command(
                     "**#{}** {} · {} · {n} entries · <#{}>",
                     g.id,
                     short(&g.prize, 60),
-                    if g.ended_at.is_some() { "ended".to_string() } else { format!("ends <t:{}:R>", g.ends_at / 1000) },
+                    if g.ended_at.is_some() { "Ended".to_string() } else { format!("Ends <t:{}:R>", g.ends_at / 1000) },
                     g.channel
                 )
             })

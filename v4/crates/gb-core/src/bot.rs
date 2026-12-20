@@ -776,7 +776,7 @@ impl Bot {
         let usable = |c: &CommandSpec| {
             (c.module == notify::MODULE || self.on(guild, c.module)) && (staff || !crate::guide::staff_only(c.about))
         };
-        let mut card = Card::new(Area::General).title("🐶 Good Boy · what you can do here".to_string()).private()
+        let mut card = Card::new(Area::General).title("🐶 Good Boy · What you can do here".to_string()).private()
             .line("Type `/` in Discord and start typing any word below: Discord finds it for you. Pick a section in the menu for what each one does.");
         // everyday commands that stand on their own
         let (mut everyday, mut staff_alone): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());

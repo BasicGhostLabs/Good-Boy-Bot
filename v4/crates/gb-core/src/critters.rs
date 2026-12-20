@@ -940,7 +940,7 @@ impl Critters<'_> {
                         c.nickname.as_ref().map(|n| format!(" · \"{n}\"")).unwrap_or_default()
                     ))
                     .line(format!(
-                        "{} · {} · owned by <@{}>\nLevel **{}**{} · quality **{}%**",
+                        "{} · {} · Owned by <@{}>\nLevel **{}**{} · Quality **{}%**",
                         element_tag(&sp.element),
                         rarity(&sp.rarity).1,
                         c.user,
@@ -1183,7 +1183,7 @@ impl Critters<'_> {
                         })
                         .collect();
                     return private(format!(
-                        "**Roster ({})**  name · rarity · hp / atk / def / spd\n{}",
+                        "**Roster ({})**  name · Rarity · Hp / atk / def / spd\n{}",
                         roster.len(),
                         lines.join("\n").chars().take(3800).collect::<String>()
                     ));

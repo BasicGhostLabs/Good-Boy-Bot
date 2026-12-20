@@ -13,6 +13,6 @@ fn free_games_become_feed_items() {
     let items = free_games_items(&list);
     assert_eq!(items[0].id, "fg-3001");
     assert_eq!(items[0].title, "🎁 Free: Cool Game, worth $19.99, ends 2026-12-24");
-    assert!(items[0].author.ends_with("via GamerPower"));
+    assert!(items[0].author.ends_with("Via GamerPower"));
     assert!(free_games_items(&json!({ "status": 0, "status_message": "No active giveaways" })).is_empty());
 }
