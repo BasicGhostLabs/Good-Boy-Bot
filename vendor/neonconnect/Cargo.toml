@@ -1,0 +1,29 @@
+# NeonConnect: signed, patching, self-healing updates for desktop and server apps.
+# Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
+[workspace]
+resolver = "2"
+members = ["crates/neonconnect", "crates/starter", "crates/release"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+publish = false
+license-file = "LICENSE.txt"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+base64 = "0.22"
+ed25519-dalek = "2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# the starter is copied next to every install: keep it small
+[profile.release.package.neonconnect-starter]
+opt-level = "z"

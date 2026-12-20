@@ -1,0 +1,20 @@
+[package]
+name = "neonconnect-starter"
+description = "The tiny program every shortcut opens: starts the current version and rolls back a broken one."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "neonconnect-starter"
+path = "src/main.rs"
+
+[features]
+# for command-line programs on Windows: the starter keeps the console instead of being a window program
+console = []
+
+[dependencies]
+neonconnect = { path = "../neonconnect", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }

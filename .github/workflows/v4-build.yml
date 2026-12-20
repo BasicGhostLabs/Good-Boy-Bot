@@ -7,6 +7,8 @@
 # would find no update file there. Only Good Boy 3 releases are the latest.
 # A version is published once: raise "version" in v4/Cargo.toml to publish a new one. A version with a dash in it
 # (4.0.0-dev.8) is published as a pre-release, which Good Boy 3 never moves anyone to.
+# From 4.4.0, installed copies update through NeonConnect: the release job also publishes the app and the no-window
+# program to basicghostlabs.com (.github/scripts/neonconnect-publish.sh). The GitHub release stays, for older copies.
 name: Good Boy test build
 on:
   push:
@@ -17,6 +19,9 @@ permissions:
 concurrency:
   group: v4-build-${{ github.ref }}
   cancel-in-progress: true
+env:
+  # the keys every update must trace back to, built into release programs (a build without them never updates itself)
+  NEONCONNECT_ROOT_KEYS: ${{ vars.NEONCONNECT_ROOT_KEYS }}
 jobs:
   windows:
     runs-on: windows-latest
@@ -42,6 +47,14 @@ jobs:
       - name: Build
         working-directory: v4
         run: cargo build --release
+      - name: Build the NeonConnect starters (a window one for the app, a console one for the no-window program)
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path vendor/neonconnect/Cargo.toml -p neonconnect-starter
+          cargo build --release --manifest-path vendor/neonconnect/Cargo.toml -p neonconnect-starter --features console --target-dir vendor/neonconnect/target-console
+          New-Item -ItemType Directory -Force v4/target/release/out | Out-Null
+          Copy-Item vendor/neonconnect/target/release/neonconnect-starter.exe v4/target/release/out/starter.exe
+          Copy-Item vendor/neonconnect/target-console/release/neonconnect-starter.exe v4/target/release/out/starter-console.exe
       - name: Build the game preview (every game running on the real bot in a Discord look-alike page)
         working-directory: v4
         run: cargo build --release -p gb-core --example emulator
@@ -76,6 +89,8 @@ jobs:
             v4/target/release/out/Good-Boy-4.exe
             v4/target/release/out/Good-Boy-4-Setup.exe
             v4/target/release/out/Good-Boy-4-no-window.exe
+            v4/target/release/out/starter.exe
+            v4/target/release/out/starter-console.exe
           retention-days: 3
           if-no-files-found: error
       - name: Put the test build on the Releases page
@@ -96,7 +111,9 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    # one publish for automatic updates at a time, across the Windows and Linux builds (they share one release list)
+    concurrency: neonconnect-goodboy
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -126,3 +143,20 @@ jobs:
           python3 .github/scripts/v4-notes.py "$v" > notes.md
           gh release create "v$v" out/Good-Boy-4-Setup.exe out/Good-Boy-4.exe out/Good-Boy-4-no-window.exe -R "$REPO" --title "Good Boy $v" --notes-file notes.md --latest=false $pre
           echo "Published https://github.com/$REPO/releases/tag/v$v"
+      - name: Publish for automatic updates
+        env:
+          NEONCONNECT_RELEASE_KEY: ${{ secrets.NEONCONNECT_RELEASE_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          cargo build --release --manifest-path vendor/neonconnect/Cargo.toml -p neonconnect-release
+          export VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' v4/Cargo.toml | head -1)
+          case "$VERSION" in *-*) echo "$VERSION is a pre-release, so it is not sent to installed copies."; exit 0;; esac
+          python3 .github/scripts/v4-notes.py "$VERSION" > notes.md
+          export NOTES=notes.md NC=vendor/neonconnect/target/release/neonconnect-release
+          mkdir -p pkg-app pkg-server
+          cp out/Good-Boy-4.exe pkg-app/ && cp out/Good-Boy-4-no-window.exe pkg-server/
+          bash .github/scripts/neonconnect-publish.sh \
+            "windows-x86_64:pkg-app:Good-Boy-4.exe:out/starter.exe:Good-Boy-4.exe" \
+            "windows-x86_64-server:pkg-server:Good-Boy-4-no-window.exe:out/starter-console.exe:Good-Boy-4-no-window.exe"

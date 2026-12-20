@@ -27,6 +27,8 @@ the biggest Good Boy update yet 🎉 natural text-to-speech voices, one music pl
 
 **Settings are safer to change.** Every change is kept in a history with an Undo button (`/backup history`), and a server's settings can be saved to a file and loaded into another server (`/backup settings`). Passwords are left out of the file.
 
+**Updates you never have to think about.** Updates are signed by Basic Ghost Labs and only the parts that changed are downloaded, usually a few MB. The new version is set up beside the one you have, so the bot is only off for the few seconds it takes to switch. If a new version doesn't start properly, the one before it opens by itself and you're told once. The Updates page has a **Go back** button for the version before. Linux servers now update too: at night, and they watch the bots for a few minutes afterward and go back if one stops.
+
 **Smaller things.** When a feature is off, admins get a **Turn on** button right in the answer. When Discord refuses something, **Check what's wrong** runs the check-up. If the bot can't DM someone, it tells them once how to open their DMs. Critters is retired; its data is kept.
 
 ## 4.3.0

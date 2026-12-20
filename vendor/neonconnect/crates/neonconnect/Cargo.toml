@@ -1,0 +1,28 @@
+[package]
+name = "neonconnect"
+description = "Signed, patching, self-healing updates: the library apps link in."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+default = ["net"]
+# checking, downloading and patching (apps). The starter leaves this off and stays small.
+net = ["dep:ureq", "dep:rustls", "dep:zstd", "dep:getrandom"]
+# making keys, signing lists and building patches (the release tool only)
+make = ["net", "ed25519-dalek/rand_core", "dep:rand_core"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+base64.workspace = true
+ed25519-dalek.workspace = true
+ureq = { version = "3", optional = true, default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "std", "tls12"] }
+zstd = { version = "0.13", optional = true, default-features = false }
+getrandom = { version = "0.3", optional = true }
+rand_core = { version = "0.6", optional = true, features = ["getrandom"] }
+
+[dev-dependencies]
+tempfile = "3"
