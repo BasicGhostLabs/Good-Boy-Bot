@@ -218,7 +218,7 @@ async fn natural(cache: &Path, tools: &Path, model: &Path, text: &str, rate: i64
         Ok(Err(e)) => return Err(format!("the natural voice program failed ({e})")),
         Err(_) => return Err("the natural voice took too long".into()),
     };
-    let samples: Vec<i16> = out.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+    let samples: Vec<i16> = out.as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes(*b)).collect();
     let file = new_file(cache, "wav")?;
     std::fs::write(&file, wav_48k_stereo(&samples, rate_in))
         .map_err(|e| format!("the speech could not be saved ({e})"))?;

@@ -722,7 +722,6 @@ impl Engagement<'_> {
         card
     }
     #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_arguments)]
     fn create_poll(
         &self,
         by: &str,
