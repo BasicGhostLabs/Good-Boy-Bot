@@ -2001,8 +2001,13 @@
     },
     update_install: async () => {
       await wait(600);
-      return { version: '4.0.2' };
+      return { version: '4.0.2', exit: 0 };
     },
+    update_roll_back: async () => {
+      await wait(300);
+      return { version: '4.0.0', exit: 0 };
+    },
+    update_notice: async () => null,
     whatsnew: async () => {
       await wait(100);
       return {

@@ -214,9 +214,6 @@ pub struct Desk {
     web_error: Arc<Mutex<Option<String>>>,
     /// The phone link through the relay: how it is doing, and its address once the bot's ID is known.
     relay_state: Arc<Mutex<(crate::relay::State, String)>>,
-    /// An update found by the last check, and how far the download has got (0 to 100, or none).
-    update_found: Mutex<Option<crate::update::Release>>,
-    update_percent: std::sync::atomic::AtomicI32,
 }
 
 /// What the bot asks for when it is added to a server: kick (2), ban (4), manage channels (16, for ticket channels),
@@ -267,8 +264,6 @@ impl Desk {
             web_task: Mutex::new(None),
             web_error: Arc::new(Mutex::new(None)),
             relay_state: Arc::default(),
-            update_found: Mutex::new(None),
-            update_percent: std::sync::atomic::AtomicI32::new(-1),
         };
         desk.carry_licence();
         desk.prune_v3_backup();
@@ -1730,75 +1725,48 @@ impl Desk {
     pub fn ticket_view(&self, guild: &str, number: i64) -> Result<Value, String> {
         self.bot()?.ticket_thread(guild, number).ok_or_else(|| "There is no ticket with that number.".to_string())
     }
-    fn update_asset(&self) -> &'static str {
-        crate::update::asset_for(&std::env::current_exe().unwrap_or_default())
-    }
-    /// What the Updates page shows: this version, the newer one if the last check found one, and the download's progress.
+    /// What the Updates page shows: this version, the newer one if the last check found one, the download's progress,
+    /// and the version a roll back would open.
     pub fn update_status(&self) -> Value {
-        let found = self.update_found.lock().unwrap().clone();
-        let pct = self.update_percent.load(std::sync::atomic::Ordering::Relaxed);
-        json!({
-            "current": gb_core::botnews::VERSION,
-            "available": found.map(|r| json!({ "version": r.version, "notes": r.notes, "size": r.size })),
-            "percent": if pct >= 0 { json!(pct) } else { Value::Null },
-            "can_install": !cfg!(debug_assertions),
-        })
+        crate::update::get().status()
     }
-    /// Asks GitHub whether a newer Good Boy 4 is out. A GitHub that cannot be reached is an error the page words kindly.
+    /// Asks basicghostlabs.com whether a newer Good Boy is out. A server that cannot be reached is an error the page words kindly.
     pub async fn update_check(&self) -> Result<Value, String> {
-        let found = crate::update::check(gb_core::botnews::VERSION, self.update_asset(), false).await?;
-        *self.update_found.lock().unwrap() = found;
-        Ok(self.update_status())
+        crate::update::get().check().await
     }
-    /// Downloads and checks the update, stops the bot, swaps the program and starts the new one. Returns once the new
-    /// program is running; the caller then closes this one. If anything fails the old program is left exactly as it was.
+    /// Downloads and checks the update beside the running version, stops the bot and makes the new version the one
+    /// that opens next. Returns { version, exit }: the caller closes the program with `exit` and the new version opens.
+    /// If the download fails nothing has changed and the bot keeps running.
     pub async fn update_install(&self) -> Result<Value, String> {
-        if cfg!(debug_assertions) {
-            return Err("A development build does not update itself.".into());
-        }
-        let rel = self
-            .update_found
-            .lock()
-            .unwrap()
-            .clone()
+        let up = crate::update::get();
+        let version = up.status()["available"]["version"]
+            .as_str()
+            .map(str::to_string)
             .ok_or("There is no update to install. Check for updates first.")?;
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let new = exe.with_extension("exe.new");
-        crate::update::clean_up(&exe);
-        self.update_percent.store(0, std::sync::atomic::Ordering::Relaxed);
-        let pct = &self.update_percent;
-        let got =
-            crate::update::download(&rel, &new, |p| pct.store(p as i32, std::sync::atomic::Ordering::Relaxed)).await;
-        if let Err(e) = got {
-            self.update_percent.store(-1, std::sync::atomic::Ordering::Relaxed);
-            return Err(e);
-        }
-        // the file arrived and matched; check it again from the disk, then stop the bot (it must let go of Discord first)
-        if let Err(e) = crate::update::verify(&new, rel.size, &rel.sha256) {
-            let _ = std::fs::remove_file(&new);
-            self.update_percent.store(-1, std::sync::atomic::Ordering::Relaxed);
-            return Err(e);
-        }
+        up.download().await?;
         self.stop().await;
-        let started = crate::update::swap_in(&exe, &new).and_then(|_| {
-            std::process::Command::new(&exe)
-                .arg("--updated")
-                .arg(std::process::id().to_string())
-                .spawn()
-                .map(|_| ())
-                .map_err(|e| {
-                    let _ = crate::update::swap_back(&exe);
-                    format!("The new version would not start, so the old one was put back: {e}")
-                })
-        });
-        self.update_percent.store(-1, std::sync::atomic::Ordering::Relaxed);
-        if let Err(e) = started {
-            if self.prefs().start_with_app {
-                let _ = self.start();
+        match up.apply() {
+            Ok(exit) => Ok(json!({ "version": version, "exit": exit })),
+            Err(e) => {
+                if self.prefs().start_with_app {
+                    let _ = self.start();
+                }
+                Err(e)
             }
-            return Err(e);
         }
-        Ok(json!({ "version": rel.version }))
+    }
+    /// Goes back to the version before this one. Returns { exit } like `update_install`.
+    pub async fn update_roll_back(&self, why: &str) -> Result<Value, String> {
+        self.stop().await;
+        match crate::update::get().roll_back(why) {
+            Ok(exit) => Ok(json!({ "exit": exit })),
+            Err(e) => {
+                if self.prefs().start_with_app {
+                    let _ = self.start();
+                }
+                Err(e)
+            }
+        }
     }
     /// What changed, newest first: {version, sections: [{title, body}]}, one section per version, from this build's change notes.
     pub fn whatsnew(&self) -> Value {

@@ -3,6 +3,7 @@
 //!   goodboy token forget                            remove the saved bot token from this computer
 //!   goodboy run <data folder>                       run the bot on that data (the token comes from DISCORD_TOKEN)
 //!   goodboy serve [data folder]                     on a Linux server: the bot and its web dashboard, as a service
+//!   goodboy update [--now]                          on a Linux server, as root: install a new version and watch the bots
 //!   goodboy secret set <bot-token|client-secret>    save a secret from what is typed or piped in (never the command line)
 //!   goodboy data check  <folder or eclipse.db>      what is in it, and whether it is sound
 //!   goodboy data find   <app data folder>           where Good Boy 3 keeps its data on this computer
@@ -14,6 +15,12 @@ use gb_host::{secrets, setup, Secret};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicI32, Ordering};
+
+mod update;
+
+/// The exit code to close with when the program ends on its own terms (an update asks the starter to open the new version).
+static EXIT: AtomicI32 = AtomicI32::new(0);
 
 fn db_path(arg: &str) -> PathBuf {
     let p = Path::new(arg);
@@ -86,8 +93,18 @@ fn start_with_web(data: &std::path::Path, address: &str) -> Result<(), String> {
         desk.web_apply();
         println!("Web app at {address} (port {port}). Add {address}/auth/callback under OAuth2 Redirects in the Discord Developer Portal.");
         desk.start()?;
-        stop_asked().await;
-        println!("Stopping.");
+        // a new version is on trial until the bot gets past starting; updates come in while it runs (not under systemd,
+        // where the update service does that)
+        let watched = desk.clone();
+        tokio::spawn(gb_host::update::confirm_when_working(move || vec![watched.runner.live().phase]));
+        let busy = desk.clone();
+        tokio::select! {
+            _ = stop_asked() => println!("Stopping."),
+            code = gb_host::update::wait_for_update(move || busy.bot().is_ok_and(|b| b.busy_in_voice())) => {
+                println!("Stopping to switch to the new version.");
+                EXIT.store(code, Ordering::Relaxed);
+            }
+        }
         desk.stop().await;
         Ok(())
     })
@@ -100,7 +117,7 @@ fn start(token: String, data: &std::path::Path) -> Result<(), String> {
     }
     let store = Store::open(data.join("eclipse.db")).map_err(|e| e.to_string())?;
     store.integrity_ok().map_err(|e| e.to_string())?;
-    let bot = gb_core::Bot::new(store);
+    let bot = std::sync::Arc::new(gb_core::Bot::new(store));
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -108,16 +125,26 @@ fn start(token: String, data: &std::path::Path) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     runtime.block_on(async {
         let (stop, stop_rx) = tokio::sync::watch::channel(false);
+        let busy = bot.clone();
         tokio::spawn(async move {
-            stop_asked().await;
-            println!("Stopping.");
+            tokio::select! {
+                _ = stop_asked() => println!("Stopping."),
+                code = gb_host::update::wait_for_update(move || busy.busy_in_voice()) => {
+                    println!("Stopping to switch to the new version.");
+                    EXIT.store(code, Ordering::Relaxed);
+                }
+            }
             let _ = stop.send(true);
             // keep the sender alive until the program ends
             std::future::pending::<()>().await;
         });
         let report = std::sync::Arc::new(|s: gb_discord::Status| match s {
             gb_discord::Status::Connecting => println!("Good Boy is connecting to Discord..."),
-            gb_discord::Status::Online { name, servers } => println!("Online as {name} in {servers} server(s)."),
+            gb_discord::Status::Online { name, servers } => {
+                // a new version proves itself by getting online; until then it is on trial
+                gb_host::update::get().mark_healthy();
+                println!("Online as {name} in {servers} server(s).")
+            }
             gb_discord::Status::Hiccup(why) => eprintln!("Connection hiccup: {why}"),
             gb_discord::Status::Notice(what) => println!("Note: {what}"),
         });
@@ -132,7 +159,7 @@ fn start(token: String, data: &std::path::Path) -> Result<(), String> {
             .collect();
         gb_discord::run(
             token,
-            std::sync::Arc::new(bot),
+            bot,
             gb_discord::Control { stop: stop_rx, report, act: None, helpers, dashboard_url: None },
         )
         .await
@@ -242,6 +269,7 @@ fn serve(folder: Option<&str>) -> Result<(), String> {
 }
 
 fn run(args: &[String]) -> Result<(), String> {
+    gb_host::update::init(gb_host::update::Flavor::Server);
     let json = args.iter().any(|a| a == "--json");
     let args: Vec<&str> = args.iter().map(String::as_str).filter(|a| *a != "--json").collect();
     match args.as_slice() {
@@ -249,6 +277,8 @@ fn run(args: &[String]) -> Result<(), String> {
         ["--version"] | ["version"] => { println!("goodboy {}", env!("CARGO_PKG_VERSION")); Ok(()) }
         ["serve"] => serve(None),
         ["serve", folder] => serve(Some(folder)),
+        ["update"] => update::supervise(false),
+        ["update", "--now"] => update::supervise(true),
         ["secret", "set", which] => {
             let which = match *which { "bot-token" => Secret::BotToken, "client-secret" => Secret::ClientSecret, _ => return Err("Say which: bot-token or client-secret.".into()) };
             let value = if std::io::IsTerminal::is_terminal(&std::io::stdin()) { rpassword::prompt_password("Paste it and press Enter (it is not shown): ").map_err(|e| e.to_string())? } else { let mut l = String::new(); std::io::stdin().read_line(&mut l).map_err(|e| e.to_string())?; l };
@@ -310,14 +340,14 @@ fn run(args: &[String]) -> Result<(), String> {
             let dir = db_path(data);
             start(token.trim().to_string(), dir.parent().unwrap_or(std::path::Path::new(".")))
         }
-        _ => Err("Usage:\n  goodboy                      (first run, and every run after)\n  goodboy token forget\n  goodboy run <data folder>\n  goodboy serve [data folder]  (Linux servers: the bot and its web dashboard)\n  goodboy secret set <bot-token|client-secret>\n  goodboy data check <folder or eclipse.db>\n  goodboy data find <app data folder>\n  goodboy data import <3.x data folder> <v4 data folder>\nAdd --json for machine-readable output.".into()),
+        _ => Err("Usage:\n  goodboy                      (first run, and every run after)\n  goodboy token forget\n  goodboy run <data folder>\n  goodboy serve [data folder]  (Linux servers: the bot and its web dashboard)\n  goodboy update [--now]       (Linux servers, as root: install a new version)\n  goodboy secret set <bot-token|client-secret>\n  goodboy data check <folder or eclipse.db>\n  goodboy data find <app data folder>\n  goodboy data import <3.x data folder> <v4 data folder>\nAdd --json for machine-readable output.".into()),
     }
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => ExitCode::from(EXIT.load(Ordering::Relaxed).clamp(0, 255) as u8),
         Err(message) => {
             eprintln!("{message}");
             if args.is_empty() {

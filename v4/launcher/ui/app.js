@@ -6243,7 +6243,12 @@
           value: item ? item.name : '',
           placeholder: 'For example: VIP or Golden Bone',
         });
-        const price = h('input', { type: 'number', min: 1, value: item ? item.price : '', placeholder: 'For example: 5000' });
+        const price = h('input', {
+          type: 'number',
+          min: 1,
+          value: item ? item.price : '',
+          placeholder: 'For example: 5000',
+        });
         const emoji = h('input', {
           type: 'text',
           maxlength: 8,
@@ -10970,6 +10975,7 @@
       const u = S.upd || {};
       const a = u.available;
       const can = !window.GB.web && u.can_install;
+      const wentBack = S.wentBack || (u.rolled_back ? { ...u.rolled_back } : null);
       const bar =
         u.percent != null
           ? h(
@@ -11020,7 +11026,7 @@
             'p',
             { class: 'muted' },
             a
-              ? `You have ${u.current}. The update is ${mb(a.size)}, is checked against a checksum before it is used, and keeps your settings, data and token.`
+              ? `You have ${u.current}. The update is ${mb(a.size)} at most (usually much less: only what changed is downloaded), is signed by Basic Ghost Labs and checked before it is used, and keeps your settings, data and token.`
               : `You have the newest version (${u.current}).`,
           ),
           a && a.notes
@@ -11073,10 +11079,55 @@
             ? h(
                 'p',
                 { class: 'muted small' },
-                'The bot is stopped for a moment while it updates, and starts again by itself.',
+                'The bot is stopped for a moment while it updates, and starts again by itself. If the new version does not start properly, the one you have now opens instead.',
               )
             : null,
         ),
+        wentBack
+          ? h(
+              'div',
+              { class: 'card' },
+              h('h2', {}, `Back on ${wentBack.to}`),
+              h(
+                'p',
+                { class: 'note warn' },
+                `Good Boy ${wentBack.from} did not start properly on this computer, so the version before it opened instead. Your settings and data are as they were. ${wentBack.from} will not be installed again; a fixed version comes as a new update.`,
+              ),
+            )
+          : null,
+        can && u.previous && !a
+          ? h(
+              'div',
+              { class: 'card' },
+              h('h2', {}, 'Go back a version'),
+              h(
+                'p',
+                { class: 'muted' },
+                `If something is not right since the last update, you can go back to ${u.previous}. Good Boy restarts on it, keeps your settings and data, and skips this version from then on.`,
+              ),
+              h(
+                'div',
+                { class: 'btns' },
+                h(
+                  'button',
+                  {
+                    class: 'btn quiet',
+                    type: 'button',
+                    onclick: (e) =>
+                      busy(e.target, async () => {
+                        try {
+                          await call('update_roll_back');
+                          toast(`Going back to ${u.previous}. Good Boy is restarting.`);
+                        } catch (err) {
+                          toast(err.message || String(err), true);
+                        }
+                      }),
+                  },
+                  `Go back to ${u.previous}`,
+                ),
+              ),
+            )
+          : null,
         window.GB.web
           ? null
           : h(
@@ -11859,6 +11910,19 @@
     }
     boot.step(`Loading ${plural(S.o.modules.length, 'module', 'modules')}`, 0.5);
     draw();
+    // a new version that didn't start properly was replaced by the one before, by itself: say so once
+    if (!window.GB.web) {
+      call('update_notice').then(
+        (n) => {
+          if (!n) return;
+          S.wentBack = n;
+          toast(`Good Boy ${n.from} did not start properly, so you are back on ${n.to}. Nothing was lost.`, true);
+        },
+        () => {
+          /* an older host */
+        },
+      );
+    }
     // a bot that starts with the app: wait for it to come online (but never more than a few seconds)
     if (S.o.prefs.setup_done && S.o.token_saved && S.o.prefs.start_with_app) {
       boot.step('Connecting to Discord', 0.75);

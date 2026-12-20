@@ -25,14 +25,26 @@ async fn update_check(bots: Held<'_>) -> Result<Value, String> {
     let desk = bots.first();
     desk.update_check().await
 }
-/// Downloads, checks and swaps in the update, starts the new program, and closes this one.
+/// Downloads and checks the update beside this version, then closes the program so the new version opens.
 #[tauri::command]
 async fn update_install(app: tauri::AppHandle, bots: Held<'_>) -> Result<Value, String> {
     let desk = bots.first();
     let out = desk.update_install().await?;
-    // the new program is already starting; closing this one lets it take over (only one copy may run)
-    app.exit(0);
+    app.exit(out["exit"].as_i64().unwrap_or(0) as i32);
     Ok(out)
+}
+/// Goes back to the version before this one (Updates page), then closes the program so it opens.
+#[tauri::command]
+async fn update_roll_back(app: tauri::AppHandle, bots: Held<'_>) -> Result<Value, String> {
+    let desk = bots.first();
+    let out = desk.update_roll_back("the owner went back").await?;
+    app.exit(out["exit"].as_i64().unwrap_or(0) as i32);
+    Ok(out)
+}
+/// An automatic roll back the owner hasn't been told about yet (shown once).
+#[tauri::command]
+fn update_notice() -> Value {
+    gb_host::update::get().rollback_notice().unwrap_or(Value::Null)
 }
 #[tauri::command]
 fn overview(bots: Held) -> Value {
@@ -771,7 +783,8 @@ fn main() {
     if let Some(pid) = std::env::args().skip_while(|a| a != "--updated").nth(1).and_then(|p| p.parse::<u32>().ok()) {
         gb_host::update::wait_for_exit(pid, 30);
     }
-    // what an earlier update left behind (the replaced program) is removed
+    // updates come through NeonConnect from here on; what the older updater left behind is removed
+    gb_host::update::init(gb_host::update::Flavor::App);
     if let Ok(exe) = std::env::current_exe() {
         gb_host::update::clean_up(&exe);
     }
@@ -803,6 +816,8 @@ fn main() {
             update_status,
             update_check,
             update_install,
+            update_roll_back,
+            update_notice,
             whatsnew,
             announce_restart,
             tts_sample,
@@ -901,10 +916,17 @@ fn main() {
                 let taking_over = handoff.is_some() && desk.bot_id.is_empty();
                 keep_going(desk, !taking_over);
             }
+            // this version is on trial after an update until a bot gets past starting (or the window has run a minute
+            // with none set to start); a version that crashes first is replaced by the last good one by itself
+            let watched = at_start.clone();
+            tauri::async_runtime::spawn(gb_host::update::confirm_when_working(move || {
+                watched.all().iter().map(|d| d.runner.live().phase).collect()
+            }));
             // look for a newer Good Boy a little after start, then every half hour, and install it straight away unless
-            // the owner turned that off (then the Updates page and Home show it with an Update now button). An update
-            // restarts the bots, so it waits (checking every five minutes) while music or text-to-speech is playing,
-            // for six hours at most.
+            // the owner turned that off (then the Updates page and Home show it with an Update now button). It is
+            // downloaded beside this version first, so the bots are only off for the few seconds the switch takes. An
+            // update restarts the bots, so it waits (checking every five minutes) while music or text-to-speech is
+            // playing, for six hours at most. A version the publisher pulled back is left the same way.
             let for_update = first.clone();
             let every = at_start.clone();
             let quit = app.handle().clone();
@@ -912,20 +934,34 @@ fn main() {
                 tokio::time::sleep(std::time::Duration::from_secs(20)).await;
                 let mut waited = 0u64;
                 loop {
-                    let found = for_update.update_check().await.ok().is_some_and(|s| !s["available"].is_null());
+                    let status = for_update.update_check().await.ok();
+                    let found = status.as_ref().is_some_and(|s| !s["available"].is_null());
+                    let go_back = status.as_ref().is_some_and(|s| !s["go_back"].is_null());
+                    let auto = for_update.prefs().auto_update;
+                    if found && auto {
+                        // fetch it now, while the bots keep running
+                        if let Err(why) = gb_host::update::get().download().await {
+                            eprintln!("The update could not be downloaded: {why}");
+                        }
+                    }
                     let busy = every.all().iter().any(|d| d.bot().is_ok_and(|b| b.busy_in_voice()));
-                    if found && busy && waited < 6 * 60 && for_update.prefs().auto_update {
+                    if ((found && auto) || go_back) && busy && waited < 6 * 60 {
                         waited += 5;
                         tokio::time::sleep(std::time::Duration::from_secs(5 * 60)).await;
                         continue;
                     }
                     waited = 0;
-                    if found && for_update.prefs().auto_update && !cfg!(debug_assertions) {
-                        match for_update.update_install().await {
-                            // the new program is already starting; only one copy may run
-                            Ok(_) => quit.exit(0),
-                            Err(why) => eprintln!("The automatic update did not finish: {why}"),
-                        }
+                    let done = if go_back {
+                        Some(for_update.update_roll_back("the publisher pulled this version back").await)
+                    } else if found && auto {
+                        Some(for_update.update_install().await)
+                    } else {
+                        None
+                    };
+                    match done {
+                        Some(Ok(out)) => quit.exit(out["exit"].as_i64().unwrap_or(0) as i32),
+                        Some(Err(why)) => eprintln!("The automatic update did not finish: {why}"),
+                        None => {}
                     }
                     tokio::time::sleep(std::time::Duration::from_secs(30 * 60)).await;
                 }

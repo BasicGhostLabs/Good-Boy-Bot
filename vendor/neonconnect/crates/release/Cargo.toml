@@ -1,0 +1,17 @@
+[package]
+name = "neonconnect-release"
+description = "Makes keys, builds patches and signs release lists for NeonConnect."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "neonconnect-release"
+path = "src/main.rs"
+
+[dependencies]
+neonconnect = { path = "../neonconnect", features = ["make"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,13 @@
+# Basic Ghost Labs - Good Boy 4 on a Linux server. Copyright (c) 2026 Basic Ghost Labs. All rights reserved.
+# Looks for a new Good Boy every half hour (goodboy-update.service does the work).
+[Unit]
+Description=Look for Good Boy 4 updates every half hour
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
