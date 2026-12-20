@@ -892,6 +892,12 @@ impl Link {
                     let _ = self.http.delete_channel_permission(c).member(u).await;
                 }
             }
+            Action::Deafen { user, deaf } => {
+                let Ok(u) = user.parse::<Id<UserMarker>>() else { return Ok(()) };
+                self.http.update_guild_member(guild, u).deaf(deaf).await.map_err(|_| {
+                    "I couldn't deafen that member (I need Deafen Members, and they must be in voice).".to_string()
+                })?;
+            }
             Action::MoveMember { user, channel } => {
                 let Ok(u) = user.parse::<Id<UserMarker>>() else { return Ok(()) };
                 let to = channel.and_then(|c| c.parse::<Id<ChannelMarker>>().ok());

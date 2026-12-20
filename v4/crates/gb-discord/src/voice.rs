@@ -618,11 +618,41 @@ impl Voice {
                     .ok_or("That song has no link.")?;
                 let bin = self.ytdlp().await?;
                 let js = crate::lookup::js_runtime(&self.web, &self.tools).await;
+                // A weak connection or a busy site often fails once and works a moment later, so each way is
+                // tried twice. When a download still fails, streaming the song is tried before giving up.
+                let mut why = String::new();
                 if smooth {
-                    self.download_media(&bin, &js, &page).await.map(Source::File)
-                } else {
-                    self.direct_audio(&bin, &js, &page).await
+                    for round in 0..2 {
+                        let began = std::time::Instant::now();
+                        match self.download_media(&bin, &js, &page).await {
+                            Ok(f) => return Ok(Source::File(f)),
+                            Err(e) if !worth_retrying(&e) => return Err(e),
+                            Err(e) => why = e,
+                        }
+                        // a download that crawled for a long time goes straight to streaming instead
+                        if round == 0 && began.elapsed() > Duration::from_secs(60) {
+                            break;
+                        }
+                        if round == 0 {
+                            tokio::time::sleep(Duration::from_secs(2)).await;
+                        }
+                    }
                 }
+                for round in 0..2 {
+                    match self.direct_audio(&bin, &js, &page).await {
+                        Ok(src) => return Ok(src),
+                        Err(e) if !worth_retrying(&e) => return Err(e),
+                        Err(e) => {
+                            if why.is_empty() {
+                                why = e;
+                            }
+                        }
+                    }
+                    if round == 0 {
+                        tokio::time::sleep(Duration::from_secs(2)).await;
+                    }
+                }
+                Err(why)
             }
             _ => Err("I don't know how to play that kind of song.".into()),
         }
@@ -711,6 +741,12 @@ impl Voice {
             "--no-warnings",
             "--no-progress",
             "--no-part",
+            "--retries",
+            "5",
+            "--fragment-retries",
+            "5",
+            "--socket-timeout",
+            "20",
             "--max-filesize",
             &max,
             "-o",
@@ -760,7 +796,18 @@ impl Voice {
     /// The audio's own address for a page (asked for when the song starts, because these addresses expire).
     async fn direct_audio(&self, bin: &str, js: &[String], page: &str) -> Result<Source, String> {
         let mut args: Vec<&str> = js.iter().map(String::as_str).collect();
-        args.extend(["-J", "--no-playlist", "--no-warnings", "-f", crate::lookup::AUDIO_FORMAT, page]);
+        args.extend([
+            "-J",
+            "--no-playlist",
+            "--no-warnings",
+            "--retries",
+            "3",
+            "--socket-timeout",
+            "20",
+            "-f",
+            crate::lookup::AUDIO_FORMAT,
+            page,
+        ]);
         let (code, out, err) = run(bin, &args, 45).await?;
         if code != 0 {
             return Err(gb_core::music::ytdlp_refusal(&err));
@@ -962,6 +1009,22 @@ fn steady_timing() {
         });
     }
 }
+/// Whether a song that could not be fetched might work if tried again (a dropped connection or a busy site), as
+/// opposed to a song that will never work (removed, private, too big, a site that isn't supported).
+fn worth_retrying(why: &str) -> bool {
+    let w = why.to_lowercase();
+    ![
+        "isn't supported",
+        "private or was removed",
+        "needs signing in",
+        "is over",
+        "no link",
+        "can't open by its address",
+    ]
+    .iter()
+    .any(|k| w.contains(k))
+}
+
 fn plain_error(e: &str) -> String {
     let e = e.to_lowercase();
     if e.contains("parsing") || e.contains("probe") || e.contains("codec") {

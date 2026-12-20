@@ -7096,3 +7096,68 @@ fn each_server_changes_its_own_ticket_buttons_from_discord() {
     let ids = menu_ids();
     assert!(ids.len() == 9 && ids[0] == "scam" && ids.contains(&"event-help".to_string()));
 }
+
+#[test]
+fn going_afk_in_voice_moves_or_deafens_and_talking_again_brings_them_back() {
+    use gb_core::bot::Named;
+    let (_tmp, bot) = bot();
+    bot.db.get().set_module_enabled(G, "member-management", true).unwrap();
+    let named = |id: &str, name: &str, parent: &str| Named {
+        id: id.into(),
+        name: name.into(),
+        kind: "voice",
+        parent: parent.into(),
+    };
+    bot.directory.set_channels(G, vec![named("800000000000000301", "Lounge", "800000000000000300")]);
+    let kai = member("900000000000000301", "Kai", 0);
+    let lounge = "800000000000000301";
+    let talk = |at: i64| {
+        bot.on_message(
+            &MessageEvent {
+                guild: G.into(),
+                place: Place::channel(CH),
+                author: kai.clone(),
+                id: "9".into(),
+                text: "back".into(),
+                at_ms: at,
+                ..Default::default()
+            },
+            &mut |lo, _| lo,
+        )
+    };
+
+    // no AFK channel in the server: a short-lived one is made, Kai is moved in, and back out when they talk
+    bot.on_voice(G, &kai, Some(lounge), false);
+    let out = run(&bot, cmd(&kai, "afk", None, None, &[], NOW));
+    let Some(Action::OpenVoice { note, category, .. }) = out.iter().find(|a| matches!(a, Action::OpenVoice { .. }))
+    else {
+        panic!("{out:?}")
+    };
+    assert_eq!(category.as_deref(), Some("800000000000000300"));
+    let made = bot.on_channel_made(G, note, "800000000000000399");
+    assert!(matches!(&made[0], Action::MoveMember { channel: Some(c), .. } if c == "800000000000000399"), "{made:?}");
+    bot.on_voice(G, &kai, Some("800000000000000399"), false);
+    let back = talk(NOW + 20_000);
+    assert!(back.iter().any(|a| matches!(a, Action::MoveMember { channel: Some(c), .. } if c == lounge)), "{back:?}");
+    assert!(back.iter().any(|a| matches!(a, Action::DeleteChannel { channel, .. } if channel == "800000000000000399")));
+
+    // the server's own AFK channel is used when there is one
+    bot.on_voice(G, &kai, Some(lounge), false);
+    bot.directory.set_afk_channel(G, Some("800000000000000302".into()));
+    let out = run(&bot, cmd(&kai, "afk", None, None, &[], NOW + 30_000));
+    assert!(out.iter().any(|a| matches!(a, Action::MoveMember { channel: Some(c), .. } if c == "800000000000000302")));
+    // leaving the AFK channel themselves ends the voice part without moving them again
+    let moved = bot.on_voice(G, &kai, Some("800000000000000303"), false);
+    assert!(!moved.iter().any(|a| matches!(a, Action::MoveMember { .. })), "{moved:?}");
+    talk(NOW + 60_000);
+
+    // deafened instead: hearing comes back when they talk, or when they next join if they had left voice
+    bot.settings.set(G, "member-management", "afkVoice", &json!("deafen")).unwrap();
+    bot.on_voice(G, &kai, Some(lounge), false);
+    let out = run(&bot, cmd(&kai, "afk", None, None, &[], NOW + 70_000));
+    assert!(out.iter().any(|a| matches!(a, Action::Deafen { deaf: true, .. })), "{out:?}");
+    assert!(talk(NOW + 90_000).iter().any(|a| matches!(a, Action::Deafen { deaf: false, .. })));
+    run(&bot, cmd(&kai, "afk", None, None, &[], NOW + 100_000));
+    assert!(!bot.on_voice(G, &kai, None, false).iter().any(|a| matches!(a, Action::Deafen { .. })));
+    assert!(bot.on_voice(G, &kai, Some(lounge), false).iter().any(|a| matches!(a, Action::Deafen { deaf: false, .. })));
+}

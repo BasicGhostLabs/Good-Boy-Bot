@@ -1784,12 +1784,12 @@ impl Music<'_> {
             });
             if had {
                 if let Some(c) = self.player_place() {
-                    out.push(Action::Send {
+                    out.push(Action::Flash {
                         channel: c,
                         card: Card::new(Area::Music)
                             .line("👋 I was disconnected from voice, so the queue was cleared."),
                         ping: Vec::new(),
-                        roles: Vec::new(),
+                        after_secs: 60,
                     });
                 }
             }
@@ -1869,18 +1869,21 @@ impl Music<'_> {
         });
         if let Some((done, true)) = &next {
             if let (Heard::Failed(_, why), Some(c)) = (&what, self.player_place()) {
-                {
-                    out.push(Action::Send {
-                        channel: c,
-                        card: Card::new(Area::Music).line(format!(
-                            "⚠️ Couldn't play {}: {}",
-                            done.label(),
-                            short(why, 300)
-                        )),
-                        ping: Vec::new(),
-                        roles: Vec::new(),
-                    });
-                }
+                // the notice takes itself down after a while, so old problems don't pile up in the channel
+                let why = why.strip_prefix("Couldn't play that link. ").unwrap_or(why);
+                let mut chars = why.chars();
+                let why: String = chars.next().map(|f| f.to_uppercase().chain(chars).collect()).unwrap_or_default();
+                let why = if why.ends_with(['.', '!', '?', ')']) { why } else { format!("{why}.") };
+                out.push(Action::Flash {
+                    channel: c,
+                    card: Card::new(Area::Music).line(format!(
+                        "⚠️ Couldn't play {}. {}",
+                        done.label(),
+                        short(&why, 300)
+                    )),
+                    ping: Vec::new(),
+                    after_secs: 30,
+                });
             }
         }
         if let Some(at) = resume_seek {
@@ -2123,6 +2126,10 @@ pub fn ytdlp_refusal(err: &str) -> String {
     let e = err.to_lowercase();
     let why = if e.contains("unsupported url") {
         "That site isn't supported."
+    } else if e.contains("not a bot") || e.contains("429") || e.contains("too many requests") {
+        "The site is asking this computer to slow down. Try again in a few minutes."
+    } else if e.contains("timed out") || e.contains("connection") || e.contains("network") || e.contains("resolve") {
+        "The connection dropped. Check the internet on the bot's computer and try again."
     } else if e.contains("private") || e.contains("unavailable") || e.contains("removed") {
         "That video is private or was removed."
     } else if e.contains("sign in") || e.contains("age") {

@@ -701,7 +701,7 @@ impl Engagement<'_> {
             .line(lines.join("\n\n"))
             .line(format!(
                 "-# {}{} · {}",
-                crate::card::count(voters as i64, "voter"),
+                crate::card::count(voters, "voter"),
                 if p["multi"].as_bool().unwrap_or(false) { " · Pick several" } else { "" },
                 if closed {
                     "Poll closed".to_string()

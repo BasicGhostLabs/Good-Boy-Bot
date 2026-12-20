@@ -380,6 +380,11 @@ pub enum Action {
         channel: String,
         id: String,
     },
+    /// Server-deafen a member in voice (`deaf`), or let them hear again.
+    Deafen {
+        user: String,
+        deaf: bool,
+    },
     /// Move a member to a voice channel, or out of voice (None).
     MoveMember {
         user: String,

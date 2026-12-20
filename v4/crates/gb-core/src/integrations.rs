@@ -629,7 +629,7 @@ impl Integrations<'_> {
                             s["channelId"].as_str().unwrap_or(""),
                             match s["failures"].as_i64().unwrap_or(0) {
                                 0 => String::new(),
-                                n => format!(" ⚠️ {}", crate::card::count(n as i64, "failure")),
+                                n => format!(" ⚠️ {}", crate::card::count(n, "failure")),
                             }
                         )
                     })

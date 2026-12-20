@@ -1137,6 +1137,7 @@ impl Bot {
         if self.on(guild, moderation::MODULE) {
             out.extend(self.logs(guild).voice(member, channel));
         }
+        out.extend(self.members(guild, "").on_voice(member, channel));
         out
     }
     fn music<'a>(&'a self, guild: &'a str) -> music::Music<'a> {
@@ -2871,6 +2872,9 @@ impl Bot {
     pub fn on_channel_made(&self, guild: &str, note: &str, channel: &str) -> Vec<Action> {
         if note.starts_with("party:") {
             return self.party(guild, "").voice_made(note, channel);
+        }
+        if note.starts_with("afkroom:") {
+            return self.members(guild, "").afk_room_made(note, channel);
         }
         self.tickets(guild).channel_made(note, channel)
     }

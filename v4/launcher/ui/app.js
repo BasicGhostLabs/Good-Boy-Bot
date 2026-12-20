@@ -6738,6 +6738,9 @@
     delete: 'Delete the message',
     'delete-warn': 'Delete and warn',
     'delete-timeout': 'Delete and time out',
+    'move-afk': 'Move them to an AFK channel',
+    deafen: 'Deafen them where they are',
+    stay: 'Leave them where they are',
   };
   // Settings that turn a module's only feature on or off: the module's own switch does that, so they only show when they
   // were switched off (paused) in Discord, to switch back on.

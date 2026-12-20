@@ -60,6 +60,7 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "birthdayMessage", label: "Birthday message", kind: Kind::Text { max_len: 1900 }, default: Fallback::Str("Happy birthday {user}! 🎂") },
     Def { key: "timezoneOffset", label: "Server time zone", kind: Kind::Number { min: -12, max: 14 }, default: Fallback::Int(0) },
     Def { key: "afkEnabled", label: "AFK status", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "afkVoice", label: "When someone goes AFK in voice", kind: Kind::Select(&["move-afk", "deafen", "stay"]), default: Fallback::Str("move-afk") },
 ];
 
 const fn opt(name: &'static str, about: &'static str, takes: Takes, required: bool) -> Opt {
@@ -806,8 +807,23 @@ impl Members<'_> {
                 }
                 let reason = arg("reason").unwrap_or("AFK").replace(['\r', '\n'], " ");
                 let reason = short(&reason, 200);
-                d.set(&format!("afk:{}", ev.member.id), &json!({ "reason": reason, "since": ev.at_ms }));
-                private(format!("You're AFK: {reason}"))
+                let key = format!("afk:{}", ev.member.id);
+                let mut rec = json!({ "reason": reason, "since": ev.at_ms });
+                // already AFK in voice: that part stays as it was
+                if let Some(voice) = d.get(&key).map(|old| old["voice"].clone()).filter(|v| !v.is_null()) {
+                    rec["voice"] = voice;
+                    d.set(&key, &rec);
+                    return private(format!("You're AFK: {reason}"));
+                }
+                let (voice, mut out, said) = self.afk_in_voice(&ev.member.id);
+                if let Some(v) = voice {
+                    rec["voice"] = v;
+                }
+                d.set(&key, &rec);
+                out.push(Action::Reply {
+                    card: Card::new(Area::General).line(format!("You're AFK: {reason}{said}")).private(),
+                });
+                out
             }
             _ => private("That command is not here."),
         }
@@ -1409,6 +1425,120 @@ impl Members<'_> {
     }
 
     // AFK
+    /// Someone going AFK while in a voice channel: depending on the setting they are moved to the server's AFK
+    /// channel (or a short-lived one the bot makes), deafened where they are, or left alone. Gives what to keep on
+    /// their AFK record, what to do now and a few words for their answer.
+    fn afk_in_voice(&self, user: &str) -> (Option<Value>, Vec<Action>, &'static str) {
+        let Some(from) = self.dir.voice_of(self.guild, user) else { return (None, Vec::new(), "") };
+        match self.text("afkVoice").as_deref().unwrap_or("move-afk") {
+            "deafen" => (
+                Some(json!({ "mode": "deafen", "from": from })),
+                vec![Action::Deafen { user: user.into(), deaf: true }],
+                ". I deafened you until you're back.",
+            ),
+            "stay" => (None, Vec::new(), ""),
+            _ => match self.dir.afk_channel(self.guild).filter(|a| *a != from) {
+                Some(afk) => (
+                    Some(json!({ "mode": "move", "from": from, "room": afk })),
+                    vec![Action::MoveMember { user: user.into(), channel: Some(afk) }],
+                    ". I moved you to the AFK channel and will bring you back when you talk.",
+                ),
+                None => {
+                    let category = self
+                        .dir
+                        .channels(self.guild)
+                        .into_iter()
+                        .find(|c| c.id == from)
+                        .map(|c| c.parent)
+                        .filter(|p| !p.is_empty());
+                    (
+                        Some(json!({ "mode": "room", "from": from })),
+                        vec![Action::OpenVoice {
+                            name: "💤 AFK".into(),
+                            category,
+                            limit: 0,
+                            note: format!("afkroom:{user}"),
+                        }],
+                        ". I'm moving you to an AFK channel and will bring you back when you talk.",
+                    )
+                }
+            },
+        }
+    }
+    /// The short-lived AFK channel is ready: the member is moved in, if they are still AFK and in voice.
+    pub fn afk_room_made(&self, note: &str, channel: &str) -> Vec<Action> {
+        let Some(user) = note.strip_prefix("afkroom:") else { return Vec::new() };
+        let d = self.data();
+        let key = format!("afk:{user}");
+        let rec = d.get(&key);
+        let waiting = rec.as_ref().is_some_and(|r| r["voice"]["mode"] == "room" && r["voice"]["room"].is_null());
+        if !waiting || self.dir.voice_of(self.guild, user).is_none() {
+            return vec![Action::DeleteChannel { channel: channel.into(), after_secs: 0 }];
+        }
+        let mut rec = rec.unwrap_or_default();
+        rec["voice"]["room"] = json!(channel);
+        d.set(&key, &rec);
+        vec![Action::MoveMember { user: user.into(), channel: Some(channel.into()) }]
+    }
+    /// What undoes the voice part of someone's AFK: back to the channel they were in (when they are still in the AFK
+    /// one), hearing again, and the short-lived channel taken away.
+    fn afk_voice_back(&self, user: &str, voice: &Value) -> Vec<Action> {
+        let mut out = Vec::new();
+        let now_in = self.dir.voice_of(self.guild, user);
+        let room = voice["room"].as_str();
+        match voice["mode"].as_str() {
+            Some("deafen") => {
+                if now_in.is_some() {
+                    out.push(Action::Deafen { user: user.into(), deaf: false });
+                } else {
+                    // Discord keeps a server deafen until it is taken off, which only works while they are in voice
+                    self.data().set(&format!("afkdeaf:{user}"), &json!(1));
+                }
+            }
+            Some("move" | "room") => {
+                if let (Some(from), Some(r)) = (voice["from"].as_str(), room) {
+                    if now_in.as_deref() == Some(r) {
+                        out.push(Action::MoveMember { user: user.into(), channel: Some(from.into()) });
+                    }
+                }
+            }
+            _ => {}
+        }
+        if voice["mode"] == "room" {
+            if let Some(r) = room {
+                out.push(Action::DeleteChannel { channel: r.into(), after_secs: 3 });
+            }
+        }
+        out
+    }
+    /// A member joined, left or changed voice channel.
+    pub fn on_voice(&self, member: &Member, channel: Option<&str>) -> Vec<Action> {
+        let d = self.data();
+        let mut out = Vec::new();
+        if channel.is_some() && d.get(&format!("afkdeaf:{}", member.id)).is_some() {
+            d.delete(&format!("afkdeaf:{}", member.id));
+            if d.get(&format!("afk:{}", member.id)).is_none_or(|r| r["voice"]["mode"] != "deafen") {
+                out.push(Action::Deafen { user: member.id.clone(), deaf: false });
+            }
+        }
+        let key = format!("afk:{}", member.id);
+        let Some(mut rec) = d.get(&key) else { return out };
+        let voice = rec["voice"].clone();
+        let Some(mode) = voice["mode"].as_str() else { return out };
+        let room = voice["room"].as_str();
+        let moved_away = match (mode, channel) {
+            (_, None) => true,
+            ("deafen", Some(c)) => voice["from"].as_str() != Some(c),
+            (_, Some(c)) => room.is_some_and(|r| r != c),
+        };
+        if moved_away {
+            // they left voice, or went somewhere themselves: the voice part is over, the away message stays
+            out.extend(self.afk_voice_back(&member.id, &voice));
+            rec["voice"] = Value::Null;
+            d.set(&key, &rec);
+        }
+        out
+    }
     pub fn on_message(&self, ev: &MessageEvent) -> Vec<Action> {
         if !self.on("afkEnabled") || ev.author.bot {
             return Vec::new();
@@ -1418,6 +1548,7 @@ impl Members<'_> {
         if let Some(mine) = d.get(&format!("afk:{}", ev.author.id)) {
             if ev.at_ms - mine["since"].as_i64().unwrap_or(0) > 10_000 {
                 d.delete(&format!("afk:{}", ev.author.id));
+                out.extend(self.afk_voice_back(&ev.author.id, &mine["voice"]));
                 out.push(Action::Flash {
                     channel: ev.place.channel.clone(),
                     card: Card::new(Area::General)

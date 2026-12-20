@@ -35,7 +35,9 @@ fn play(bot: &Bot, who: &Member, song: &str, at: i64) -> Vec<Action> {
     bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
 }
 fn said(a: &Action) -> String {
-    let (Action::Reply { card } | Action::Send { card, .. }) = a else { panic!("not a card: {a:?}") };
+    let (Action::Reply { card } | Action::Send { card, .. } | Action::Flash { card, .. }) = a else {
+        panic!("not a card: {a:?}")
+    };
     card.to_discord().unwrap().to_string()
 }
 fn played(actions: &[Action]) -> Option<(String, String)> {
@@ -580,7 +582,7 @@ fn a_radio_stream_that_drops_is_picked_up_again_a_few_times_and_a_good_stretch_s
         let out = bot.on_music(G, 0, Heard::Failed(uid, "connection reset".into()), NOW + 1000 * (i + 1));
         assert_eq!(played(&out).map(|p| p.1), Some("Lofi Ghost".to_string()), "pick-up {i}: {out:?}");
         assert!(
-            !out.iter().any(|a| matches!(a, Action::Send { .. }) && said(a).contains("Couldn't play")),
+            !out.iter().any(|a| matches!(a, Action::Flash { .. }) && said(a).contains("Couldn't play")),
             "no noise while reconnecting"
         );
     }

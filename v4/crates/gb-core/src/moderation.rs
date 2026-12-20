@@ -944,14 +944,14 @@ impl Mod<'_> {
                 let strikes = self.strikes(&user.id);
                 let ladder = self.steps();
                 let total = if ladder.is_empty() {
-                    format!("{} in all", crate::card::count(strikes as i64, "warning"))
+                    format!("{} in all", crate::card::count(strikes, "warning"))
                 } else {
                     let next = ladder
                         .iter()
                         .find(|s| s.at > strikes)
                         .map(|s| format!(" · Next: {} at {}", step_words(s), s.at))
                         .unwrap_or_default();
-                    format!("{}{next}", crate::card::count(strikes as i64, "strike"))
+                    format!("{}{next}", crate::card::count(strikes, "strike"))
                 };
                 let mut out = vec![Action::Reply { card: self.case_card("warn", &case, user, Some(me)).line(total) }];
                 out.extend(self.extras("warn", &case, user, Some(me), &format!("you were warned: {reason}")));
@@ -1188,7 +1188,7 @@ impl Mod<'_> {
                     card: self.case_card("unwarn", &case, user, Some(me)).line(format!(
                         "{note}. {} now has {}.",
                         user.name,
-                        crate::card::count(self.strikes(&user.id) as i64, "strike")
+                        crate::card::count(self.strikes(&user.id), "strike")
                     )),
                 }];
                 out.extend(self.extras(
@@ -1288,7 +1288,7 @@ impl Mod<'_> {
                         .line(format!(
                             "{}, {} now, {} in all",
                             crate::card::count(warnings(&d, &user.id) as i64, "warning"),
-                            crate::card::count(self.strikes(&user.id) as i64, "strike"),
+                            crate::card::count(self.strikes(&user.id), "strike"),
                             crate::card::count(hist.len() as i64, "case")
                         ))
                         .line(format!(

@@ -56,7 +56,7 @@ impl Shield {
             if settings.text(guild, MODULE, "newAccountAction").as_deref() == Some("kick") {
                 out.push(Action::Kick {
                     user: member.id.clone(),
-                    reason: format!("Account younger than {}", crate::card::count(age_days as i64, "day")),
+                    reason: format!("Account younger than {}", crate::card::count(age_days, "day")),
                     case: 0,
                 });
             }

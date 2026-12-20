@@ -564,4 +564,6 @@ window.GBHelp = {
   'member-management.timezoneOffset':
     "Your server's time zone compared to UTC, in hours, so birthdays start at your midnight.",
   'member-management.afkEnabled': 'Members can set an away message that is shown when someone mentions them.',
+  'member-management.afkVoice':
+    "What happens when someone uses /afk while in a voice channel. Moving uses the server's AFK channel, or makes a short-lived one and removes it after. They come back as soon as they send a message.",
 };

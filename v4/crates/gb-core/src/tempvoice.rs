@@ -986,10 +986,11 @@ impl TempVoice<'_> {
                 .map(|c| c.name)
                 .unwrap_or_else(|| "room".into());
             return private(format!(
-                "**{name}** · Owner <@{}> · {} inside · {}{}",
+                "**{name}** · Owner <@{}> · {} inside · {}{}{}",
                 room.owner.clone().unwrap_or_default(),
                 self.humans(&room.id).len(),
-                format!("{}{}", room.privacy[..1].to_uppercase(), &room.privacy[1..]),
+                room.privacy[..1].to_uppercase(),
+                &room.privacy[1..],
                 if room.banned.is_empty() { String::new() } else { format!(" · {} banned", room.banned.len()) }
             ));
         }

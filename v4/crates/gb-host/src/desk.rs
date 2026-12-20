@@ -219,7 +219,8 @@ pub struct Desk {
 /// What the bot asks for when it is added to a server: kick (2), ban (4), manage channels (16, for ticket channels),
 /// manage server (32, to read invites for invite tracking), add reactions (64), view audit log (128, anti-nuke), see
 /// channels (1024), send messages (2048), manage messages (8192), embed links (16384), attach files (32768), read history
-/// (65536), connect and speak in voice (for music), manage roles, send in threads, time out members.
+/// (65536), connect and speak in voice (for music), deafen and move members (AFK, voice rooms), manage roles, send in
+/// threads, time out members.
 pub const INVITE_PERMISSIONS: u64 = 2
     | 4
     | 16
@@ -234,6 +235,8 @@ pub const INVITE_PERMISSIONS: u64 = 2
     | 65536
     | (1 << 20)
     | (1 << 21)
+    | (1 << 23)
+    | (1 << 24)
     | 268_435_456
     | 274_877_906_944
     | (1 << 40);
