@@ -6103,7 +6103,12 @@ mod tests {
         }
         let Component::Container(c) = &components(&with_picture).unwrap()[0] else { unreachable!() };
         assert!(matches!(c.components[0], Component::Section(_)), "text with the picture beside it");
-        assert!(matches!(c.components[1], Component::ActionRow(_)));
+        assert!(matches!(c.components[1], Component::Separator(_)), "a little space before the buttons");
+        assert!(matches!(c.components[2], Component::ActionRow(_)));
+        // parts and small print are split by lines Discord's library knows
+        let parts = Card::new(Area::Music).title("Now playing").line("Song").line("---").line("Up next").line("-# 70%");
+        let Component::Container(c) = &components(&parts).unwrap()[0] else { unreachable!() };
+        assert_eq!(c.components.iter().filter(|p| matches!(p, Component::Separator(_))).count(), 2);
         assert_eq!(flags(&with_picture), MessageFlags::IS_COMPONENTS_V2);
         assert!(flags(&with_picture.private()).contains(MessageFlags::EPHEMERAL));
         // a card over Discord's limits is refused before anything is sent

@@ -8312,6 +8312,15 @@
           ),
         );
       if (c.type === 13) return h('div', { class: 'dfile' }, '📄 ', (c.file?.url || '').replace('attachment://', ''));
+      if (c.type === 14) return h('div', { class: c.divider ? 'dsep' : 'dspace' });
+      if (c.type === 12)
+        return h(
+          'div',
+          { class: 'dgallery' },
+          ...c.items
+            .filter((i) => /^https:/.test(i.media?.url || ''))
+            .map((i) => h('img', { src: i.media.url, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })),
+        );
       return null;
     };
     const top = d.components[0];

@@ -298,7 +298,12 @@ mod tests {
 
     #[test]
     fn each_program_has_its_own_files() {
-        assert_ne!(platform(Flavor::App), platform(Flavor::Server));
+        // only Windows has a separate app; elsewhere both are the server program
+        if cfg!(windows) {
+            assert_ne!(platform(Flavor::App), platform(Flavor::Server));
+        } else {
+            assert_eq!(platform(Flavor::App), platform(Flavor::Server));
+        }
         assert!(platform(Flavor::Server).ends_with("-server"));
         if cfg!(windows) {
             assert_eq!((entry(Flavor::App), entry(Flavor::Server)), ("Good-Boy-4.exe", "Good-Boy-4-no-window.exe"));

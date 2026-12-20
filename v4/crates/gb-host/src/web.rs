@@ -210,6 +210,8 @@ impl Web {
 /// The app's other bots and moving a server between them are only on the computer: the web dashboard is one bot's own.
 const DESKTOP_ONLY: &[&str] = &[
     "update_install",
+    "update_notice",
+    "update_roll_back",
     "setup_data",
     "token_test",
     "token_save",

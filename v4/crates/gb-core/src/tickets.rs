@@ -3072,7 +3072,7 @@ h1{{font-size:20px}}.meta{{color:#949ba4;margin-bottom:16px}}.msg{{display:flex;
 .why{{background:#2b2d31;border-radius:8px;padding:12px 16px;margin-bottom:18px}}.why h2{{font-size:15px;margin:0 0 8px}}
 .why dl{{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}}.why dt{{color:#949ba4}}.why dd{{margin:0;white-space:pre-wrap;word-break:break-word}}</style></head><body>
 <h1>Ticket #{n} · {label}</h1>
-<div class="meta">{guild} · Opened by {opener} · {count} message(s)</div>
+<div class="meta">{guild} · Opened by {opener} · {count}</div>
 {why}
 {rows}
 </body></html>"#,
@@ -3080,7 +3080,7 @@ h1{{font-size:20px}}.meta{{color:#949ba4;margin-bottom:16px}}.msg{{display:flex;
             label = html_esc(&head.type_label),
             guild = html_esc(&head.guild_name),
             opener = html_esc(&head.opener_tag),
-            count = msgs.len(),
+            count = crate::card::count(msgs.len() as i64, "message"),
             rows = rows.join("\n")
         );
         return (format!("ticket-{:03}.html", head.number), html.into_bytes());

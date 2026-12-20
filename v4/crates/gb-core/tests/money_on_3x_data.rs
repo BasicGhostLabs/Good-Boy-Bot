@@ -209,7 +209,7 @@ fn balance_daily_work_pay_and_the_rich_list_on_a_good_boy_3_wallet() {
     assert!(
         text.contains("🪙 Richest · ")
             && text.contains(&format!("🥇 <@{kai}> · **"))
-            && text.contains("page 1 of 1 · Live"),
+            && text.contains("Page 1 of 1 · Live"),
         "{text}"
     );
     // right-click > View wallet: someone else's wallet, no buttons

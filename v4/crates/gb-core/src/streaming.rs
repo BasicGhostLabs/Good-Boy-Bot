@@ -14,13 +14,17 @@ pub struct Wanted {
     pub title: String,
     pub artist: String,
     pub seconds: Option<i64>,
+    /// The song's cover picture, when the service gives one.
+    pub art: Option<String>,
 }
 /// What a link names: one song, or a list of them.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Reading {
     pub name: Option<String>,
     pub songs: Vec<Wanted>,
     pub list: bool,
+    /// The album's or playlist's cover picture, used for songs that have none of their own.
+    pub art: Option<String>,
 }
 /// How the thing to fetch is understood.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -185,7 +189,7 @@ fn song(title: &str, artist: &str, seconds: Option<i64>) -> Option<Wanted> {
     if title.is_empty() {
         return None;
     }
-    Some(Wanted { title, artist: clip(artist, 100), seconds: seconds.filter(|s| *s > 0) })
+    Some(Wanted { title, artist: clip(artist, 100), seconds: seconds.filter(|s| *s > 0), art: None })
 }
 fn seconds_of(v: &Value) -> Option<i64> {
     v.as_f64().map(|n| n.round() as i64)
@@ -231,32 +235,54 @@ pub fn spotify_embed(html: &str) -> Option<Reading> {
             })
             .collect();
         let name = e["name"].as_str().or(e["title"].as_str()).map(|n| clip(n, 100)).filter(|n| !n.is_empty());
-        return Some(Reading { name, songs, list: true });
+        return Some(Reading { name, songs, list: true, art: spotify_cover(e) });
     }
     if e["type"] == "track" {
         let artist = e["artists"].as_array().and_then(|a| a.first()).and_then(|a| a["name"].as_str()).unwrap_or("");
-        let one =
+        let mut one =
             song(e["title"].as_str().or(e["name"].as_str())?, artist, seconds_of(&e["duration"]).map(|ms| ms / 1000))?;
-        return Some(Reading { name: None, songs: vec![one], list: false });
+        one.art = spotify_cover(e);
+        return Some(Reading { name: None, songs: vec![one], list: false, art: None });
     }
     None
 }
 
+/// The biggest cover picture on a Spotify embed's entity (its own, or the album's for a song).
+fn spotify_cover(e: &Value) -> Option<String> {
+    let biggest = |list: &Value, size: &str| {
+        list.as_array()?
+            .iter()
+            .filter_map(|i| Some((i[size].as_i64().unwrap_or(0), i["url"].as_str()?)))
+            .max_by_key(|(w, _)| *w)
+            .map(|(_, u)| u.to_string())
+    };
+    biggest(&e["coverArt"]["sources"], "width")
+        .or_else(|| biggest(&e["visualIdentity"]["image"], "maxWidth"))
+        .or_else(|| biggest(&e["images"], "width"))
+        .or_else(|| biggest(&e["album"]["images"], "width"))
+}
 /// Deezer's public API: a song, an album, a playlist, or an artist's top songs.
 pub fn deezer(body: &str) -> Option<Reading> {
     let j: Value = serde_json::from_str(body).ok()?;
     if j["error"].is_object() {
         return None;
     }
+    let cover = |v: &Value| {
+        ["cover_xl", "cover_big", "picture_xl", "picture_big"].iter().find_map(|k| v[*k].as_str().map(str::to_string))
+    };
     let one = |t: &Value, fallback: &str| {
-        song(t["title"].as_str()?, t["artist"]["name"].as_str().unwrap_or(fallback), seconds_of(&t["duration"]))
+        let mut w =
+            song(t["title"].as_str()?, t["artist"]["name"].as_str().unwrap_or(fallback), seconds_of(&t["duration"]))?;
+        w.art = cover(&t["album"]);
+        Some(w)
     };
     if let Some(list) = j["tracks"]["data"].as_array().or(j["data"].as_array()) {
         let by = j["artist"]["name"].as_str().unwrap_or("");
         let name = j["title"].as_str().map(|n| clip(n, 100)).filter(|n| !n.is_empty());
-        return Some(Reading { name, songs: list.iter().filter_map(|t| one(t, by)).collect(), list: true });
+        let songs = list.iter().filter_map(|t| one(t, by)).collect();
+        return Some(Reading { name, songs, list: true, art: cover(&j) });
     }
-    Some(Reading { name: None, songs: vec![one(&j, "")?], list: false })
+    Some(Reading { name: None, songs: vec![one(&j, "")?], list: false, art: None })
 }
 
 /// Apple's catalogue lookup (iTunes): songs, or an album with its songs after it.
@@ -267,11 +293,13 @@ pub fn itunes(body: &str) -> Option<Reading> {
         .iter()
         .filter(|r| r["wrapperType"] == "track" && r["kind"] == "song")
         .filter_map(|r| {
-            song(
+            let mut w = song(
                 r["trackName"].as_str()?,
                 r["artistName"].as_str().unwrap_or(""),
                 seconds_of(&r["trackTimeMillis"]).map(|ms| ms / 1000),
-            )
+            )?;
+            w.art = itunes_art(r);
+            Some(w)
         })
         .collect();
     let name = rows
@@ -280,7 +308,13 @@ pub fn itunes(body: &str) -> Option<Reading> {
         .and_then(|c| c["collectionName"].as_str())
         .map(|n| clip(n, 100));
     let list = name.is_some() || songs.len() > 1;
-    Some(Reading { name, songs, list })
+    let art = rows.iter().find(|r| r["wrapperType"] == "collection").and_then(itunes_art);
+    Some(Reading { name, songs, list, art })
+}
+/// Apple's artwork, asked for at 600 pixels instead of the 100 it lists.
+fn itunes_art(r: &Value) -> Option<String> {
+    let small = r["artworkUrl100"].as_str().or(r["artworkUrl60"].as_str())?;
+    Some(small.replace("100x100bb", "600x600bb").replace("60x60bb", "600x600bb"))
 }
 /// The song numbers listed on an Apple Music playlist page, in order.
 pub fn apple_song_ids(html: &str) -> Vec<String> {
@@ -328,11 +362,11 @@ pub fn pandora_slug(link: &str) -> Option<Reading> {
         [artist] => (words(artist), String::new()),
         _ => return None,
     };
-    let one = Wanted { title: if title.is_empty() { artist.clone() } else { title }, artist, seconds: None };
+    let one = Wanted { title: if title.is_empty() { artist.clone() } else { title }, artist, seconds: None, art: None };
     if one.title.is_empty() {
         return None;
     }
-    Some(Reading { name: None, songs: vec![one], list: false })
+    Some(Reading { name: None, songs: vec![one], list: false, art: None })
 }
 
 fn decode(s: &str) -> String {
@@ -385,6 +419,15 @@ fn ld_blocks(html: &str) -> Vec<Value> {
     }
     out
 }
+/// A picture in a page's structured data: an address, a list of them, or an object with one.
+fn ld_image(v: &Value) -> Option<String> {
+    match v {
+        Value::String(s) if s.starts_with("https://") => Some(s.clone()),
+        Value::Array(a) => a.iter().find_map(ld_image),
+        Value::Object(_) => v["url"].as_str().filter(|u| u.starts_with("https://")).map(str::to_string),
+        _ => None,
+    }
+}
 fn ld_song(t: &Value, fallback_artist: &str) -> Option<Wanted> {
     let by = artist_names(&t["byArtist"]);
     let by = if by.is_empty() { artist_names(&t["author"]) } else { by };
@@ -405,12 +448,14 @@ pub fn page(html: &str) -> Option<Reading> {
             let songs: Vec<Wanted> =
                 list.iter().filter_map(|t| ld_song(if t["item"].is_object() { &t["item"] } else { t }, &by)).collect();
             if !songs.is_empty() {
-                return Some(Reading { name: b["name"].as_str().map(|n| clip(n, 100)), songs, list: true });
+                let art = ld_image(&b["image"]).or_else(|| og(html, "og:image"));
+                return Some(Reading { name: b["name"].as_str().map(|n| clip(n, 100)), songs, list: true, art });
             }
         }
         if kind == "MusicRecording" {
-            if let Some(one) = ld_song(&b, "") {
-                return Some(Reading { name: None, songs: vec![one], list: false });
+            if let Some(mut one) = ld_song(&b, "") {
+                one.art = ld_image(&b["image"]).or_else(|| og(html, "og:image"));
+                return Some(Reading { name: None, songs: vec![one], list: false, art: None });
             }
         }
     }
@@ -422,8 +467,9 @@ pub fn title_only(html: &str) -> Option<Reading> {
         let re = Regex::new(r"(?is)<title[^>]*>(.*?)</title>").ok()?;
         re.captures(html).map(|c| decode(&c[1])).filter(|t| !t.is_empty())
     })?;
-    let one = from_title(&raw)?;
-    Some(Reading { name: None, songs: vec![one], list: false })
+    let mut one = from_title(&raw)?;
+    one.art = og(html, "og:image");
+    Some(Reading { name: None, songs: vec![one], list: false, art: None })
 }
 /// A page title as a song. None when there is nothing left once the service's name is removed.
 pub fn from_title(raw: &str) -> Option<Wanted> {
@@ -461,12 +507,24 @@ pub fn track(w: &Wanted, site: &str) -> Track {
         source: "media".into(),
         search: Some(query),
         site: Some(site.to_string()),
+        art: w.art.as_deref().and_then(crate::music::safe_art),
         ..Default::default()
     }
 }
 /// A reading as tracks, and the list's name.
 pub fn tracks(r: &Reading, site: &str) -> (Vec<Track>, Option<String>) {
-    (r.songs.iter().map(|w| track(w, site)).collect(), if r.list { r.name.clone() } else { None })
+    let list = r
+        .songs
+        .iter()
+        .map(|w| {
+            let mut t = track(w, site);
+            if t.art.is_none() {
+                t.art = r.art.as_deref().and_then(crate::music::safe_art);
+            }
+            t
+        })
+        .collect();
+    (list, if r.list { r.name.clone() } else { None })
 }
 
 #[cfg(test)]
@@ -546,7 +604,12 @@ mod tests {
         let one = spotify_embed(&wrap(r#"{"type":"track","name":"Never Gonna Give You Up","title":"Never Gonna Give You Up","artists":[{"name":"Rick Astley"}],"duration":213573}"#)).unwrap();
         assert_eq!(
             one.songs,
-            vec![Wanted { title: "Never Gonna Give You Up".into(), artist: "Rick Astley".into(), seconds: Some(213) }]
+            vec![Wanted {
+                title: "Never Gonna Give You Up".into(),
+                artist: "Rick Astley".into(),
+                seconds: Some(213),
+                art: None
+            }]
         );
         assert!(!one.list);
         let many = spotify_embed(&wrap(r#"{"type":"playlist","name":"Today’s Top Hits","trackList":[{"title":"BbY WOW","subtitle":"KAROL G, Judeline","duration":225834,"isPlayable":true,"entityType":"track"},{"title":"Gone","subtitle":"X","isPlayable":false,"entityType":"track"},{"title":"An episode","subtitle":"Y","entityType":"episode"}]}"#)).unwrap();
@@ -621,13 +684,13 @@ mod tests {
         let song = r#"<script type="application/ld+json">{"@type":"MusicRecording","name":"Get Lucky","byArtist":"Daft Punk","duration":"PT6M9S"}</script>"#;
         assert_eq!(
             page(song).unwrap().songs[0],
-            Wanted { title: "Get Lucky".into(), artist: "Daft Punk".into(), seconds: Some(369) }
+            Wanted { title: "Get Lucky".into(), artist: "Daft Punk".into(), seconds: Some(369), art: None }
         );
         // no structured data: the title, with the service's name taken off
         let t = r#"<meta property="og:title" content="Never Gonna Give You Up by Rick Astley on Apple Music">"#;
         assert_eq!(
             page(t).unwrap().songs[0],
-            Wanted { title: "Never Gonna Give You Up".into(), artist: "Rick Astley".into(), seconds: None }
+            Wanted { title: "Never Gonna Give You Up".into(), artist: "Rick Astley".into(), seconds: None, art: None }
         );
         // content before property, and a <title> when there is no og:title
         assert_eq!(
@@ -672,8 +735,10 @@ mod tests {
 
     #[test]
     fn a_wanted_song_is_played_by_finding_it_on_youtube() {
-        let t =
-            track(&Wanted { title: "Get Lucky".into(), artist: "Daft  Punk".into(), seconds: Some(369) }, "Spotify");
+        let t = track(
+            &Wanted { title: "Get Lucky".into(), artist: "Daft  Punk".into(), seconds: Some(369), art: None },
+            "Spotify",
+        );
         assert_eq!(
             (t.source.as_str(), t.search.as_deref(), t.site.as_deref(), t.artist.as_deref(), t.seconds),
             ("media", Some("Daft Punk Get Lucky audio"), Some("Spotify"), Some("Daft Punk"), Some(369))
@@ -687,8 +752,13 @@ mod tests {
                     Wanted { title: "B".into(), ..Default::default() },
                 ],
                 list: true,
+                art: Some("https://e-cdns-images.dzcdn.net/images/cover/x/1000x1000.jpg".into()),
             },
             "Deezer",
+        );
+        assert!(
+            list.iter().all(|t| t.art.as_deref().is_some_and(|a| a.contains("dzcdn"))),
+            "songs get the list's cover"
         );
         assert_eq!((list.len(), name.as_deref()), (2, Some("Mix")));
         // a single song has no list name
@@ -697,13 +767,36 @@ mod tests {
                 &Reading {
                     name: Some("x".into()),
                     songs: vec![Wanted { title: "A".into(), ..Default::default() }],
-                    list: false
+                    list: false,
+                    art: None,
                 },
                 "Deezer"
             )
             .1,
             None
         );
+    }
+
+    #[test]
+    fn covers_are_read_from_each_service() {
+        let html = r#"<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"state":{"data":{"entity":{"type":"album","name":"Discovery","coverArt":{"sources":[{"url":"https://i.scdn.co/image/small","width":64},{"url":"https://i.scdn.co/image/big","width":640}]},"trackList":[{"title":"One More Time","subtitle":"Daft Punk","duration":320000}]}}}}}}</script>"#;
+        let r = spotify_embed(html).unwrap();
+        assert_eq!(r.art.as_deref(), Some("https://i.scdn.co/image/big"));
+        let (t, _) = tracks(&r, "Spotify");
+        assert_eq!(t[0].art.as_deref(), Some("https://i.scdn.co/image/big"));
+        let d = deezer(r#"{"title":"Discovery","cover_xl":"https://e-cdns-images.dzcdn.net/images/cover/a/1000x1000.jpg","tracks":{"data":[{"title":"One More Time","artist":{"name":"Daft Punk"},"album":{"cover_xl":"https://e-cdns-images.dzcdn.net/images/cover/b/1000x1000.jpg"}}]}}"#).unwrap();
+        assert!(d.art.as_deref().unwrap().contains("/a/") && d.songs[0].art.as_deref().unwrap().contains("/b/"));
+        let i = itunes(r#"{"results":[{"wrapperType":"collection","collectionName":"Discovery","artworkUrl100":"https://is1-ssl.mzstatic.com/image/thumb/x/100x100bb.jpg"},{"wrapperType":"track","kind":"song","trackName":"One More Time","artistName":"Daft Punk","artworkUrl100":"https://is1-ssl.mzstatic.com/image/thumb/y/100x100bb.jpg"}]}"#).unwrap();
+        assert_eq!(i.art.as_deref(), Some("https://is1-ssl.mzstatic.com/image/thumb/x/600x600bb.jpg"));
+        let (t, _) = tracks(&i, "Apple Music");
+        assert_eq!(t[0].art.as_deref(), Some("https://is1-ssl.mzstatic.com/image/thumb/y/600x600bb.jpg"));
+        // a cover from a site that isn't known is not shown
+        let (t, _) = tracks(&Reading { art: Some("https://tracker.example/x.png".into()), ..i.clone() }, "Apple Music");
+        assert!(t[0].art.is_some());
+        let mut odd = i;
+        odd.songs[0].art = Some("https://tracker.example/y.png".into());
+        odd.art = None;
+        assert!(tracks(&odd, "Apple Music").0[0].art.is_none());
     }
 
     #[test]

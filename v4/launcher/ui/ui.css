@@ -1128,6 +1128,21 @@ mark {
   grid-template-columns: 1fr auto;
   gap: 10px;
 }
+.dsep {
+  height: 1px;
+  margin: 8px 0;
+  background: var(--line);
+}
+.dspace {
+  height: 6px;
+}
+.dgallery img {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  border-radius: 8px;
+  margin-top: 6px;
+}
 .dthumb {
   width: 64px;
   height: 64px;

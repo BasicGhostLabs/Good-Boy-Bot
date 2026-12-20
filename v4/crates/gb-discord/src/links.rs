@@ -96,7 +96,7 @@ async fn fetch(web: &reqwest::Client, plan: &Plan, link: &str) -> Result<s::Read
                 let part = s::read(&Plan { how: How::Itunes, ..plan.clone() }, link, &answer)?;
                 songs.extend(part.songs);
             }
-            Ok(s::Reading { name: s::apple_playlist_name(&html), songs, list: true })
+            Ok(s::Reading { name: s::apple_playlist_name(&html), songs, list: true, art: None })
         }
         _ => {
             let body = get(web, &plan.fetch, 6_000_000).await.ok_or_else(sorry)?;

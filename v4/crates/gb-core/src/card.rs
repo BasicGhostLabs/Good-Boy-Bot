@@ -269,11 +269,44 @@ impl Card {
         if let Some(t) = &self.title {
             parts.push(format!("### {t}"));
         }
-        parts.extend(self.lines.iter().cloned());
+        parts.extend(self.lines.iter().filter(|l| l.trim() != "---").cloned());
         if let Some((done, total, counts)) = &self.bar {
             parts.push(format!("{} {} of {} {}", bar_text(*done, *total, 12), group(*done), group(*total), counts));
         }
         parts.join("\n")
+    }
+
+    /// The words split into parts (at `---` lines), and the small print at the end (`-#` lines), for the layout.
+    fn blocks(&self) -> (Vec<String>, String) {
+        let mut lines: Vec<String> = self.lines.clone();
+        let mut footer: Vec<String> = Vec::new();
+        while lines.last().is_some_and(|l| l.starts_with("-# ") && !l.contains('\n')) && lines.len() > 1 {
+            footer.insert(0, lines.pop().unwrap_or_default());
+        }
+        let mut blocks: Vec<Vec<String>> = vec![Vec::new()];
+        if let Some(t) = &self.title {
+            blocks[0].push(format!("### {t}"));
+        }
+        for l in lines {
+            if l.trim() == "---" {
+                blocks.push(Vec::new());
+            } else {
+                if let Some(b) = blocks.last_mut() {
+                    b.push(l);
+                }
+            }
+        }
+        if let Some((done, total, counts)) = &self.bar {
+            if let Some(b) = blocks.last_mut() {
+                b.push(format!("{} {} of {} {}", bar_text(*done, *total, 12), group(*done), group(*total), counts));
+            }
+        }
+        let blocks: Vec<String> = blocks.into_iter().map(|b| b.join("\n")).filter(|b| !b.trim().is_empty()).collect();
+        // a card that is only small print keeps it as its words
+        if blocks.is_empty() {
+            return (vec![footer.join("\n")], String::new());
+        }
+        (blocks, footer.join("\n"))
     }
 
     /// Discord's limits, checked before anything is sent.
@@ -359,16 +392,33 @@ impl Card {
                 inside.push(json!({ "type": 10, "content": rest }));
             }
         } else {
-            let text = json!({ "type": 10, "content": self.text() });
-            match &self.picture {
-                Some(url) => inside.push(
-                    json!({ "type": 9, "components": [text], "accessory": { "type": 11, "media": { "url": url } } }),
-                ),
-                None => inside.push(text),
+            // the words in parts: a line of just `---` draws a thin line between parts, and small print at the end
+            // (`-#` lines) sits under its own line like a footer
+            let (blocks, footer) = self.blocks();
+            for (k, block) in blocks.into_iter().enumerate() {
+                if k > 0 {
+                    inside.push(separator());
+                }
+                let text = json!({ "type": 10, "content": block });
+                match (&self.picture, k) {
+                    (Some(url), 0) => inside.push(
+                        json!({ "type": 9, "components": [text], "accessory": { "type": 11, "media": { "url": url } } }),
+                    ),
+                    _ => inside.push(text),
+                }
+                // attached pictures are shown as pictures, straight under the first part
+                if k == 0 && !pictures.is_empty() {
+                    inside.push(json!({ "type": 12, "items": std::mem::take(&mut pictures) }));
+                }
             }
-            // attached pictures are shown as pictures, straight under the text
             if !pictures.is_empty() {
                 inside.push(json!({ "type": 12, "items": pictures }));
+            }
+            if !footer.is_empty() {
+                inside.push(separator());
+                inside.push(json!({ "type": 10, "content": footer }));
+            } else if !self.buttons.is_empty() || self.select.is_some() {
+                inside.push(json!({ "type": 14, "divider": false, "spacing": 1 }));
             }
         }
         for row in
@@ -410,6 +460,11 @@ impl Card {
             "components": [{ "type": 17, "accent_color": self.accent.unwrap_or_else(|| self.area.colour()), "components": inside }],
         }))
     }
+}
+
+/// A thin line between parts of a card.
+fn separator() -> Value {
+    json!({ "type": 14, "divider": true, "spacing": 1 })
 }
 
 /// An emoji as Discord's components want it: a server's own emoji by id, anything else by its text.
@@ -482,7 +537,26 @@ mod tests {
                 && text.ends_with("180 of 1,000 XP to level 13"),
             "{text}"
         );
-        assert_eq!(c["components"][1]["components"][0]["custom_id"], "rank:1");
+        assert_eq!(c["components"][1]["type"], 14, "a little space before the buttons");
+        assert_eq!(c["components"][2]["components"][0]["custom_id"], "rank:1");
+        // parts split by `---` get a thin line between them; small print at the end sits under its own line
+        let d = Card::new(Area::Music)
+            .title("Now playing")
+            .line("Song")
+            .line("---")
+            .line("Up next")
+            .line("-# 70%")
+            .to_discord()
+            .unwrap();
+        let kinds: Vec<u64> =
+            d["components"][0]["components"].as_array().unwrap().iter().map(|c| c["type"].as_u64().unwrap()).collect();
+        assert_eq!(kinds, [10, 14, 10, 14, 10]);
+        assert_eq!(d["components"][0]["components"][4]["content"], "-# 70%");
+        assert_eq!(
+            Card::new(Area::Music).line("-# only small").to_discord().unwrap()["components"][0]["components"][0]
+                ["content"],
+            "-# only small"
+        );
         assert_eq!(Card::new(Area::Money).line("hi").private().to_discord().unwrap()["flags"], (1 << 15) | (1 << 6));
     }
     #[test]

@@ -139,7 +139,7 @@ fn ticket_rules_give_the_same_answers_as_good_boy_3() {
             "match {k}: {m}"
         );
         let described = (!mine.is_empty()).then(|| T::describe_matches(&mine, &entries));
-        assert_eq!(json!(described), theirs["described"][k], "described {k}");
+        assert_eq!(json!(described), grammar(&theirs["described"][k]), "described {k}");
     }
     for (k, v) in close.iter().enumerate() {
         let values = v.as_object().unwrap().iter().map(|(a, b)| (a.clone(), b.as_str().unwrap().to_string())).collect();
@@ -263,6 +263,20 @@ fn transcripts_are_the_same_files_as_good_boy_3s() {
         };
         let (name, data) = transcript_file(&head, &msgs);
         assert_eq!(json!(name), theirs[format]["name"], "{format}");
-        assert_eq!(String::from_utf8(data).unwrap(), theirs[format]["data"].as_str().unwrap(), "{format}");
+        assert_eq!(String::from_utf8(data).unwrap(), grammar(&theirs[format]["data"]).as_str().unwrap(), "{format}");
     }
+}
+
+/// Good Boy 3's words with the grammar fixes this version makes on purpose: real plurals instead of "(s)", and a
+/// capital letter after a " · " separator.
+fn grammar(v: &serde_json::Value) -> serde_json::Value {
+    let Some(t) = v.as_str() else { return v.clone() };
+    let plural = regex::Regex::new(r"\b(\d+) ((?:[a-z]+ )*)([a-z]+)\(s\)").unwrap();
+    let t = plural.replace_all(t, |c: &regex::Captures| {
+        let n: i64 = c[1].parse().unwrap_or(0);
+        format!("{} {}{}{}", &c[1], &c[2], &c[3], if n == 1 { "" } else { "s" })
+    });
+    let after_dot = regex::Regex::new(r" · ([a-z])").unwrap();
+    let t = after_dot.replace_all(&t, |c: &regex::Captures| format!(" · {}", c[1].to_uppercase()));
+    serde_json::Value::String(t.into_owned())
 }

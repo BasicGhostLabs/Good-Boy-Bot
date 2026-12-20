@@ -648,23 +648,25 @@ impl Music<'_> {
                 Some(t) => {
                     let paused = p.paused_at.is_some();
                     let at = ((p.paused_at.unwrap_or(now_ms) - p.started_ms - p.paused_ms).max(0) / 1000).min(t.seconds.unwrap_or(i64::MAX));
-                    c = c.title(if paused { "⏸️ Paused" } else if p.loading { "⏳ Getting it ready" } else { "🎵 Now playing" }).line(t.label()).picture(t.art.clone().filter(|a| a.starts_with("https://")));
+                    c = c.title(if paused { "⏸️ Paused" } else if p.loading { "⏳ Getting it ready" } else { "🎵 Now playing" }).line(t.label());
                     match t.seconds { Some(total) if total > 0 => c = c.line(format!("{} {} / {}", crate::card::bar_text(at, total, 14), clock(at), clock(total))), _ => c = c.line("🔴 live".to_string()) }
                     let mut facts = vec![format!("Added by <@{}>", t.by)];
                     if let Some(site) = &t.site { facts.push(site.clone()); }
                     c = c.line(facts.join(" · "));
                     if let Some(credit) = &t.credit { c = c.line(format!("-# {}", short(credit, 200))); }
+                    // the album cover, big, like a music app
+                    if let Some(art) = t.art.as_deref().and_then(safe_art) { c = c.image(art); }
                 }
                 None => c = c.title("🎵 Music").line(if p.queue.is_empty() { "Nothing is playing yet. Join a voice channel, then press **Add** and type a song name or paste a link. `/music play` works too." } else { "Starting…" }),
             }
             if !p.queue.is_empty() {
                 let next: Vec<String> = p.queue.iter().take(3).enumerate().map(|(k, t)| format!("{}. {}", k + 1, t.label())).collect();
                 let more = if p.queue.len() > 3 { format!("\n…and {} more", p.queue.len() - 3) } else { String::new() };
-                c = c.line(format!("**Up next**\n{}{more}", next.join("\n")));
+                c = c.line("---").line(format!("**Up next**\n{}{more}", next.join("\n")));
             }
             if !others.is_empty() {
                 let here = match (&p.voice, &p.now) { (Some(v), Some(_)) => format!("The song above is in <#{v}>. "), _ => String::new() };
-                c = c.line(format!("**Also playing**\n{}\n-# {here}The buttons work on the music in your own voice channel. Press **Add** from another call and a free music bot comes to you.", others.join("\n")));
+                c = c.line("---").line(format!("**Also playing**\n{}\n-# {here}The buttons work on the music in your own voice channel. Press **Add** from another call and a free music bot comes to you.", others.join("\n")));
             }
             let repeat = match p.repeat { "one" => "🔂 Repeat one", "all" => "🔁 Repeat all", _ => "Repeat off" };
             c = c.line(format!("-# 🔊 {vol}% · {repeat} · {} in queue", p.queue.len()));
@@ -1730,7 +1732,8 @@ impl Music<'_> {
             .skip(start)
             .take(PICK_PAGE)
             .map(|(i, t)| {
-                let artist = t.artist.as_deref().filter(|a| !a.is_empty()).map(|a| format!(" · {a}")).unwrap_or_default();
+                let artist =
+                    t.artist.as_deref().filter(|a| !a.is_empty()).map(|a| format!(" · {a}")).unwrap_or_default();
                 (short(&format!("{}. {}{artist}", i + 1, t.title), 100), i.to_string(), None)
             })
             .collect();
@@ -2113,7 +2116,25 @@ impl Music<'_> {
 }
 
 /// Cover pictures a song may show: only these picture servers (the same list Good Boy 3 allows).
-pub const ART_HOSTS: &[&str] = &["i.ytimg.com", "i1.sndcdn.com", "usercontent.jamendo.com", "i.scdn.co"];
+pub const ART_HOSTS: &[&str] = &[
+    "i.ytimg.com",
+    "i1.sndcdn.com",
+    "usercontent.jamendo.com",
+    "i.scdn.co",
+    "mosaic.scdn.co",
+    "image-cdn-ak.spotifycdn.com",
+    "image-cdn-fa.spotifycdn.com",
+    "e-cdns-images.dzcdn.net",
+    "cdn-images.dzcdn.net",
+    "cdns-images.dzcdn.net",
+    "is1-ssl.mzstatic.com",
+    "is2-ssl.mzstatic.com",
+    "is3-ssl.mzstatic.com",
+    "is4-ssl.mzstatic.com",
+    "is5-ssl.mzstatic.com",
+    "resources.tidal.com",
+    "f4.bcbits.com",
+];
 pub fn safe_art(raw: &str) -> Option<String> {
     let rest = raw.strip_prefix("https://")?;
     let host = rest.split(['/', '?', '#']).next().unwrap_or("");
