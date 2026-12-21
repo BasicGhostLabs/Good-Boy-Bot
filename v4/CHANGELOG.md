@@ -1,5 +1,9 @@
 # Good Boy changes
 
+## 4.4.2
+
+**Automatic updates work again.** Versions 4.4.0 and 4.4.1 were built without the key that lets Good Boy trust new versions, so they never offered an update. Install 4.4.2 once by hand; from then on, updates come by themselves again.
+
 ## 4.4.1
 
 **Update notes are easy to read.** The notes of a waiting update on the Updates page are shown with headings, bold words and lists, and wrap to fit the screen, the same way as What's new.
