@@ -313,7 +313,11 @@ mod tests {
     }
     #[test]
     fn a_developer_build_never_updates() {
-        // tests are developer builds: no keys, no updater, and every action says so instead of failing oddly
+        // a build without keys has no updater, and every action says so instead of failing oddly
+        // (release builds carry the keys, so there is nothing to check there)
+        if ROOT_KEYS.is_some_and(|k| !k.trim().is_empty()) {
+            return;
+        }
         let u = get();
         assert!(!u.can_install());
         assert_eq!(u.status()["can_install"], false);
