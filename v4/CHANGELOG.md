@@ -9,6 +9,8 @@ good boy now spots hacked accounts 🚨 when an account starts posting the same 
 
 **What Good Boy can't do for the server owner.** Discord doesn't let any bot time out, kick, ban or take roles from the server owner, or time out an administrator. If the owner's account is the one posting scams, Good Boy still removes the posts for a day and tells staff what to do: lock the server, reach the owner another way and report it to Discord. With anti-nuke on, staff are also warned when the owner's account starts deleting channels or roles fast, and `/backup restore` can bring them back.
 
+**Automatic updates.** This version includes the 4.4.2 fix. If you're on 4.4.0 or 4.4.1, install this version once by hand; those two versions can't update themselves. From then on, updates come by themselves again.
+
 **Lockdown covers voice.** `/lockdown on` now locks voice and stage channels as well as text ones: nobody new can join, and people already in a call can't talk, share their screen or use its chat. Pick **Text only** or **Voice only** if you want just one, and turn on **empty_voice** to move everyone who isn't staff out of voice. `/lockdown off` puts every channel back exactly as it was.
 
 ## 4.4.2
