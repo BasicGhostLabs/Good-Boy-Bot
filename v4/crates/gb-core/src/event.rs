@@ -397,10 +397,14 @@ pub enum Action {
         after_ms: u64,
     },
     /// Lock every text channel so nobody can talk (`on`), or put each one back exactly as it was (`/lockdown`).
+    /// Lock or open the server's channels. `scope`: "all" (text and voice), "text" or "voice". `clear_voice`: members
+    /// to move out of voice channels as the lock starts.
     Lockdown {
         on: bool,
         by: String,
         reason: String,
+        scope: String,
+        clear_voice: Vec<String>,
     },
     /// Look at the server's members for quiet ones (the Discord layer sends the member list to `inactive`).
     Inactive(Box<crate::stats::InactiveAsk>),

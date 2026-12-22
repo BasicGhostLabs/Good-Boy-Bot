@@ -6741,6 +6741,9 @@
     'move-afk': 'Move them to an AFK channel',
     deafen: 'Deafen them where they are',
     stay: 'Leave them where they are',
+    lock: 'Remove the messages and lock the account until staff check',
+    clean: 'Only remove the messages and tell staff',
+    off: 'Off',
   };
   // Settings that turn a module's only feature on or off: the module's own switch does that, so they only show when they
   // were switched off (paused) in Discord, to switch back on.

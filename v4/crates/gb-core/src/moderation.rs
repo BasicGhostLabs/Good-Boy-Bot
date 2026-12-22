@@ -29,6 +29,8 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "raidAction", label: "Raid action", kind: Kind::Select(&["alert", "timeout", "kick"]), default: Fallback::Str("alert") },
     Def { key: "minAccountAgeDays", label: "Flag accounts younger than this many days", kind: Kind::Number { min: 0, max: 365 }, default: Fallback::Int(0) },
     Def { key: "newAccountAction", label: "Young account action", kind: Kind::Select(&["alert", "kick"]), default: Fallback::Str("alert") },
+    Def { key: "hackedAction", label: "When an account looks hacked (the same link or picture in many channels at once)", kind: Kind::Select(&["lock", "clean", "off"]), default: Fallback::Str("lock") },
+    Def { key: "hackedChannels", label: "Hacked accounts: channels with the same message that count", kind: Kind::Number { min: 2, max: 10 }, default: Fallback::Int(3) },
     Def { key: "antiNuke", label: "Anti-nuke", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "nukeThreshold", label: "Anti-nuke: destructive actions by one person that set it off", kind: Kind::Number { min: 2, max: 20 }, default: Fallback::Int(3) },
     Def { key: "nukeWindowSeconds", label: "Anti-nuke: counted over this many seconds", kind: Kind::Number { min: 5, max: 300 }, default: Fallback::Int(30) },

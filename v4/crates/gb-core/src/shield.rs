@@ -114,8 +114,22 @@ impl Shield {
         now: i64,
     ) -> Vec<Action> {
         let _ = db;
-        if !settings.bool(guild, MODULE, "antiNuke") || executor == me || Some(executor) == owner || immune {
+        if !settings.bool(guild, MODULE, "antiNuke") || executor == me || immune {
             return Vec::new();
+        }
+        if Some(executor) == owner {
+            // nothing can stop the owner: staff are told, once per burst, in case the account was stolen
+            let window = settings.int(guild, MODULE, "nukeWindowSeconds") * 1000;
+            let threshold = settings.int(guild, MODULE, "nukeThreshold").max(1) as usize;
+            let mut nuke = self.nuke.lock().unwrap_or_else(|p| p.into_inner());
+            let key = format!("{guild}:{executor}");
+            let l = nuke.entry(key.clone()).or_default();
+            l.retain(|t| now - t < window);
+            l.push(now);
+            let n = l.len();
+            if n < threshold { return Vec::new(); }
+            nuke.remove(&key);
+            return alert(settings, guild, crate::hacked::owner_nuke_card(executor, n, window / 1000)).into_iter().collect();
         }
         let window = settings.int(guild, MODULE, "nukeWindowSeconds") * 1000;
         let threshold = settings.int(guild, MODULE, "nukeThreshold").max(1) as usize;

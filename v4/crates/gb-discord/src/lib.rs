@@ -594,7 +594,14 @@ impl Link {
                         .map_err(|e| format!("Could not update a message in channel {c}: {e}"))?;
                 }
             }
-            Action::Lockdown { on, .. } => self.lockdown(guild, on).await?,
+            Action::Lockdown { on, scope, clear_voice, .. } => {
+                let locked = self.lockdown(guild, on, &scope).await;
+                // out of voice as the lock starts (Discord: a member's channel set to none)
+                for u in clear_voice.iter().filter_map(|u| u.parse::<Id<twilight_model::id::marker::UserMarker>>().ok()) {
+                    let _ = self.http.update_guild_member(guild, u).channel_id(None).reason("Lockdown").await;
+                }
+                locked?
+            }
             Action::BiteWatch { .. } => {} // handled with the answer to the press (see `on_interaction`)
             Action::EditOrPost { channel, message, card, note } => {
                 let edited = match (
@@ -2245,7 +2252,7 @@ impl Link {
     /// Carries an action out on the side and notes a failure in the log.
     /// `/lockdown`: stops @everyone talking in every text channel, remembering exactly what each channel had so that
     /// opening the server again puts everything back as it was.
-    async fn lockdown(&self, guild: Id<GuildMarker>, on: bool) -> Result<(), String> {
+    async fn lockdown(&self, guild: Id<GuildMarker>, on: bool, scope: &str) -> Result<(), String> {
         use twilight_model::guild::Permissions as P;
         use twilight_model::http::permission_overwrite::{PermissionOverwrite, PermissionOverwriteType};
         let g = guild.to_string();
@@ -2254,6 +2261,10 @@ impl Link {
             | P::ADD_REACTIONS
             | P::CREATE_PUBLIC_THREADS
             | P::CREATE_PRIVATE_THREADS;
+        // voice: nobody new joins, and nobody in a call can talk, share their screen or use its text chat
+        let hush = P::CONNECT | P::SPEAK | P::STREAM | P::SEND_MESSAGES | P::ADD_REACTIONS | P::REQUEST_TO_SPEAK | P::USE_SOUNDBOARD;
+        use twilight_model::channel::ChannelType as T;
+        let (text, voice) = (scope != "voice", scope != "text");
         let everyone = guild.cast();
         let refused = |why: String| format!("Lockdown: {why} (I need Manage Channels and Manage Roles)");
         let mut failed = 0;
@@ -2268,13 +2279,10 @@ impl Link {
                 .map_err(|e| e.to_string())?;
             let mut saved = Vec::new();
             for c in all.iter().filter(|c| {
-                matches!(
-                    c.kind,
-                    twilight_model::channel::ChannelType::GuildText
-                        | twilight_model::channel::ChannelType::GuildAnnouncement
-                        | twilight_model::channel::ChannelType::GuildForum
-                )
+                (text && matches!(c.kind, T::GuildText | T::GuildAnnouncement | T::GuildForum))
+                    || (voice && matches!(c.kind, T::GuildVoice | T::GuildStageVoice))
             }) {
+                let block = if matches!(c.kind, T::GuildVoice | T::GuildStageVoice) { hush } else { talk };
                 let mine = c.permission_overwrites.as_ref().and_then(|o| {
                     o.iter().find(|o| {
                         o.id.get() == guild.get()
@@ -2285,8 +2293,8 @@ impl Link {
                     mine.map(|o| (o.allow, o.deny, true)).unwrap_or((P::empty(), P::empty(), false));
                 saved.push(json!({ "c": c.id.to_string(), "had": had, "allow": allow.bits(), "deny": deny.bits() }));
                 let over = PermissionOverwrite {
-                    allow: Some(allow & !talk),
-                    deny: Some(deny | talk),
+                    allow: Some(allow & !block),
+                    deny: Some(deny | block),
                     id: everyone,
                     kind: PermissionOverwriteType::Role,
                 };

@@ -203,6 +203,9 @@ window.GBHelp = {
   'moderation.raidAction': 'What happens to raiders: staff are alerted, raiders are timed out, or raiders are kicked.',
   'moderation.minAccountAgeDays': 'Flags new members whose Discord account is younger than this. Set 0 to turn off.',
   'moderation.newAccountAction': 'What happens to a flagged young account: staff are alerted, or it is kicked.',
+  'moderation.hackedAction':
+    'Stolen accounts post the same scam link or picture in channel after channel. Good Boy removes those posts, warns the channel and tells staff (in the raid and anti-nuke log). Locking also times the account out and takes its roles with dangerous permissions until staff press "It\'s safe". The server owner and roles above Good Boy can\'t be locked; their posts are still removed.',
+  'moderation.hackedChannels': 'How many channels the same post has to appear in (within about a minute and a half) to count. Plain chat never counts, only links, files and @everyone. Staff accounts need a scam link or twice as many channels.',
   'moderation.antiNuke':
     'Stops a staff account (or a hacked one) that suddenly deletes channels, roles or bans many people.',
   'moderation.nukeThreshold': 'How many destructive actions count as an attack. Works with the next setting.',

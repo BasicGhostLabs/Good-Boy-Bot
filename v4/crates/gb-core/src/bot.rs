@@ -894,7 +894,13 @@ impl Bot {
         // message log before that, so a removed message can still be shown.
         if self.on(&ev.guild, moderation::MODULE) {
             self.logs(&ev.guild).keep(&ev.id, &ev.place.channel, &ev.author, &ev.text, &ev.files, ev.at_ms);
-            let caught = self.moderation(&ev.guild, &self.server_name(&ev.guild)).on_message(ev);
+            // a hacked account first: it is counted before AutoMod removes the scam, and held accounts are cleaned up
+            let server = self.server_name(&ev.guild);
+            let hacked = crate::hacked::on_message(&self.db, &self.settings, &self.directory, &server, ev);
+            if !hacked.is_empty() {
+                return hacked;
+            }
+            let caught = self.moderation(&ev.guild, &server).on_message(ev);
             if !caught.is_empty() {
                 return caught;
             }
@@ -3669,6 +3675,7 @@ impl Bot {
             "money" | "econ" | "econlb" | "mpx" => money::MODULE,
             "mpurge" | "mapp" | "mapr" | "mrep" | "mban" => moderation::MODULE,
             "rsnz" | "remsave" => reminders::MODULE,
+            "hk" => moderation::MODULE,
             "sl" | "cf" | "bj" | "fh" | "fr" | "fsel" | "frod" | "fs" | "fdx" | "ar" | "pg" => casino::MODULE,
             "gw" => giveaways::MODULE,
             "tagbtn" => tags::MODULE,
@@ -3803,6 +3810,7 @@ impl Bot {
                 };
             }
             ("mpurge", rest) => return self.moderation(&ev.guild, "").purge_press(&ev.member, rest, ev.at_ms),
+            ("hk", rest) => return crate::hacked::button(&self.db, ev, rest),
             ("remsave", rest) => {
                 return vec![private(reminders::save_remind(
                     &self.db,

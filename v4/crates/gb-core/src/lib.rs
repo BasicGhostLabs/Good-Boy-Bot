@@ -42,6 +42,7 @@ pub mod goals;
 pub mod guide;
 pub mod info;
 pub mod integrations;
+pub mod hacked;
 pub mod invites;
 pub mod levelimport;
 pub mod levels;

@@ -1,7 +1,7 @@
 //! Moderation upgrades that go beyond Good Boy 3, all inside the moderation module:
 //! role-hierarchy checks, private notes and a watchlist, appeals with a staff vote, a second staff member's approval
 //! for bans and kicks, ban-evasion alerts when someone who looks like a banned member joins, "Report message", and
-//! `/lockdown` (stops everyone talking in every text channel, and puts every channel back exactly as it was).
+//! `/lockdown` (stops everyone talking in text and voice channels, and puts every channel back exactly as it was).
 
 use crate::bot::{CommandSpec, Directory, Opt, Sub, Takes};
 use crate::moderation::MODULE;
@@ -90,14 +90,18 @@ pub const COMMANDS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "lockdown",
-        about: "Stop everyone talking in every text channel, and undo it (staff)",
+        about: "Stop everyone talking in text and voice channels, and undo it (staff)",
         module: MODULE,
         options: &[],
         subs: &[
             Sub {
                 name: "on",
-                about: "Lock the server's text channels",
-                options: &[Opt { name: "reason", about: "Why", takes: Takes::Text, required: false }],
+                about: "Lock the server's text and voice channels",
+                options: &[
+                    Opt { name: "reason", about: "Why", takes: Takes::Text, required: false },
+                    Opt { name: "what", about: "Which channels (both if left empty)", takes: Takes::Choice(&[("Text and voice", "all"), ("Text only", "text"), ("Voice only", "voice")]), required: false },
+                    Opt { name: "empty_voice", about: "Also move everyone who isn't staff out of voice channels", takes: Takes::YesNo, required: false },
+                ],
             },
             Sub { name: "off", about: "Put every channel back as it was", options: &[] },
             Sub { name: "status", about: "Is the server locked?", options: &[] },
@@ -695,9 +699,18 @@ impl ModPlus<'_> {
                     return private("It is already locked down.");
                 }
                 let reason = ev.args.get("reason").map(|r| short(r.trim(), 300)).unwrap_or_default();
-                self.data().set("lockdown", &json!({ "by": ev.member.id, "at": ev.at_ms, "reason": reason }));
-                let mut out = private("🔒 Locking every text channel. This takes a moment.");
-                out.push(Action::Lockdown { on: true, by: ev.member.id.clone(), reason: reason.clone() });
+                let scope = match ev.args.get("what").map(String::as_str) { Some("text") => "text", Some("voice") => "voice", _ => "all" };
+                // emptying voice moves out everyone but bots, staff and whoever locked it
+                let clear: Vec<String> = if scope != "text" && ev.args.get("empty_voice").is_some_and(|v| v == "true") {
+                    self.dir.voice_rooms(self.guild).into_iter().flat_map(|(_, people)| people).map(|f| f.member)
+                        .filter(|m| !m.bot && m.id != ev.member.id && crate::hacked::perms_of(self.dir, self.guild, m) & crate::shield::DANGEROUS == 0 && !self.may(m, LOCKDOWN))
+                        .map(|m| m.id).collect()
+                } else { Vec::new() };
+                self.data().set("lockdown", &json!({ "by": ev.member.id, "at": ev.at_ms, "reason": reason, "scope": scope }));
+                let what = match scope { "text" => "every text channel", "voice" => "every voice channel", _ => "every text and voice channel" };
+                let moved = if clear.is_empty() { String::new() } else { format!(" and moving {} out of voice", crate::card::count(clear.len() as i64, "member")) };
+                let mut out = private(format!("🔒 Locking {what}{moved}. This takes a moment."));
+                out.push(Action::Lockdown { on: true, by: ev.member.id.clone(), reason: reason.clone(), scope: scope.into(), clear_voice: clear });
                 out.extend(self.to_staff(
                     "logToLockdown",
                     Card::new(Area::Moderation).title("🔒 Lockdown on").line(format!(
@@ -714,7 +727,7 @@ impl ModPlus<'_> {
                 }
                 self.data().delete("lockdown");
                 let mut out = private("🔓 Opening every channel again, exactly as it was.");
-                out.push(Action::Lockdown { on: false, by: ev.member.id.clone(), reason: String::new() });
+                out.push(Action::Lockdown { on: false, by: ev.member.id.clone(), reason: String::new(), scope: "all".into(), clear_voice: Vec::new() });
                 out.extend(
                     self.to_staff(
                         "logToLockdown",
