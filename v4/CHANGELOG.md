@@ -11,6 +11,8 @@ good boy now spots hacked accounts 🚨 when an account starts posting the same 
 
 **Automatic updates.** This version includes the 4.4.2 fix. If you're on 4.4.0 or 4.4.1, install this version once by hand; those two versions can't update themselves. From then on, updates come by themselves again.
 
+**Chat can be put back after a wipe.** Good Boy keeps a copy of the newest 200 messages in each channel (change the number, or turn it off, under Moderation). When a lockdown starts, it also saves older messages from each channel's history and makes a server backup, and nothing saved is thrown away until the lockdown ends. If channels get deleted, `/backup restore` makes them again and posts their messages back under each person's name and picture, with the time they were first sent. If a channel was emptied, `/backup messages` refills it. Files are listed by name, because Discord's file links stop working after a day.
+
 **Lockdown covers voice.** `/lockdown on` now locks voice and stage channels as well as text ones: nobody new can join, and people already in a call can't talk, share their screen or use its chat. Pick **Text only** or **Voice only** if you want just one, and turn on **empty_voice** to move everyone who isn't staff out of voice. `/lockdown off` puts every channel back exactly as it was.
 
 ## 4.4.2

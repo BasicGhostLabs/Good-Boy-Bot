@@ -43,6 +43,7 @@ pub mod guide;
 pub mod info;
 pub mod integrations;
 pub mod hacked;
+pub mod msgbackup;
 pub mod invites;
 pub mod levelimport;
 pub mod levels;

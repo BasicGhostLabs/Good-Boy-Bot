@@ -901,6 +901,9 @@ impl Bot {
                 return hacked;
             }
             let caught = self.moderation(&ev.guild, &server).on_message(ev);
+            if caught.is_empty() {
+                crate::msgbackup::on_message(&self.db, &self.settings, ev);
+            }
             if !caught.is_empty() {
                 return caught;
             }
@@ -1016,6 +1019,7 @@ impl Bot {
     }
     /// A message was deleted (one, or several at once).
     pub fn on_messages_deleted(&self, guild: &str, channel: &str, ids: &[String]) -> Vec<Action> {
+        crate::msgbackup::on_deleted(&self.db, guild, ids);
         if self.on(guild, tickets::MODULE) {
             for id in ids {
                 self.tickets(guild).on_message_deleted(id);
@@ -1058,6 +1062,7 @@ impl Bot {
         url: &str,
         at: i64,
     ) -> Vec<Action> {
+        crate::msgbackup::on_edit(&self.db, guild, id, text);
         if self.on(guild, tickets::MODULE) && self.settings.bool(guild, tickets::MODULE, "archiveTickets") {
             self.tickets(guild).on_message_edited(id, text, at);
         }
@@ -1761,6 +1766,32 @@ impl Bot {
         roleplay::post(&self.db, &self.settings, guild, action, from, to, gif, me)
     }
     /// A snapshot of the server's layout was made for `/backup create` (or the weekly one, `by` "auto").
+    /// Messages read from a channel's history, saved where there was no copy yet.
+    pub fn messages_fill(&self, guild: &str, list: &[gb_data::backup::SavedMessage]) -> usize {
+        crate::msgbackup::fill(&self.db, guild, list)
+    }
+    /// How many of each channel's newest messages are kept (0: none).
+    pub fn messages_keep(&self, guild: &str) -> i64 {
+        crate::msgbackup::keep(&self.settings, guild)
+    }
+    pub fn saved_messages(&self, guild: &str, channel: &str) -> Vec<gb_data::backup::SavedMessage> {
+        self.db.get().saved_messages(guild, channel).unwrap_or_default()
+    }
+    /// A restore made a channel again: its saved messages belong to the new one now.
+    pub fn saved_messages_move(&self, guild: &str, from: &str, to: &str) {
+        let _ = self.db.get().saved_messages_move(guild, from, to);
+    }
+    /// The lockdown's backup is done: the lockdown log hears what was saved.
+    pub fn on_snapshot(&self, guild: &str, backup: Option<i64>, filled: usize) -> Vec<Action> {
+        let (all, channels) = self.db.get().saved_message_count(guild).unwrap_or((0, 0));
+        let first = match backup { Some(n) => format!("💾 Saved server backup **#{n}** (roles, channels and permissions)"), None => "⚠️ I couldn't make a server backup (I need to see every channel)".into() };
+        let card = Card::new(Area::Moderation).line(format!("{first}, and copies of **{all}** messages in {channels} channels ({filled} read from history just now). If anything gets wiped: `/backup restore` puts channels back with their messages, and `/backup messages` refills one channel."));
+        crate::logs::to_log(&self.settings, guild, "lockdown", card).into_iter().collect()
+    }
+    /// What a restore posts back, and how it reports.
+    pub fn repost_text(m: &gb_data::backup::SavedMessage) -> (String, String) {
+        (crate::msgbackup::repost_name(m), crate::msgbackup::repost_text(m))
+    }
     pub fn backup_saved(&self, guild: &str, by: &str, data: &serde_json::Value, now: i64) -> Card {
         backup::saved(&self.db, guild, by, data, now)
     }

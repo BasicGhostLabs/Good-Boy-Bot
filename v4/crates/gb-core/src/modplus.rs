@@ -711,6 +711,8 @@ impl ModPlus<'_> {
                 let moved = if clear.is_empty() { String::new() } else { format!(" and moving {} out of voice", crate::card::count(clear.len() as i64, "member")) };
                 let mut out = private(format!("🔒 Locking {what}{moved}. This takes a moment."));
                 out.push(Action::Lockdown { on: true, by: ev.member.id.clone(), reason: reason.clone(), scope: scope.into(), clear_voice: clear });
+                // a backup and copies of every channel's messages, before anything else can happen
+                out.push(Action::Snapshot { by: ev.member.id.clone() });
                 out.extend(self.to_staff(
                     "logToLockdown",
                     Card::new(Area::Moderation).title("🔒 Lockdown on").line(format!(

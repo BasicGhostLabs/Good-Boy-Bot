@@ -594,6 +594,23 @@ impl Link {
                         .map_err(|e| format!("Could not update a message in channel {c}: {e}"))?;
                 }
             }
+            Action::Snapshot { by } => {
+                let g = guild.to_string();
+                let backup = match self.layout(guild).await {
+                    Ok(layout) => {
+                        let _ = self.bot.backup_saved(&g, &format!("lockdown by {by}"), &layout, now_ms());
+                        self.bot.db.get().backups(&g).ok().and_then(|l| l.first().map(|b| b.0))
+                    }
+                    Err(_) => None,
+                };
+                let filled = self.read_history(guild).await;
+                for a in self.bot.on_snapshot(&g, backup, filled) { Box::pin(self.perform(guild, a)).await?; }
+            }
+            Action::Repost { channel, by } => {
+                let Ok(c) = channel.parse::<Id<ChannelMarker>>() else { return Ok(()) };
+                let (done, why) = self.repost_saved(guild, c).await;
+                eprintln!("Put back {done} saved messages in {c} for {by}{}", why.map(|w| format!(" ({w})")).unwrap_or_default());
+            }
             Action::Lockdown { on, scope, clear_voice, .. } => {
                 let locked = self.lockdown(guild, on, &scope).await;
                 // out of voice as the lock starts (Discord: a member's channel set to none)
@@ -2339,6 +2356,69 @@ impl Link {
             ));
         }
         Ok(())
+    }
+    /// Reads the newest messages of every text channel (as many as the server keeps) and saves the ones there is no
+    /// copy of yet. Gives how many were new.
+    async fn read_history(&self, guild: Id<GuildMarker>) -> usize {
+        use twilight_model::channel::ChannelType as T;
+        let g = guild.to_string();
+        let keep = self.bot.messages_keep(&g);
+        if keep == 0 { return 0; }
+        let Some(all) = async { self.http.guild_channels(guild).await.ok()?.models().await.ok() }.await else { return 0 };
+        let mut filled = 0;
+        for c in all.iter().filter(|c| matches!(c.kind, T::GuildText | T::GuildAnnouncement)) {
+            let (mut before, mut got) = (None, 0i64);
+            while got < keep {
+                let req = self.http.channel_messages(c.id).limit(100);
+                let page = match before { Some(b) => req.before(b).await, None => req.await };
+                let Some(list) = (match page { Ok(p) => p.models().await.ok(), Err(_) => None }) else { break };
+                if list.is_empty() { break; }
+                got += list.len() as i64;
+                before = list.iter().min_by_key(|m| m.timestamp.as_micros()).map(|m| m.id);
+                let saved: Vec<gb_data::backup::SavedMessage> = list.iter().filter(|m| !m.author.bot).map(|m| gb_data::backup::SavedMessage {
+                    id: m.id.to_string(),
+                    channel: c.id.to_string(),
+                    author: m.author.id.to_string(),
+                    name: m.member.as_ref().and_then(|p| p.nick.clone()).or_else(|| m.author.global_name.clone()).unwrap_or_else(|| m.author.name.clone()),
+                    avatar: m.author.avatar.map(|h| format!("https://cdn.discordapp.com/avatars/{}/{h}.png?size=128", m.author.id)),
+                    content: m.content.clone(),
+                    files: serde_json::to_string(&m.attachments.iter().take(10).map(|a| a.filename.clone()).collect::<Vec<_>>()).unwrap_or_else(|_| "[]".into()),
+                    at: m.timestamp.as_micros() / 1000,
+                }).collect();
+                filled += self.bot.messages_fill(&g, &saved);
+                if list.len() < 100 { break; }
+            }
+        }
+        filled
+    }
+    /// Posts a channel's saved messages again through a webhook, under each author's name and picture, oldest first.
+    /// Messages still in the channel are skipped. Gives how many were posted, and why it stopped early.
+    async fn repost_saved(&self, guild: Id<GuildMarker>, channel: Id<ChannelMarker>) -> (usize, Option<String>) {
+        let saved = self.bot.saved_messages(&guild.to_string(), &channel.to_string());
+        if saved.is_empty() { return (0, None); }
+        // what is still there (the newest 100 are enough: a wiped channel has few or none)
+        let still: std::collections::HashSet<String> = async { self.http.channel_messages(channel).limit(100).await.ok()?.models().await.ok() }
+            .await.unwrap_or_default().into_iter().map(|m| m.id.to_string()).collect();
+        let hook = match self.http.create_webhook(channel, "Good Boy restore").await {
+            Ok(r) => match r.model().await { Ok(w) => w, Err(e) => return (0, Some(e.to_string())) },
+            Err(e) => return (0, Some(format!("I need Manage Webhooks in that channel ({e})"))),
+        };
+        let Some(token) = hook.token.clone() else { return (0, Some("Discord gave no webhook token".into())) };
+        let none = AllowedMentions { parse: Vec::new(), replied_user: false, roles: Vec::new(), users: Vec::new() };
+        let (mut done, mut why) = (0, None);
+        for m in saved.iter().filter(|m| !still.contains(&m.id)) {
+            let (name, text) = gb_core::Bot::repost_text(m);
+            let mut req = self.http.execute_webhook(hook.id, &token).username(&name).content(&text).allowed_mentions(Some(&none));
+            if let Some(a) = m.avatar.as_deref() { req = req.avatar_url(a); }
+            match req.await {
+                Ok(_) => done += 1,
+                Err(e) => { why = Some(e.to_string()); break; }
+            }
+            // webhooks may post about 5 times every 2 seconds
+            tokio::time::sleep(std::time::Duration::from_millis(450)).await;
+        }
+        let _ = self.http.delete_webhook(hook.id).await;
+        (done, why)
     }
     /// The sound of one of the music bots: 0 is the main bot, 1 and up are helpers.
     fn voice_for(&self, slot: usize) -> &Arc<voice::Voice> {
@@ -4205,7 +4285,26 @@ impl Link {
                         Some((roles, channels)) => {
                             let (r, c, f) =
                                 self.restore(guild, &roles, &channels, &format!("Backup #{n} restored")).await;
-                            gb_core::backup::restored(r, c, &f)
+                            // the channels made again get their saved messages back, in the background
+                            let made = async { self.http.guild_channels(guild).await.ok()?.models().await.ok() }.await.unwrap_or_default();
+                            let mut refill = Vec::new();
+                            for old in &channels {
+                                let (Some(id), Some(name)) = (old["id"].as_str(), old["name"].as_str()) else { continue };
+                                let kind = old["type"].as_u64().unwrap_or(99) as u8;
+                                if let Some(new) = made.iter().find(|x| x.name.as_deref() == Some(name) && u8::from(x.kind) == kind && x.id.to_string() != id) {
+                                    if !self.bot.saved_messages(&g, id).is_empty() {
+                                        self.bot.saved_messages_move(&g, id, &new.id.to_string());
+                                        refill.push(new.id);
+                                    }
+                                }
+                            }
+                            let mut card = gb_core::backup::restored(r, c, &f);
+                            if !refill.is_empty() {
+                                card = card.line(format!("♻️ Putting back the saved messages of {} now. This takes about a second per message.", gb_core::card::count(refill.len() as i64, "channel")));
+                                let link = self.clone();
+                                tokio::spawn(async move { for c in refill { let _ = link.repost_saved(guild, c).await; } });
+                            }
+                            card
                         }
                         None => Card::new(gb_core::Area::General)
                             .line(format!("There's no backup #{n}. See `/backup list`."))

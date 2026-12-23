@@ -203,6 +203,7 @@ window.GBHelp = {
   'moderation.raidAction': 'What happens to raiders: staff are alerted, raiders are timed out, or raiders are kicked.',
   'moderation.minAccountAgeDays': 'Flags new members whose Discord account is younger than this. Set 0 to turn off.',
   'moderation.newAccountAction': 'What happens to a flagged young account: staff are alerted, or it is kicked.',
+  'moderation.keepMessages': 'Good Boy keeps a copy of the newest messages in each channel (on this computer), so chat can be put back if channels are deleted or emptied. A lockdown also saves older ones from each channel\'s history and makes a server backup. 0 keeps none.',
   'moderation.hackedAction':
     'Stolen accounts post the same scam link or picture in channel after channel. Good Boy removes those posts, warns the channel and tells staff (in the raid and anti-nuke log). Locking also times the account out and takes its roles with dangerous permissions until staff press "It\'s safe". The server owner and roles above Good Boy can\'t be locked; their posts are still removed.',
   'moderation.hackedChannels': 'How many channels the same post has to appear in (within about a minute and a half) to count. Plain chat never counts, only links, files and @everyone. Staff accounts need a scam link or twice as many channels.',

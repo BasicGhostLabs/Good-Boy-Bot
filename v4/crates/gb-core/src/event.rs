@@ -397,6 +397,15 @@ pub enum Action {
         after_ms: u64,
     },
     /// Lock every text channel so nobody can talk (`on`), or put each one back exactly as it was (`/lockdown`).
+    /// A lockdown started: take a server backup and fill in each channel's saved messages from its history.
+    Snapshot {
+        by: String,
+    },
+    /// Post a channel's saved messages again (after a wipe), skipping any still there. `by` asked.
+    Repost {
+        channel: String,
+        by: String,
+    },
     /// Lock or open the server's channels. `scope`: "all" (text and voice), "text" or "voice". `clear_voice`: members
     /// to move out of voice channels as the lock starts.
     Lockdown {

@@ -129,3 +129,39 @@ fn anti_nuke_tells_staff_when_the_owner_account_goes_wild() {
     assert!(kinds(&out).contains("owner's account is deleting fast"), "{out:?}");
     assert!(!out.iter().any(|a| matches!(a, Action::Roles { .. } | Action::Ban { .. })));
 }
+
+#[test]
+fn messages_are_kept_for_putting_back() {
+    use gb_core::msgbackup;
+    let (_tmp, bot) = bot();
+    let kai = Member { id: "900000000000000001".into(), name: "Kai".into(), avatar: Some("https://cdn.example/a.png".into()), ..Default::default() };
+    let ch = "800000000000000001";
+    bot.settings.set(G, "moderation", "keepMessages", &serde_json::json!(3)).unwrap();
+    for i in 0..5 { post(&bot, &kai, ch, &format!("10{i}"), &format!("hello {i}"), NOW + i); }
+    let saved = bot.saved_messages(G, ch);
+    assert_eq!(saved.iter().map(|m| m.content.as_str()).collect::<Vec<_>>(), ["hello 2", "hello 3", "hello 4"], "only the newest 3");
+    // one deleted by its author goes; a purge keeps them
+    bot.on_messages_deleted(G, ch, &["104".into()]);
+    assert_eq!(bot.saved_messages(G, ch).len(), 2);
+    bot.on_messages_deleted(G, ch, &["102".into(), "103".into()]);
+    assert_eq!(bot.saved_messages(G, ch).len(), 2);
+    // during a lockdown nothing is pushed out, and the lockdown takes a snapshot
+    let staff = Member { id: "900000000000000009".into(), perms: gb_core::perms::ADMINISTRATOR, ..Default::default() };
+    let out = bot.on_command(&CommandEvent { guild: G.into(), place: Place::channel(ch), member: staff, name: "lockdown".into(), sub: Some("on".into()), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    assert!(out.iter().any(|a| matches!(a, Action::Snapshot { .. })), "{out:?}");
+    for i in 5..9 { post(&bot, &kai, ch, &format!("10{i}"), &format!("hello {i}"), NOW + 100 + i); }
+    assert_eq!(bot.saved_messages(G, ch).len(), 6);
+    bot.on_messages_deleted(G, ch, &["105".into()]);
+    assert_eq!(bot.saved_messages(G, ch).len(), 6, "kept while locked");
+    // what a reposted message looks like
+    let m = &bot.saved_messages(G, ch)[0];
+    let (name, text) = Bot::repost_text(m);
+    assert_eq!(name, "Kai");
+    assert!(text.starts_with("hello 2") && text.contains("first sent <t:"), "{text}");
+    assert_eq!(msgbackup::repost_name(&gb_data::backup::SavedMessage { name: "Discord Mod".into(), ..Default::default() }), "Disc0rd M0d");
+    // /backup messages in the channel puts them back
+    bot.db.get().set_module_enabled(G, "backup", true).unwrap();
+    let admin = Member { id: "900000000000000009".into(), perms: gb_core::perms::ADMINISTRATOR, ..Default::default() };
+    let out = bot.on_command(&CommandEvent { guild: G.into(), place: Place::channel(ch), member: admin, name: "backup".into(), sub: Some("messages".into()), at_ms: NOW, ..Default::default() }, &|_| None, &mut |lo, _| lo);
+    assert!(out.iter().any(|a| matches!(a, Action::Repost { .. })), "{out:?}");
+}
