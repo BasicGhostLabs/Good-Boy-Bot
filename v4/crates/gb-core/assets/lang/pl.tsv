@@ -2261,3 +2261,1276 @@ your poll	Twoja ankieta
 🧹 This channel was cleared by a moderator.	🧹 Ten kanał został wyczyszczony przez moderatora.
 🪙 Coin flip	🪙 Rzut monetą
 🪝 You still have a fish on the line from your last cast. Here it is, reel it in!	🪝 Masz jeszcze rybę na haczyku z poprzedniego rzutu. Oto ona, zwiń ją!
+
+# Replies with names and numbers in them
+You don't have permission for that (`{}`).	Nie masz do tego uprawnień (`{}`).
+You only have {}.	Masz tylko {}.
+The picture could not be saved ({}).	Nie udało się zapisać obrazka ({}).
+The wallet could not be changed just now ({}).	Nie udało się teraz zmienić portfela ({}).
+There's no backup #{}. See `/backup list`.	Nie ma kopii zapasowej #{}. Zobacz `/backup list`.
+This server already has {} playlists. Delete one first.	Ten serwer ma już {1} {1|playlistę|playlisty|playlist}. Najpierw usuń jedną.
+{} reached level {}	{} osiąga poziom {}
+Busiest channels	Najbardziej aktywne kanały
+**{}** must be a whole number.	**{}** musi być liczbą całkowitą.
+Account checked by staff ({})	Konto sprawdzone przez ekipę ({})
+Appeal #{} accepted	Odwołanie #{} przyjęte
+By {} ({}) from the dashboard	Przez {} ({}) z panelu
+Cash out {}	Wypłać {}
+Cashed out at {}	Wypłacono przy {}
+I couldn't change that: {}	Nie udało mi się tego zmienić: {}
+It can't happen any more: {}	To już nie może się wydarzyć: {}
+Join <#{}> to use TTS with me.	Dołącz do <#{}>, aby używać ze mną TTS.
+Level {} reward	Nagroda za poziom {}
+Okay, I'll remind you <t:{}:R> (<t:{}:f>).	Dobrze, przypomnę Ci <t:{}:R> (<t:{}:f>).
+Please wait {}s before another suggestion.	Poczekaj {} s przed kolejną sugestią.
+Server default ({})	Domyślne dla serwera ({})
+That draft was already {}.	Ten szkic był już {}.
+The shop can hold up to {} items.	Sklep może mieć maksymalnie {} przedmiotów.
+Unknown provider. Available: {}	Nieznany dostawca. Dostępne: {}
+Unverified role: {}	Rola niezweryfikowanych: {}
+Up to {} feeds per server.	Maksymalnie {} kanałów wiadomości na serwer.
+What's new in Good Boy {}	Co nowego w Good Boyu {}
+You can keep {} reminders at a time. Cancel one with `/remind cancel`.	Możesz mieć naraz {1} {1|przypomnienie|przypomnienia|przypomnień}. Anuluj jedno przez `/remind cancel`.
+You have {}. Pick who to pay and how much in the form.	Masz {}. Wybierz w formularzu, komu i ile zapłacić.
+You're on Team {}.{}	Jesteś w drużynie {}.{}
+{} critter appeared!	Pojawił się stworek {}!
+{} in all	{} łącznie
+{} is turned off in this server.	{} jest wyłączone na tym serwerze.
+{} of {} fish found	Znaleziono {} z {} ryb
+{} · {} kg · {} coins	{} · {} kg · {} monet
+{} / {} XP to level {}	{} / {} XP do poziomu {}
+<@{}> now has {}.	<@{}> ma teraz {}.
+Posted in <#{}>. To change it later: `/say edit` with that message's link.	Opublikowano w <#{}>. Aby to później zmienić: `/say edit` z linkiem do tej wiadomości.
+You took {}.	Wziąłeś {}.
+You swapped {} for {}.{}	Wymieniłeś {} na {}.{}
+You now have {} and {}.	Masz teraz {} i {}.
+Mixed up {} songs.	Przetasowano {1} {1|utwór|utwory|utworów}.
+Your line snagged on something heavy... it's not a fish, it's an **old rod** from one of the wrecks!	Twoja żyłka zahaczyła o coś ciężkiego... to nie ryba, to **stara wędka** z jednego z wraków!
+#{} looks like the {} channel	#{} wygląda na kanał {}
+**#{}** · {} · {} roles, {} channels · {}	**#{}** · {} · ról: {}, kanałów: {} · {}
+Action taken	Podjęte działanie
+**All pairs found** with {} mistake{}	**Znaleziono wszystkie pary**, błędy: {1}
+All time	Cały czas
+{} h voice · {} active days	{} h na głosowym · aktywne dni: {}
+Also playing	Gra też
+{}The buttons work on the music in your own voice channel. Press **Add** from another call and a free music bot comes to you.	{}Przyciski działają na muzykę w Twoim kanale głosowym. Naciśnij **Dodaj** z innej rozmowy, a przyjdzie do Ciebie wolny bot muzyczny.
+Luck +{}% · Zone {} · Power {} · Line {}	Szczęście +{}% · Strefa {} · Siła {} · Żyłka {}
+At home	W domu
+Author (staff only)	Autor (widzi tylko ekipa)
+**Bag** {} fish worth {} · **Caught** {} of {} casts	**Torba** {} ryb warte {} · **Złowiono** {} z {} rzutów
+Bait (one per cast)	Przynęta (jedna na rzut)
+Count author's own star: {}	Licz własną gwiazdkę autora: {}
+Ignore bot messages: {}	Ignoruj wiadomości botów: {}
+Remove from board when below threshold: {}	Usuń z tablicy po spadku poniżej progu: {}
+Allow NSFW channels: {}	Zezwalaj na kanały NSFW: {}
+**Boosts** {} (tier {}) · **Created** {} · **Messages tracked** {}	**Boosty** {} (poziom {}) · **Utworzono** {} · **Śledzone wiadomości** {}
+By category	Według kategorii
+**By** <@{}> · **In** <#{}>{}	**Przez** <@{}> · **W** <#{}>{}
+Categories to add	Kategorie do dodania
+**Category** {} {} · **Urgency** {} · **Opened by** <@{}> {}	**Kategoria** {} {} · **Pilność** {} · **Otworzył(a)** <@{}> {}
+Channels to add ({})	Kanały do dodania ({})
+Connected to the bot	Połączone z botem
+**Daily streak** 🔥 {} (best {})  ·  🛡️ {}	**Dzienna seria** 🔥 {} (najlepsza {})  ·  🛡️ {}
+**Duration / notes** {}	**Czas / notatki** {}
+**Emoji × threshold** {} × {}	**Emoji × próg** {} × {}
+Exact message sent to them (DM)	Dokładna wiadomość wysłana do nich (DM)
+Features on here ({})	Funkcje włączone tutaj ({})
+Their reason for the appeal	Ich powód odwołania
+Fun fact	Ciekawostka
+**Getting started**{}:	**Jak zacząć**{}:
+Grabbed by <@{}>!	Złapane przez <@{}>!
+Dropped by <@{}>	Upuszczone przez <@{}>
+Handled by	Obsłużone przez
+Ignored channels	Ignorowane kanały
+**In the treasury** {}	**W skarbcu** {}
+**Collected in all** {}  ·  **Paid out** {}	**Zebrano łącznie** {}  ·  **Wypłacono** {}
+**In the wallet** {}	**W portfelu** {}
+**Invited by** <@{}>	**Zaproszony przez** <@{}>
+Last 7 days	Ostatnie 7 dni
+**Last active** {} · **Joined** {}	**Ostatnio aktywny** {} · **Dołączył** {}
+Last month	Poprzedni miesiąc
+Last setup	Ostatni zestaw
+Last {} days	Ostatnie {} dni
+{} · First reply {} · To close {}	{} · Pierwsza odpowiedź {} · Do zamknięcia {}
+{} auto-closed · {} closed without notes	Zamknięte automatycznie: {} · zamknięte bez notatek: {}
+Linked accounts (not verified)	Połączone konta (niezweryfikowane)
+**Math mode!** For the next 2 minutes, counting pauses and I ask math problems{}. Wrong answers don't break the count. Harder problems are worth more.	**Tryb matematyczny!** Przez następne 2 minuty liczenie jest wstrzymane, a ja zadaję zadania matematyczne{}. Złe odpowiedzi nie przerywają liczenia. Trudniejsze zadania są warte więcej.
+**Members here** {} · **License** {}	**Członkowie tutaj** {} · **Licencja** {}
+**Members** {} · **Channels** {} · **Roles** {}	**Członkowie** {} · **Kanały** {} · **Role** {}
+**Messages** {} · **Voice hours** {} · **Reactions** {}	**Wiadomości** {} · **Godziny na głosowym** {} · **Reakcje** {}
+**Active members** {} · **Joined / left** +{} / −{}	**Aktywni członkowie** {} · **Dołączyli / odeszli** +{} / −{}
+**Voice hours** {} · **Reactions given** {}	**Godziny na głosowym** {} · **Dane reakcje** {}
+**Active days** {} · **Message rank** {}	**Aktywne dni** {} · **Miejsce w wiadomościach** {}
+**Mod log** (warnings, timeouts, kicks, bans, AutoMod): {}	**Log moderacji** (ostrzeżenia, wyciszenia, wyrzucenia, bany, AutoMod): {}
+Month by month	Miesiąc po miesiącu
+Most active	Najbardziej aktywni
+**Most likely:** {}	**Najbardziej prawdopodobne:** {}
+Most messages	Najwięcej wiadomości
+Most time in voice	Najwięcej czasu na głosowym
+**Next daily** {}  ·  **Earned in total** {}	**Następna dzienna** {}  ·  **Zarobiono łącznie** {}
+Next up	Następne
+{} (you have {})	{} (masz {})
+{} {} fish from your bag (you have {}; mutated fish don't count)	{} {} ryb z Twojej torby (masz {}; zmutowane ryby się nie liczą)
+No XP in:	Bez XP w:
+Support tickets never give XP.	Zgłoszenia pomocy nigdy nie dają XP.
+**Not sent** (DMs to members are off). They would have been told:	**Nie wysłano** (DM do członków są wyłączone). Dostaliby wiadomość:
+**Now playing:** {}	**Teraz gra:** {}
+**Open now** {} · **Opened (all time)** {} · **Closed (all time)** {}	**Otwarte teraz** {} · **Otwarte (łącznie)** {} · **Zamknięte (łącznie)** {}
+Opened by @{}	Otworzył(a) @{}
+Opened by	Otworzył(a)
+**Players** {} / {} · **Version** {}	**Gracze** {} / {} · **Wersja** {}
+Priority changes	Zmiany priorytetu
+Privileged intents	Uprzywilejowane uprawnienia
+{} Message Content{}	{} Treść wiadomości{}
+**Rank** {} · **Total XP** {} · **Messages** {} · **Reputation** {}	**Miejsce** {} · **Łączne XP** {} · **Wiadomości** {} · **Reputacja** {}
+**{}** out of 5 from {} member{}	**{1}** na 5 od {2} {2|członka|członków|członków}
+Report outcome	Wynik zgłoszenia
+**Reported by** <@{}> {} · **Ticket** {}	**Zgłosił(a)** <@{}> {} · **Zgłoszenie** {}
+Reported person	Zgłoszona osoba
+Rods to earn	Wędki do zdobycia
+Roles to add	Role do dodania
+**Roster ({})**  name · Rarity · Hp / atk / def / spd	**Skład ({})**  nazwa · Rzadkość · Hp / atk / obr / szyb
+**Season {}** starts now. Everyone is back to level 0, and last season's XP is kept in their all-time total.	**Sezon {}** zaczyna się teraz. Wszyscy wracają do poziomu 0, a XP z poprzedniego sezonu zostaje w ich łącznej sumie.
+**Season {}** · Ended <t:{}:d> · {}	**Sezon {}** · Zakończony <t:{}:d> · {}
+**Server log** (the events below): {}	**Log serwera** (zdarzenia poniżej): {}
+**Shared by** {}	**Udostępnione przez** {}
+Staff note	Notatka ekipy
+Starred messages	Wiadomości z gwiazdkami
+**Status** {} · **Urgency** {}	**Status** {} · **Pilność** {}
+Strong against	Silny przeciwko
+Tackle (kept forever)	Sprzęt (na zawsze)
+The 8-ball says	Magiczna kula mówi
+**The main bot** · {}	**Główny bot** · {}
+The message	Wiadomość
+**Then I will** connect the welcome, log and ticket channels to the bot, turn on {}, and post the rules and the ticket buttons.	**Potem** podłączę kanały powitań, logów i zgłoszeń do bota, włączę {} i opublikuję zasady oraz przyciski zgłoszeń.
+This month	Ten miesiąc
+This week · New {}	Ten tydzień · Nowe {}
+Today · {}/3 · New {}	Dzisiaj · {}/3 · Nowe {}
+Top counters	Najlepsi liczący
+Top word chainers	Najlepsi w łańcuchu słów
+Trash Bait (made from junk)	Przynęta ze śmieci (zrobiona ze śmieci)
+Luck {} · Fish weigh {}% more · {} junk makes {} · You have {} junk and {} Trash Bait	Szczęście {} · Ryby ważą o {}% więcej · {} śmieci daje {} · Masz {} śmieci i {} Przynęty ze śmieci
+Up next	Następne w kolejce
+**Verified role** {}	**Rola zweryfikowanych** {}
+**Unverified role** {}	**Rola niezweryfikowanych** {}
+**Members verified** {}	**Zweryfikowani członkowie** {}
+**Version** v{} · **Features on here** {}	**Wersja** v{} · **Funkcje włączone tutaj** {}
+**Version** v{} · **Uptime** {} · **Servers** {}	**Wersja** v{} · **Czas działania** {} · **Serwery** {}
+**Wallet** {}  ·  **Bank** {}  ·  **Interest** {}	**Portfel** {}  ·  **Bank** {}  ·  **Odsetki** {}
+**Wallet** {}  ·  **Rank** {}	**Portfel** {}  ·  **Miejsce** {}
+Watch log	Dziennik obserwacji
+What was reported	Co zostało zgłoszone
+XP boosts	Bonusy XP
+A member gets their best role boost, times the boost of the channel they're in.	Członek dostaje swój najlepszy bonus z roli, pomnożony przez bonus kanału, w którym jest.
+You asked	Zapytałeś
+**You have** {}  ·  {}	**Masz** {}  ·  {}
+**{} of 8 pairs** · Mistakes **{}** · Paying **{}** right now	**{} z 8 par** · Błędy **{}** · Wypłata teraz **{}**
+**{} · Team {}** is full: {}.{}	**{} · Drużyna {}** jest pełna: {}.{}
+**{} · Team {}** is ready: {}. Hop in <#{}>.	**{} · Drużyna {}** jest gotowa: {}. Wskakuj do <#{}>.
+**{}** ({}, <@{}>) · {} · Score **{}** of {}	**{}** ({}, <@{}>) · {} · Wynik **{}** z {}
+**{}** belongs to a bot or a server subscription, so Discord doesn't let anyone give or take it.	**{}** należy do bota lub subskrypcji serwera, więc Discord nikomu nie pozwala jej dać ani odebrać.
+**{}** can be at most {}.	**{}** może wynosić najwyżej {}.
+**{}** can be listed as inactive again.	**{}** może znowu pojawiać się na liście nieaktywnych.
+**{}** can be seen by: {}.	**{}** mogą widzieć: {}.
+**{}** has **{}** reputation.	**{}** ma **{}** reputacji.
+**{}** has ended. Empty team rooms were removed; the others go when their players leave.	**{}** się zakończyło. Puste pokoje drużyn usunięto; pozostałe znikną, gdy wyjdą z nich gracze.
+**{}** has no setting called `{}`. `/config module:{}` lists them.	**{}** nie ma ustawienia o nazwie `{}`. `/config module:{}` je wypisuje.
+**{}** has no settings to change here.	**{}** nie ma tu ustawień do zmiany.
+**{}** has powerful permissions (like Administrator, Manage Server/Roles/Channels, ban/kick, timeout, delete messages or @everyone). I won't hand that out automatically.	**{}** ma potężne uprawnienia (np. Administrator, Zarządzanie serwerem/rolami/kanałami, banowanie/wyrzucanie, wyciszanie, usuwanie wiadomości lub @everyone). Nie będę jej rozdawać automatycznie.
+**{}** is AFK: {} ({})	**{}** jest AFK: {} ({})
+**{}** is above Good Boy's role, so Good Boy can't give or take it. Drag Good Boy's role higher in Server Settings > Roles.	**{}** jest wyżej niż rola Good Boya, więc Good Boy nie może jej dać ani odebrać. Przeciągnij rolę Good Boya wyżej w Ustawienia serwera > Role.
+**{}** is above my highest role. Move my role up in Server Settings > Roles.	**{}** jest wyżej niż moja najwyższa rola. Przesuń moją rolę wyżej w Ustawienia serwera > Role.
+**{}** is already {}.	**{}** jest już {}.
+**{}** is at or above your own highest role.	**{}** jest na poziomie Twojej najwyższej roli lub wyżej.
+**{}** is managed by an integration.	**{}** jest zarządzana przez integrację.
+**{}** is now the {}.	**{}** to teraz {}.
+**{}** is now {} · {}{}.	**{}** jest teraz {} · {}{}.
+**{}** is open in <#{}>. Teams of {}, up to {} teams. Use the panel's buttons to lock sign-ups or end the event.	**{}** jest otwarte w <#{}>. Drużyny po {}, maksymalnie {} drużyn. Użyj przycisków panelu, aby zamknąć zapisy lub zakończyć wydarzenie.
+**{}** is set to a channel that was deleted. Pick another one on the dashboard.	**{}** jest ustawione na kanał, który został usunięty. Wybierz inny w panelu.
+**{}** is set to a role that was deleted. Pick another one on the dashboard.	**{}** jest ustawione na rolę, która została usunięta. Wybierz inną w panelu.
+**{}** is switched off in this channel, so it works everywhere else. Only an admin can change that, on the dashboard: {} > Switched off in these channels.	**{}** jest wyłączone na tym kanale, więc działa wszędzie indziej. Tylko administrator może to zmienić w panelu: {} > Wyłączone na tych kanałach.
+**{}** is talking: everything you write in this server is sent as them until you switch.	**{}** mówi: wszystko, co piszesz na tym serwerze, jest wysyłane jako ta osoba, dopóki nie przełączysz.
+**{}** is {}. Give a `value` to change it.	**{}** ma wartość {}. Podaj `value`, aby to zmienić.
+**{}** listed · {} quiet 60+ days · {} quiet 90+ days · {} never spoke{}	**{}** na liście · {} cicho 60+ dni · {} cicho 90+ dni · {} nigdy się nie odezwało{}
+**{}** member{} not been active in the last {} days.	**{1}** {1|członek nie był|członków nie było|członków nie było} aktywnych w ostatnich {3} dniach.
+**{}** must be at least {}.	**{}** musi wynosić co najmniej {}.
+**{}** problem{} solved.	Rozwiązane zadania: **{1}**.
+**{}** starts in <#{}> <t:{}:F> (<t:{}:R>) and runs for {}.	**{}** zaczyna się w <#{}> <t:{}:F> (<t:{}:R>) i trwa {}.
+**{}** still here · {} joined · {} left{}	**{}** nadal tu · {} dołączyło · {} odeszło{}
+**{}** still listed. Review and kick them with `/stats inactive`, or in the launcher under Members > Inactive.	**{}** nadal na liście. Przejrzyj i wyrzuć ich przez `/stats inactive` albo w aplikacji w Członkowie > Nieaktywni.
+**{}** uses the **{}** role, which is above Good Boy's own role, so Good Boy can't give or take it. Drag Good Boy's role above it in Server Settings > Roles.	**{}** używa roli **{}**, która jest wyżej niż własna rola Good Boya, więc Good Boy nie może jej dać ani odebrać. Przeciągnij rolę Good Boya nad nią w Ustawienia serwera > Role.
+**{}** was already used in this chain	**{}** było już użyte w tym łańcuchu
+**{}** was removed from the gallery. Anywhere it was already in use keeps its own copy.	**{}** usunięto z galerii. Tam, gdzie już było używane, zostaje własna kopia.
+**{}** was turned {}.	**{}** zostało {}.
+**{}** will never be listed as inactive. `/stats keep` with "stop keeping them" undoes it.	**{}** nigdy nie pojawi się na liście nieaktywnych. `/stats keep` z opcją "stop keeping them" to cofa.
+**{}** {}  ·  shared with {} other{}	**{1}** {2}  ·  wspólne z {3} {3|osobą|osobami|osobami}
+**{}** · No user ID given	**{}** · Nie podano ID użytkownika
+**{}** · Owner <@{}> · {} inside · {}{}{}	**{}** · Właściciel <@{}> · {} w środku · {}{}{}
+**{}** · Teams of {} · {}/{} teams · Panel in <#{}>{}	**{}** · Drużyny po {} · {}/{} drużyn · Panel w <#{}>{}
+**{}**: your appeal for case #{} was accepted. It was taken back.{}	**{}**: Twoje odwołanie w sprawie #{} zostało przyjęte. Kara została cofnięta.{}
+**{}**: your appeal for case #{} was declined.	**{}**: Twoje odwołanie w sprawie #{} zostało odrzucone.
+**{}**: your message was removed by AutoMod ({}).	**{}**: Twoja wiadomość została usunięta przez AutoMod ({}).
+**{}**: {} out of 100	**{}**: {} na 100
+I have: **{}** · 🙅 I never: **{}**	Ja tak: **{}** · 🙅 Ja nigdy: **{}**
+⏭️ Follow-up needed	⏭️ Potrzebna dalsza akcja
+🎯 Server goal: {}	🎯 Cel serwera: {}
+and accepted members get <@&{}>	a przyjęci członkowie dostają <@&{}>
+display name {}	wyświetlana nazwa {}
+going back to {}	wraca do {}
+moving {} out of voice	przenosi {} poza kanał głosowy
+up to {} a day	maksymalnie {} dziennie
+{} with reasons	{} z powodami
+Already there, so skipped: {}	Już są, więc pominięto: {}
+Change one: `/config module:{} setting:<name> value:<new value>`. The dashboard has the same settings with pickers.	Zmień jedno: `/config module:{} setting:<name> value:<new value>`. Panel ma te same ustawienia z listami wyboru.
+Closed by {}	Zamknięte przez {}
+Daily challenges refresh <t:{}:R> · Weekly <t:{}:R>	Dzienne wyzwania odnawiają się <t:{}:R> · Tygodniowe <t:{}:R>
+Decided by {}	Zdecydował(a) {}
+Family size: {}	Wielkość rodziny: {}
+Inside tickets: Claim {} · Priority {} · Transcript {} · Reply {} · Close (always on)	W zgłoszeniach: Przejmij {} · Priorytet {} · Zapis {} · Odpowiedz {} · Zamknij (zawsze włączone)
+Level {} · Bag {} fish worth {} · {} of {} casts caught	Poziom {} · Torba: {} ryb warte {} · złowiono w {} z {} rzutów
+Page {} of {}	Strona {} z {}
+Page {} of {} · /critters info id:<number> for one critter	Strona {} z {} · /critters info id:<numer> dla jednego stworka
+Part of **{}**{}	Część **{}**{}
+Press **Join** to sit down ({} seats). Anyone seated can press **Deal** once 2 or more are in. Play money only.	Naciśnij **Dołącz**, aby usiąść (miejsc: {}). Każdy przy stole może nacisnąć **Rozdaj**, gdy są co najmniej 2 osoby. Tylko zabawowe pieniądze.
+Preview, only you can see this. It will be posted in <#{}>.	Podgląd, widzisz go tylko Ty. Zostanie opublikowany w <#{}>.
+Proxying is {}. {}	Pisanie jako persona: {}. {}
+Ranks are by messages.{} Pick a period in /stats member for other ranges.	Miejsca według wiadomości.{} Wybierz okres w /stats member, aby zobaczyć inne zakresy.
+Sent by <@{}> (only staff see this)	Wysłane przez <@{}> (widzi tylko ekipa)
+Sent by <@{}> · Handled by <@{}>	Wysłane przez <@{}> · Obsłużone przez <@{}>
+Showing: {} · Page {}/{} · Not listed: bots, staff, exempt or kept members, new members. `/stats keep` protects someone.	Widać: {} · Strona {}/{} · Nie na liście: boty, ekipa, wyjątki lub zachowani członkowie, nowi członkowie. `/stats keep` chroni kogoś.
+Streak bonus: +{}% · It grows every day you come back	Bonus za serię: +{}% · Rośnie każdego dnia, gdy wracasz
+Updated from {}	Zaktualizowano z {}
+Updates automatically · {}	Aktualizuje się automatycznie · {}
+Votes: {} to accept (needs {}) · {} to decline	Głosy: {} za przyjęciem (potrzeba {}) · {} za odrzuceniem
+Worth **{} XP** (double XP). The first right answer wins it.	Warte **{} XP** (podwójne XP). Wygrywa pierwsza poprawna odpowiedź.
+{} fish · Worth {} in total	{} ryb · Łącznie warte {}
+{} fish · Worth {} in total{}	{} ryb · Łącznie warte {}{}
+{} of {} spots used · Worth {} in total{}	Zajęte miejsca: {} z {} · Łącznie warte {}{}
+{} tries · 10 minutes	{} prób · 10 minut
+{} · /highlight to change your words	{} · /highlight, aby zmienić swoje słowa
+{} · Members choose what to share · Linked accounts are not verified{}	{} · Członkowie wybierają, co udostępnić · Połączone konta nie są weryfikowane{}
+{} · Page {} of {} · Live	{} · Strona {} z {} · Na żywo
+{} · {} · {} · Keep the fish inside the green zone and Reel · Slack lets tension off	{} · {} · {} · Trzymaj rybę w zielonej strefie i zwijaj · Luz zmniejsza naprężenie
+{}'s turn · {} · About {}s left	Tura: {} · {} · Zostało około {} s
+{}/{} teams · {} players{}	{}/{} drużyn · {} graczy{}
+{} fixed. Press Check again in a few seconds to see the new score.	Naprawiono: {}. Naciśnij Sprawdź ponownie za kilka sekund, aby zobaczyć nowy wynik.
+{}% · {}{} · {} in queue	{}% · {}{} · {} w kolejce
+{} maybe · ❌ {} can't · Event #{}	{} może · ❌ {} nie może · Wydarzenie #{}
+It's an application: staff get **Accept** and **Deny** buttons{}	To podanie: ekipa dostaje przyciski **Przyjmij** i **Odrzuć**{}
+<#{}> (same as the mod log)	<#{}> (to samo co log moderacji)
+<#{}> (the {} log)	<#{}> (log {})
+<#{}> has no sticky message.	<#{}> nie ma przyklejonej wiadomości.
+<#{}> is no longer a lobby. Rooms already open stay until they empty.	<#{}> nie jest już lobby. Otwarte pokoje zostają, dopóki się nie opróżnią.
+<#{}> is now a lobby. Joining it creates a room.	<#{}> jest teraz lobby. Dołączenie tworzy pokój.
+<#{}> · Name "{}" · Limit {}{}	<#{}> · Nazwa "{}" · Limit {}{}
+<#{}> · Only staff see this.	<#{}> · Widzi to tylko ekipa.
+<#{}>, {} stars needed	<#{}>, potrzeba gwiazdek: {}
+<@&{}> <@{}> is looking for {} more for **{}**{}{}	<@&{}> <@{}> szuka jeszcze {} osób do **{}**{}{}
+Account made <t:{}:R>{}	Konto założone <t:{}:R>{}
+<@{}> - account created <t:{}:R>	<@{}> - konto założone <t:{}:R>
+<@{}> and <@{}> are now married, making a harem of **{}**. Congratulations! 🎉	<@{}> i <@{}> są teraz małżeństwem, tworząc harem **{}**. Gratulacje! 🎉
+<@{}> and <@{}> are now married. Congratulations! 🎉	<@{}> i <@{}> są teraz małżeństwem. Gratulacje! 🎉
+<@{}> can join.	<@{}> może dołączyć.
+<@{}> can message staff again.	<@{}> może znowu pisać do ekipy.
+<@{}> can't join this room.	<@{}> nie może dołączyć do tego pokoju.
+<@{}> deleted **{}** in <#{}>{}{}.	<@{}> usunął(-ęła) **{}** w <#{}>{}{}.
+<@{}> doesn't have a buddy critter yet.	<@{}> nie ma jeszcze stworka-kumpla.
+<@{}> doesn't have that critter. Ask them for its number (from `/critters list`).	<@{}> nie ma tego stworka. Zapytaj o jego numer (z `/critters list`).
+<@{}> doesn't look like anyone who was removed from this server.	<@{}> nie wygląda na nikogo, kto został usunięty z tego serwera.
+<@{}> got it!	<@{}> zgadł(a)!
+<@{}> got it: **+{} XP**.	<@{}> zgadł(a): **+{} XP**.
+<@{}> handed out dangerous permissions.	<@{}> rozdał(a) niebezpieczne uprawnienia.
+<@{}> has the same name as **{}** (banned, case #{}).	<@{}> ma taką samą nazwę jak **{}** (zbanowany, sprawa #{}).
+Account created {}{}	Konto założone {}{}
+<@{}> hasn't shared a time zone.	<@{}> nie udostępnił(a) strefy czasowej.
+<@{}> is already in this event.	<@{}> jest już w tym wydarzeniu.
+<@{}> is asking <@{}> to marry them.	<@{}> prosi <@{}> o rękę.
+<@{}>, will you say yes?	<@{}>, czy powiesz tak?
+<@{}> is now level **{}** ({} XP).	<@{}> ma teraz poziom **{}** ({} XP).
+<@{}> left <@{}>'s family.	<@{}> opuścił(a) rodzinę <@{}>.
+<@{}> looks like a member who was removed from this server.	<@{}> wygląda na członka, który został usunięty z tego serwera.
+<@{}> made **{}** destructive changes (deleting channels or roles, banning or kicking) within {}s.	<@{}> wprowadził(a) **{}** niszczących zmian (usuwanie kanałów lub ról, banowanie lub wyrzucanie) w ciągu {} s.
+If the owner isn't doing this, their account may be hacked. Discord doesn't let any bot stop the server owner, so: reach the owner another way so they can change their password and log out all devices, report it at <https://dis.gd/hacked>, and once it's safe use `/backup restore` to bring back deleted channels and roles.	Jeśli to nie właściciel to robi, jego konto mogło zostać przejęte. Discord nie pozwala żadnemu botowi zatrzymać właściciela serwera, więc: skontaktuj się z właścicielem w inny sposób, aby zmienił hasło i wylogował wszystkie urządzenia, zgłoś to na <https://dis.gd/hacked>, a gdy będzie bezpiecznie, użyj `/backup restore`, aby przywrócić usunięte kanały i role.
+<@{}> now owns the room.	<@{}> jest teraz właścicielem pokoju.
+<@{}> offers <@{}> {} for {}.	<@{}> oferuje <@{}> {} za {}.
+<@{}> opened the server again.	<@{}> ponownie otworzył(a) serwer.
+<@{}> passed on the Paddle Duel this time.	<@{}> tym razem odpuszcza Pojedynek na paletki.
+<@{}> performed **{}** destructive actions within {}s.	<@{}> wykonał(a) **{}** niszczących działań w ciągu {} s.
+<@{}> posted in <#{}>.{}	<@{}> napisał(a) w <#{}>.{}
+<@{}> posted the same message in **{} channels** within a minute and a half{}.	<@{}> wysłał(a) tę samą wiadomość na **{} kanałach** w ciągu półtorej minuty{}.
+<@{}> pressed the panic button. {}.	<@{}> nacisnął(-ęła) przycisk paniki. {}.
+<@{}> recreated **#{}**: every message removed.	<@{}> utworzył(a) od nowa **#{}**: wszystkie wiadomości usunięte.
+<@{}> released this ticket.	<@{}> zwolnił(a) to zgłoszenie.
+<@{}> released this ticket.{}	<@{}> zwolnił(a) to zgłoszenie.{}
+<@{}> said no thanks to joining <@{}>'s family.	<@{}> grzecznie odmówił(a) dołączenia do rodziny <@{}>.
+<@{}> took the {} back.	<@{}> odebrał(a) {} z powrotem.
+<@{}> wanted to {} <@{}>: {}	<@{}> chciał(a) {} <@{}>: {}
+<@{}> wants to {} <@{}>.	<@{}> chce {} <@{}>.
+<@{}> went from **{}** to **{}**.	<@{}> przeszedł(-szła) z **{}** na **{}**.
+<@{}> would like to adopt <@{}>.	<@{}> chce adoptować <@{}>.
+<@{}>, do you want to join their family?	<@{}>, czy chcesz dołączyć do ich rodziny?
+<@{}>'s messages can be read aloud again.	Wiadomości <@{}> znowu mogą być czytane na głos.
+<@{}>'s wallet: their coins, bank, streak, items and pet	Portfel <@{}>: monety, bank, seria, przedmioty i zwierzak
+<@{}>, <@{}> challenges you to a Paddle Duel! First to {}.	<@{}>, <@{}> wyzywa Cię na Pojedynek na paletki! Gra do {}.
+<@{}>, <@{}> wants to trade their {} for your {}.	<@{}>, <@{}> chce wymienić swoje {} na Twoje {}.
+<@{}>, a spot opened: you're on **{} · Team {}**{}.	<@{}>, zwolniło się miejsce: jesteś w **{} · Drużyna {}**{}.
+<@{}>, it's your move.	<@{}>, Twój ruch.
+@everyone (every member) can {}.	@everyone (każdy członek) może {}.
+A backup could not be made first, so nothing was reset ({}).	Nie udało się najpierw zrobić kopii zapasowej, więc nic nie zostało zresetowane ({}).
+A playlist holds up to {} songs.	Playlista mieści maksymalnie {} utworów.
+A server can have {} custom achievements. Delete one first.	Serwer może mieć {} własnych osiągnięć. Najpierw usuń jedno.
+A team has {} players, so pick up to {} friends.	Drużyna ma {} graczy, więc wybierz maksymalnie {} znajomych.
+A train goes {} km/h for {} hours. How many kilometers does it travel?	Pociąg jedzie {} km/h przez {} godzin. Ile kilometrów przejedzie?
+A wave has a frequency of {} Hz and a wavelength of {} m. What is its speed, in m/s?	Fala ma częstotliwość {} Hz i długość {} m. Jaka jest jej prędkość w m/s?
+A {}-day fishing challenge streak	{}-dniowa seria wyzwań wędkarskich
+About this message: {}{}	O tej wiadomości: {}{}
+Account made {} ({} ago)	Konto założone {} ({} temu)
+Account younger than {}	Konto młodsze niż {}
+Added **{}**. The roster has {} character{}.	Dodano **{1}**. Skład ma {2} {2|postać|postacie|postaci}.
+Added by <@{}>	Dodane przez <@{}>
+Added ticket type **{}**{}{}. Repost the panel with `/ticket panel` to show it.	Dodano typ zgłoszenia **{}**{}{}. Opublikuj panel ponownie przez `/ticket panel`, aby go pokazać.
+Added to the watch log as **#{}**. New tickets that mention them (or come from them) will be flagged to staff.	Dodano do dziennika obserwacji jako **#{}**. Nowe zgłoszenia, które o nich wspominają (lub od nich pochodzą), zostaną oznaczone dla ekipy.
+Added {} role{} and {} channel{}.	Dodano {1} {1|rolę|role|ról} i {3} {3|kanał|kanały|kanałów}.
+Added {} to the shop.	Dodano {} do sklepu.
+Admin channel: {} · Announcements: {}{}	Kanał administracji: {} · Ogłoszenia: {}{}
+Choose what gets posted with `/modules` → botnews → Edit settings. Try it with `/botnews test`.	Wybierz, co jest publikowane, przez `/modules` → botnews → Edytuj ustawienia. Wypróbuj przez `/botnews test`.
+After a ban, strikes start again from **{}**.	Po banie ostrzeżenia liczą się od nowa od **{}**.
+Already claimed by <@{}>.	Już przejęte przez <@{}>.
+Announcement sent to <#{}>.	Ogłoszenie wysłane do <#{}>.
+Anything typed in <#{}> is read aloud, with no command needed.	Wszystko, co zostanie napisane w <#{}>, jest czytane na głos, bez komendy.
+Anything typed in <#{}> or in this voice channel's chat is read aloud, with no command needed.	Wszystko, co zostanie napisane w <#{}> lub na czacie tego kanału głosowego, jest czytane na głos, bez komendy.
+Application accepted by {}	Podanie przyjęte przez {}
+Author ID {} · Message ID {}	ID autora {} · ID wiadomości {}
+Auto spins: {} spins · Bet {} · Won back {} · {}{}	Automatyczne zakręcenia: {} · Zakład {} · Odzyskano {} · {}{}
+Autoproxy: everything you write is sent as **{}**.	Autoproxy: wszystko, co piszesz, jest wysyłane jako **{}**.
+Ban {} users?	Zbanować {} użytkowników?
+Bans copied: {}	Skopiowane bany: {}
+Best combo: ×{} · Three matches in a row add 0.2x, five add 0.5x	Najlepsze combo: ×{} · Trzy trafienia z rzędu dodają 0.2x, pięć dodaje 0.5x
+Big win! {}x · +{}	Wielka wygrana! {}x · +{}
+Blocked the sender of #{} from confessions. Press the button again to unblock.	Zablokowano nadawcę #{} w wyznaniach. Naciśnij przycisk ponownie, aby odblokować.
+Bought in the shop: {}	Kupione w sklepie: {}
+Button role menu in #{} ({})	Menu ról z przyciskami w #{} ({})
+By <@{}> for <@{}>	Przez <@{}> dla <@{}>
+Canceled reminder #{}.	Anulowano przypomnienie #{}.
+Cash out now for **{}** ({}). The next floor pays **{}**.	Wypłać teraz **{}** ({}). Następne piętro płaci **{}**.
+Catch a {} fish or rarer	Złów rybę {} lub rzadszą
+Catch every fish in {}	Złów każdą rybę w {}
+Catch {} different kinds of fish	Złów {} różnych gatunków ryb
+Catch {} fish	Złów {} ryb
+Catch {} fish at {}	Złów {} ryb w {}
+Catch {} {} fish or rarer	Złów {} ryb {} lub rzadszych
+Caught by <@{}>: it was **{}**.	Złapane przez <@{}>: to był(a) **{}**.
+Challenges count every fish you land (and fish you sell). Rewards are paid the moment you finish one.	Wyzwania liczą każdą wyciągniętą rybę (i sprzedane ryby). Nagrody są wypłacane od razu po ukończeniu.
+Streak: **{}** day{}{}	Seria: **{1}** {1|dzień|dni|dni}{3}
+Claimed by <@{}>	Przejęte przez <@{}>
+Clips with **{}** {} votes go to <#{}>.	Klipy z **{}** {} głosami trafiają do <#{}>.
+Close! {} back	Blisko! {} zwrotu
+Closed by <@{}>{}{}	Zamknięte przez <@{}>{}{}
+Closed party #{}.	Zamknięto grupę #{}.
+Closest to "{}"	Najbliżej "{}"
+Coins toward {}	Monety na {}
+Continue (part {} of {})	Dalej (część {} z {})
+Couldn't play that link. {}	Nie udało się odtworzyć tego linku. {}
+Couldn't read that {} link. Check that it is a song, album or playlist that is public, and try again.	Nie udało się odczytać tego linku {}. Sprawdź, czy to publiczny utwór, album lub playlista, i spróbuj ponownie.
+Counting carries on: the next number is **{}**.	Liczenie trwa dalej: następna liczba to **{}**.
+Created {} **{}** (id `{}`). Give it with `/achievements custom grant`.	Utworzono {} **{}** (id `{}`). Przyznaj je przez `/achievements custom grant`.
+Critters no longer appear here.{}	Stworki już się tu nie pojawiają.{}
+Custom command {} button	Przycisk własnej komendy {}
+Custom commands learned from chat ({})	Własne komendy nauczone z czatu ({})
+Custom commands: {} learned (try `?{}`)	Własne komendy: nauczone {} (spróbuj `?{}`)
+Dead chat ping: opted {}	Ping martwego czatu: {}
+Deal again ({})	Rozdaj ponownie ({})
+Defused! Every safe wire cut: {}	Rozbrojone! Wszystkie bezpieczne kable przecięte: {}
+Deleted **{}** and removed it from everyone who had it.	Usunięto **{}** i odebrano je wszystkim, którzy je mieli.
+Deleted suggestion #{}.	Usunięto sugestię #{}.
+Deleted webhook #{}.	Usunięto webhook #{}.
+Density = mass ÷ volume. A block of {} g takes up {} cm³. What is its density, in g/cm³?	Gęstość = masa ÷ objętość. Klocek o masie {} g zajmuje {} cm³. Jaka jest jego gęstość w g/cm³?
+Discord only lets a room be renamed twice every 10 minutes. Try again <t:{}:R>.	Discord pozwala zmienić nazwę pokoju tylko dwa razy na 10 minut. Spróbuj ponownie <t:{}:R>.
+Discord refused, so case #{} was taken back	Discord odmówił, więc sprawa #{} została cofnięta
+Disown <@{}>? Their own children stay with them.	Wydziedziczyć <@{}>? Ich własne dzieci zostają z nimi.
+Divorce <@{}>? This can't be undone (you'd have to marry again).	Rozwieść się z <@{}>? Tego nie da się cofnąć (trzeba by wziąć ślub ponownie).
+Draft for the announcements channel: {}	Szkic dla kanału ogłoszeń: {}
+End season {}?	Zakończyć sezon {}?
+Ended giveaway #{}. Winner{}: {}	Zakończono losowanie #{1}. Zwycięzcy: {3}
+Ended giveaway #{}: nobody eligible entered.	Zakończono losowanie #{}: nikt uprawniony nie wziął udziału.
+Entry #{} is now **{}**.	Wpis #{} ma teraz wartość **{}**.
+Every further strike: **{}**.	Każde kolejne ostrzeżenie: **{}**.
+Every music bot is busy in another call right now (this one is in <#{}>). Join that channel to add songs, or try again when one finishes.	Każdy bot muzyczny jest teraz zajęty w innej rozmowie (ten jest w <#{}>). Dołącz do tego kanału, aby dodawać utwory, albo spróbuj ponownie, gdy któryś skończy.
+Everything came across ({} saved things): settings, features, levels, coins, warnings, tickets and the rest. The old bot deletes its copy and leaves by itself.	Wszystko zostało przeniesione (zapisanych rzeczy: {}): ustawienia, funkcje, poziomy, monety, ostrzeżenia, zgłoszenia i reszta. Stary bot usuwa swoją kopię i sam wychodzi.
+F = m × a. A {} kg box speeds up at {} m/s². What is the force, in newtons?	F = m × a. Pudło o masie {} kg przyspiesza z {} m/s². Jaka jest siła w niutonach?
+Fill in **{}**.	Uzupełnij **{}**.
+Finish all three for a bonus of {}.	Ukończ wszystkie trzy, aby dostać bonus {}.
+New quests <t:{}:R>.	Nowe zadania <t:{}:R>.
+Finish {} weekly fishing challenges	Ukończ {} tygodniowych wyzwań wędkarskich
+Floor {}: pick a door	Piętro {}: wybierz drzwi
+Flush, {} high	Kolor, najwyższa {}
+Following **{}** `{}` in <#{}> (feed #{}). New items only - I won't repost old ones.	Obserwuję **{}** `{}` w <#{}> (kanał #{}). Tylko nowe wpisy - nie publikuję starych.
+Forgot how to say **{}**.	Zapomniałem, jak wymawiać **{}**.
+From {} up to {} (all in)	Od {} do {} (wszystko)
+Full house, {} over {}	Full, {} na {}
+Gave you <@&{}>. Press again to remove it.	Dano Ci <@&{}>. Naciśnij ponownie, aby ją usunąć.
+Gave {} **{}** to <@{}>.	Dano {} **{}** dla <@{}>.
+Gave {} the {} role.	Dano {} rolę {}.
+Giveaway #{} ({}) ended with no winner	Losowanie #{} ({}) zakończyło się bez zwycięzcy
+Giveaway #{} ({}) ended with {} winner{}	Losowanie #{1} ({2}) zakończyło się, zwycięzców: {3}
+Giveaway #{} ({}) was rerolled: {} new winner{}	Losowanie #{1} ({2}) zostało rozlosowane ponownie, nowych zwycięzców: {3}
+Giveaway #{} for **{}** ended with no {}eligible entries.	Losowanie #{} o **{}** zakończyło się bez {}uprawnionych zgłoszeń.
+Golden door ({})	Złote drzwi ({})
+Good Boy is missing Discord permissions it needs: **{}**. Give them to Good Boy's role in Server Settings > Roles.	Good Boyowi brakuje potrzebnych uprawnień Discorda: **{}**. Daj je roli Good Boya w Ustawienia serwera > Role.
+Good Boy is restarting {} for an update. It is back a minute later. Private windows (games, forms) will close when it does, so finish what you are doing first; coins, levels and everything else are kept.	Good Boy uruchamia się ponownie {} z powodu aktualizacji. Wraca minutę później. Prywatne okna (gry, formularze) zamkną się wtedy, więc najpierw skończ to, co robisz; monety, poziomy i wszystko inne zostają.
+Good Boy updated to {}	Good Boy zaktualizowany do {}
+Good Boy {}{}	Good Boy {}{}
+Good Boy{}	Good Boy{}
+Google language **{}**	Język Google **{}**
+Got it: **{}** is said as **{}**.	Rozumiem: **{}** wymawia się jako **{}**.
+Guess the five-letter word. {} guess{} left.	Zgadnij pięcioliterowe słowo. Zostało prób: {1}.
+Hacked account (banned by {})	Przejęte konto (zbanowane przez {})
+Hacked account (kicked by {})	Przejęte konto (wyrzucone przez {})
+Helped reach the goal: {}	Pomogli osiągnąć cel: {}
+Here is your card as a code. Paste it into `/id import` on another Good Boy to bring your card there. It includes your linked accounts, even the ones only you can see, so keep it to yourself.	Oto Twoja karta jako kod. Wklej go do `/id import` na innym Good Boyu, aby przenieść tam swoją kartę. Zawiera Twoje połączone konta, nawet te, które widzisz tylko Ty, więc zachowaj go dla siebie.
+History for {}	Historia: {}
+Hosted by <@{}> · {} winner{}	Prowadzi <@{1}> · zwycięzców: {2}
+How many protons does an atom of {} have?	Ile protonów ma atom pierwiastka {}?
+How many {}?	Ile {}?
+I can't hand out that role: {}	Nie mogę rozdać tej roli: {}
+I could not read {} channel{} ({}{}), so they are missing.	Nie mogłem odczytać kanałów ({1}) ({3}{4}), więc ich brakuje.
+I couldn't check that: {}	Nie udało mi się tego sprawdzić: {}
+I couldn't find a command or feature called **{}**. Try a command such as `/birthday`, or a feature such as `Welcome`.	Nie znalazłem komendy ani funkcji o nazwie **{}**. Spróbuj komendy takiej jak `/birthday` albo funkcji takiej jak `Welcome`.
+I couldn't lock the account itself: {}.	Nie udało mi się zablokować samego konta: {}.
+I couldn't read {} (give me View Channel and Read Message History there).	Nie mogłem odczytać {} (daj mi tam Wyświetlanie kanału i Czytanie historii wiadomości).
+I don't know these platforms: {}. Use: {}.	Nie znam tych platform: {}. Użyj: {}.
+I posted your {} ticket panel{} again, from me.	Ponownie opublikowałem Twój panel zgłoszeń {}{}, ode mnie.
+I won't read <@{}>'s messages aloud.	Nie będę czytać na głos wiadomości <@{}>.
+I'm already in <#{}>.	Jestem już w <#{}>.
+I'm already playing in <#{}>. Join that channel to add songs. For music in two calls at once, the bot's owner can add another music bot under **Music bots** in the Good Boy app.	Już gram w <#{}>. Dołącz do tego kanału, aby dodawać utwory. Aby mieć muzykę w dwóch rozmowach naraz, właściciel bota może dodać kolejnego bota muzycznego w **Boty muzyczne** w aplikacji Good Boy.
+I'm missing **{}** permission, so I can't post the verification panel. Give my role that in Server Settings > Roles.	Brakuje mi uprawnienia **{}**, więc nie mogę opublikować panelu weryfikacji. Daj je mojej roli w Ustawienia serwera > Role.
+In <#{}> by <@{}> - [jump]({})	W <#{}> od <@{}> - [przejdź]({})
+Inactive for {}+ days (monthly review)	Nieaktywny od {}+ dni (miesięczny przegląd)
+Inactive for {}+ days (removed by {})	Nieaktywny od {}+ dni (usunięty przez {})
+Inactive for {}+ days (removed from the launcher)	Nieaktywny od {}+ dni (usunięty z aplikacji)
+Invite reward ({} invites)	Nagroda za zaproszenia ({} zaproszeń)
+It holds {}. {}	Mieści {}. {}
+It is already {}.	Już jest {}.
+It isn't "{}".	To nie jest "{}".
+It isn't switched off in <#{}>.	Nie jest wyłączone w <#{}>.
+It opens again on its own {}, or use `/lockdown off` sooner.	Otworzy się samo {}, albo wcześniej użyj `/lockdown off`.
+It replies when a {} **{}**	Odpowiada, gdy {} **{}**
+It's a {} {} critter. Press **Catch** and type its name to keep it!	To stworek {} {}. Naciśnij **Złap** i wpisz jego imię, aby go zatrzymać!
+It's switched off in <#{}>, but admins can still use it there. Members can't.	Jest wyłączone w <#{}>, ale administratorzy nadal mogą tam tego używać. Członkowie nie mogą.
+It's switched off in <#{}>. An admin can change that on the dashboard: {} > Switched off in these channels.	Jest wyłączone w <#{}>. Administrator może to zmienić w panelu: {} > Wyłączone na tych kanałach.
+It's {}'s turn.	Tura: {}.
+Joined with discord.gg/{}	Dołączył(a) przez discord.gg/{}
+Joined {} ({} ago)	Dołączył(a) {} ({} temu)
+Keep my current color ({})	Zachowaj mój obecny kolor ({})
+Kick **{}** member{} for being inactive {}+ days? {}{}	Wyrzucić **{1}** {1|członka|członków|członków} za nieaktywność przez {3}+ dni? {4}{5}
+They can rejoin with an invite.	Mogą wrócić przez zaproszenie.
+Kick all {}	Wyrzuć wszystkich {}
+Kinetic energy = ½ × m × v². A {} kg ball moves at {} m/s. How much energy does it have, in joules?	Energia kinetyczna = ½ × m × v². Piłka o masie {} kg porusza się z prędkością {} m/s. Ile ma energii w dżulach?
+Land a fish of {} kg or more at {}	Wyciągnij rybę o wadze {} kg lub więcej w {}
+Last active {}	Ostatnio aktywny {}
+Last week in {}	Zeszły tydzień w {}
+Lay low for a bit. You can rob again <t:{}:R>.	Przyczaj się na chwilę. Możesz znowu okradać <t:{}:R>.
+Leave <@{}>'s family? Your partner and children stay with you.	Opuścić rodzinę <@{}>? Twój partner i dzieci zostają z Tobą.
+Leave empty and I'll make a @{} role people can opt into	Zostaw puste, a utworzę rolę @{}, którą można sobie wybrać
+Let {} go?{} This can't be undone.	Wypuścić {}?{} Tego nie da się cofnąć.
+Level **{}** (max) · {} XP	Poziom **{}** (maks.) · {} XP
+Levels from MEE6 ({} members)	Poziomy z MEE6 ({} członków)
+Levels from {}	Poziomy z {}
+Levels from {}: {} moved up to their old level ({} were already level with it or higher)	Poziomy z {}: {} wróciło na swój dawny poziom ({} miało już taki sam lub wyższy)
+Lifted {}'s timeout.	Zdjęto wyciszenie {}.
+Limit set to {}.	Ustawiono limit na {}.
+Live tracking since {}: messages, voice time (connected, not necessarily talking) and reactions.	Śledzenie na żywo od {}: wiadomości, czas na głosowym (połączenie, niekoniecznie mówienie) i reakcje.
+Locking every channel{}, pausing invites and DMs between members for 24 hours, and saving a backup with every channel's messages.	Blokuję każdy kanał{}, wstrzymuję zaproszenia i DM między członkami na 24 godziny i zapisuję kopię zapasową z wiadomościami z każdego kanału.
+Log channel: {}	Kanał logów: {}
+Logging turned off for: **{}**.	Wyłączono logowanie dla: **{}**.
+Looks like {} (banned): {}	Wygląda jak {} (zbanowany): {}
+Luck {} · You have {}	Szczęście {} · Masz {}
+Making the @{} role…	Tworzę rolę @{}…
+Marked **{}** on the watch log	Oznaczono **{}** w dzienniku obserwacji
+Marked as handled by <@{}>.	Oznaczono jako obsłużone przez <@{}>.
+Mass ban by {}: {}	Masowy ban przez {}: {}
+Mass ban: {}	Masowy ban: {}
+Mass ban: {} users	Masowy ban: {} użytkowników
+Max level · {} XP	Maksymalny poziom · {} XP
+Media links are **{}** here.	Linki do multimediów są tu **{}**.
+Members can't opt into that role: {}	Członkowie nie mogą wybrać tej roli: {}
+Members playing **{}** will get **{}**.{}	Członkowie grający w **{}** dostaną **{}**.{}
+Message ID {}	ID wiadomości {}
+Message counts before that were **backfilled** on {} from channel history: {} messages in {} channel{}{}.	Liczby wiadomości sprzed tego czasu zostały **uzupełnione** {1} z historii kanałów: {2} wiadomości na {3} {3|kanale|kanałach|kanałach}{5}.
+Messages need **{}** stars.	Wiadomości potrzebują **{}** gwiazdek.
+Messages typed in <#{}> will be read aloud while I'm in a voice channel. Use `/tts join` from a voice channel to start.{}	Wiadomości wpisane w <#{}> będą czytane na głos, gdy jestem na kanale głosowym. Użyj `/tts join` z kanału głosowego, aby zacząć.{}
+Moderation · Last {} days	Moderacja · Ostatnie {} dni
+Move to Good Boy: brought over {}	Przenosiny do Good Boya: przeniesiono {}
+Move to Good Boy: scanned {} messages, found {}	Przenosiny do Good Boya: przeskanowano {} wiadomości, znaleziono {}
+New winner{}: {}	Nowi zwycięzcy: {2}
+Next daily {}.	Następna dzienna {}.
+Next line pays {}	Następna linia płaci {}
+Next question ({})	Następne pytanie ({})
+Next: **{}** at {} strikes.	Dalej: **{}** przy {} ostrzeżeniach.
+No activity for {} hours.	Brak aktywności od {} godzin.
+No counters yet. Add one with `/counter add`. You can use {}.	Nie ma jeszcze liczników. Dodaj jeden przez `/counter add`. Możesz użyć {}.
+No messages are saved for this channel. {} are saved across {} other channels: run this in the channel to put back.	Dla tego kanału nie ma zapisanych wiadomości. {} jest zapisanych na {} innych kanałach: uruchom to na danym kanale, aby je przywrócić.
+No voted clips {} yet. Share one in <#{}>!	Brak klipów z głosami {}. Udostępnij jeden w <#{}>!
+Nobody here has shared that they play **{}** yet. Members add games with `/id edit`, and picked-up games appear by themselves. Start a group with `/party create`.	Nikt tu jeszcze nie udostępnił, że gra w **{}**. Członkowie dodają gry przez `/id edit`, a wykryte gry pojawiają się same. Załóż grupę przez `/party create`.
+Nobody solved **{}** this time.	Tym razem nikt nie rozwiązał **{}**.
+Note #{} deleted.	Usunięto notatkę #{}.
+Notes about {}	Notatki o {}
+Nothing was added: {}.	Nic nie dodano: {}.
+Now playing: {} (added by {})	Teraz gra: {} (dodane przez {})
+Offer sent. They pay you {} if they accept.	Oferta wysłana. Zapłacą Ci {}, jeśli przyjmą.
+On: <#{}> after **{} min** of quiet, at most every **{} min**{}.	Włączone: <#{}> po **{} min** ciszy, najwyżej co **{} min**{}.
+Only <@{}> can answer this.	Tylko <@{}> może na to odpowiedzieć.
+Only <@{}> can do that back.	Tylko <@{}> może to odwzajemnić.
+Only the room's owner can do that. The owner is <@{}>{}.	Tylko właściciel pokoju może to zrobić. Właścicielem jest <@{}>{}.
+Opened by <@{}> {}	Otworzył(a) <@{}> {}
+Staff will be with you shortly.	Ekipa zaraz się Tobą zajmie.
+Out of quarantine: {}	Koniec kwarantanny: {}
+Pair of {}	Para {}
+Panel posted in <#{}>.	Panel opublikowany w <#{}>.
+Panel removed.{}	Panel usunięty.{}
+Panic button: {}	Przycisk paniki: {}
+Panic over ({})	Koniec paniki ({})
+Parties need {} to {} slots (you count as one).	Grupy potrzebują od {} do {} miejsc (Ty liczysz się jako jedno).
+Party **#{}** posted in <#{}>.	Grupa **#{}** opublikowana w <#{}>.
+Pick a feature: `/server config module:<name>`. Features with settings: {}.	Wybierz funkcję: `/server config module:<name>`. Funkcje z ustawieniami: {}.
+Pick a wire. The first safe cut pays {}	Wybierz kabel. Pierwsze bezpieczne cięcie płaci {}
+Pick one of the allowed colors: {}	Wybierz jeden z dozwolonych kolorów: {}
+Pick up to {}. Tap again to take one off.	Wybierz maksymalnie {}. Kliknij ponownie, aby odznaczyć.
+Pick what you want to do.	Wybierz, co chcesz zrobić.
+Quicker: type `/{}` and the part straight away, for example `/{} {}`.	Szybciej: wpisz od razu `/{}` i część, na przykład `/{} {}`.
+Pick who to {}.	Wybierz, kogo {}.
+Play again ({})	Zagraj ponownie ({})
+Posted by <@{}>.	Opublikowane przez <@{}>.
+Posted in <#{}>!	Opublikowano w <#{}>!
+Posted your version by <@{}>.	Twoją wersję opublikował(a) <@{}>.
+Press **Enter** to join. Ends <t:{}:R>.	Naciśnij **Wejdź**, aby dołączyć. Koniec <t:{}:R>.
+Priority changed to {}.	Zmieniono priorytet na {}.
+Priority changed · Ticket {}	Zmieniono priorytet · Zgłoszenie {}
+Profile of <@{}>	Profil <@{}>
+Put at least one number in the text: {}	Umieść w tekście co najmniej jedną liczbę: {}
+Put back by staff ({})	Przywrócone przez ekipę ({})
+Quiet in this channel (or its category): {}.	Cisza na tym kanale (lub w jego kategorii): {}.
+Raise to more than {}, or press Call.	Podbij do więcej niż {} albo naciśnij Sprawdź.
+Rank {} of {} in the server	Miejsce {} z {} na serwerze
+Reached {} strikes	Osiągnięto {} ostrzeżeń
+Reached {} warnings	Osiągnięto {} upomnień
+Reaching level **{}** now grants **{}**.	Osiągnięcie poziomu **{}** daje teraz **{}**.
+Reacting with {} on that message now gives **{}**.	Reakcja {} na tę wiadomość daje teraz **{}**.
+Reaction roles in #{} ({})	Role za reakcje w #{} ({})
+Reaction roles in <#{}>: Good Boy now answers {} on that message. Members keep the roles they have.	Role za reakcje w <#{}>: Good Boy odpowiada teraz na {} w tej wiadomości. Członkowie zachowują swoje role.
+Read **{}** messages in {} of {} channels and threads (up to {} per channel).{}	Przeczytano **{}** wiadomości na {} z {} kanałów i wątków (maksymalnie {} na kanał).{}
+Reminder **#{}** set for <t:{}:f> (<t:{}:R>) in <#{}>, for {}.{}	Przypomnienie **#{}** ustawione na <t:{}:f> (<t:{}:R>) w <#{}>, dla {}.{}
+Removed **{}** from <@{}>. They are now at **{}**.	Odebrano **{}** od <@{}>. Ma teraz **{}**.
+Removed **{}**. Critters members already caught keep working.	Usunięto **{}**. Stworki, które członkowie już złapali, nadal działają.
+Removed <@{}> from party #{}.	Usunięto <@{}> z grupy #{}.
+Removed <@{}> from the room. They can come back unless you ban them.	Usunięto <@{}> z pokoju. Może wrócić, chyba że dasz mu bana.
+Removed feed #{}.	Usunięto kanał wiadomości #{}.
+Removed from the shop. Members who bought it keep what they have.{}	Usunięto ze sklepu. Członkowie, którzy to kupili, zachowują to, co mają.{}
+Removed the boost for {}.	Usunięto bonus dla {}.
+Removed the counter from <#{}>. (The channel stays; delete it in Discord if you want.)	Usunięto licznik z <#{}>. (Kanał zostaje; usuń go w Discordzie, jeśli chcesz.)
+Removed watch-log entry #{}.	Usunięto wpis #{} z dziennika obserwacji.
+Removed {} from the queue.	Usunięto {} z kolejki.
+Removed {} from your favorites.	Usunięto {} z ulubionych.
+Renamed to **{}**.	Zmieniono nazwę na **{}**.
+Renamed to `ticket-{}`.	Zmieniono nazwę na `ticket-{}`.
+Reply to confession #{}	Odpowiedź na wyznanie #{}
+Reported **{}** time{} before{} · Opened **{}** ticket{}	Zgłaszany wcześniej: **{1}** {1|raz|razy|razy}{3} · Otworzył(a) zgłoszeń: **{4}**
+Reputation history · {}	Historia reputacji · {}
+Reset <@{}> (was **{}**).	Zresetowano <@{}> (było **{}**).
+Restore backup #{}?	Przywrócić kopię zapasową #{}?
+Roblox has an account **{}** (id {}{}). That only shows the name exists, not that it is yours. Add it with `/id link platform:roblox`.	Roblox ma konto **{}** (id {}{}). To pokazuje tylko, że nazwa istnieje, a nie że należy do Ciebie. Dodaj je przez `/id link platform:roblox`.
+Roblox says there is no account named **{}**.	Roblox mówi, że nie ma konta o nazwie **{}**.
+Role menu in <#{}>: a Good Boy menu with {} is posted and the old one removed (if I can't delete it, give me Manage Messages there or delete it yourself). Members keep the roles they have.	Menu ról w <#{}>: opublikowano menu Good Boya z {}, a stare usunięto (jeśli nie mogę go usunąć, daj mi tam Zarządzanie wiadomościami albo usuń je sam). Członkowie zachowują swoje role.
+Role menu posted in <#{}>.	Menu ról opublikowane w <#{}>.
+Roles given on join: {}	Role nadawane po dołączeniu: {}
+Roles last {}.	Role trwają {}.
+Saved **{}**. The roster has {} character{}.	Zapisano **{1}**. Skład ma {2} {2|postać|postacie|postaci}.
+Saved your {} name **{}** ({}). It is shown as *not verified*: I only checked that it looks right.	Zapisano Twoją nazwę {} **{}** ({}). Jest pokazana jako *niezweryfikowana*: sprawdziłem tylko, czy wygląda poprawnie.
+Saved. Here is how {} messages will look:	Zapisano. Tak będą wyglądać wiadomości {}:
+Saving {} picture{} to the gallery. Run `/images list` in a moment to see {}.	Zapisuję obrazki ({1}) w galerii. Za chwilę uruchom `/images list`, aby je zobaczyć.
+Say which {}.	Powiedz, które {}.
+Scheduled **#{}** for {} ({}).	Zaplanowano **#{}** na {} ({}).
+Season {} ended	Sezon {} zakończony
+Season {} winner	Zwycięzca sezonu {}
+Sell all but rare finds ({})	Sprzedaj wszystko oprócz rzadkich ({})
+Sell everything ({})	Sprzedaj wszystko ({})
+Sell fish worth {}	Sprzedaj ryby warte {}
+Server default for **{}** is now {}. Members can still choose for themselves.	Domyślne ustawienie serwera dla **{}** to teraz {}. Członkowie nadal mogą wybrać sami.
+Ship name: **{}**	Nazwa pary: **{}**
+Shop · {} coins · Level {}	Sklep · {} monet · Poziom {}
+Skipped by <@{}>.	Pominięte przez <@{}>.
+Skipped {} channel and role choices because the file came from another server. Pick those again on the dashboard.	Pominięto {} wyborów kanałów i ról, bo plik pochodzi z innego serwera. Wybierz je ponownie w panelu.
+Solve for x (x is positive): x² = {}	Wyznacz x (x jest dodatnie): x² = {}
+Solve for x: {} = {}	Wyznacz x: {} = {}
+Spin again ({})	Zakręć ponownie ({})
+Staff role: {}	Rola ekipy: {}
+Starboard channel is now <#{}>. Existing starred posts stay where they are.	Kanał tablicy gwiazd to teraz <#{}>. Istniejące posty z gwiazdkami zostają tam, gdzie są.
+Starboard emoji is now {}.	Emoji tablicy gwiazd to teraz {}.
+Stopped playing {}	Zatrzymano odtwarzanie {}
+Stopped watching **{}**.	Przestałem obserwować **{}**.
+Straight flush, {} high	Poker, najwyższa {}
+Straight, {} high	Strit, najwyższa {}
+Streak Shield ({})	Tarcza serii ({})
+Suggestion #{} is now **{}**.	Sugestia #{} ma teraz status **{}**.
+Suggestions will be posted in <#{}>. Members use `/suggest`.	Sugestie będą publikowane w <#{}>. Członkowie używają `/suggest`.
+Switch to {}	Przełącz na {}
+Take insurance ({})	Weź ubezpieczenie ({})
+Team size must be one of {}.	Wielkość drużyny musi wynosić jedną z: {}.
+Team up · {}	Połącz siły · {}
+Team {} is yours. I asked {} to accept.	Drużyna {} jest Twoja. Poprosiłem {} o akceptację.
+Teams of {}	Drużyny po {}
+Texas Hold'em · Buy-in {} · Blinds {}/{}	Texas Hold'em · Wpisowe {} · Blindy {}/{}
+Thanks for your message! It went to the staff of **{}**. They'll answer here.	Dzięki za wiadomość! Trafiła do ekipy **{}**. Odpowiedzą tutaj.
+Thanks! You gave {}.	Dzięki! Dałeś {}.
+Thanks! Your suggestion is **#{}**.	Dzięki! Twoja sugestia ma numer **#{}**.
+That doesn't look like a {} {}.	To nie wygląda na {} {}.
+That is not enough: one {} costs {} plus the {}% fee.	To za mało: jedno {} kosztuje {} plus {}% opłaty.
+That rod needs fishing level {}.	Ta wędka wymaga poziomu wędkarstwa {}.
+That was sent by <@{}> as **{}**.	To wysłał(a) <@{}> jako **{}**.
+That wasn't it. {} {} left: press **Type the code** again.	To nie to. Zostało prób: {1}: naciśnij ponownie **Wpisz kod**.
+That's past the end of the song ({}).	To już za końcem utworu ({}).
+The **first** person to press the button wins!	Wygrywa **pierwsza** osoba, która naciśnie przycisk!
+The **{}** feature is on.	Funkcja **{}** jest włączona.
+The **{}** feature is turned off in this server. An admin (Manage Server) can turn it on on the dashboard's Modules page, or with the button that shows when someone tries it.	Funkcja **{}** jest wyłączona na tym serwerze. Administrator (Zarządzanie serwerem) może ją włączyć na stronie Moduły w panelu albo przyciskiem, który pojawia się, gdy ktoś spróbuje jej użyć.
+The @everyone role can: {}. Anyone who joins gets these.	Rola @everyone może: {}. Każdy, kto dołączy, to dostaje.
+The action must be one of: {}.	Działanie musi być jednym z: {}.
+The amount can be at most {}.	Kwota może wynosić najwyżej {}.
+The amount must be at least {}.	Kwota musi wynosić co najmniej {}.
+The backup could not be saved: {}	Nie udało się zapisać kopii zapasowej: {}
+The button **{}** needs an https:// link.	Przycisk **{}** potrzebuje linku https://.
+The dashboard ran /{}{}	Panel uruchomił /{}{}
+The event is full ({} teams).	Wydarzenie jest pełne (drużyn: {}).
+The event is full, so you're on the waiting list (number {}). You'll get a team if a spot opens.	Wydarzenie jest pełne, więc jesteś na liście rezerwowej (numer {}). Dostaniesz drużynę, jeśli zwolni się miejsce.
+The gallery is full ({} pictures). Remove one first.	Galeria jest pełna (obrazków: {}). Najpierw usuń jeden.
+The limit was reached in {} channel{} ({}{}): older messages there are not counted.	Limit osiągnięto na kanałach ({1}) ({3}{4}): starsze wiadomości tam nie są liczone.
+The music player is posted in <#{}>.	Odtwarzacz muzyki jest opublikowany w <#{}>.
+The newest backup is from <t:{}:R>.	Najnowsza kopia zapasowa jest z <t:{}:R>.
+The newest backup is from <t:{}:R>. Make a new one so a wipe loses less.	Najnowsza kopia zapasowa jest z <t:{}:R>. Zrób nową, aby wyczyszczenie mniej zabrało.
+The newest {} messages in each channel are kept, to put back after a wipe.	Najnowsze {} wiadomości na każdym kanale są zachowywane, aby przywrócić je po wyczyszczeniu.
+The queue is full ({} songs).	Kolejka jest pełna (utworów: {}).
+The queue is full ({} songs). Wait for some to play.	Kolejka jest pełna (utworów: {}). Poczekaj, aż niektóre się odtworzą.
+The reset did not go through: {}	Reset się nie powiódł: {}
+The server can keep {} team reminders. Cancel one first.	Serwer może mieć {} przypomnień drużynowych. Najpierw anuluj jedno.
+The smallest raise is to {}.	Najmniejsze podbicie to do {}.
+The song above is in <#{}>.	Utwór powyżej jest w <#{}>.
+The staff team has reviewed your {}.	Ekipa sprawdziła Twoje {}.
+The top! {} pays {}	Szczyt! {} płaci {}
+The treasury only has {}.	Skarbiec ma tylko {}.
+The word was **{}**. A new one comes at midnight UTC.	Słowo to **{}**. Nowe pojawi się o północy UTC.
+The word was {}	Słowo to {}
+The {} no longer has a picture.	{} nie ma już obrazka.
+The {} picture was removed. {} messages are plain text again.	Obrazek {} został usunięty. Wiadomości {} znowu są zwykłym tekstem.
+The {} rule has no number to set.	Reguła {} nie ma liczby do ustawienia.
+There is no command, group or module called `{}`. Run `/help` to see what you can use here.	Nie ma komendy, grupy ani modułu o nazwie `{}`. Uruchom `/help`, aby zobaczyć, czego możesz tu użyć.
+There is only {} there.	Jest tam tylko {}.
+There's no critter #{}.	Nie ma stworka #{}.
+There's no giveaway #{}.	Nie ma losowania #{}.
+They already have {} partners.	Ma już partnerów: {}.
+They don't have enough in their wallet to be worth it (under {}).	Nie mają w portfelu tyle, żeby było warto (poniżej {}).
+This menu opens at level **{}**. You're level {}: keep chatting!	To menu otwiera się na poziomie **{}**. Masz poziom {}: pisz dalej!
+This offer of {} ran out.	Ta oferta {} wygasła.
+This party was pinged a moment ago. You can ping again <t:{}:R>.	Ta grupa była pingowana przed chwilą. Możesz pingować ponownie <t:{}:R>.
+This resets {}. Members start again with {} the next time they use it.	To resetuje {}. Członkowie zaczną od nowa z {}, gdy następnym razem tego użyją.
+This table is full ({} players).	Ten stół jest pełny (graczy: {}).
+This ticket was **closed automatically** after {} hours without activity. Press Reopen if you still need help.	To zgłoszenie zostało **zamknięte automatycznie** po {} godzinach bez aktywności. Naciśnij Otwórz ponownie, jeśli nadal potrzebujesz pomocy.
+This version of Good Boy does not have `/{}` yet.	Ta wersja Good Boya nie ma jeszcze `/{}`.
+This version of Good Boy does not have `/{}{}` yet.	Ta wersja Good Boya nie ma jeszcze `/{}{}`.
+Ticket staff role → <@&{}>	Rola ekipy zgłoszeń → <@&{}>
+Ticket {} closed without notes	Zgłoszenie {} zamknięte bez notatek
+Ticket {} closed · {}	Zgłoszenie {} zamknięte · {}
+Ticket {} was closed {}	Zgłoszenie {} zostało zamknięte {}
+Ticket {} · Background	Zgłoszenie {} · Tło
+Ticket {} · Staff view	Zgłoszenie {} · Widok ekipy
+Timed out {} for {}.	Wyciszono {} na {}.
+Timeout removed by {}	Wyciszenie zdjęte przez {}
+Timeout removed for **{}**.	Zdjęto wyciszenie dla **{}**.
+Took away <@&{}>.	Odebrano <@&{}>.
+Took the {} role from {}.	Odebrano rolę {} od {}.
+Took these away from @everyone: {}. Roles you gave them on purpose are not affected.	Odebrano @everyone: {}. Role, które celowo im dałeś, nie są zmienione.
+Took {} **{}** from <@{}>.	Odebrano {} **{}** od <@{}>.
+Top suggestions{}	Najlepsze sugestie{}
+Top: {} → the same levels in Good Boy (nobody goes down)	Góra: {} → te same poziomy w Good Boyu (nikt nie spada)
+Transcript of your ticket {} in **{}**:	Zapis Twojego zgłoszenia {} na **{}**:
+Turn on {}	Włącz {}
+Turned on **{}**	Włączono **{}**
+Turned on {}. Finish setting them up on the dashboard's Modules page.	Włączono {}. Dokończ konfigurację na stronie Moduły w panelu.
+Two pair, {} and {}	Dwie pary, {} i {}
+Type this code: **{}**	Wpisz ten kod: **{}**
+Unblocked the sender of #{}. They can post confessions again.	Odblokowano nadawcę #{}. Może znowu publikować wyznania.
+Undone by Good Boy: {} handed out dangerous permissions	Cofnięte przez Good Boya: {} rozdał(a) niebezpieczne uprawnienia
+Undone by staff ({})	Cofnięte przez ekipę ({})
+Unknown platform. Choose one of: {}.	Nieznana platforma. Wybierz jedną z: {}.
+Unlocks at fishing level {}	Odblokowuje się na poziomie wędkarstwa {}
+Up to **{}** at once	Maksymalnie **{}** naraz
+Up to {} webhooks per server.	Maksymalnie {} webhooków na serwer.
+Upgrade to ★{}	Ulepsz do ★{}
+V = I × R. A current of {} A flows through a {} Ω resistor. What is the voltage, in volts?	U = I × R. Przez opornik {2} Ω płynie prąd {1} A. Jakie jest napięcie w woltach?
+Verification isn't ready:	Weryfikacja nie jest gotowa:
+Wallet {} · Jackpot pool {}{}	Portfel {} · Pula jackpota {}{}
+Warning #{} taken back	Cofnięto ostrzeżenie #{}
+Warnings **{}** · Timeouts **{}** · Kicks **{}** · Bans **{}**	Ostrzeżenia **{}** · Wyciszenia **{}** · Wyrzucenia **{}** · Bany **{}**
+Watch log #{}	Dziennik obserwacji #{}
+Watching <#{}>. After **{} min** without a message the bot posts a conversation starter and pings <@&{}>, at most every **{} min**. Members opt in with the **Ping me** button I posted there.	Obserwuję <#{}>. Po **{} min** bez wiadomości bot publikuje temat do rozmowy i pinguje <@&{}>, najwyżej co **{} min**. Członkowie zapisują się przyciskiem **Pinguj mnie**, który tam opublikowałem.
+Conversation starters can be edited in the dashboard or with `/config`.	Tematy do rozmowy można edytować w panelu lub przez `/config`.
+Water weighs 18 g per mole. How many moles are in {} g of water?	Woda waży 18 g na mol. Ile moli jest w {} g wody?
+Webhook **#{}** created. **Copy this now - it is never shown again:**	Webhook **#{}** utworzony. **Skopiuj to teraz - nie zostanie pokazane ponownie:**
+POST JSON like `{"title":"Hi","description":"Hello"}` or `{"content":"text"}`.	Wyślij POST z JSON-em, np. `{"title":"Hi","description":"Hello"}` lub `{"content":"text"}`.
+*This address only works from this computer unless you expose the bot's web port to the internet.*	*Ten adres działa tylko z tego komputera, chyba że udostępnisz port sieciowy bota w internecie.*
+Welcome back <@{}>, I removed your AFK.	Witaj z powrotem, <@{}>, usunąłem Twój status AFK.
+Welcome to {}!	Witaj na {}!
+Windows voice **{}**	Głos Windows **{}**
+Worth {} · +{} XP{}	Warte {} · +{} XP{}
+Write each button as `Label | https://link` ("{}").	Zapisz każdy przycisk jako `Etykieta | https://link` ("{}").
+Write each button as `Label | link or role` ("{}").	Zapisz każdy przycisk jako `Etykieta | link lub rola` ("{}").
+XP to level {}	XP do poziomu {}
+Yes, kick {}	Tak, wyrzuć {}
+Yes, there {} {}!	Tak, {} {}!
+You already have {} Streak Shields, the most you can hold.	Masz już {} Tarcz serii, tyle ile możesz mieć.
+You already have {} children, the most this server allows.	Masz już {} dzieci, tyle ile pozwala ten serwer.
+You already have {} open part{} (most allowed: {}). Close one with `/party close`.	Masz już otwarte grupy: {1} (maksymalnie: {3}). Zamknij jedną przez `/party close`.
+You already have {} partners, the most this server allows.	Masz już {} partnerów, tyle ile pozwala ten serwer.
+You already have {} songs waiting. Let others have a turn.	Masz już {} utworów w kolejce. Daj innym szansę.
+You already have {}: {}	Masz już {}: {}
+You already rated <@{}> recently. You can rate them again {}.	Niedawno oceniłeś <@{}>. Możesz ocenić ponownie {}.
+You already tried {}.	Już próbowałeś {}.
+You are out of {}.	Skończyło Ci się {}.
+You are out of {}. Buy more in the shop, or fish without bait.	Skończyło Ci się {}. Kup więcej w sklepie albo łów bez przynęty.
+You called **{}** for {}.	Sprawdziłeś **{}** za {}.
+You can give reputation again {}.	Możesz znowu dać reputację {}.
+You can have up to {} custom commands.	Możesz mieć maksymalnie {} własnych komend.
+You can have up to {} role{} from this menu. Take one off first.	Możesz mieć maksymalnie {1} {1|rolę|role|ról} z tego menu. Najpierw zdejmij jedną.
+You can have up to {} words.	Możesz mieć maksymalnie {} słów.
+You can have {} messages waiting at once.	Możesz mieć naraz {} oczekujących wiadomości.
+You can keep up to {} scheduled announcements.	Możesz mieć maksymalnie {} zaplanowanych ogłoszeń.
+You can post again <t:{}:R>.	Możesz znowu publikować <t:{}:R>.
+You can prestige at level **{}**.	Prestiż możesz zdobyć na poziomie **{}**.
+You can't {} yourself. Try someone else!	Nie możesz {} samego siebie. Spróbuj z kimś innym!
+You don't have a critter #{}. See `/critters list`.	Nie masz stworka #{}. Zobacz `/critters list`.
+You don't have permission for that (`{}`). Server setup is for admins.	Nie masz do tego uprawnień (`{}`). Konfiguracja serwera jest dla administratorów.
+You go back to level 0 and get prestige star **{}**. Your XP is kept in your all-time total.	Wracasz do poziomu 0 i dostajesz gwiazdkę prestiżu **{}**. Twoje XP zostaje w łącznej sumie.
+You got {}	Dostałeś {}
+You got {} + {} **day {} bonus!**	Dostałeś {} + {} **bonus za dzień {}!**
+You have {}	Masz {}
+You have {} coins	Masz {} monet
+You have {} coins. Bets from {} to {}.	Masz {} monet. Zakłady od {} do {}.
+You have {} seconds.	Masz {} sekund.
+You have {}.	Masz {}.
+You left Team {}. Nobody was left, so its room was removed.	Opuściłeś drużynę {}. Nikt nie został, więc jej pokój usunięto.
+You left Team {}. Your spot is open for someone else.	Opuściłeś drużynę {}. Twoje miejsce jest wolne dla kogoś innego.
+You looked at your **{}**. Nice.	Spojrzałeś na swoje **{}**. Nieźle.
+You lost {}	Przegrałeś {}
+You made Team {}. Solo players will fill the other {} spot{}.	Utworzyłeś drużynę {1}. Gracze solo zajmą {2} {2|pozostałe miejsce|pozostałe miejsca|pozostałych miejsc}.
+You need <@&{}> to win.	Musisz mieć <@&{}>, aby wygrać.
+You need at least {} to play. You have {}.	Potrzebujesz co najmniej {}, aby grać. Masz {}.
+You need the <@&{}> role to enter this one.	Musisz mieć rolę <@&{}>, aby wziąć w tym udział.
+You need the <@&{}> role to use this menu.	Musisz mieć rolę <@&{}>, aby używać tego menu.
+You need the `{}` permission for that.	Potrzebujesz do tego uprawnienia `{}`.
+You need the {} permission in Discord to do that.	Potrzebujesz do tego uprawnienia {} w Discordzie.
+You need to have been in this server for {} before giving reputation.	Musisz być na tym serwerze od {}, zanim dasz reputację.
+You need {} junk to make Trash Bait. Junk comes up on the line now and then while you fish.	Potrzebujesz {} śmieci, aby zrobić Przynętę ze śmieci. Śmieci czasem pojawiają się na żyłce podczas łowienia.
+You need {} {} fish in your bag (not mutated). You have {}.	Potrzebujesz {} ryb {} w torbie (niezmutowanych). Masz {}.
+You only have {} in the bank.	Masz w banku tylko {}.
+You won {}	Wygrałeś {}
+You're AFK: {}	Jesteś AFK: {}
+You're AFK: {}{}	Jesteś AFK: {}{}
+You're in the queue. {} more player{} needed for the next team, and I'll ping you when it's ready.	Jesteś w kolejce. Do następnej drużyny potrzeba jeszcze graczy: {1}. Zapinguję Cię, gdy będzie gotowa.
+You're in! {} so far. The coins are shared when time runs out.	Jesteś w grze! Na razie: {}. Monety są dzielone, gdy skończy się czas.
+You're on Team {}.	Jesteś w drużynie {}.
+You've reached today's limit of {} reputation gifts.	Osiągnąłeś dzisiejszy limit {} prezentów reputacji.
+Your account posted the same message in {} channels of **{}** within a minute, which is what stolen accounts do, so its messages were removed{}.	Twoje konto wysłało tę samą wiadomość na {} kanałach **{}** w ciągu minuty, tak jak robią to przejęte konta, więc jego wiadomości zostały usunięte{}.
+If that wasn't you: change your Discord password (this logs out everyone else), turn on two-factor login, check **Settings > Devices** and **Authorized Apps**, and don't run any file or "verification" someone sent you. Then tell the server's staff so they can undo the lock.	Jeśli to nie Ty: zmień hasło do Discorda (to wyloguje wszystkich innych), włącz logowanie dwuetapowe, sprawdź **Ustawienia > Urządzenia** i **Autoryzowane aplikacje** i nie uruchamiaj żadnego pliku ani "weryfikacji", którą ktoś Ci wysłał. Potem powiedz ekipie serwera, aby mogła zdjąć blokadę.
+Your aquarium is full ({} fish). Take some out first, or level up for more room.	Twoje akwarium jest pełne (ryb: {}). Najpierw wyjmij kilka albo zdobądź poziom, aby mieć więcej miejsca.
+Your card was replaced with the one in the code{}.{}{}	Twoja karta została zastąpiona tą z kodu{}.{}{}
+Your code: **`{}`**	Twój kod: **`{}`**
+Your highlight words here: {}	Twoje słowa do powiadomień tutaj: {}
+Your profile **{}** is ready. Change it any time with `/profile edit`.	Twój profil **{}** jest gotowy. Zmień go kiedy chcesz przez `/profile edit`.
+Your suggestion #{} is now **{}**{}	Twoja sugestia #{} ma teraz status **{}**{}
+Your system is now called **{}**.	Twój system nazywa się teraz **{}**.
+Your teammates (up to {})	Twoi koledzy z drużyny (maksymalnie {})
+Your ticket is ready: <#{}>	Twoje zgłoszenie jest gotowe: <#{}>
+Your ticket {} in **{}** was closed. How happy are you with the help you got?	Twoje zgłoszenie {} na **{}** zostało zamknięte. Jak bardzo jesteś zadowolony z otrzymanej pomocy?
+"{}" (right-click)	"{}" (prawy przycisk)
+"{}" is required - closing a ticket needs a resolution, a reason, the action taken and notes.	"{}" jest wymagane - zamknięcie zgłoszenia wymaga rozwiązania, powodu, podjętego działania i notatek.
+"{}" isn't a color. Use a code like #5865F2, or pick one from the list.	"{}" to nie kolor. Użyj kodu takiego jak #5865F2 albo wybierz z listy.
+"{}" isn't a link or a role. Mention the role, like @Updates.	"{}" to nie link ani rola. Oznacz rolę, np. @Updates.
+**Fee** {}% either way, it goes to the server treasury	**Opłata** {}% w obie strony, trafia do skarbca serwera
+first sent <t:{}:f>	pierwszy raz wysłane <t:{}:f>
+{} was used up ({} left).	{} zostało zużyte (zostało {}).
+{}% tax: {} went to the server treasury, <@{}> got {}.	{}% podatku: {} trafiło do skarbca serwera, <@{}> dostał(a) {}.
+{}: /note list	{}: /note list
+Best hand now: **{}**	Najlepszy układ teraz: **{}**
+Could not keep: {}	Nie udało się zachować: {}
+Everyone who helped got <@&{}>.	Każdy, kto pomógł, dostał <@&{}>.
+Highest: <@{}> at level **{}**.	Najwyżej: <@{}> na poziomie **{}**.
+They get <@&{}> (my role must be above it).	Dostają <@&{}> (moja rola musi być wyżej).
+Watched because: {}	Obserwowany, bo: {}
+Your old card, in case you want it back (`/id import`):	Twoja stara karta, gdybyś chciał ją odzyskać (`/id import`):
+Event hubs	Centra wydarzeń
+Waiting for a team: {}	Czeka na drużynę: {}
+…and {} more	…i {} więcej
+…and {} more teams	…i {} więcej drużyn
+…and {} older.	…i {} starszych.
+Couldn't add {}: {}	Nie udało się dodać {}: {}
+My role must be above roles I create, and I need Manage Roles and Manage Channels.	Moja rola musi być wyżej niż role, które tworzę, i potrzebuję Zarządzania rolami i Zarządzania kanałami.
+Not understood (ignored): {}	Niezrozumiane (pominięte): {}
+Tax: {} went to the server treasury.	Podatek: {} trafiło do skarbca serwera.
+a fake site pretending to be {} ({})	fałszywa strona udająca {} ({})
+a very similar name ({}% alike)	bardzo podobna nazwa (podobieństwo {}%)
+a warning was taken back: {}	cofnięto ostrzeżenie: {}
+a whole number from {} to {}	liczba całkowita od {} do {}
+added the bot <@{}>	dodał(a) bota <@{}>
+best {} kg · Caught {}	najlepsza {} kg · Złowiono {}
+closed by <@{}>	zamknięte przez <@{}>
+daily (streak {})	dzienna (seria {})
+every channel in **{}**	każdy kanał w **{}**
+gave the {} role {}	dał(a) rolę {} {}
+granted by {}	przyznane przez {}
+had {} warning{} in the last 30 days	ostrzeżenia w ostatnich 30 dniach: {1}
+in {} minutes	za {} minut
+last 30 days · {} in all	ostatnie 30 dni · {} łącznie
+left within an hour of a {}	wyszedł(-szła) w ciągu godziny od {}
+level **{}** · {} XP	poziom **{}** · {} XP
+level {} · {} XP{}	poziom {} · {} XP{}
+lottery win ({})	wygrana na loterii ({})
+message edits & deletes in <#{}>	edycje i usunięcia wiadomości w <#{}>
+messages by hour, UTC{}{}	wiadomości według godziny, UTC{}{}
+not in this server yet · [add it](https://discord.com/oauth2/authorize?client_id={}&scope=bot&permissions=3146752)	jeszcze nie na tym serwerze · [dodaj go](https://discord.com/oauth2/authorize?client_id={}&scope=bot&permissions=3146752)
+now at {}	teraz {}
+one of: {}{}	jedno z: {}{}
+only for <@&{}>	tylko dla <@&{}>
+pay from {}	płatność od {}
+pay to {}	płatność do {}
+playing in <#{}>	gra w <#{}>
+rob fine from {}	grzywna za kradzież od {}
+rob fine to {}	grzywna za kradzież dla {}
+robbed by {}	okradziony przez {}
+roles last **{} h**	role trwają **{} h**
+the custom command {}	własna komenda {}
+the last {} days	ostatnie {} dni
+the next number was **{}**	następna liczba to było **{}**
+the whole economy in this server: everyone's coins, bank, streaks, items, pets and lottery tickets ({} wallets)	cała ekonomia na tym serwerze: monety, bank, serie, przedmioty, zwierzaki i losy na loterię wszystkich (portfeli: {})
+the word had to start with **{}**	słowo musiało zaczynać się na **{}**
+took {} with dangerous permissions	odebrał(a) {} z niebezpiecznymi uprawnieniami
+used {} time{}	użyte {1} {1|raz|razy|razy}
+won by {}	wygrane przez {}
+you were banned for {}: {}.	dostałeś bana na {}: {}.
+you were banned until <t:{}:f>: {}	dostałeś bana do <t:{}:f>: {}
+you were banned: {}	dostałeś bana: {}
+you were banned: {}.	dostałeś bana: {}.
+you were kicked: {}	zostałeś wyrzucony: {}
+you were kicked: {}.	zostałeś wyrzucony: {}.
+you were timed out for {}: {}	zostałeś wyciszony na {}: {}
+you were timed out for {}: {}.	zostałeś wyciszony na {}: {}.
+you were warned: {}	dostałeś ostrzeżenie: {}
+{} (built-in)	{} (wbudowane)
+{} (from the dashboard)	{} (z panelu)
+{} (no longer in the shop)	{} (już nie ma w sklepie)
+{} (not a PNG, JPG, GIF or WebP picture)	{} (to nie obrazek PNG, JPG, GIF ani WebP)
+{} (over 8 MB)	{} (ponad 8 MB)
+{} (plural system)	{} (system plural)
+{} (the gallery is full)	{} (galeria jest pełna)
+{} **{}** is now {} for you in this server.	{} **{}** jest teraz {} dla Ciebie na tym serwerze.
+{} **{}** is now {}.{}	{} **{}** jest teraz {}.{}
+{} **{}** is {} here.	{} **{}** jest tu {}.
+Turn it {} with `/server features feature:{} state:{}`.	Przełącz to na {} przez `/server features feature:{} state:{}`.
+{} **{}** is {} in <#{}>.{}	{} **{}** jest {} w <#{}>.{}
+{} **{}** · Clip by <@{}>{}	{} **{}** · Klip od <@{}>{}
+{}{} · {} this week	{}{} · {} w tym tygodniu
+{} - banned for {}.	{} - ban na {}.
+{} - timed out for {}.	{} - wyciszenie na {}.
+{} / {} spots used	Zajęte miejsca: {} / {}
+{} <@{}> gave <@{}> **{}** reputation{} (now **{}**).	{} <@{}> dał(a) <@{}> **{}** reputacji{} (teraz **{}**).
+{} <@{}> gave <@{}> {}{} (now {})	{} <@{}> dał(a) <@{}> {}{} (teraz {})
+{} <@{}> · **{}** here ({} joined)	{} <@{}> · **{}** tutaj ({} dołączyło)
+{} <@{}> · Level {} · {} XP	{} <@{}> · Poziom {} · {} XP
+{} Administrator ({}). If one of them is taken over, it can wipe the server.	{} Administrator ({}). Jeśli któraś z nich zostanie przejęta, może wyczyścić serwer.
+{} Catch every fish in every place. Pick a place below to see its fish.	{} Złów każdą rybę w każdym miejscu. Wybierz miejsce poniżej, aby zobaczyć jego ryby.
+{} Keepsake rods: catch every fish in a place to earn its rod	{} Wędki pamiątkowe: złów każdą rybę w miejscu, aby zdobyć jego wędkę
+{} This week: {} from {} tickets.	{} W tym tygodniu: {} z {} zgłoszeń.
+{} You also snagged {}. Junk: **{}**. Make it into Trash Bait in the shop.	{} Wyłowiłeś też {}. Śmieci: **{}**. Zrób z nich Przynętę ze śmieci w sklepie.
+{} You bought **{}** and got <@&{}>.	{} Kupiłeś **{}** i dostałeś <@&{}>.
+{} You bought **{}**. It's in your inventory{}.	{} Kupiłeś **{}**. Jest w Twoim ekwipunku{}.
+{} You bought **{}**: you have <@&{}> until <t:{}:f>.	{} Kupiłeś **{}**: masz <@&{}> do <t:{}:f>.
+{} You bought a **{}**. Use it from your inventory when you want it.	{} Kupiłeś **{}**. Użyj go z ekwipunku, kiedy zechcesz.
+{} You can also say `8pm` or `tomorrow 8pm`.	{} Możesz też napisać `8pm` lub `tomorrow 8pm`.
+{} You {} and earned {}{}.{}	{} {} i zarobiłeś {}{}.{}
+You can work again {}.	Możesz znowu pracować {}.
+{} balls to go	Zostało kul: {}
+{} bestiary complete	Kolekcja {} ukończona
+{} bought back in.	{} wykupił(a) się ponownie.
+{} called {} and is all in.	{} sprawdza {} i gra va banque.
+{} can do that here{}. An admin can give this permission to more roles on the dashboard's **Access** page.{}	{} może to tutaj robić{}. Administrator może dać to uprawnienie innym rolom na stronie **Dostęp** w panelu.{}
+{} can't: {}. By default only {} can. An admin can give it to more roles on the dashboard's Access page.	{} nie może: {}. Domyślnie mogą tylko {}. Administrator może dać to innym rolom na stronie Dostęp w panelu.
+{} can't: {}. Only {} can (and admins). An admin can change this on the dashboard's Access page.	{} nie może: {}. Mogą tylko {} (i administratorzy). Administrator może to zmienić na stronie Dostęp w panelu.
+{} cashed out {}.	{} wypłacił(a) {}.
+{} channel{} the bot is not using yet	Kanały, których bot jeszcze nie używa: {1}
+{} channel{} with no messages for 3 months	Kanały bez wiadomości od 3 miesięcy: {1}
+{} cheered you on	{} Ci kibicuje
+{} coins each, up to 500	{} monet za każdy, maksymalnie 500
+{} couldn't be used (from an older version, or not allowed any more).	{} nie dało się użyć (ze starszej wersji lub już niedozwolone).
+{} days ago	{} dni temu
+{} doesn't have a family yet.	{} nie ma jeszcze rodziny.
+{} empty categor{}	Puste kategorie: {1}
+{} fish caught	Złowione ryby: {}
+{} fish worth {} coins	{} ryb wartych {} monet
+{} gave up.	{} się poddał(a).
+{} got to the {} at the {}! Rally of {}.	{} dotarł(a) do {} przy {}! Wymiana {} odbić.
+{} grabbed the drop ({})	{} złapał(a) zrzut ({})
+{} has a clean record here.	{} ma tu czystą kartotekę.
+{} has hit the ball. {}: where do you stand?	{} odbił(a) piłkę. {}: gdzie stoisz?
+{} has no custom profile.	{} nie ma własnego profilu.
+{} has no notes.	{} nie ma notatek.
+{} has no warnings.	{} nie ma ostrzeżeń.
+{} have Administrator ({}). Each one can do anything, so keep it to as few as you can.	{} ma Administratora ({}). Każda z nich może wszystko, więc niech będzie ich jak najmniej.
+{} have nothing in them. They only add clutter to the channel list.	{} nie ma nic w środku. Tylko zaśmiecają listę kanałów.
+{} hits for **{}**{}{}{}	{} trafia za **{}**{}{}{}
+{} in {} draws	{} w {} losowaniach
+{} is all in for {}.	{} gra va banque za {}.
+{} is not a role in this server.	{} nie jest rolą na tym serwerze.
+{} is off in this channel now.	{} jest teraz wyłączone na tym kanale.
+{} is turned off in this server. Turn it on first.	{} jest wyłączone na tym serwerze. Najpierw to włącz.
+{} isn't {} right now. Try again <t:{}:R>.	{} nie jest teraz {}. Spróbuj ponownie <t:{}:R>.
+{} kg · Worth {} · +{} XP	{} kg · Warte {} · +{} XP
+{} kinds of fish found	Znalezione gatunki ryb: {}
+{} letter{} in a **{}** word. A wrong letter pops one balloon, a wrong whole word pops two.	Liter w słowie **{3}**: {1}. Zła litera przebija jeden balon, złe całe słowo przebija dwa.
+{} locked the server{}.	{} zablokował(a) serwer{}.
+{} members joined within {} seconds. Raid mode is active for 5 minutes (action: **{}**).	{} członków dołączyło w ciągu {} sekund. Tryb rajdu jest aktywny przez 5 minut (działanie: **{}**).
+{} members put in {} together. Thank you!{}	{} członków wpłaciło razem {}. Dziękujemy!{}
+{} messages deleted at once	{} wiadomości usuniętych naraz
+{} messages · {} voice hours · {} reactions · {} active member{}	{1} wiadomości · {2} godzin na głosowym · {3} reakcji · aktywni członkowie: {4}
++{} joined · −{} left	+{} dołączyło · −{} odeszło
+{} message{} in <#{}>{}	Wiadomości: {1} w <#{3}>{4}
+{} months ago	{} miesięcy temu
+{} need a log channel. Pick one on the Modules page, or connect one above.	{} potrzebuje kanału logów. Wybierz go na stronie Moduły albo podłącz jeden powyżej.
+{} new modules are available	Dostępne nowe moduły: {}
+{} of {} fish	{} z {} ryb
+{} of {} found{}	Znaleziono {} z {}{}
+{} of {} pictures. Use one with `/images use`, remove one with `/images remove`.	{} z {} obrazków. Użyj jednego przez `/images use`, usuń przez `/images remove`.
+{} of {} spots	{} z {} miejsc
+{} opened ticket {} ({})	{} otworzył(a) zgłoszenie {} ({})
+{} other bots have	{} inne boty mają
+{} raised to {}.	{} podbija do {}.
+{} rating · Ticket #{}	Ocena {} · Zgłoszenie #{}
+{} roles have Administrator	Role z Administratorem: {}
+{} roles, {} channels	ról: {}, kanałów: {}
+{} safe cut{} · Cash out {} · Next cut pays {}	Bezpieczne cięcia: {1} · Wypłać {3} · Następne cięcie płaci {4}
+{} sat down.	{} siada do stołu.
+{} song{} from a music site can't play while media links are off.	Utwory z serwisów muzycznych ({1}) nie mogą grać, gdy linki do multimediów są wyłączone.
+{} spot{} left	Zostało miejsc: {1}
+{} still here	{} nadal tu
+{} thing{} worth a look. Nothing is changed unless you press a Fix button.	Rzeczy warte uwagi: {1}. Nic się nie zmieni, dopóki nie naciśniesz przycisku Napraw.
+{} times now	już {} razy
+{} times so far.	Na razie {} razy.
+{} to call	{} do sprawdzenia
+{} to hit: aim it, or risk a smash	{} odbija: celuj albo zaryzykuj ścięcie
+{} turned off in this server. Turn it on first.	{} wyłączone na tym serwerze. Najpierw to włącz.
+{} turned off in this server. {}	{} wyłączone na tym serwerze. {}
+{} unlocks at fishing level {}. You are level {}.	{} odblokowuje się na poziomie wędkarstwa {}. Masz poziom {}.
+{} will be said as **{}**.	{} będzie wymawiane jako **{}**.
+{} will be said as it shows in the server again.	{} będzie znowu wymawiane tak, jak widać na serwerze.
+{} wins {} to {}!	{} wygrywa {} do {}!
+{} with Administrator.	{} z Administratorem.
+{} with staff powers {} above Good Boy's, so it can't stop {} if an account there is hacked ({}). Drag Good Boy's role higher in Server Settings > Roles.	{} z uprawnieniami ekipy {} wyżej niż Good Boy, więc nie może zatrzymać {}, jeśli konto tam zostanie przejęte ({}). Przeciągnij rolę Good Boya wyżej w Ustawienia serwera > Role.
+{} words so far	Na razie słów: {}
+{} {} not turned on. They are what most servers use first.	{} {} nie włączone. To z nich większość serwerów korzysta najpierw.
+{} {}. Your reason is in the staff log.{}	{} {}. Twój powód jest w logu ekipy.{}
+{} · Opened by <@{}> · {}	{} · Otworzył(a) <@{}> · {}
+{} · Opened by <@{}>	{} · Otworzył(a) <@{}>
+Its channel was deleted while the ticket was still open, so nobody wrote close notes.	Kanał został usunięty, gdy zgłoszenie było jeszcze otwarte, więc nikt nie napisał notatek zamknięcia.
+{} · Pick one or more songs to play, or play them all.{}	{} · Wybierz jeden lub więcej utworów do odtworzenia albo odtwórz wszystkie.{}
+{} · Via GamerPower	{} · Przez GamerPower
+{} · {} · Owned by <@{}>	{} · {} · Właściciel <@{}>
+Level **{}**{} · Quality **{}%**	Poziom **{}**{} · Jakość **{}%**
+{} → Good Boy answers these reactions (the message stays where it is)	{} → Good Boy odpowiada na te reakcje (wiadomość zostaje na miejscu)
+{} → replaced by a Good Boy role menu in the same place	{} → zastąpione menu ról Good Boya w tym samym miejscu
+{}'s nickname is back to their own name.	Pseudonim {} wrócił do własnej nazwy.
+{}'s nickname is now {}.	Pseudonim {} to teraz {}.
+{}'s smash flew out! Point to {}.	Ścięcie {} wyleciało za stół! Punkt dla {}.
+{}'s {} to the {} got past {}!	{} {} na {} minął(-ęła) {}!
+{}**All-time XP** {}	{}**XP łącznie** {}
+{}, and copies of **{}** messages in {} channels ({} read from history just now). If anything gets wiped: `/backup restore` puts channels back with their messages, and `/backup messages` refills one channel.	{} oraz kopie **{}** wiadomości na {} kanałach ({} odczytanych teraz z historii). Jeśli coś zostanie wyczyszczone: `/backup restore` przywraca kanały z ich wiadomościami, a `/backup messages` uzupełnia jeden kanał.
+{}, {} now, {} in all	{}, {} teraz, {} łącznie
+{}. Administrator can do anything, including deleting the server's channels. Give most people only the permissions they need.	{}. Administrator może wszystko, w tym usuwać kanały serwera. Większości osób daj tylko te uprawnienia, których potrzebują.
+{}. Archive or delete the ones nobody uses, so the active ones are easier to find.	{}. Zarchiwizuj albo usuń te, których nikt nie używa, aby aktywne łatwiej było znaleźć.
+{}. Merge them so members are not given the wrong one.	{}. Połącz je, aby członkowie nie dostali niewłaściwej.
+{}. Two channels called the same are easy to mix up. Rename or merge them.	{}. Dwa kanały o tej samej nazwie łatwo pomylić. Zmień nazwę albo je połącz.
+{}. {} now has {}.	{}. {} ma teraz {}.
+{}/3 done today · Streak {} day{}	{1}/3 zrobione dziś · Seria {2} {2|dzień|dni|dni}
+{}: <@{}> wants you on their team for **{}**.	{}: <@{}> chce Cię w swojej drużynie do **{}**.
+{}: deleted {} in <#{}>.	{}: usunięto {} w <#{}>.
+{}: set your bet	{}: postaw zakład
+{}Nothing is recorded until you submit the form.	{}Nic nie jest zapisywane, dopóki nie wyślesz formularza.
+The member is told the reason{}.	Członek dostaje informację o powodzie{}.
+{}Ticket opened	{}Zgłoszenie otwarte
+*(set in {})*	*(ustawione w {})*
+Account created {}	Konto założone {}
+It was a **{}** fish.	To była ryba **{}**.
+*A report is an accusation, not proof. Check the outcomes before acting.*	*Zgłoszenie to oskarżenie, a nie dowód. Sprawdź wyniki, zanim coś zrobisz.*
+*…and more. The app's What's new page has the full list.*	*…i więcej. Pełna lista jest na stronie Co nowego w aplikacji.*
+Open rooms: {}{}	Otwarte pokoje: {}{}
+Ticket: <#{}> - this is only shown to staff.	Zgłoszenie: <#{}> - widzi to tylko ekipa.
+*(Shortened. The full list is in CHANGELOG.md.)*	*(Skrócone. Pełna lista jest w CHANGELOG.md.)*
+{}{} → copied into /mod modhistory	{}{} → skopiowane do /mod modhistory
+{}{} → work the same in Good Boy	{}{} → działają tak samo w Good Boyu
+{}💬 **Chat has been quiet for {}!**	{}💬 **Na czacie jest cicho od {}!**
+…and {} more.	…i {} więcej.
+…and {} more. The dashboard's Images page shows them all.	…i {} więcej. Strona Obrazki w panelu pokazuje wszystkie.
+<@{}> undid it.	<@{}> to cofnął(-ęła).
+Anonymous reply to confession #{}	Anonimowa odpowiedź na wyznanie #{}
+Too slow! It was **{}**.	Za wolno! To było **{}**.
+{} took too long and {}.	{} zbyt długo myślał(a) i {}.
+Jumped to #{}.	Przeskoczono do #{}.
+Back to {}.	Wróć do {}.
+**{}** open ticket{} waiting for a staff answer now.	Otwarte zgłoszenia czekające teraz na odpowiedź ekipy: **{1}**.
+Your **{}** party in **{}** starts <t:{}:R>.{}	Twoja grupa **{}** na **{}** zaczyna się <t:{}:R>.{}
+{}<@{}> has been waiting {} for an answer.	{}<@{}> czeka na odpowiedź od {}.
+A second staff member has to approve this {}. I asked in the mod log (request #{}).	Drugi członek ekipy musi zatwierdzić {}. Zapytałem w logu moderacji (prośba #{}).
+You already claimed. Your next daily is ready {}.	Już odebrałeś. Następna dzienna nagroda będzie gotowa {}.
+Putting back up to {} saved messages here, oldest first. Messages that are still here are skipped. This takes about a second per message.	Przywracam tutaj do {} zapisanych wiadomości, od najstarszych. Wiadomości, które nadal tu są, są pomijane. Zajmuje to około sekundy na wiadomość.
+<@{}>, <@{}>'s {} challenges your {}!	<@{1}>, {3} <@{2}> wyzywa Twoje {4}!
+**Recreate <#{}>?** Every message is gone at once, including pins. Permissions, topic, slowmode and position stay the same. Webhooks in this channel are removed.	**Utworzyć <#{}> od nowa?** Wszystkie wiadomości znikną naraz, łącznie z przypiętymi. Uprawnienia, temat, tryb powolny i pozycja zostają takie same. Webhooki na tym kanale zostaną usunięte.
+<@{}> I couldn't speak that: {}. An admin can run `/tts diagnose`.	<@{}> nie udało mi się tego wypowiedzieć: {}. Administrator może uruchomić `/tts diagnose`.
+<@{}>'s account looks hacked: it posted the same thing in {} channels. I removed those messages. **Don't open links or files it sent.**	Konto <@{}> wygląda na przejęte: wysłało to samo na {} kanałach. Usunąłem te wiadomości. **Nie otwieraj linków ani plików, które wysłało.**
+Activity has only been tracked for **{} days**, less than {}. "No activity on record" may just mean before tracking began. Run `/stats backfill` to count older messages.	Aktywność jest śledzona dopiero od **{} dni**, mniej niż {}. "Brak zapisanej aktywności" może po prostu oznaczać czas sprzed śledzenia. Uruchom `/stats backfill`, aby policzyć starsze wiadomości.
+Could not add: {}. The bot needs Manage Roles and Manage Channels, and its role must be above the ones it makes.	Nie udało się dodać: {}. Bot potrzebuje Zarządzania rolami i Zarządzania kanałami, a jego rola musi być wyżej niż te, które tworzy.
+Couldn't play {}. {}	Nie udało się odtworzyć {}. {}
+Delete {}? Messages older than 14 days are deleted one by one, about one a second, so a big purge takes a while. It runs in the background and you can stop it.	Usunąć {}? Wiadomości starsze niż 14 dni są usuwane jedna po drugiej, około jednej na sekundę, więc duże czyszczenie trochę trwa. Działa w tle i możesz je zatrzymać.
+I can't notify {}: it isn't mentionable and I don't have **Mention @everyone, @here, and All Roles**. Turn on "Allow anyone to @mention this role" for it, or give me that permission, or the reminder will post without pinging.	Nie mogę powiadomić {}: nie można jej oznaczać, a ja nie mam uprawnienia **Wzmianki o @everyone, @here i wszystkich rolach**. Włącz dla niej "Pozwól wszystkim oznaczać tę rolę" albo daj mi to uprawnienie, inaczej przypomnienie pojawi się bez pingu.
+Possible reputation brigading: <@{}> has already received {} negative votes in 24h. Further negatives are blocked.	Możliwa zmowa w reputacji: <@{}> dostał(a) już {} negatywnych głosów w ciągu 24 h. Kolejne negatywne są zablokowane.
+This sets the reputation of **{}** to **0** for the whole server. A database backup is taken first, but this can't be undone from Discord. Confirm within 60 seconds.	To ustawia reputację **{}** na **0** dla całego serwera. Najpierw robiona jest kopia zapasowa bazy danych, ale nie da się tego cofnąć z Discorda. Potwierdź w ciągu 60 sekund.
+Watch-log match · Ticket {}	Dopasowanie z dziennika obserwacji · Zgłoszenie {}
+<@{}> grabbed **{}** first!{}	<@{}> pierwszy(-a) złapał(a) **{}**!{}
+Drop posted in <#{}>. The first person to press the button wins.	Zrzut opublikowany w <#{}>. Wygrywa pierwsza osoba, która naciśnie przycisk.
+<@{}> can no longer message staff through me. Press Block again to undo.	<@{}> nie może już pisać do ekipy przeze mnie. Naciśnij Zablokuj ponownie, aby cofnąć.
+**{}** go back to the {} log.	**{}** wracają do logu {}.
+**{}** is now {}.	**{}** to teraz {}.
+**{}** is on now. Use the command again. Its settings are on the dashboard.	**{}** jest teraz włączone. Użyj komendy ponownie. Jego ustawienia są w panelu.
+**{}** now go to <#{}>.	**{}** trafiają teraz do <#{}>.
+**{}** · {} · Best {} kg · Caught {}	**{}** · {} · Najlepsza {} kg · Złowiono {}
+<#{}> is now a counter. It updates every 10 minutes (Discord's limit for renaming channels).	<#{}> jest teraz licznikiem. Aktualizuje się co 10 minut (limit Discorda na zmianę nazw kanałów).
+<@{}> bought {} from <@{}> for {}.	<@{}> kupił(a) {} od <@{}> za {}.
+<@{}> marked <@{}>'s account as safe{}.	<@{}> oznaczył(a) konto <@{}> jako bezpieczne{}.
+<@{}> put it back.	<@{}> to przywrócił(a).
+<@{}> said it's fine.	<@{}> mówi, że wszystko w porządku.
+Added back {} and {}.	Przywrócono {} i {}.
+Approved by <@{}>	Zatwierdzone przez <@{}>
+Clips are watched in <#{}>. {}	Klipy są obserwowane w <#{}>. {}
+Medal's **Send to Discord** button works: point MedalBot's Community Share at the same channel.	Przycisk **Send to Discord** w Medal działa: skieruj Community Share MedalBota na ten sam kanał.
+Critters now appear in <#{}>{}.	Stworki pojawiają się teraz w <#{}>{}.
+Every safe wire cut! You won {}.	Wszystkie bezpieczne kable przecięte! Wygrałeś {}.
+Loaded **{}** setting{}.	Wczytano ustawienia: **{1}**.
+Nothing is missing compared to backup #{}.	W porównaniu z kopią zapasową #{} niczego nie brakuje.
+Panel {} in <#{}>.	Panel {} w <#{}>.
+Your role settings were not changed.	Twoje ustawienia ról nie zostały zmienione.
+Part {} of {} saved. Press **Continue** for the rest.	Zapisano część {} z {}. Naciśnij **Dalej**, aby dokończyć.
+Read **{}** members. **{}** updated, **{}** already had {} XP here.{}	Odczytano **{}** członków. Zaktualizowano **{}**, **{}** miało już tu {} XP.{}
+Reset **{}** to 0. Backup saved{}.	Zresetowano **{}** do 0. Kopia zapasowa zapisana{}.
+Right in {} seconds: **{}** pays {}.	Poprawnie w {} sekund: **{}** płaci {}.
+Saved {} as custom commands{}. Members can use them with `?name` (see `/server tags`).	Zapisano {} jako własne komendy{}. Członkowie mogą ich używać przez `?nazwa` (zobacz `/server tags`).
+Season {} ended. Season {} has started.	Sezon {} zakończony. Sezon {} się zaczął.
+Taken back by <@{}>{}	Cofnięte przez <@{}>{}
+Verification is set up. Panel posted in <#{}>.	Weryfikacja jest skonfigurowana. Panel opublikowany w <#{}>.
+Members who press the button get **{}**{}.	Członkowie, którzy naciśną przycisk, dostają **{}**{}.
+Remember to hide your other channels from @everyone and show them to **{}**, otherwise verification isn't a gate.	Pamiętaj, aby ukryć pozostałe kanały przed @everyone i pokazać je **{}**, inaczej weryfikacja nie jest bramką.
+Your conversation with the staff of **{}** was closed. Message me again any time to start a new one.	Twoja rozmowa z ekipą **{}** została zamknięta. Napisz do mnie ponownie, kiedy chcesz zacząć nową.
+{} **{}** for {}. Members buy it with `/shop`.	{} **{}** za {}. Członkowie kupują to przez `/shop`.
+{} is on here.	{} jest tu włączone.
+{} layout built	Zbudowano układ {}
+#{} is now called **{}**.	#{} nazywa się teraz **{}**.
+#{}'s nickname was removed.	Pseudonim #{} został usunięty.
+Declined by <@{}>	Odrzucone przez <@{}>
+Denied by <@{}>	Odmówione przez <@{}>
+It was **{}**.	To było **{}**.
+Added **{}** songs{}	Dodano utwory: **{1}**{2}
+Added {} · #{} in the queue	Dodano {} · #{} w kolejce
+Moving to <#{}>.	Przechodzę do <#{}>.
+**Fishing level {}{}!**{}	**Poziom wędkarstwa {}{}!**{}
+Upgraded to {}!	Ulepszono do {}!
+**{}** reached prestige **{}**!	**{}** osiąga prestiż **{}**!
+Saved {} to your favorites ({} saved).	Zapisano {} w ulubionych (zapisanych: {}).
+Starboard is on: <#{}>, {} × {}.	Tablica gwiazd jest włączona: <#{}>, {} × {}.
+You're now prestige **{}**. Back to level 0, let's go!	Masz teraz prestiż **{}**. Z powrotem na poziom 0, do dzieła!
+Your cards: **{}**	Twoje karty: **{}**
+Poker · Hand {}	Poker · Rozdanie {}
+Lasting luck {}	Trwałe szczęście {}
+Lasting luck	Trwałe szczęście
+Finish a place's whole collection for {} luck forever. Big catch counts add a little too.	Ukończ całą kolekcję miejsca, aby mieć {} szczęścia na zawsze. Duże liczby złowionych ryb też trochę dodają.
+**{}!** Lasting luck {} forever.	**{}!** Trwałe szczęście {} na zawsze.
+Lasting luck {} (from your collection and catches)	Trwałe szczęście {} (z Twojej kolekcji i połowów)
+**New rod: {}!** {}Pick it when you cast.	**Nowa wędka: {}!** {}Wybierz ją przy rzucie.
+Saved: **{}/{}**. Only the month and day are stored.	Zapisano: **{}/{}**. Przechowywany jest tylko miesiąc i dzień.
+**Big win!** {}x · You won {}	**Wielka wygrana!** {}x · Wygrałeś {}
+<@{}> caught {} (#{}, {}% quality)!{}	<@{}> złapał(a) {} (#{}, jakość {}%)!{}
+Giveaway #{} is live in <#{}>. It ends <t:{}:R>.	Losowanie #{} trwa w <#{}>. Kończy się <t:{}:R>.
+Goal reached: {}	Cel osiągnięty: {}
+It was **{}**! You won {}.	To było **{}**! Wygrałeś {}.
+Solved in **{}/{}**! Streak: **{}**. A new word comes at midnight UTC.	Rozwiązane w **{}/{}**! Seria: **{}**. Nowe słowo pojawi się o północy UTC.
+Welcome home, **{}**!	Witaj w domu, **{}**!
+You caught a {}!	Złowiłeś: {}!
+You finished the getting-started list in **{}** and got <@&{}>. Have fun!	Ukończyłeś listę na start w **{}** i dostałeś <@&{}>. Baw się dobrze!
+You won {}.	Wygrałeś {}.
+You're in with **{} entries** thanks to your bonus role! Good luck. Press **Enter** again to leave.	Bierzesz udział z **{} losami** dzięki roli bonusowej! Powodzenia. Naciśnij ponownie **Wejdź**, aby się wypisać.
+{}{} {}! You won **{}**.{}	{}{} {}! Wygrałeś **{}**.{}
+Moved {} back to your bag.	Przeniesiono {} z powrotem do torby.
+Sound filter: **{}**. It starts with the next song.	Filtr dźwięku: **{}**. Zaczyna działać od następnego utworu.
+<@{}> won this week's lottery: {} from {} tickets! Buy a ticket in `/shop` for next week's.	<@{}> wygrał(a) loterię tego tygodnia: {} z {} losów! Kup los w `/shop` na następny tydzień.
+You won the **{}** lottery! {} is in your wallet ({} tickets from {}).	Wygrałeś loterię **{}**! {} jest w Twoim portfelu ({} losów od {}).
+You're in this week's draw with **{}** ticket{}. The prize is up to **{}** coins and grows with every ticket. The winner is drawn on Monday.	Bierzesz udział w losowaniu tego tygodnia, liczba losów: **{1}**. Nagroda to maksymalnie **{3}** monet i rośnie z każdym losem. Zwycięzca jest losowany w poniedziałek.
+Finding the words to {}…	Szukam słów, aby {}…
+**Clip of the week** goes to <@{}>!{}	**Klip tygodnia** trafia do <@{}>!{}
+Top clips {}	Najlepsze klipy {}
+Your **{}** party in **{}** is full! {}	Twoja grupa **{}** na **{}** jest pełna! {}
+<@{}> put {} toward **{}**. {} to go!	<@{}> wpłacił(a) {} na **{}**. Zostało {}!
+**Slots** · Jackpot pool {}	**Automaty** · Pula jackpota {}
+**Blackjack** · Pays 3 to 2	**Blackjack** · Płaci 3 do 2
+**Coin flip** · Call it right to double up	**Rzut monetą** · Zgadnij, a podwoisz
+**Fishing** · Cast, reel and collect	**Wędkarstwo** · Rzucaj, zwijaj i kolekcjonuj
+**Paddle Duel** · a rally against Good Boy	**Pojedynek na paletki** · wymiana z Good Boyem
+**{}** won **{}x** on slots ({})!	**{}** wygrał(a) **{}x** na automatach ({})!
+<@{}> asked for another one:	<@{}> poprosił(a) o kolejne:
+Saved **{}** with {} song{}. Play it any time with `/music playlists`.	Zapisano **{1}** z {2} {2|utworem|utworami|utworami}. Odtwórz kiedy chcesz przez `/music playlists`.
+Season {} is over	Sezon {} się skończył
+<@{}> got there first and won {}!	<@{}> był(a) pierwszy(-a) i wygrał(a) {}!
+**{} Keepsake rods** · Catch every fish in a place to earn its rod	**{} Wędki pamiątkowe** · Złów każdą rybę w miejscu, aby zdobyć jego wędkę
+<@{}>'s {} wins! +{} XP{}	{2} <@{1}> wygrywa! +{3} XP{4}
+The top! You won {}.	Szczyt! Wygrałeś {}.
+You unlocked {} (in {})	Odblokowano {} (w {})
+Paddle Duel · {} {} : {} {}	Pojedynek na paletki · {} {} : {} {}
+<@{}> added {} to the server treasury. It now has {}.{}	<@{}> dodał(a) {} do skarbca serwera. Ma teraz {}.{}
+<@{}> gave {} to the server treasury. Thank you!{}	<@{}> dał(a) {} do skarbca serwera. Dziękujemy!{}
+<@{}> paid {} from the treasury to <@{}> ({}).	<@{}> wypłacił(a) {} ze skarbca dla <@{}> ({}).
+<@{}> now has {}. The treasury has {} left.	<@{}> ma teraz {}. W skarbcu zostało {}.
+Moved {} into your aquarium. They won't be sold by the sell buttons.	Przeniesiono {} do akwarium. Przyciski sprzedaży ich nie sprzedadzą.
+Good Boy sniffed the {} wire: it is safe, so it is set aside.	Good Boy obwąchał kabel {}: jest bezpieczny, więc odłożono go na bok.
+{} is your buddy now. It gains XP while you chat and fights in your battles.	{} jest teraz Twoim kumplem. Zdobywa XP, gdy piszesz, i walczy w Twoich bitwach.
+<@{}> deleted their number (**{}**). The next number is **{}**.	<@{}> usunął(-ęła) swoją liczbę (**{}**). Następna liczba to **{}**.
+Watching **{}**. Staff are told in the mod log when they post (at most once every 10 minutes).	Obserwuję **{}**. Ekipa dostaje informację w logu moderacji, gdy pisze (najwyżej raz na 10 minut).
+<@{}> joined (couldn't tell which invite)	<@{}> dołączył(a) (nie wiadomo, przez które zaproszenie)
+<@{}> joined with the server's custom link (discord.gg/{})	<@{}> dołączył(a) przez własny link serwera (discord.gg/{})
+<@{}> joined, invited by <@{}> ({}){}	<@{}> dołączył(a), zaproszony(-a) przez <@{}> ({}){}
+{} went back to the wild.{}	{} wrócił(a) na wolność.{}
+Family wallet	Portfel rodzinny
+<@{}> kicked <@{}>. They can rejoin with an invite once their account is safe.	<@{}> wyrzucił(a) <@{}>. Może wrócić przez zaproszenie, gdy konto będzie bezpieczne.
+<@{}> and <@{}> are divorced.	<@{}> i <@{}> są po rozwodzie.
+<@{}> said no to <@{}>.	<@{}> odmówił(a) <@{}>.
+Harem of {}	Harem: {}
+A hint: there is a **{}**. That cost a balloon.	Podpowiedź: jest tam **{}**. To kosztowało balon.
+**JACKPOT!** You won {}!	**JACKPOT!** Wygrałeś {}!
+**{}** hit the slots **JACKPOT** and won {}!	**{}** trafił(a) **JACKPOT** na automatach i wygrał(a) {}!
+<@{}> broke the chain after **{}** words: {}. New chain: any word!	<@{}> przerwał(a) łańcuch po **{}** słowach: {}. Nowy łańcuch: dowolne słowo!
+<@{}> broke the count at **{}**: {}. Start again from **1**!{}	<@{}> przerwał(a) liczenie na **{}**: {}. Zacznijcie od **1**!{}
+The word was **{}**. You lost your bet.	Słowo to **{}**. Przegrałeś zakład.
+**Dead chat ping is on here.** When this channel goes quiet for {} minutes, <@&{}> gets a ping and a conversation starter. Want in?	**Ping martwego czatu jest tu włączony.** Gdy na tym kanale zrobi się cicho na {} minut, <@&{}> dostaje ping i temat do rozmowy. Wchodzisz?
+**Staff reply** from {} (<@{}>)	**Odpowiedź ekipy** od {} (<@{}>)
+Sold for {}.	Sprzedano za {}.
+Exchange · Coins and {}	Kantor · Monety i {}
+You earned {} interest since you last looked.	Od ostatniego sprawdzenia zarobiłeś {} odsetek.
+Adds **+{}%** to /work	Dodaje **+{}%** do /work
+Backup **#{}** saved: {} roles and {} channels and categories, with their permissions. The last {} are kept.	Kopia zapasowa **#{}** zapisana: ról: {}, kanałów i kategorii: {}, z uprawnieniami. Zachowywanych jest ostatnich {}.
+Saved server backup **#{}** (roles, channels and permissions)	Zapisano kopię zapasową serwera **#{}** (role, kanały i uprawnienia)
+New tickets open in **<#{}>**	Nowe zgłoszenia otwierają się w **<#{}>**
+{} (whole category)	{} (cała kategoria)
+**{}** member{} listed. Open the file in a spreadsheet.	Członkowie na liście: **{1}**. Otwórz plik w arkuszu kalkulacyjnym.
+**{}** is starting now!	**{}** zaczyna się teraz!
+Posted **{}** in <#{}> for <t:{}:F>.	Opublikowano **{}** w <#{}> na <t:{}:F>.
+Started counting message history ({}, including threads). Big servers can take a while: Discord hands out 100 messages at a time.	Zaczęto liczyć historię wiadomości ({}, w tym wątki). Duże serwery mogą zająć trochę czasu: Discord wydaje po 100 wiadomości naraz.
+I'll **message you when it's done**. Check on it any time with `/stats coverage`.	**Napiszę do Ciebie, gdy skończę**. Sprawdź postęp kiedy chcesz przez `/stats coverage`.
+The poll **{}** has ended.	Ankieta **{}** się zakończyła.
+Your week: {} messages, {} voice hours. (Turn these off with /notifications.)	Twój tydzień: {} wiadomości, {} godzin na głosowym. (Wyłącz to przez /notifications.)
+<#{}> now has a sticky message. It moves back to the bottom when people talk.	<#{}> ma teraz przyklejoną wiadomość. Wraca na dół, gdy ludzie piszą.
+Evidence from <@{}>	Dowody od <@{}>
+Critter collection · {}/{}	Kolekcja stworków · {}/{}
+Custom commands · {}	Własne komendy · {}
+Note #{} saved for **{}**. Only staff can see it.	Notatka #{} zapisana dla **{}**. Widzi ją tylko ekipa.
+Transcripts and close notes go to <#{}>	Zapisy i notatki zamknięcia trafiają do <#{}>
+<@{}> took out {} {}	<@{}> wypłacił(a) {} {}
+Took {} from the family wallet.	Wypłacono {} z portfela rodzinnego.
+Took {} out of the bank.	Wypłacono {} z banku.
+Took {} out of the bank. 🏛️ {} went to the server treasury as a fee.	Wypłacono {} z banku. 🏛️ {} trafiło do skarbca serwera jako opłata.
+<@{}> put in {} {}	<@{}> wpłacił(a) {} {}
+Put {} in the bank.	Wpłacono {} do banku.
+Put {} in the family wallet.	Wpłacono {} do portfela rodzinnego.
+**{}** sent a saved reply:	**{}** wysłał(a) zapisaną odpowiedź:
+Appeal #{} · Case #{}	Odwołanie #{} · Sprawa #{}
+Your appeal (#{}) was sent to staff. You'll get a message with their answer.	Twoje odwołanie (#{}) zostało wysłane do ekipy. Dostaniesz wiadomość z ich odpowiedzią.
+Modmail from {}	Modmail od {}
+Shuffle is on. The {} songs in the queue are mixed up, and songs added from now on go in at random places.	Losowa kolejność jest włączona. {} utworów w kolejce jest przemieszanych, a utwory dodane od teraz trafiają w losowe miejsca.
+<@{}> queued ({} in line): {}	<@{}> dodał(a) do kolejki ({} w kolejce): {}
+Checking {} for {}	Sprawdzam {} dla {}
+Looking up **{}**…	Szukam **{}**…
+Stops the next robbery, and the robber pays you a fine.	Zatrzymuje następną kradzież, a złodziej płaci Ci grzywnę.
+<@{}> is in quarantine: {} role{} taken and kept to give back. Run `/quarantine` on them again to let them out.	<@{1}> jest w kwarantannie: role ({2}) zabrane i zachowane do zwrotu. Uruchom na nim ponownie `/quarantine`, aby go wypuścić.
+<@{}>'s padlock stopped <@{}>! The padlock broke, and the robber paid {} as a fine.	Kłódka <@{}> zatrzymała <@{}>! Kłódka się zepsuła, a złodziej zapłacił {} grzywny.
+Locking {}{}. This takes a moment.	Blokuję {}{}. To chwilę potrwa.
+Only for members with <@&{}>.	Tylko dla członków z <@&{}>.
+Opens at level {}.	Otwiera się na poziomie {}.
+Unlocks at fishing level {}.	Odblokowuje się na poziomie wędkarstwa {}.
+<@{}> is out of quarantine and has their {} role{} back.	<@{1}> wyszedł(-szła) z kwarantanny i odzyskał(a) role ({2}).
+Reopened by <@{}>.	Otwarte ponownie przez <@{}>.
+I'll DM you when someone says **{}** here.{}	Napiszę do Ciebie, gdy ktoś napisze tu **{}**.{}
+You'll be pinged with <@&{}> when chat goes quiet. Press the button again to stop.	Dostaniesz ping z <@&{}>, gdy na czacie zrobi się cicho. Naciśnij przycisk ponownie, aby przestać.
+"{}" was mentioned in #{}	"{}" zostało wspomniane w #{}
+{} gives XP again.	{} znowu daje XP.
+No more XP or level-up messages in {}.	Koniec XP i wiadomości o awansie w {}.
+<#{}> · Now **{}** · Best **{}**	<#{}> · Teraz **{}** · Najlepszy **{}**
+<#{}> · Chain of **{}** · Best **{}**	<#{}> · Łańcuch **{}** · Najlepszy **{}**
+<@{}> · Daily word #{} · **{}/{}**{}	<@{}> · Słowo dnia #{} · **{}/{}**{}
+**All of today's challenges done!** Streak: {} day{} · +{} · +{} {}	**Wszystkie dzisiejsze wyzwania ukończone!** Seria: {1} {1|dzień|dni|dni} · +{3} · +{4} {5}
+Combo ×{}! Three in a row adds 0.2x, five adds 0.5x.	Combo ×{}! Trzy z rzędu dodają 0.2x, pięć dodaje 0.5x.
+Day {} streak	Seria {} dni
+Hot streak: +{}% on this win	Gorąca passa: +{}% do tej wygranej
+{} win{} in a row: the next win pays more	Wygrane z rzędu: {1}: następna wygrana płaci więcej
+<@{}> banned <@{}> and removed their messages from the last day.	<@{}> zbanował(a) <@{}> i usunął(-ęła) jego wiadomości z ostatniego dnia.
+Banning {} users…	Banuję {} użytkowników…
+It's **{}** for <@{}> ({}).	U <@{2}> jest **{1}** ({3}).
+Saved: **{}**. It's {} for you right now.	Zapisano: **{}**. U Ciebie jest teraz {}.
+When it's **{}** for <@{}> ({}), it's <t:{}:t> on <t:{}:D> for you: <t:{}:R>.	Gdy u <@{2}> jest **{1}** ({3}), u Ciebie jest <t:{4}:t> dnia <t:{5}:D>: <t:{6}:R>.
+Cleared the queue ({}).	Wyczyszczono kolejkę ({}).
+Deleting this channel in {} seconds.	Usuwam ten kanał za {} sekund.
+Made **{} Trash Bait** from {} junk. Pick it as your bait when you cast.	Zrobiono **{} Przynęty ze śmieci** z {} śmieci. Wybierz ją jako przynętę przy rzucie.
+Removed the sticky message from <#{}>.	Usunięto przyklejoną wiadomość z <#{}>.
+Took out your {}.	Wyjęto Twoje {}.
+Took {} out of the queue.	Usunięto {} z kolejki.
+Took {} out. {} were added by someone else, so they stay.	Usunięto {}. {} dodał ktoś inny, więc zostają.
+Vote counted: **{}** of **{}** needed to skip.	Głos policzony: **{}** z **{}** potrzebnych do pominięcia.
+Snoozed. I'll remind you again <t:{}:R>.	Odłożone. Przypomnę Ci ponownie <t:{}:R>.
+You're tired. You can work again {}.	Jesteś zmęczony. Możesz znowu pracować {}.
+<@{}> claimed this ticket.	<@{}> przejął(-ęła) to zgłoszenie.
+<@{}> claimed this ticket.{}	<@{}> przejął(-ęła) to zgłoszenie.{}
+{} surge{} nailed	Trafione zrywy: {1}
+{} now earns **×{}** XP.	{} daje teraz **×{}** XP.
+<@{}> got caught trying to rob <@{}> and paid them {}.	<@{}> został(a) złapany(-a) na próbie okradzenia <@{}> i zapłacił(a) {}.
+Moving {} existing ticket{} into the category (I need Manage Channels, and categories hold at most 50 channels)	Przenoszę istniejące zgłoszenia ({1}) do kategorii (potrzebuję Zarządzania kanałami, a kategorie mieszczą maksymalnie 50 kanałów)
+Priority changed from {} to {} by <@{}>.	Priorytet zmieniony z {} na {} przez <@{}>.
+<@{}> used a save ({}). The count is still **{}**, so the next number is **{}**. Saves left: **{}**.	<@{}> użył(a) ratunku ({}). Licznik wciąż wynosi **{}**, więc następna liczba to **{}**. Pozostałe ratunki: **{}**.
+You have **{}** save{}. You've counted **{}** right numbers. A save stops you breaking the count once.	Masz ratunki: **{1}**. Policzyłeś poprawnie **{3}** liczb. Ratunek raz chroni przed przerwaniem liczenia.
+<@{}> removed {} reputation from <@{}> (now {}){}	<@{}> odebrał(a) {} reputacji od <@{}> (teraz {}){}
+<@{}> reset <@{}> (was {}){}	<@{}> zresetował(a) <@{}> (było {}){}
+<@{}> set <@{}> from {} to {}{}	<@{}> zmienił(a) <@{}> z {} na {}{}
+**Streak Shield** · {}	**Tarcza serii** · {}
+Saves your daily streak if you miss a day (hold up to 3).	Ratuje Twoją dzienną serię, jeśli opuścisz dzień (maksymalnie 3).
+Staff role: <@&{}>	Rola ekipy: <@&{}>
+You bought a **Streak Shield** ({}/{}). It saves your daily streak if you miss a day.	Kupiłeś **Tarczę serii** ({}/{}). Ratuje Twoją dzienną serię, jeśli opuścisz dzień.
+You earned a Streak Shield ({}/3). It saves your streak if you miss a day.	Zdobyłeś Tarczę serii ({}/3). Ratuje Twoją serię, jeśli opuścisz dzień.
+{} needs a second staff member	{} wymaga drugiego członka ekipy
+**{}** automatic (AutoMod, the strike ladder, raid protection)	**{}** automatycznie (AutoMod, drabina ostrzeżeń, ochrona przed rajdami)
+Trade done! <@{}> got {} and <@{}> got {}.	Wymiana zakończona! <@{}> dostał(a) {}, a <@{}> dostał(a) {}.
+Posted anonymously as #{}.{}	Opublikowano anonimowo jako #{}.{}
+**{}** loves the treat! (happy {}, fed {})	**{}** uwielbia przysmak! (szczęście {}, najedzenie {})
+<@{}> robbed <@{}> and got away with {}!	<@{}> okradł(a) <@{}> i uciekł(a) z {}!
+That pays **{}**: you got {}.	To płaci **{}**: dostałeś {}.
+**{}**'s picture may stop showing in a day: {} Use `/plural edit` to upload it again.	Obrazek **{}** może przestać się wyświetlać w ciągu dnia: {} Użyj `/plural edit`, aby wgrać go ponownie.
+Added **{}** ({}). Messages that use their tags are sent as them.	Dodano **{}** ({}). Wiadomości z ich tagami są wysyłane jako ta osoba.
+<@{}> reset ALL reputation ({} members).	<@{}> zresetował(a) CAŁĄ reputację ({} członków).
+Cleared {} song{}.	Wyczyszczono utwory: {1}.
+Inactive for {}+ days · {} member{}	Nieaktywni od {1}+ dni · {2} {2|członek|członków|członków}
+Removed **{}** who had already been sent the "we miss you" message: {}{}	Usunięto **{}**, którzy dostali już wiadomość "tęsknimy": {}{}
+<@{}> reset <@{}>'s wallet.	<@{}> zresetował(a) portfel <@{}>.
+<@{}> reset the economy ({} wallets).	<@{}> zresetował(a) ekonomię (portfeli: {}).
+<@{}>'s wallet was reset.	Portfel <@{}> został zresetowany.
+Sold {} fish for {}.	Sprzedano {} ryb za {}.
+The economy was reset ({} wallets). A backup was made first.	Ekonomia została zresetowana (portfeli: {}). Najpierw zrobiono kopię zapasową.
+You won {} ({}x)	Wygrałeś {} ({}x)
+Players of {}	Gracze {}
+**{}** · {} each · Luck {}{} · You have {}	**{}** · {} za sztukę · Szczęście {}{} · Masz {}
+Your critters · {}	Twoje stworki · {}

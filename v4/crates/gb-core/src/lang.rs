@@ -119,7 +119,7 @@ impl Catalog {
                 continue;
             }
             // a hole is at least one character; fixed text has to match exactly
-            let pattern = format!("^{}$", parts.iter().map(|p| regex::escape(p)).collect::<Vec<_>>().join("(.+?)"));
+            let pattern = format!("(?s)^{}$", parts.iter().map(|p| regex::escape(p)).collect::<Vec<_>>().join("(.*?)"));
             let Ok(re) = Regex::new(&pattern) else { continue };
             let must = parts.iter().max_by_key(|p| p.len()).map(|p| p.to_string()).unwrap_or_default();
             if must.chars().filter(|ch| ch.is_alphabetic()).count() < 2 {
@@ -174,7 +174,21 @@ impl Catalog {
                 return format!("**{}**", self.render(out, &[]));
             }
         }
-        h.to_string()
+        // a whole sentence or a name with a mark: the list may have it as a line of its own
+        if let Some(t) = self.one(h) {
+            return t;
+        }
+        // an amount like "**1,840** 🪙": write each number in it the local way
+        h.split(' ')
+            .map(|w| {
+                let inner = w.trim_start_matches("**").trim_end_matches("**");
+                match self.local_number(inner) {
+                    Some(n) if !inner.is_empty() => w.replace(inner, &n),
+                    _ => w.to_string(),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
     }
     fn local_number(&self, h: &str) -> Option<String> {
         static NUM: OnceLock<Regex> = OnceLock::new();
@@ -410,6 +424,17 @@ mod tests {
 }
 #[cfg(test)]
 mod list_tests {
+    #[test]
+    fn replies_with_numbers_and_names_read_in_polish() {
+        let c = super::catalog("pl").unwrap();
+        assert_eq!(c.text("Added 3 roles and 1 channel."), "Dodano 3 role i 1 kanał.");
+        assert_eq!(c.text("Added 5 roles and 22 channels."), "Dodano 5 ról i 22 kanały.");
+        assert_eq!(c.text("You only have **1,500** 🪙."), "Masz tylko **1\u{a0}500** 🪙.");
+        assert_eq!(c.text("You're on Team 2."), "Jesteś w drużynie 2.");
+        assert_eq!(c.text("-# Page 2 of 7"), "-# Strona 2 z 7");
+        // a hole that is itself a line on the list
+        assert_eq!(c.text("Reached 3 strikes"), "Osiągnięto 3 ostrzeżeń");
+    }
     #[test]
     fn discord_gets_polish_command_descriptions() {
         assert_eq!(super::command_text("Spin the slot machine"), vec![("pl", "Zakręć automatem".to_string())]);
