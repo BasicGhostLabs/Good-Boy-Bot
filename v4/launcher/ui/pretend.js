@@ -260,6 +260,7 @@
       };
     }));
   const DEFS = {
+    core: [{ key: 'language', label: 'Language', kind: 'select', options: ['en', 'pl', 'auto'], default: 'en' }],
     community: [
       { key: 'xpMin', label: 'Least XP per message', kind: 'number', min: 1, max: 500, default: 15 },
       { key: 'xpMax', label: 'Most XP per message', kind: 'number', min: 1, max: 500, default: 25 },

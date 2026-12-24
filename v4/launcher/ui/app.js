@@ -5625,6 +5625,19 @@
       ];
     });
   }
+  /** The language Good Boy speaks in this server: one choice for the whole server, so it sits on Server setup. */
+  async function languageCard(guild) {
+    let r;
+    try {
+      r = await call('settings', { guild, module: 'core' });
+    } catch {
+      return null;
+    }
+    const d = (r?.settings || []).find((x) => x.key === 'language');
+    if (!d) return null;
+    const row = settingRow(guild, 'core', d, r);
+    return row ? h('div', { class: 'card' }, row) : null;
+  }
   function pageSetup() {
     return withServer(
       'Server setup',
@@ -5979,7 +5992,7 @@
           box.replaceChildren(check, build, result);
         };
         await draw();
-        return [box];
+        return [await languageCard(guild), box].filter(Boolean);
       },
     );
   }
@@ -7977,12 +7990,17 @@
     quiet: 'A message with no ping',
     card: 'A picture card',
     plain: 'Plain text',
+    'language:en': 'English',
+    'language:pl': 'Polski',
+    'language:auto': "Each member's Discord language",
     flat: 'Flat (as it was made)',
     night: 'Night (softer)',
   };
   // a choice with no words of its own still reads like a sentence: "auto-detect" shows as "Auto detect"
-  const choiceWords = (x) =>
-    CHOICE_WORDS[x] ?? String(x).charAt(0).toUpperCase() + String(x).slice(1).replace(/[-_]/g, ' ');
+  const choiceWords = (x, d) =>
+    CHOICE_WORDS[`${d?.key}:${x}`] ??
+    CHOICE_WORDS[x] ??
+    String(x).charAt(0).toUpperCase() + String(x).slice(1).replace(/[-_]/g, ' ');
   // Settings that turn a module's only feature on or off: the module's own switch does that, so they only show when they
   // were switched off (paused) in Discord, to switch back on.
   const PAUSE_ONLY = ['altwatch.enabled', 'deadchat.enabled'];
@@ -8356,7 +8374,7 @@
       input = h(
         'select',
         { id, onchange: (e) => save(e.target.value) },
-        d.options.map((x) => h('option', { value: x, selected: x === d.value }, choiceWords(x))),
+        d.options.map((x) => h('option', { value: x, selected: x === d.value }, choiceWords(x, d))),
       );
     } else if (d.kind === 'list' && PICK_LISTS[full] && (lists.channels || []).length) {
       const what = PICK_LISTS[full];
