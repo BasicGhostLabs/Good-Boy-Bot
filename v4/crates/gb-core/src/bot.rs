@@ -1420,6 +1420,17 @@ impl Bot {
         }
         serde_json::json!({ "menus": menus })
     }
+    /// Makes or changes a role menu from the dashboard. Gives what to say and what to do in Discord.
+    pub fn role_menu_save(&self, guild: &str, message: Option<&str>, spec: &serde_json::Value) -> Result<(String, Vec<Action>), String> {
+        if !self.on(guild, roles::MODULE) {
+            return Err("Role menus are turned off in this server. Turn them on first.".into());
+        }
+        self.roles(guild).menu_save(message, spec)
+    }
+    /// How a role menu from the dashboard's builder will look in Discord.
+    pub fn role_menu_preview(&self, guild: &str, spec: &serde_json::Value) -> Result<serde_json::Value, String> {
+        self.roles(guild).menu_preview(spec)?.to_discord().map_err(|e| e.to_string())
+    }
     /// Takes a role menu away: its message is deleted and its buttons stop working.
     pub fn role_menu_delete(&self, guild: &str, message: &str) -> Result<Vec<Action>, String> {
         let channel = self.roles(guild).menu_remove(message).ok_or("That menu is already gone.")?;

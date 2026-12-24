@@ -550,6 +550,16 @@ fn role_menus(bots: Held, guild: String) -> Result<Value, String> {
     desk.role_menus(&guild)
 }
 #[tauri::command]
+fn role_menu_save(bots: Held, guild: String, message: Option<String>, menu: Value) -> Result<Value, String> {
+    let desk = bots.current();
+    desk.role_menu_save(&guild, message.as_deref().filter(|m| !m.is_empty()), &menu)
+}
+#[tauri::command]
+fn role_menu_preview(bots: Held, guild: String, menu: Value) -> Result<Value, String> {
+    let desk = bots.current();
+    desk.role_menu_preview(&guild, &menu)
+}
+#[tauri::command]
 fn role_menu_delete(bots: Held, guild: String, message: String) -> Result<(), String> {
     let desk = bots.current();
     desk.role_menu_delete(&guild, &message)
@@ -865,6 +875,8 @@ fn main() {
             permission_set,
             role_menus,
             role_menu_delete,
+            role_menu_save,
+            role_menu_preview,
             health,
             v3_status,
             v3_folder_set,

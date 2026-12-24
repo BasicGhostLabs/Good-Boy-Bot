@@ -7182,3 +7182,56 @@ fn going_afk_in_voice_moves_or_deafens_and_talking_again_brings_them_back() {
     assert!(!bot.on_voice(G, &kai, None, false).iter().any(|a| matches!(a, Action::Deafen { .. })));
     assert!(bot.on_voice(G, &kai, Some(lounge), false).iter().any(|a| matches!(a, Action::Deafen { deaf: false, .. })));
 }
+
+#[test]
+fn role_menus_are_made_changed_and_moved_from_the_dashboard() {
+    use gb_core::bot::RoleFacts;
+    let (_tmp, bot) = bot();
+    let role = |name: &str, position: i64, perms: u64| RoleFacts { name: name.into(), position, managed: false, perms, mentionable: true, color: 0 };
+    let mut facts = std::collections::HashMap::new();
+    facts.insert("600000000000000001".to_string(), role("Red", 2, 0));
+    facts.insert("600000000000000002".to_string(), role("Blue", 3, 0));
+    facts.insert("600000000000000003".to_string(), role("Mods", 4, 1 << 13));
+    bot.directory.set_role_facts(G, facts, Some(10));
+    let named = |id: &str, name: &str| gb_core::bot::Named { id: id.into(), name: name.into(), kind: "text", parent: String::new() };
+    bot.directory.set_channels(G, vec![named("800000000000000301", "roles"), named("800000000000000302", "colors")]);
+    bot.set_module(G, "roles", true, NOW).unwrap();
+    let spec = |roles: &[&str], channel: &str| {
+        serde_json::json!({ "title": "Colors", "description": "Pick one", "roleIds": roles, "emojis": { "600000000000000001": "🔴" },
+            "type": "buttons", "mode": "unique", "channel": channel })
+    };
+    // the same safety rules as in Discord
+    let no = bot.role_menu_save(G, None, &spec(&["600000000000000003"], "800000000000000301")).unwrap_err();
+    assert!(no.contains("powerful permissions"), "{no}");
+    assert!(bot.role_menu_save(G, None, &spec(&[], "800000000000000301")).unwrap_err().contains("at least one role"));
+    assert!(bot.role_menu_save(G, None, &spec(&["600000000000000001"], "")).unwrap_err().contains("channel"));
+    // the preview is the card Discord will get
+    let p = bot.role_menu_preview(G, &spec(&["600000000000000001", "600000000000000002"], "")).unwrap().to_string();
+    assert!(p.contains("Colors") && p.contains("rolemenu:btn:600000000000000002") && p.contains("🔴"), "{p}");
+    // made: posted in the channel, kept once Discord says where the message is
+    let (said, out) = bot.role_menu_save(G, None, &spec(&["600000000000000001", "600000000000000002"], "800000000000000301")).unwrap();
+    assert_eq!(said, "Posted.");
+    let Action::Post { channel, note, .. } = &out[0] else { panic!("{out:?}") };
+    assert_eq!(channel, "800000000000000301");
+    bot.on_posted(G, note, "990000000000000001");
+    let list = bot.role_menus(G);
+    assert_eq!(list["menus"][0]["message"], "990000000000000001");
+    assert_eq!(list["menus"][0]["mode"], "unique");
+    assert_eq!(list["menus"][0]["description"], "Pick one");
+    // changed in place: the message is edited
+    let mut changed = spec(&["600000000000000002"], "800000000000000301");
+    changed["title"] = serde_json::json!("Just blue");
+    let (_, out) = bot.role_menu_save(G, Some("990000000000000001"), &changed).unwrap();
+    assert!(matches!(&out[0], Action::Edit { message, .. } if message == "990000000000000001"), "{out:?}");
+    assert_eq!(bot.role_menus(G)["menus"][0]["title"], "Just blue");
+    // moved: posted in the new channel, the old message taken down
+    let (said, out) = bot.role_menu_save(G, Some("990000000000000001"), &spec(&["600000000000000002"], "800000000000000302")).unwrap();
+    assert!(said.starts_with("Moved"));
+    assert!(matches!(&out[0], Action::Delete { message, .. } if message == "990000000000000001"), "{out:?}");
+    let Action::Post { channel, note, .. } = &out[1] else { panic!("{out:?}") };
+    assert_eq!(channel, "800000000000000302");
+    bot.on_posted(G, note, "990000000000000002");
+    let menus = bot.role_menus(G);
+    assert_eq!(menus["menus"].as_array().unwrap().len(), 1);
+    assert_eq!(menus["menus"][0]["message"], "990000000000000002");
+}

@@ -280,7 +280,7 @@ pub fn grant_problem(dir: &Directory, guild: &str, role: &str, actor: Option<&Me
         return Some(format!("**{}** has powerful permissions (like Administrator, Manage Server/Roles/Channels, ban/kick, timeout, delete messages or @everyone). I won't hand that out automatically.", r.name));
     }
     if dir.my_top(guild).is_some_and(|top| r.position >= top) {
-        return Some(format!("**{}** is above my highest role - move my role up in Server Settings > Roles.", r.name));
+        return Some(format!("**{}** is above my highest role. Move my role up in Server Settings > Roles.", r.name));
     }
     if let Some(a) = actor {
         if dir.owner(guild).as_deref() != Some(a.id.as_str()) {
@@ -747,10 +747,94 @@ impl Roles<'_> {
         let mut out: Vec<Value> = self.data().list("menu:").into_iter().map(|(key, m)| {
             let message = key.strip_prefix("menu:").unwrap_or(&key).to_string();
             let roles: Vec<Value> = ids(&m["roleIds"]).into_iter().map(|id| json!({ "id": id, "name": self.dir.role(self.guild, &id).map(|r| r.name), "emoji": m["emojis"][&id] })).collect();
-            json!({ "message": message, "channel": m["channelId"], "title": m["title"], "type": m["type"], "mode": m["mode"], "max": m["max"], "hours": m["hours"], "needs": m["needs"], "roles": roles })
+            json!({ "message": message, "channel": m["channelId"], "title": m["title"], "description": m["description"], "type": m["type"], "mode": m["mode"], "max": m["max"], "hours": m["hours"], "needs": m["needs"], "level": m["level"], "roles": roles })
         }).collect();
         out.sort_by(|a, b| b["message"].as_str().cmp(&a["message"].as_str()));
         out
+    }
+    /// A menu from the dashboard's builder, checked the same way as `/rolemenu create`.
+    fn menu_from(&self, spec: &Value) -> Result<Value, String> {
+        let text = |k: &str| spec[k].as_str().map(str::trim).filter(|s| !s.is_empty());
+        let mut roles: Vec<String> = Vec::new();
+        for r in ids(&spec["roleIds"]) {
+            if !roles.contains(&r) {
+                roles.push(r);
+            }
+        }
+        if roles.is_empty() {
+            return Err("Pick at least one role for the menu.".into());
+        }
+        if roles.len() > 25 {
+            return Err("A menu can have up to 25 roles.".into());
+        }
+        for r in &roles {
+            if let Some(no) = grant_problem(self.dir, self.guild, r, None) {
+                return Err(no.replace("**", ""));
+            }
+        }
+        let mut emojis = serde_json::Map::new();
+        for r in &roles {
+            if let Some(e) = spec["emojis"][r].as_str().map(str::trim).filter(|e| !e.is_empty()) {
+                emojis.insert(r.clone(), json!(short(e, 60)));
+            }
+        }
+        let needs = text("needs");
+        if let Some(n) = needs {
+            if self.dir.role(self.guild, n).is_none() {
+                return Err("The role needed to use the menu no longer exists.".into());
+            }
+        }
+        let num = |k: &str, most: i64| spec[k].as_i64().or_else(|| text(k).and_then(|v| v.parse().ok())).unwrap_or(0).clamp(0, most);
+        let channel = text("channel").ok_or("Pick the channel to put the menu in.")?;
+        if !self.dir.channels(self.guild).iter().any(|c| c.id == channel) {
+            return Err("That channel no longer exists.".into());
+        }
+        Ok(json!({
+            "roleIds": roles, "emojis": emojis,
+            "mode": if text("mode") == Some("unique") { "unique" } else { "toggle" },
+            "type": if text("type") == Some("dropdown") { "dropdown" } else { "buttons" },
+            "title": short(text("title").unwrap_or("Pick your roles"), 200),
+            "description": text("description").map(|t| short(t, 1500)), "from": null,
+            "max": num("max", 25), "needs": needs, "hours": num("hours", 8760), "level": num("level", 1000),
+            "channelId": channel,
+        }))
+    }
+    /// How a menu from the builder will look, without posting it.
+    pub fn menu_preview(&self, spec: &Value) -> Result<Card, String> {
+        let mut spec = spec.clone();
+        // the preview doesn't need a channel yet
+        if spec["channel"].as_str().is_none_or(str::is_empty) {
+            if let Some(c) = self.dir.channels(self.guild).first() {
+                spec["channel"] = json!(c.id);
+            }
+        }
+        let menu = self.menu_from(&spec)?;
+        Ok(menu_card(self.dir, self.guild, &menu, &self.counts(&menu)))
+    }
+    /// Makes a menu from the dashboard, or changes one that is posted (`message`). A menu moved to another channel
+    /// is posted there and the old message is taken down.
+    pub fn menu_save(&self, message: Option<&str>, spec: &Value) -> Result<(String, Vec<Action>), String> {
+        let menu = self.menu_from(spec)?;
+        let d = self.data();
+        let channel = menu["channelId"].as_str().unwrap_or("").to_string();
+        let card = menu_card(self.dir, self.guild, &menu, &self.counts(&menu));
+        let mut out = Vec::new();
+        if let Some(id) = message.filter(|m| !m.is_empty()) {
+            let old = d.get(&format!("menu:{id}")).ok_or("That menu is gone. Make it again.")?;
+            if old["channelId"].as_str() == Some(channel.as_str()) {
+                d.set(&format!("menu:{id}"), &menu);
+                out.push(Action::Edit { channel, message: id.to_string(), card });
+                return Ok(("Saved. The menu in Discord is updated.".into(), out));
+            }
+            d.delete(&format!("menu:{id}"));
+            if let Some(c) = old["channelId"].as_str().filter(|c| !c.is_empty()) {
+                out.push(Action::Delete { channel: c.to_string(), message: id.to_string() });
+            }
+        }
+        let token = d.next("pending:counter");
+        d.set(&format!("pending:{token}"), &menu);
+        out.push(Action::Post { channel, card, note: format!("rolemenu:{token}"), ping: Vec::new(), roles: Vec::new() });
+        Ok((if message.is_some() { "Moved. The menu is in its new channel.".into() } else { "Posted.".into() }, out))
     }
     /// Forgets a menu (so its buttons stop working). Gives the channel it was posted in.
     pub fn menu_remove(&self, message: &str) -> Option<String> {

@@ -5600,6 +5600,10 @@
           );
           return;
         }
+        if (m.id === 'roles') {
+          slot.replaceChildren(roleMenuEditor(guild));
+          return;
+        }
         slot.replaceChildren(h('p', { class: 'muted' }, 'Loading…'));
         const settings = await call('settings', { guild, module: m.id });
         slot.replaceChildren(
@@ -5613,7 +5617,7 @@
         h(
           'p',
           { class: 'muted' },
-          'Pick a panel, choose its channel, check the preview and post it. Panels are messages with buttons that members use in Discord.',
+          'Pick a panel, choose its channel, check the preview and post it. Panels are messages with buttons or menus that members use in Discord. Role menus can be made, changed and moved here too.',
         ),
         pick,
         slot,
@@ -6671,99 +6675,374 @@
     );
   }
 
-  // Role menus: the menus posted in the server, and taking one away
+  // Role menus: the menus posted in the server, made, changed, moved and taken away right here
   function pageRoleMenus() {
-    return withServer('Role menus', 'The menus members use to pick their own roles', async (guild) => {
-      const box = h('div', { class: 'stack big' });
-      let v = await call('role_menus', { guild });
-      const how = (m) =>
-        [
-          m.mode === 'unique'
-            ? 'Pick one (choosing another swaps it)'
-            : m.max > 0
-              ? `Up to ${m.max} each`
-              : 'Any number',
-          m.type === 'dropdown' ? 'drop-down' : 'buttons',
-          m.hours > 0 ? `roles last ${m.hours} hour${m.hours === 1 ? '' : 's'}` : null,
-        ]
-          .filter(Boolean)
-          .join(' · ');
-      function paint() {
-        box.replaceChildren(
-          v.menus.length
-            ? h(
-                'div',
-                { class: 'card' },
+    return withServer('Role menus', 'The menus members use to pick their own roles', async (guild) => [
+      roleMenuEditor(guild),
+    ]);
+  }
+  /** Every role menu in a server, and a builder to make one or change one (used here and on the Panels page). */
+  function roleMenuEditor(guild) {
+    const box = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
+    let v = null,
+      lists = { roles: [], channels: [] },
+      editing = null;
+    const how = (m) =>
+      [
+        m.mode === 'unique' ? 'Pick one (choosing another swaps it)' : m.max > 0 ? `Up to ${m.max} each` : 'Any number',
+        m.type === 'dropdown' ? 'Drop-down' : 'Buttons',
+        m.hours > 0 ? `Roles last ${m.hours} hour${m.hours === 1 ? '' : 's'}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    const blank = () => ({
+      message: null,
+      title: 'Pick your roles',
+      description: '',
+      roleIds: [],
+      emojis: {},
+      type: 'buttons',
+      mode: 'toggle',
+      max: 0,
+      needs: '',
+      level: 0,
+      hours: 0,
+      channel: '',
+    });
+    const fromMenu = (m) => ({
+      message: m.message,
+      title: m.title || 'Pick your roles',
+      description: m.description || '',
+      roleIds: m.roles.filter((r) => r.name).map((r) => r.id),
+      emojis: Object.fromEntries(m.roles.filter((r) => r.emoji).map((r) => [r.id, r.emoji])),
+      type: m.type === 'dropdown' ? 'dropdown' : 'buttons',
+      mode: m.mode === 'unique' ? 'unique' : 'toggle',
+      max: m.max || 0,
+      needs: m.needs || '',
+      level: m.level || 0,
+      hours: m.hours || 0,
+      channel: m.channel || '',
+    });
+    const roleName = (id) => lists.roles.find((r) => r.id === id)?.name || 'a deleted role';
+    const field = (label, el, hint) =>
+      h('div', { class: 'field' }, h('label', {}, label), el, hint ? h('span', { class: 'hint' }, hint) : null);
+    const seg = (label, value, choices, onPick) =>
+      h(
+        'div',
+        { class: 'seg', role: 'group', 'aria-label': label },
+        choices.map(([id, text]) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              'aria-pressed': String(id === value),
+              onclick: (e) => {
+                e.currentTarget.parentElement
+                  .querySelectorAll('button')
+                  .forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)));
+                onPick(id);
+              },
+            },
+            text,
+          ),
+        ),
+      );
+    function builder(f) {
+      const preview = h('div', { class: 'dpreview' }, h('p', { class: 'muted small' }, 'Pick a role to see the menu.'));
+      let timer = null;
+      const refresh = () => {
+        clearTimeout(timer);
+        timer = setTimeout(async () => {
+          if (!f.roleIds.length) {
+            preview.replaceChildren(h('p', { class: 'muted small' }, 'Pick a role to see the menu.'));
+            return;
+          }
+          try {
+            preview.replaceChildren(
+              discordMessage(await call('role_menu_preview', { guild, menu: f }), S.o.live.name || 'Good Boy'),
+            );
+          } catch (e) {
+            preview.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e)));
+          }
+        }, 200);
+      };
+      const text = (key, max, area, ph) => {
+        const el = area
+          ? h('textarea', { rows: 3, maxlength: max, placeholder: ph || '' })
+          : h('input', { type: 'text', maxlength: max, placeholder: ph || '' });
+        el.value = f[key] ?? '';
+        el.addEventListener('input', () => {
+          f[key] = el.value;
+          refresh();
+        });
+        return el;
+      };
+      const num = (key, max) => {
+        const el = h('input', { type: 'number', min: 0, max, value: f[key] || 0 });
+        el.addEventListener('input', () => {
+          f[key] = Math.max(0, Math.min(max, parseInt(el.value, 10) || 0));
+          refresh();
+        });
+        return el;
+      };
+      const emojis = h('div', { class: 'stack' });
+      const paintEmojis = () =>
+        emojis.replaceChildren(
+          ...f.roleIds.map((id) => {
+            const el = h('input', {
+              type: 'text',
+              maxlength: 60,
+              placeholder: 'An emoji (optional)',
+              value: f.emojis[id] || '',
+              'aria-label': `Emoji for ${roleName(id)}`,
+            });
+            el.addEventListener('input', () => {
+              if (el.value.trim()) f.emojis[id] = el.value.trim();
+              else delete f.emojis[id];
+              refresh();
+            });
+            return h('div', { class: 'row' }, h('span', { class: 'grow' }, roleName(id)), el);
+          }),
+        );
+      const pickable = lists.roles.filter((r) => !r.managed && r.id !== guild);
+      const roles = pickList({
+        id: 'rm-roles',
+        values: f.roleIds,
+        options: pickable.map((r) => ({ id: r.id, label: r.name })),
+        noun: 'role',
+        onChange: (l) => {
+          f.roleIds = l.slice(0, 25);
+          paintEmojis();
+          refresh();
+        },
+      });
+      paintEmojis();
+      const texts = lists.channels.filter((c) => c.kind === 'text');
+      const channel = h(
+        'select',
+        {
+          onchange: (e) => {
+            f.channel = e.target.value;
+          },
+        },
+        h('option', { value: '' }, texts.length ? 'Pick a channel…' : 'Start the bot to pick a channel'),
+        texts.map((c) => h('option', { value: c.id, selected: c.id === f.channel }, `# ${c.name}`)),
+      );
+      const needs = h(
+        'select',
+        {
+          onchange: (e) => {
+            f.needs = e.target.value;
+            refresh();
+          },
+        },
+        h('option', { value: '' }, 'Everyone'),
+        pickable.map((r) => h('option', { value: r.id, selected: r.id === f.needs }, r.name)),
+      );
+      const save = h(
+        'button',
+        {
+          class: 'btn',
+          type: 'button',
+          onclick: (e) =>
+            busy(e.currentTarget, async () => {
+              if (!f.channel) throw new Error('Pick the channel to put the menu in.');
+              const r = await call('role_menu_save', { guild, message: f.message, menu: f });
+              toast(r.said || 'Saved.');
+              editing = null;
+              // the new message's place in Discord arrives a moment later
+              await new Promise((ok) => setTimeout(ok, 1200));
+              await load();
+            }),
+        },
+        f.message ? 'Save changes' : 'Post it',
+      );
+      refresh();
+      return h(
+        'div',
+        { class: 'card' },
+        h('h2', {}, f.message ? 'Change this role menu' : 'New role menu'),
+        h(
+          'div',
+          { class: 'row2' },
+          h(
+            'div',
+            { class: 'stack' },
+            field('Title', text('title', 200, false, 'Pick your roles')),
+            field('Words under the title', text('description', 1500, true, 'Optional')),
+            field('Roles people can pick', roles, 'Up to 25. Roles with powerful permissions, or above Good Boy, can’t be used.'),
+            f.roleIds.length ? field('Emojis', emojis, 'Shown on each button or menu choice.') : emojis,
+            field(
+              'Look',
+              seg('Look', f.type, [['buttons', 'Buttons'], ['dropdown', 'Drop-down']], (x) => {
+                f.type = x;
+                refresh();
+              }),
+            ),
+            field(
+              'How many each person can have',
+              seg('How many', f.mode, [['toggle', 'Several'], ['unique', 'Only one']], (x) => {
+                f.mode = x;
+                refresh();
+              }),
+            ),
+            h(
+              'div',
+              { class: 'row2' },
+              field('Most at once', num('max', 25), '0 means no limit.'),
+              field('Roles last (hours)', num('hours', 8760), '0 means they stay.'),
+            ),
+            h(
+              'div',
+              { class: 'row2' },
+              field('Only for members with', needs),
+              field('Opens at level', num('level', 1000), '0 means any level.'),
+            ),
+            field('Channel', channel, f.message ? 'Pick another channel to move the menu there.' : null),
+            h(
+              'div',
+              { class: 'btns' },
+              save,
+              h(
+                'button',
+                {
+                  class: 'btn quiet',
+                  type: 'button',
+                  onclick: () => {
+                    editing = null;
+                    paint();
+                  },
+                },
+                'Cancel',
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { class: 'stack', style: 'align-self: start; position: sticky; top: 16px' },
+            h('p', { class: 'muted small' }, 'How it looks in Discord'),
+            preview,
+          ),
+        ),
+      );
+    }
+    function paint() {
+      const top = h(
+        'div',
+        { class: 'row' },
+        h(
+          'p',
+          { class: 'muted grow' },
+          'Members press a button or pick from a drop-down to give themselves roles. Make a menu here, check the preview, and post it. You can change or move it any time.',
+        ),
+        editing
+          ? null
+          : h(
+              'button',
+              {
+                class: 'btn',
+                type: 'button',
+                onclick: () => {
+                  editing = blank();
+                  paint();
+                },
+              },
+              'New role menu',
+            ),
+      );
+      const list = v.menus.length
+        ? h(
+            'div',
+            { class: 'card' },
+            h(
+              'div',
+              { class: 'list' },
+              v.menus.map((m) =>
                 h(
                   'div',
-                  { class: 'list' },
-                  v.menus.map((m) =>
+                  { class: 'case' },
+                  h(
+                    'div',
+                    { class: 'text' },
+                    h('b', {}, m.title || 'Pick your roles'),
+                    h('p', { class: 'muted small' }, `${m.channel_name ? `#${m.channel_name}` : 'A channel'} · ${how(m)}`),
                     h(
-                      'div',
-                      { class: 'case' },
-                      h(
-                        'div',
-                        { class: 'text' },
-                        h('b', {}, m.title || 'Pick your roles'),
-                        h(
-                          'p',
-                          { class: 'muted small' },
-                          `${m.channel_name ? `#${m.channel_name}` : 'a channel'} · ${how(m)}`,
-                        ),
-                        h(
-                          'p',
-                          { class: 'small' },
-                          m.roles
-                            .map((r) => `${r.emoji ? `${r.emoji} ` : ''}${r.name || 'a role that was deleted'}`)
-                            .join(', ') || 'No roles left on this menu',
-                        ),
-                      ),
-                      h(
-                        'button',
-                        {
-                          class: 'btn quiet',
-                          type: 'button',
-                          title: 'Delete the menu message; its buttons stop working',
-                          onclick: (e) => {
-                            const b = e.currentTarget;
-                            if (b.dataset.sure !== '1') {
-                              b.dataset.sure = '1';
-                              b.textContent = 'Delete it?';
-                              setTimeout(() => {
-                                b.dataset.sure = '';
-                                b.textContent = 'Delete';
-                              }, 5000);
-                              return;
-                            }
-                            busy(b, async () => {
-                              await call('role_menu_delete', { guild, message: m.message });
-                              toast('The menu was deleted.');
-                              v = await call('role_menus', { guild });
-                              paint();
-                            });
-                          },
+                      'p',
+                      { class: 'small' },
+                      m.roles.map((r) => `${r.emoji ? `${r.emoji} ` : ''}${r.name || 'A role that was deleted'}`).join(', ') ||
+                        'No roles left on this menu',
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { class: 'btns' },
+                    h(
+                      'button',
+                      {
+                        class: 'btn quiet',
+                        type: 'button',
+                        onclick: () => {
+                          editing = fromMenu(m);
+                          paint();
+                          box.scrollIntoView({ behavior: motionNow() === 'less' ? 'auto' : 'smooth', block: 'start' });
                         },
-                        'Delete',
-                      ),
+                      },
+                      'Change',
+                    ),
+                    h(
+                      'button',
+                      {
+                        class: 'btn quiet',
+                        type: 'button',
+                        title: 'Delete the menu message; its buttons stop working',
+                        onclick: (e) => {
+                          const b = e.currentTarget;
+                          if (b.dataset.sure !== '1') {
+                            b.dataset.sure = '1';
+                            b.textContent = 'Delete it?';
+                            setTimeout(() => {
+                              b.dataset.sure = '';
+                              b.textContent = 'Delete';
+                            }, 5000);
+                            return;
+                          }
+                          busy(b, async () => {
+                            await call('role_menu_delete', { guild, message: m.message });
+                            toast('The menu was deleted.');
+                            await load();
+                          });
+                        },
+                      },
+                      'Delete',
                     ),
                   ),
                 ),
-              )
-            : h(
-                'div',
-                { class: 'card empty' },
-                h('h2', {}, 'No menus yet'),
-                h(
-                  'p',
-                  { class: 'muted' },
-                  'Make one in Discord with /rolemenu create. It shows up here once it is posted.',
-                ),
               ),
-        );
+            ),
+          )
+        : editing
+          ? null
+          : h(
+              'div',
+              { class: 'card empty' },
+              h('h2', {}, 'No role menus yet'),
+              h('p', { class: 'muted' }, 'Press New role menu to make one. It goes up in Discord as soon as you post it.'),
+            );
+      box.replaceChildren(top, editing ? builder(editing) : null, list);
+      addHelps();
+    }
+    async function load() {
+      try {
+        const [menus, r] = await Promise.all([call('role_menus', { guild }), call('settings', { guild, module: 'roles' })]);
+        v = menus;
+        lists = { roles: r.roles || [], channels: r.channels || [] };
+        paint();
+      } catch (e) {
+        box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e)));
       }
-      paint();
-      return [box];
-    });
+    }
+    load();
+    return box;
   }
 
   // Shop: the roles and items members buy with coins
@@ -8496,6 +8775,13 @@
       short: 'Play, skip, volume and queue buttons',
       about:
         'A live player with buttons to play, pause, skip, change the volume and see the queue. It updates by itself while music plays. Posting it again moves it to the new channel.',
+      wording: false,
+    },
+    roles: {
+      name: 'Role menus',
+      title: 'Role menus',
+      short: 'Members pick their own roles',
+      about: 'Buttons or a drop-down that members use to give themselves roles.',
       wording: false,
     },
     games: {

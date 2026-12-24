@@ -291,6 +291,7 @@ const LOOKS: &[&str] = &[
     "panel",
     "permissions",
     "role_menus",
+    "role_menu_preview",
     "shop",
     "boards",
     "panel_preview",
@@ -593,6 +594,8 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
         "permission_set" => desk.permission_set(&g()?, &text(a, "key")?, &texts(a, "roles")).map(|_| Value::Null),
         "role_menus" => desk.role_menus(&g()?),
         "role_menu_delete" => desk.role_menu_delete(&g()?, &text(a, "message")?).map(|_| Value::Null),
+        "role_menu_save" => desk.role_menu_save(&g()?, a["message"].as_str().filter(|m| !m.is_empty()), &a["menu"]),
+        "role_menu_preview" => desk.role_menu_preview(&g()?, &a["menu"]),
         "shop" => desk.shop(&g()?),
         "shop_save" => desk
             .shop_save(

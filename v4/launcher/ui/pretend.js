@@ -653,6 +653,14 @@
     { key: 'automodWords', label: 'Word filter', kind: 'toggle', default: false },
     { key: 'bannedWords', label: 'Banned words', kind: 'list', default: [] },
   );
+  const PRETEND_ROLES = [
+    { id: '1', name: 'Red' },
+    { id: '2', name: 'Blue' },
+    { id: '3', name: 'Green' },
+    { id: '4', name: 'Minecraft' },
+    { id: '5', name: 'Valorant' },
+    { id: '6', name: 'Announcements' },
+  ];
   const CHANNELS = [
     { id: '200000000000000001', name: 'general', kind: 'text' },
     { id: '200000000000000002', name: 'bot-commands', kind: 'text' },
@@ -2720,6 +2728,41 @@
       await wait(100);
       return { menus: S.roleMenus.slice() };
     },
+    role_menu_preview: async ({ menu }) => {
+      await wait(60);
+      const name = (id) => PRETEND_ROLES.find((r) => r.id === id)?.name || 'Role';
+      const lines = menu.roleIds.map((id) => `${menu.emojis[id] ? menu.emojis[id] + ' ' : ''}@${name(id)}`).join('\n');
+      const foot = menu.mode === 'unique' ? 'Pick one. Choosing another swaps it.' : 'Tap a button to add or remove a role.';
+      const body = [`### ${menu.title || 'Pick your roles'}`, menu.description, lines, `-# ${foot}`].filter(Boolean).join('\n\n');
+      const parts = [{ type: 10, content: body }];
+      if (menu.type === 'dropdown')
+        parts.push({ type: 1, components: [{ type: 3, custom_id: 'rolemenu:sel', placeholder: 'Choose your roles', options: menu.roleIds.map((id) => ({ label: name(id), value: id })) }] });
+      else
+        for (let i = 0; i < menu.roleIds.length; i += 5)
+          parts.push({ type: 1, components: menu.roleIds.slice(i, i + 5).map((id) => ({ type: 2, style: 2, custom_id: 'rolemenu:btn:' + id, label: name(id), emoji: menu.emojis[id] ? { name: menu.emojis[id] } : undefined })) });
+      return { flags: 32768, components: [{ type: 17, components: parts }] };
+    },
+    role_menu_save: async ({ message, menu }) => {
+      await wait(200);
+      if (!menu.roleIds.length) throw 'Pick at least one role for the menu.';
+      const ch = CHANNELS.find((c) => c.id === menu.channel);
+      const m = {
+        message: message || String(555000000000000100 + S.roleMenus.length),
+        channel: menu.channel,
+        channel_name: ch?.name,
+        title: menu.title,
+        description: menu.description,
+        type: menu.type,
+        mode: menu.mode,
+        max: menu.max,
+        hours: menu.hours,
+        level: menu.level,
+        needs: menu.needs,
+        roles: menu.roleIds.map((id) => ({ id, name: PRETEND_ROLES.find((r) => r.id === id)?.name, emoji: menu.emojis[id] || null })),
+      };
+      S.roleMenus = message ? S.roleMenus.map((x) => (x.message === message ? m : x)) : [m, ...S.roleMenus];
+      return { said: message ? 'Saved. The menu in Discord is updated.' : 'Posted.' };
+    },
     role_menu_delete: async ({ message }) => {
       S.roleMenus = S.roleMenus.filter((m) => m.message !== message);
     },
@@ -2782,7 +2825,7 @@
         Object.assign({ value: S.values[guild + module + d.key] ?? d.default, group: GROUP(module, d.key) }, d),
       ),
       channels: S.live.phase === 'online' ? CHANNELS : [],
-      roles: [],
+      roles: PRETEND_ROLES,
       off_channels: (S.off ||= {})[guild + module] || [],
       permissions: PERMS.permissions.filter((p) => p.group === module).map((p) => JSON.parse(JSON.stringify(p))),
     }),

@@ -2181,6 +2181,19 @@ impl Desk {
     pub fn role_menus(&self, guild: &str) -> Result<Value, String> {
         Ok(self.bot()?.role_menus(guild))
     }
+    /// Makes a role menu, or changes or moves one that is posted, from the dashboard.
+    pub fn role_menu_save(&self, guild: &str, message: Option<&str>, menu: &Value) -> Result<Value, String> {
+        if !self.runner.is_running() {
+            return Err("Start the bot first: the menu is a message in Discord.".into());
+        }
+        let (said, actions) = self.bot()?.role_menu_save(guild, message, menu)?;
+        self.runner.act(guild, actions)?;
+        Ok(serde_json::json!({ "said": said }))
+    }
+    /// How a role menu from the builder will look in Discord.
+    pub fn role_menu_preview(&self, guild: &str, menu: &Value) -> Result<Value, String> {
+        self.bot()?.role_menu_preview(guild, menu)
+    }
     pub fn role_menu_delete(&self, guild: &str, message: &str) -> Result<(), String> {
         if !self.runner.is_running() {
             return Err("Start the bot first: the menu is a message in Discord.".into());
