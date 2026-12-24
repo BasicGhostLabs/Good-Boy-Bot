@@ -709,6 +709,7 @@ window.GBGroups = {
     'economy-admin',
     'backup',
     'migrate',
+    'automation',
   ],
   roles: ['rolemenu', 'reactionrole', 'autorole', 'gamerole'],
   server: [

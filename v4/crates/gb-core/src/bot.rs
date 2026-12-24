@@ -114,7 +114,7 @@ pub struct GuildFacts {
     /// The facts were read from Discord (false before the server has loaded).
     pub known: bool,
 }
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct RoleFacts {
     pub name: String,
     pub position: i64,
@@ -503,6 +503,7 @@ pub const MODULES: &[ModuleInfo] = &[
     ModuleInfo { id: messages::MODULE, name: "Messages", about: "Post and edit messages as the bot, and sticky messages that stay at the bottom of a channel. /say, /sticky." },
     ModuleInfo { id: backup::MODULE, name: "Backup", about: "Save the server's roles, channels and permissions, and put back anything that goes missing. /backup. A backup every week by itself." },
     ModuleInfo { id: modmail::MODULE, name: "Modmail", about: "Members DM the bot to reach staff; staff answer from a private thread. Lines starting with // stay as staff notes." },
+    ModuleInfo { id: crate::automations::MODULE, name: "Your own modules", about: "Build modules of your own with no code: when something happens, only if some things are true, then do things. Built on the dashboard's Build page. /automation." },
     ModuleInfo { id: crate::confessions::MODULE, name: "Confessions", about: "Members post anonymous confessions and answer each other anonymously. Staff can approve each one first and block senders. /confess." },
     ModuleInfo { id: crate::events::MODULE, name: "Events", about: "An events calendar: post an event, members answer Going, Maybe or Can't, and everyone going is reminded before it starts. /events." },
     ModuleInfo { id: invites::MODULE, name: "Invites", about: "Who invited each new member, with counts (still here, left, new accounts) and a leaderboard. /invites. Needs Manage Server to read invites." },
@@ -656,6 +657,7 @@ pub fn commands() -> impl Iterator<Item = &'static CommandSpec> {
         .chain(altwatch::COMMANDS)
         .chain(plural::COMMANDS)
         .chain(setup::COMMANDS)
+        .chain(crate::automations::COMMANDS)
         .chain(crate::confessions::COMMANDS)
         .chain(crate::events::COMMANDS)
 }
@@ -924,8 +926,46 @@ impl Bot {
         let kept =
             if self.on(&ev.guild, tickets::MODULE) { self.tickets(&ev.guild).on_message(ev) } else { Vec::new() };
         let mut out = self.on_message_rest(ev, roll);
+        // the server's own modules, unless something already removed the message
+        let removed = out.iter().any(|a| matches!(a, Action::Delete { message, .. } if *message == ev.id))
+            || out.iter().any(|a| matches!(a, Action::DeleteMany { .. }));
+        if !removed && !ev.author.bot {
+            let h = crate::automations::Happened {
+                event: "message",
+                member: Some(&ev.author),
+                channel: Some(&ev.place.channel),
+                base: Some(ev.place.base()),
+                category: ev.place.category.as_deref(),
+                message: Some(ev),
+                at: ev.at_ms,
+                ..Default::default()
+            };
+            out.extend(self.automate(&ev.guild, &h, roll));
+        }
         out.extend(kept);
         out
+    }
+    /// Runs the server's own modules for something that happened.
+    pub(crate) fn automate(
+        &self,
+        guild: &str,
+        h: &crate::automations::Happened,
+        roll: &mut dyn FnMut(i64, i64) -> i64,
+    ) -> Vec<Action> {
+        if !self.on(guild, crate::automations::MODULE) {
+            return Vec::new();
+        }
+        let name = self.server_name(guild);
+        crate::automations::Automations {
+            db: &self.db,
+            settings: &self.settings,
+            dir: &self.directory,
+            guild,
+            guild_name: &name,
+            money_on: self.on(guild, money::MODULE),
+            roll,
+        }
+        .run(h)
     }
     fn on_message_rest(&self, ev: &MessageEvent, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
         // AutoMod goes first: a message it removes earns no XP and sets nothing off. A copy is kept for the
@@ -1192,6 +1232,20 @@ impl Bot {
             out.extend(self.logs(guild).voice(member, channel));
         }
         out.extend(self.members(guild, "").on_voice(member, channel));
+        if before.as_deref() != channel {
+            for (event, ch) in [("voice_leave", before.as_deref()), ("voice_join", channel)] {
+                if let Some(ch) = ch {
+                    let h = crate::automations::Happened {
+                        event,
+                        member: Some(member),
+                        channel: Some(ch),
+                        at: now_ms(),
+                        ..Default::default()
+                    };
+                    out.extend(self.automate(guild, &h, &mut random_roll));
+                }
+            }
+        }
         out
     }
     fn music<'a>(&'a self, guild: &'a str) -> music::Music<'a> {
@@ -2274,6 +2328,16 @@ impl Bot {
         if self.on(guild, roles::MODULE) {
             out.extend(self.roles(guild).reaction(message, emoji, user, add));
         }
+        if add {
+            let h = crate::automations::Happened {
+                event: "reaction",
+                user: Some(user),
+                emoji: Some(emoji),
+                at: now_ms(),
+                ..Default::default()
+            };
+            out.extend(self.automate(guild, &h, &mut random_roll));
+        }
         out
     }
     pub(crate) fn tickets<'a>(&'a self, guild: &'a str) -> tickets::Tickets<'a> {
@@ -3305,6 +3369,7 @@ impl Bot {
                 return self.music_for(&ev.guild, &ev.member.id, 0, sub.unwrap_or("play")).command(ev);
             }
             ("invites", _) => return invites::command(&self.db, ev),
+            ("automation", _) => return crate::automations::command(&self.db, ev),
             ("confess", _) => return self.confessions(&ev.guild).command(ev),
             ("events", _) => return self.events(&ev.guild).command(ev),
             ("backup", _) => return backup::command(&self.db, &self.settings, ev),
@@ -3548,6 +3613,13 @@ impl Bot {
             let m = self.members(guild, &server);
             out.extend(if joined { m.on_join(member, count, now) } else { m.on_leave(member, count, now) });
         }
+        let h = crate::automations::Happened {
+            event: if joined { "join" } else { "leave" },
+            member: Some(member),
+            at: now_ms(),
+            ..Default::default()
+        };
+        out.extend(self.automate(guild, &h, &mut random_roll));
         out
     }
 
@@ -3606,6 +3678,22 @@ impl Bot {
             out.extend(crate::poker::due(&self.games(&g.id), now_ms).into_iter().map(|a| (g.id.clone(), a)));
             self.games(&g.id).arcade_due(now_ms);
             self.fishing(&g.id).due(now_ms);
+        }
+        // the server's own modules that run every few hours
+        let all = self.db.get().guilds().unwrap_or_default();
+        for g in all.into_iter().filter(|g| self.on(&g.id, crate::automations::MODULE)) {
+            let name = self.server_name(&g.id);
+            let acts = crate::automations::Automations {
+                db: &self.db,
+                settings: &self.settings,
+                dir: &self.directory,
+                guild: &g.id,
+                guild_name: &name,
+                money_on: self.on(&g.id, money::MODULE),
+                roll,
+            }
+            .due(now_ms);
+            out.extend(acts.into_iter().map(|a| (g.id.clone(), a)));
         }
         // levels: voice XP, the live leaderboard, the member counter
         let all = self.db.get().guilds().unwrap_or_default();
@@ -4131,4 +4219,17 @@ fn friendly_denials(out: &mut [Action]) {
             }
         }
     }
+}
+
+/// A roll of the dice for events that bring none of their own: a whole number from `lo` to `hi`.
+fn random_roll(lo: i64, hi: i64) -> i64 {
+    let mut b = [0u8; 8];
+    let _ = getrandom::getrandom(&mut b);
+    if hi <= lo {
+        return lo;
+    }
+    lo + (u64::from_le_bytes(b) % (hi - lo + 1) as u64) as i64
+}
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }

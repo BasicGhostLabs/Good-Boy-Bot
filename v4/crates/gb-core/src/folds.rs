@@ -102,6 +102,7 @@ pub const GROUPS: &[(&str, &str, &[&str])] = &[
             "economy-admin",
             "backup",
             "migrate",
+            "automation",
         ],
     ),
     (

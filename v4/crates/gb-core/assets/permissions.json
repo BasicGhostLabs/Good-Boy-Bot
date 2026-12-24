@@ -54,6 +54,12 @@
   "group": "community"
  },
  {
+  "key": "automations.manage",
+  "label": "Turn the server's own modules on and off",
+  "default": "admin",
+  "group": "automations"
+ },
+ {
   "key": "confessions.manage",
   "label": "Approve or turn down confessions and block senders",
   "default": "moderator",

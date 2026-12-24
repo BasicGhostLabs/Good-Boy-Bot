@@ -8,6 +8,7 @@ pub mod activity;
 pub mod altwatch;
 pub mod arcade;
 pub mod arcade_data;
+pub mod automations;
 pub mod automod;
 pub mod backup;
 pub mod boardgames;
