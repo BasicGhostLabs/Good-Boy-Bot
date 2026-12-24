@@ -1,5 +1,13 @@
 # Good Boy changes
 
+## 4.5.1
+
+- Moving a server to another bot with `/server move` is safer. The old bot only deletes its copy once the new bot says everything is saved, so a move that fails halfway can simply be tried again.
+  - Pictures, songs, rank backgrounds and greeting images now come across too.
+  - The old bot keeps a copy for 30 days. Changed your mind? Use `/server move` with the code `undo` on the old bot.
+  - **Move to another bot** in the app brings the files across and keeps the same 30-day copy.
+  - Both bots need 4.5.1.
+
 ## 4.5.0
 <!-- name: The Christmas Update -->
 <!-- tagline: Safer servers, smoother music, an easier dashboard and a lot more to play with. -->
@@ -46,10 +54,6 @@ Merry Christmas! This is Good Boy's biggest update yet. Here's what's new for ev
 - Chat can be put back after a wipe. Good Boy keeps a copy of the newest 200 messages in each channel (change this under Moderation, 0 to 1,000), and a lockdown saves more.
   - If channels are deleted, `/backup restore` makes them again and posts their messages back under each person's name and picture.
   - `/backup messages` refills one channel.
-- Moving a server to another bot with `/server move` is safer. The old bot only deletes its copy once the new bot says everything is saved, so a move that fails halfway can simply be tried again.
-  - Pictures, songs, rank backgrounds and greeting images now come across too.
-  - The old bot keeps a copy for 30 days. Changed your mind? Use `/server move` with the code `undo` on the old bot.
-  - **Move to another bot** in the app brings the files across and keeps the same 30-day copy.
 - Added `/server why`, which checks a command or feature step by step and leads with the most likely cause, such as a feature that's off, a missing permission or a deleted channel.
 
 ### MUSIC
