@@ -1325,6 +1325,8 @@ pub static BAITS: &[(&str, &str, i64, f64, f64)] = &[
     ("starlure", "Starlure", 2500, 0.6, 0.03),
     ("dreamworm", "Dreamworm", 12000, 0.8, 0.0),
     ("umbralure", "Umbral Lure", 40000, 1.0, 0.04),
+    // made from junk, never sold: worse luck, but heavier fish (see fishing::TRASH_WEIGHT)
+    ("trash", "Trash Bait", 0, -0.25, 0.0),
 ];
 
 /// (id, label, price, description, tension multiplier, calm, bonus, mutation multiplier)

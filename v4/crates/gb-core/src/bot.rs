@@ -3840,7 +3840,7 @@ impl Bot {
             "mpurge" | "mapp" | "mapr" | "mrep" | "mban" => moderation::MODULE,
             "rsnz" | "remsave" => reminders::MODULE,
             "hk" | "sec" | "pa" => moderation::MODULE,
-            "sl" | "cf" | "bj" | "fh" | "fr" | "fsel" | "frod" | "fs" | "fdx" | "ar" | "pg" => casino::MODULE,
+            "sl" | "cf" | "bj" | "fh" | "fr" | "fsel" | "ftk" | "frod" | "fs" | "fdx" | "ar" | "pg" => casino::MODULE,
             "gw" => giveaways::MODULE,
             "tagbtn" => tags::MODULE,
             "fun" => fun::MODULE,
@@ -3909,7 +3909,7 @@ impl Bot {
             ("mpx", _) => return self.economy(&ev.guild, "").open_form(ev),
             ("plu", _) => return self.plural(&ev.guild).press(ev),
             ("fh" | "fr", _) => return self.fishing(&ev.guild).press(ev, roll),
-            ("fsel" | "frod" | "fs" | "fdx", _) => return self.fishing(&ev.guild).select(ev),
+            ("fsel" | "ftk" | "frod" | "fs" | "fdx", _) => return self.fishing(&ev.guild).select(ev),
             ("sl" | "cf" | "bj", _) => return self.games(&ev.guild).press(ev, &mut |n| roll(0, n as i64 - 1) as u32),
             ("ar" | "pg", _) => {
                 if !self.on(&ev.guild, money::MODULE) {

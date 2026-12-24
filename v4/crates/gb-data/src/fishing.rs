@@ -233,6 +233,44 @@ impl Store {
         }
         Ok((total, count))
     }
+    /// Fish kept in the aquarium (sold = 2): never sold by the sell buttons, best first.
+    pub fn fish_tank(&self, guild: &str, user: &str) -> Result<Vec<BagFish>> {
+        let mut st = self.conn.prepare(&format!(
+            "SELECT {BAG_COLS} FROM games_fish_bag WHERE guild_id = ? AND user_id = ? AND sold = 2 ORDER BY value DESC"
+        ))?;
+        let rows = st.query_map(params![guild, user], bag_row)?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+    /// Moves fish from the bag into the aquarium, up to `room` fish in the tank. Gives how many moved.
+    pub fn fish_tank_put(&self, guild: &str, user: &str, ids: &[i64], room: i64) -> Result<i64> {
+        let mut moved = 0;
+        for id in ids {
+            let used: i64 = self.conn.query_row(
+                "SELECT COUNT(*) FROM games_fish_bag WHERE guild_id = ? AND user_id = ? AND sold = 2",
+                params![guild, user],
+                |r| r.get(0),
+            )?;
+            if used >= room {
+                break;
+            }
+            moved += self.conn.execute(
+                "UPDATE games_fish_bag SET sold = 2 WHERE id = ? AND guild_id = ? AND user_id = ? AND sold = 0",
+                params![id, guild, user],
+            )? as i64;
+        }
+        Ok(moved)
+    }
+    /// Moves fish from the aquarium back into the bag. Gives how many moved.
+    pub fn fish_tank_take(&self, guild: &str, user: &str, ids: &[i64]) -> Result<i64> {
+        let mut moved = 0;
+        for id in ids {
+            moved += self.conn.execute(
+                "UPDATE games_fish_bag SET sold = 0 WHERE id = ? AND guild_id = ? AND user_id = ? AND sold = 2",
+                params![id, guild, user],
+            )? as i64;
+        }
+        Ok(moved)
+    }
     /// Sells everything, or everything except rare finds (legendary, mythical, mutated).
     pub fn fish_bag_sell_all(&self, guild: &str, user: &str, all: bool) -> Result<i64> {
         let filter = if all { "" } else { "AND rarity NOT IN ('legendary', 'mythical') AND mutation IS NULL" };

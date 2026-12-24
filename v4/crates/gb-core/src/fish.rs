@@ -184,6 +184,10 @@ impl Fishing<'_> {
                 if streak > 0 { format!(" · 🔥 {streak}") } else { String::new() }
             ));
         }
+        let (luck, _) = self.lasting_luck(user);
+        if luck > 0.0 {
+            card = card.line(format!("🍀 Lasting luck {} (from your collection and catches)", F::luck_text(luck)));
+        }
         card = card.line("-# Cast opens a form to pick where to fish, your rod, bait and tackle.").button_with(
             format!("fh:{user}:cast"),
             "Cast",
@@ -194,6 +198,7 @@ impl Fishing<'_> {
         card = self.button_row(card, user, "shop", "Shop", "🛒");
         card = self.button_row(card, user, "rods", "Rods", "🎣");
         card = self.button_row(card, user, "dex", "Collection", "📖");
+        card = self.button_row(card, user, "tank", "Aquarium", "🐠");
         if quests {
             card = self.button_row(card, user, "quests", "Challenges", "📜");
         }
@@ -429,7 +434,7 @@ impl Fishing<'_> {
             let have = stock.get(bt.id).copied().unwrap_or(0);
             tiles.push(gb_art::fishui::Tile {
                 title: bt.label.into(),
-                sub: format!("luck +{}% · You have {}", (bt.luck * 100.0).round(), have),
+                sub: format!("Luck {} · You have {}", F::luck_text(bt.luck), have),
                 right: format!("{} each", group(bt.price)),
                 accent: "#58b368".into(),
                 tag: "BAIT".into(),
@@ -686,9 +691,10 @@ impl Fishing<'_> {
                     "Free, no bonus".to_string()
                 } else {
                     format!(
-                        "Luck +{}%{}",
-                        (b.luck * 100.0).round(),
-                        if b.corruption > 0.0 { " · Draws corruption" } else { "" }
+                        "Luck {}{}{}",
+                        F::luck_text(b.luck),
+                        if b.corruption > 0.0 { " · Draws corruption" } else { "" },
+                        if b.id == "trash" { " · Heavier fish" } else { "" }
                     )
                 }
             })
@@ -769,6 +775,129 @@ impl Fishing<'_> {
             .and_then(|v| v.as_i64())
             .is_some_and(|t| t > now)
     }
+    /// Luck kept forever from the collection and catch milestones: (total, each source).
+    fn lasting_luck(&self, user: &str) -> (f64, Vec<(String, f64)>) {
+        let dex = self.db.get().fish_dex(self.guild, user).unwrap_or_default();
+        let found: Vec<&str> = dex.keys().map(String::as_str).collect();
+        let list = F::lasting_luck(&found, self.profile(user).caught);
+        (list.iter().map(|l| l.1).sum(), list)
+    }
+    fn junk(&self, user: &str) -> i64 {
+        self.db
+            .get()
+            .data_get(self.guild, MODULE, &format!("fishjunk:{user}"))
+            .ok()
+            .flatten()
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0)
+    }
+    fn set_junk(&self, user: &str, n: i64) {
+        let _ = self.db.get().data_set(self.guild, MODULE, &format!("fishjunk:{user}"), &serde_json::json!(n.max(0)));
+    }
+    /// Turns junk into Trash Bait, as many batches as the junk allows.
+    fn craft_trash(&self, user: &str) -> String {
+        let junk = self.junk(user);
+        let batches = junk / F::JUNK_PER_BATCH;
+        if batches == 0 {
+            return format!(
+                "You need {} junk to make Trash Bait. Junk comes up on the line now and then while you fish.",
+                F::JUNK_PER_BATCH
+            );
+        }
+        self.set_junk(user, junk - batches * F::JUNK_PER_BATCH);
+        let made = batches * F::TRASH_PER_BATCH;
+        let _ = self.db.get().fish_bait_add(self.guild, user, "trash", made);
+        format!(
+            "🗑️ Made **{} Trash Bait** from {} junk. Pick it as your bait when you cast.",
+            group(made),
+            group(batches * F::JUNK_PER_BATCH)
+        )
+    }
+    /// How many fish the aquarium holds: 10, plus 1 for every 50 fishing levels, up to 60.
+    fn tank_room(&self, user: &str) -> i64 {
+        (10 + self.level_of(user) / 50).min(60)
+    }
+    /// The aquarium: fish kept out of the sell buttons. `taking` shows the menu that moves fish back to the bag.
+    fn tank_card(&self, user: &str, taking: bool, note: Option<String>) -> Card {
+        let tank = self.db.get().fish_tank(self.guild, user).unwrap_or_default();
+        let room = self.tank_room(user);
+        let used = tank.len() as i64;
+        let worth: i64 = tank.iter().map(|c| c.value).sum();
+        let body = if tank.is_empty() {
+            "*Empty. Put fish you want to keep in here, and the sell buttons will leave them alone.*".to_string()
+        } else {
+            tank.iter()
+                .take(15)
+                .map(|c| format!("{} · {}", bag_line(c), self.coins(c.value)))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        let foot = format!(
+            "-# {used} of {room} spots used · Worth {} in total{}",
+            group(worth),
+            if used > 15 { " · Showing the 15 most valuable" } else { "" }
+        );
+        let mut card = Card::new(Area::Games)
+            .title("🐠 Your aquarium")
+            .line([note.clone(), Some(body)].into_iter().flatten().collect::<Vec<_>>().join("\n\n"))
+            .line(foot.clone());
+        let label = |c: &BagFish| {
+            short(
+                &format!(
+                    "{} · {} kg · {} coins",
+                    F::fish_by_id(&c.species).map(|f| f.name.as_str()).unwrap_or("Fish"),
+                    crate::fishchallenges::js_number(c.weight),
+                    group(c.value)
+                ),
+                100,
+            )
+        };
+        let bag = self.db.get().fish_bag_top(self.guild, user, 25).unwrap_or_default();
+        let show_take = (taking || bag.is_empty() || used >= room) && !tank.is_empty();
+        if show_take {
+            let pick: Vec<&BagFish> = tank.iter().take(25).collect();
+            card = card.select(Select {
+                id: format!("ftk:{user}"),
+                placeholder: "Move fish back to your bag...".into(),
+                min: 1,
+                max: pick.len() as u8,
+                options: pick.iter().map(|c| (label(c), format!("out:{}", c.id), Some("🎒".into()))).collect(),
+            });
+        } else if !bag.is_empty() && used < room {
+            let pick: Vec<&BagFish> = bag.iter().take((room - used).min(25) as usize).collect();
+            card = card.select(Select {
+                id: format!("ftk:{user}"),
+                placeholder: "Put fish from your bag in the aquarium...".into(),
+                min: 1,
+                max: pick.len() as u8,
+                options: pick.iter().map(|c| (label(c), format!("in:{}", c.id), Some("🐠".into()))).collect(),
+            });
+        }
+        if show_take {
+            if !bag.is_empty() && used < room {
+                card = self.button_row(card, user, "tank", "Put fish in", "🐠");
+            }
+        } else if !tank.is_empty() {
+            card = self.button_row(card, user, "tankout", "Take fish out", "🎒");
+        }
+        card = self.button_row(card, user, "bag", "Bag", "🎒");
+        let card = self.button_row(card, user, "hub", "Back", "↩️").private();
+        let p = self.profile(user);
+        let b = F::biome_by_id(p.last_biome.as_deref().unwrap_or("bay"));
+        let scr = gb_art::fishui::Screen {
+            biome: b.id,
+            place: b.label,
+            title: "Your aquarium",
+            subtitle: &format!("{used} of {room} spots"),
+            stats: vec![("Fish".into(), group(used)), ("Worth".into(), group(worth))],
+            meter: Some((used as f32 / room.max(1) as f32, format!("{used} / {room} spots used"))),
+            tiles: tank.iter().take(10).map(|c| self.fish_tile(c)).collect(),
+            columns: 2,
+            foot: if used > 10 { "Showing the 10 most valuable".into() } else { String::new() },
+            empty: "Empty. Keep your favorite fish here.",
+        };
+        self.pictured(card, scr, vec![note.unwrap_or_default(), foot])
+    }
     /// Casting: an older cast still open is shown again; otherwise a new one starts.
     pub fn cast(
         &self,
@@ -825,7 +954,7 @@ impl Fishing<'_> {
                 bait: setup.2,
                 tackle: setup.3,
                 stars: star,
-                bonus_luck: if lucky { 0.3 } else { 0.0 },
+                bonus_luck: if lucky { 0.3 } else { 0.0 } + self.lasting_luck(user).0,
             },
             &mut || r.next(),
         );
@@ -1118,6 +1247,7 @@ impl Fishing<'_> {
         let sp = F::fish_by_id(&c.species);
         let biome = sp.map(|f| f.biome).unwrap_or("bay");
         let before = F::level_from_xp(self.profile(user).xp).level;
+        let luck_before = self.lasting_luck(user).1;
         let xp = F::catch_xp(c, Some(biome), s.gear.perk.as_deref());
         let is_new = self.db.get().fish_dex_add(self.guild, user, &c.species, c.weight, now).unwrap_or(false);
         let _ = self.db.get().fish_bag_add(
@@ -1136,6 +1266,22 @@ impl Fishing<'_> {
         let mut lines = self.progress_challenges(user, &CH::Event::Catch(c), now);
         if is_new {
             lines.extend(self.collection_rod(user, biome));
+        }
+        for (what, luck) in self.lasting_luck(user).1 {
+            if !luck_before.iter().any(|(w, l)| *w == what && *l >= luck) {
+                lines.push(format!("🍀 **{what}!** Lasting luck {} forever.", F::luck_text(luck)));
+            }
+        }
+        // now and then, junk comes up too (more often on Trash Bait)
+        let odds = if s.bait.as_deref() == Some("trash") { F::JUNK_ODDS / 2 } else { F::JUNK_ODDS };
+        let mut r = F::seeded(s.seed ^ 0x6a09_e667);
+        if (r.next() * odds as f64) < 1.0 {
+            let (emoji, name) = F::JUNK[((r.next() * F::JUNK.len() as f64) as usize).min(F::JUNK.len() - 1)];
+            let junk = self.junk(user) + 1;
+            self.set_junk(user, junk);
+            lines.push(format!(
+                "{emoji} You also snagged {name}. Junk: **{junk}**. Make it into Trash Bait in the shop."
+            ));
         }
         let after = F::level_from_xp(self.profile(user).xp).level;
         (xp, before, after, lines)
@@ -1382,6 +1528,7 @@ impl Fishing<'_> {
                 Some("💰".into()),
                 v == 0,
             );
+        card = self.button_row(card, user, "tank", "Aquarium", "🐠");
         self.button_row(card, user, "hub", "Back", "↩️").private()
     }
     fn sell(&self, user: &str, what: Result<Vec<i64>, bool>, now: i64) -> (i64, i64, Vec<String>) {
@@ -1589,10 +1736,10 @@ impl Fishing<'_> {
             .filter(|b| b.price > 0)
             .map(|b| {
                 format!(
-                    "🪱 **{}** · {} each · Luck +{}%{} · You have {}",
+                    "🪱 **{}** · {} each · Luck {}{} · You have {}",
                     b.label,
                     group(b.price),
-                    (b.luck * 100.0).round(),
+                    F::luck_text(b.luck),
                     if b.corruption > 0.0 { " · Draws corruption" } else { "" },
                     stock.get(b.id).copied().unwrap_or(0)
                 )
@@ -1626,6 +1773,24 @@ impl Fishing<'_> {
             .line(format!("**Rods**\n{}", rod_lines.join("\n")))
             .line(format!("**Tackle (kept forever)**\n{}", tackle_lines.join("\n")))
             .line(format!("**Bait (one per cast)**\n{}", bait_lines.join("\n")));
+        let junk = self.junk(user);
+        let trash = stock.get("trash").copied().unwrap_or(0);
+        card = card.line(format!(
+            "**Trash Bait (made from junk)**\n🗑️ Luck {} · Fish weigh {}% more · {} junk makes {} · You have {} junk and {} Trash Bait",
+            F::luck_text(F::bait_by_id("trash").luck),
+            ((F::TRASH_WEIGHT - 1.0) * 100.0).round(),
+            F::JUNK_PER_BATCH,
+            F::TRASH_PER_BATCH,
+            group(junk),
+            group(trash)
+        ));
+        card = card.button_full(
+            format!("fh:{user}:craft"),
+            "Make Trash Bait",
+            ButtonStyle::Plain,
+            Some("🗑️".into()),
+            junk < F::JUNK_PER_BATCH,
+        );
         if !options.is_empty() {
             card = card.select(Select {
                 id: format!("fs:{user}"),
@@ -1769,6 +1934,19 @@ impl Fishing<'_> {
                 })
                 .collect();
             card = card.line(rows.join("\n"));
+            let (luck, list) = self.lasting_luck(user);
+            card = card.line(if list.is_empty() {
+                format!(
+                    "🍀 **Lasting luck**\nFinish a place's whole collection for {} luck forever. Big catch counts add a little too.",
+                    F::luck_text(0.002)
+                )
+            } else {
+                format!(
+                    "🍀 **Lasting luck {}**\n{}",
+                    F::luck_text(luck),
+                    list.iter().map(|(w, l)| format!("{} · {w}", F::luck_text(*l))).collect::<Vec<_>>().join("\n")
+                )
+            });
         }
         card = card.select(Select {
             id: format!("fdx:{user}"),
@@ -1848,6 +2026,12 @@ impl Fishing<'_> {
             "quests" => update(self.challenges_card(user, now)),
             "rods" => update(self.rods_card(user)),
             "hub" => update(self.hub(user, now)),
+            "tank" => update(self.tank_card(user, false, None)),
+            "tankout" => update(self.tank_card(user, true, None)),
+            "craft" => {
+                let note = self.craft_trash(user);
+                update(self.shop_card(user, Some(note)))
+            }
             "sellall" | "sellcommon" => {
                 let (total, _, lines) = self.sell(user, Err(b == "sellall"), now);
                 update(self.bag_card(
@@ -1911,6 +2095,32 @@ impl Fishing<'_> {
                     ),
                 }]
             }
+            "ftk" => {
+                let (put, take): (Vec<i64>, Vec<i64>) = ev.values.iter().fold((vec![], vec![]), |mut acc, v| {
+                    if let Some(n) = v.strip_prefix("in:").and_then(|n| n.parse().ok()) {
+                        acc.0.push(n);
+                    } else if let Some(n) = v.strip_prefix("out:").and_then(|n| n.parse().ok()) {
+                        acc.1.push(n);
+                    }
+                    acc
+                });
+                let room = self.tank_room(user);
+                let moved_in = self.db.get().fish_tank_put(self.guild, user, &put, room).unwrap_or(0);
+                let moved_out = self.db.get().fish_tank_take(self.guild, user, &take).unwrap_or(0);
+                let note = if moved_in > 0 {
+                    format!(
+                        "🐠 Moved {} into your aquarium. They won't be sold by the sell buttons.",
+                        fish_count(moved_in)
+                    )
+                } else if moved_out > 0 {
+                    format!("🎒 Moved {} back to your bag.", fish_count(moved_out))
+                } else if !put.is_empty() {
+                    format!("Your aquarium is full ({room} fish). Take some out first, or level up for more room.")
+                } else {
+                    "Those fish already moved.".into()
+                };
+                vec![Action::Update { card: self.tank_card(user, !take.is_empty(), Some(note)) }]
+            }
             "frod" => match self.rod_card(user, first, None) {
                 Ok(c) => vec![Action::Update { card: c }],
                 Err(e) => private(e),
@@ -1950,6 +2160,13 @@ impl Fishing<'_> {
             let _ = self.db.get().game_session_drop(&s.id);
         }
         let _ = self.db.get().fish_challenges_prune(self.guild, &CH::day_key(now - 15 * 86_400_000));
+    }
+}
+fn fish_count(n: i64) -> String {
+    if n == 1 {
+        "1 fish".into()
+    } else {
+        format!("{} fish", group(n))
     }
 }
 fn rarity_fish(r: &str) -> &'static str {

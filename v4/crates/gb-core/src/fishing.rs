@@ -505,6 +505,53 @@ pub fn level_from_xp(xp: i64) -> Level {
 }
 
 // What bites
+/// Trash Bait: fish caught with it weigh this much more (and so are worth more).
+pub const TRASH_WEIGHT: f64 = 1.25;
+/// How luck shows to people: "+5%", "−25%".
+pub fn luck_text(luck: f64) -> String {
+    let pct = luck * 100.0;
+    let shown = if pct.abs() < 1.0 && pct != 0.0 {
+        format!("{}", (pct.abs() * 100.0).round() / 100.0)
+    } else {
+        format!("{}", pct.abs().round())
+    };
+    format!("{}{shown}%", if pct < 0.0 { "−" } else { "+" })
+}
+/// Junk that comes up on the line now and then (with its article); it is made into Trash Bait.
+pub const JUNK: &[(&str, &str)] = &[
+    ("🥾", "an Old Boot"),
+    ("🥫", "a Tin Can"),
+    ("🌿", "a Clump of Seaweed"),
+    ("🍾", "a Broken Bottle"),
+    ("🛞", "a Soggy Tire"),
+    ("🧦", "a Lost Sock"),
+];
+/// One in this many landed fish also brings up junk (twice as often on Trash Bait).
+pub const JUNK_ODDS: u32 = 12;
+/// Junk needed for one batch of Trash Bait, and how much bait a batch makes.
+pub const JUNK_PER_BATCH: i64 = 2;
+pub const TRASH_PER_BATCH: i64 = 5;
+
+/// Small luck bonuses earned forever. Each is (label, luck).
+pub fn lasting_luck(found: &[&str], caught: i64) -> Vec<(String, f64)> {
+    let mut out = Vec::new();
+    for b in biomes() {
+        let list = fish_in(b.id);
+        if !list.is_empty() && list.iter().all(|f| found.contains(&f.id.as_str())) {
+            out.push((format!("{} bestiary complete", b.label), 0.002));
+        }
+    }
+    let kinds = found.iter().filter(|k| fish_by_id(k).is_some()).count() as i64;
+    if kinds >= 25 {
+        out.push((format!("{} kinds of fish found", (kinds / 25) * 25), 0.0002 * (kinds / 25) as f64));
+    }
+    for (n, luck) in [(100, 0.0002), (1000, 0.0005), (10_000, 0.001), (100_000, 0.002)] {
+        if caught >= n {
+            out.push((format!("{} fish caught", crate::card::group(n)), luck));
+        }
+    }
+    out
+}
 pub fn rarity_weights(luck: f64) -> Vec<(&'static str, f64)> {
     RARITIES.iter().enumerate().map(|(k, r)| (r.id, r.weight * (1.0 + luck).powi(k as i32))).collect()
 }
@@ -531,7 +578,8 @@ pub fn roll_catch(g: &CastGear, rand: &mut dyn FnMut() -> f64) -> Catch {
     let rd = rod_stats(g.rod, g.stars, Some(g.biome));
     let bt = bait_by_id(g.bait);
     let tk = tackle_by_id(g.tackle);
-    let weights = rarity_weights(rd.luck + bt.luck + g.bonus_luck);
+    // bad bait can cost luck, but never so much that rarer fish vanish
+    let weights = rarity_weights((rd.luck + bt.luck + g.bonus_luck).max(-0.9));
     let total: f64 = weights.iter().map(|w| w.1).sum();
     let mut r = rand() * total;
     let mut rarity = weights[0].0;
@@ -554,6 +602,9 @@ pub fn roll_catch(g: &CastGear, rand: &mut dyn FnMut() -> f64) -> Catch {
     let giant = roll > if rd.perk.as_deref() == Some("giant") { 0.94 } else { 0.98 };
     if giant {
         weight *= 1.6;
+    }
+    if bt.id == "trash" {
+        weight *= TRASH_WEIGHT;
     }
     let mult = tk.mutation * if rd.perk.as_deref() == Some("mutation") { 1.5 } else { 1.0 };
     let corrupt_chance = (CORRUPTED_CHANCE + b.corruption + bt.corruption)

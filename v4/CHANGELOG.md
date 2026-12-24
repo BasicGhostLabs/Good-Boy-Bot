@@ -59,6 +59,14 @@ the new year's update is here 🎆 good boy now catches hacked accounts, checks 
 
 **🧮 Math mode.** When a counting channel gets busy, a 2-minute math round can start at random. Counting pauses and Good Boy asks math problems, from quick sums to algebra and science. The first right answer earns double XP, harder problems are worth more, and wrong answers never break the count. Turn it off or space rounds out in the Counting settings.
 
+### Fishing
+
+**🐠 Aquarium.** Keep the fish you love. Move them from your bag into your aquarium, and the sell buttons leave them alone. It holds 10 fish at first and grows as you level up.
+
+**🗑️ Junk and Trash Bait.** Now and then you reel up junk along with your fish, like an old boot or a tin can. Turn it into Trash Bait in the shop. It costs you 25% luck, but the fish you catch with it weigh 25% more.
+
+**🍀 Lasting luck.** Finish a place's whole collection for +0.2% luck forever. Big catch counts and finding more kinds of fish add a little more, from +0.02%. See yours in your collection.
+
 ### Pictures and plural systems
 
 **🖼️ Upload pictures, no links needed.** Anywhere Good Boy asks for a picture, you can now upload one from your phone or computer: plural system members, polls, `/say` messages and custom commands. Pasting a link still works. Uploaded pictures are kept, so they keep showing months later.
