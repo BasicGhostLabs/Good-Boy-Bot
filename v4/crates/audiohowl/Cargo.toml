@@ -1,0 +1,11 @@
+[package]
+name = "audiohowl"
+description = "AudioHowl: a steady, high-quality audio engine. Songs decode ahead on their own threads, so a slow download or a busy computer never breaks the sound; with even loudness, crossfades and EQ."
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+symphonia = { version = "0.5", default-features = false, features = ["aac", "isomp4", "mp3", "ogg", "vorbis", "wav", "pcm", "flac", "mkv"] }
+rubato = "0.16"
+opus2 = "0.4"
