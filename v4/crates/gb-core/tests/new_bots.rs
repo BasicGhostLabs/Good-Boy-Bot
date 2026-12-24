@@ -1059,3 +1059,69 @@ fn a_server_moved_from_a_shared_bot_gets_its_data_and_its_ticket_panels_posted_a
     shared.moved_out(G).unwrap();
     assert_eq!(shared.db.get().config_get(G, "levels", "announceChannel").unwrap(), None);
 }
+
+#[test]
+fn a_moved_server_brings_its_files_and_the_old_bot_keeps_a_copy_it_can_put_back() {
+    use serde_json::json;
+    const G: &str = "800000000000000001";
+    const OTHER: &str = "800000000000000002";
+    let (_a, old) = bot();
+    let (_b, new) = bot();
+    old.db.get().upsert_guild(G, "Ghost Town").unwrap();
+    old.db.get().upsert_guild(OTHER, "Elsewhere").unwrap();
+    old.db.get().config_set(G, "levels", "announceChannel", &json!("700000000000000001")).unwrap();
+    let data = old.data_dir().unwrap();
+    let put = |rel: &str, body: &[u8]| {
+        let p = data.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, body).unwrap();
+    };
+    put(&format!("files/levels/{G}/rankbg/me.png"), b"picture");
+    put(&format!("files/songs/{G}/tune.mp3"), &vec![7u8; 5000]);
+    put(&format!("files/songs/{OTHER}/not-this.mp3"), b"other server");
+
+    // only this server's files go, and a size cap leaves the biggest behind
+    let (files, left) = old.server_files(G, 1000);
+    assert_eq!(files.as_array().unwrap().len(), 1);
+    assert_eq!(left, vec![format!("files/songs/{G}/tune.mp3")]);
+    let (files, left) = old.server_files(G, u64::MAX);
+    assert!(left.is_empty());
+    assert_eq!(new.put_server_files(G, &files), 2);
+    let nd = new.data_dir().unwrap();
+    assert_eq!(std::fs::read(nd.join(format!("files/levels/{G}/rankbg/me.png"))).unwrap(), b"picture");
+    assert!(!nd.join(format!("files/songs/{OTHER}/not-this.mp3")).exists());
+
+    // a package can't write outside the server's own folders
+    let evil = json!([
+        { "path": "files/../eclipse.db", "b64": "AAAA" },
+        { "path": format!("files/songs/{OTHER}/x.mp3"), "b64": "AAAA" },
+        { "path": format!("/etc/{G}/x"), "b64": "AAAA" },
+        { "path": "files/songs/x.mp3", "b64": "AAAA" },
+    ]);
+    assert_eq!(new.put_server_files(G, &evil), 0);
+
+    // the in-app move copies them straight across
+    let (_c, third) = bot();
+    assert_eq!(third.copy_server_files(&old, G), 2);
+
+    // a save that fails leaves the old bot untouched (nothing is let go of before the new bot has it)
+    assert!(new.db.get().import_server(G, &json!({ "goodboy_move": 1, "guild": OTHER })).is_err());
+    assert!(old.db.get().config_get(G, "levels", "announceChannel").unwrap().is_some());
+
+    // the old bot lets go, but keeps a copy, and can put it back
+    old.moved_out(G).unwrap();
+    assert_eq!(old.db.get().config_get(G, "levels", "announceChannel").unwrap(), None);
+    assert!(data.join(format!("moved-out/{G}.json")).exists());
+    assert!(data.join(format!("files/levels/{G}/rankbg/me.png")).exists(), "files wait with the copy");
+    let (card, _) = old.restore_kept(G).unwrap();
+    assert!(card.lines.join(" ").contains("put back"), "{:?}", card.lines);
+    assert_eq!(old.settings.text(G, "levels", "announceChannel").as_deref(), Some("700000000000000001"));
+    assert!(old.restore_kept(G).is_err(), "a copy is put back once");
+
+    // after 30 days the copy goes, with the files of a server that never came back
+    old.moved_out(G).unwrap();
+    old.tidy_kept(i64::MAX / 2);
+    assert!(!data.join(format!("moved-out/{G}.json")).exists());
+    assert!(!data.join(format!("files/levels/{G}/rankbg/me.png")).exists());
+    assert!(data.join(format!("files/songs/{OTHER}/not-this.mp3")).exists());
+}
