@@ -721,6 +721,7 @@ impl Bot {
         let _ = store.module_migrate(critters::MODULE, gb_data::critters::MIGRATIONS);
         let db = Db::new(store);
         let mut settings = Settings::new(db.clone());
+        settings.register(crate::lang::MODULE, crate::lang::SETTINGS);
         settings.register(levels::MODULE, levels::SETTINGS);
         settings.register(money::MODULE, money::SETTINGS);
         settings.register(moderation::MODULE, moderation::SETTINGS);

@@ -47,6 +47,7 @@ pub mod hacked;
 pub mod info;
 pub mod integrations;
 pub mod invites;
+pub mod lang;
 pub mod levelimport;
 pub mod levels;
 pub mod logs;

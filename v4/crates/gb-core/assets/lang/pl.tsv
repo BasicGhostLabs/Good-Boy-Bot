@@ -1,0 +1,785 @@
+# Good Boy in Polish. English, a tab, then Polish. See gb-core/src/lang.rs for how holes and plurals work.
+# Commands and their boxes (what Discord shows in the command list)
+What changed in this version of the bot	Co się zmieniło w tej wersji bota
+Which version of Good Boy this is, and who makes it	Która to wersja Good Boya i kto go tworzy
+Its id	Jego identyfikator
+Who	Kto
+Achievements and badges	Osiągnięcia i odznaki
+Your achievements (or someone else's)	Twoje osiągnięcia (lub kogoś innego)
+Whose	Czyje
+Every achievement and how to earn it	Wszystkie osiągnięcia i jak je zdobyć
+Who can see your achievements	Kto może widzieć Twoje osiągnięcia
+Stop counting my activity	Przestań liczyć moją aktywność
+Count my activity again	Znowu licz moją aktywność
+Make a new achievement	Utwórz nowe osiągnięcie
+Name	Nazwa
+What it is for	Za co jest
+An emoji for it	Emoji dla niego
+Delete one	Usuń jedno
+Give one to a member	Daj je członkowi
+Take one back	Odbierz je
+See whether a member looks like someone who was banned	Sprawdź, czy członek wygląda jak ktoś, kto został zbanowany
+Who to check	Kogo sprawdzić
+How many coins (500, 2.5k, half, all)	Ile monet (500, 2.5k, połowa, wszystko)
+Treasure Climb: pick doors, climb 8 floors, cash out any time	Wspinaczka po skarb: wybieraj drzwi, wejdź na 8 pięter, wypłać kiedy chcesz
+Bomb Squad: cut the safe wires, one is the bomb	Saperzy: przetnij bezpieczne kable, jeden to bomba
+Bingo: balls drop, a line sooner pays more	Bingo: kule spadają, im szybsza linia, tym większa wygrana
+Memory: match the pairs, combos pay more	Memory: dopasuj pary, serie płacą więcej
+Balloon Rescue: guess the word before the balloons pop	Ratunek balonów: zgadnij słowo, zanim balony pękną
+Trivia: answer in 20 seconds, streaks pay more	Quiz: odpowiedz w 20 sekund, serie płacą więcej
+What kind of question	Jaki rodzaj pytania
+Paddle Duel: a rally against Good Boy or another member	Pojedynek paletek: wymiana z Good Boyem lub innym członkiem
+Who to challenge (leave empty to play Good Boy)	Kogo wyzwać (zostaw puste, żeby grać z Good Boyem)
+(Admins) Post a game panel in this channel that anyone can use	(Admini) Wstaw na tym kanale panel gier, z którego każdy może korzystać
+Backup number	Numer kopii
+Server backups: roles, channels and permissions	Kopie zapasowe serwera: role, kanały i uprawnienia
+Make a backup now	Zrób kopię teraz
+The saved backups	Zapisane kopie
+Put back what is missing (shows you first)	Przywróć to, czego brakuje (najpierw Ci pokaże)
+Get a backup as a file	Pobierz kopię jako plik
+Download every Good Boy setting for this server as a file	Pobierz wszystkie ustawienia Good Boya dla tego serwera jako plik
+Load Good Boy settings from a file made with /backup settings	Wczytaj ustawienia Good Boya z pliku zrobionego przez /backup settings
+The last settings changes, with an Undo button	Ostatnie zmiany ustawień, z przyciskiem Cofnij
+Put back this channel's saved messages after it was wiped	Przywróć zapisane wiadomości tego kanału po jego wyczyszczeniu
+Members earn XP for chatting, reacting and talking in voice, and level up with role rewards. Reputation, leaderboards (also a live one), XP boosts, a member counter. /rank, /leaderboard, /rep, /xp, /levels, /liveboard, /serverstats.	Członkowie zdobywają XP za pisanie, reakcje i rozmowy na głosowym, awansują na kolejne poziomy i dostają role w nagrodę. Reputacja, rankingi (także na żywo), bonusy XP, licznik członków. /rank, /leaderboard, /rep, /xp, /levels, /liveboard, /serverstats.
+Coins, daily streaks, paying members, live leaderboards, the shop and inventory, work, the bank, pets, robbing (if allowed), the weekly lottery and coin events. /balance, /daily, /pay, /top, /shop, /work, /rob, /pet, /bank.	Monety, codzienne serie, płatności między członkami, rankingi na żywo, sklep i ekwipunek, praca, bank, zwierzaki, okradanie (jeśli dozwolone), cotygodniowa loteria i wydarzenia z monetami. /balance, /daily, /pay, /top, /shop, /work, /rob, /pet, /bank.
+Warn, time out, kick, ban (for good or for a while), purge, each member's history, AutoMod, a strike ladder, server logs, raid protection and anti-nuke.	Ostrzeżenia, wyciszenia, wyrzucanie, bany (na zawsze lub na jakiś czas), czyszczenie, historia każdego członka, AutoMod, drabinka ostrzeżeń, logi serwera, ochrona przed rajdami i przed zniszczeniem serwera.
+Welcome and goodbye messages with a picture, roles given back to members who return, verification with an optional captcha, profile roles, introductions, birthdays and AFK. Needs Server Members on the bot's page. /greeting, /images, /verify, /profile, /introduce, /birthday, /afk.	Wiadomości powitalne i pożegnalne z obrazkiem, role oddawane członkom, którzy wracają, weryfikacja z opcjonalną captchą, role z profilu, przedstawienie się, urodziny i AFK. Wymaga Server Members na stronie bota. /greeting, /images, /verify, /profile, /introduce, /birthday, /afk.
+Buttons or a dropdown for members to pick roles, reaction roles, roles given on join, roles while playing a game, and roles that run out. /rolemenu, /reactionrole, /autorole, /gamerole.	Przyciski lub lista rozwijana do wybierania ról, role za reakcje, role na start, role podczas grania w grę i role, które wygasają. /rolemenu, /reactionrole, /autorole, /gamerole.
+Tickets with categories and urgency, popups, a staff watch log for reports, required close notes, transcripts, ratings and a history. /ticket.	Zgłoszenia z kategoriami i pilnością, formularze, dziennik obserwacji dla ekipy, wymagane notatki przy zamknięciu, zapisy rozmów, oceny i historia. /ticket.
+Private reminders and team reminders that notify roles, once or repeating. /remind.	Prywatne przypomnienia i przypomnienia zespołu, które pingują role, jednorazowe lub powtarzane. /remind.
+A card with an Enter button, winners drawn fairly when time is up, rerolls, and coin prizes paid by themselves. /giveaway.	Karta z przyciskiem Dołącz, uczciwe losowanie zwycięzców po czasie, ponowne losowanie i nagrody w monetach wypłacane automatycznie. /giveaway.
+Your own commands such as ?rules, and replies when someone says a phrase. /tags. Needs Message Content.	Twoje własne komendy, np. ?rules, i odpowiedzi, gdy ktoś napisze daną frazę. /tags. Wymaga Message Content.
+Counting channels and word chain, with records and top players. /counting. Needs Message Content.	Kanały liczenia i łańcuch słów, z rekordami i najlepszymi graczami. /counting. Wymaga Message Content.
+Magic 8-ball, dice, ship two members, conversation topics, and party games: would you rather, truth or dare, never have I ever. /fun.	Magiczna kula, kości, shipowanie dwóch członków, tematy do rozmowy i gry towarzyskie: co wolisz, prawda czy wyzwanie, nigdy przenigdy. /fun.
+A gaming profile members control: favorite games, platforms, availability, linked game names, and who sees each part. One card per person, the same in every server, with games and platforms picked up from their Discord status (the server and the member can switch that off), a code to move the card to another Good Boy, and a way to find players of a game. /id.	Profil gracza, nad którym członek ma kontrolę: ulubione gry, platformy, dostępność, połączone nicki z gier i to, kto widzi każdą część. Jedna karta na osobę, taka sama na każdym serwerze, z grami i platformami pobieranymi ze statusu Discorda (serwer i członek mogą to wyłączyć), kod do przeniesienia karty do innego Good Boya i sposób na znalezienie graczy danej gry. /id.
+Counts messages, voice time and reactions (never message text) for member stats, leaderboards, weekly recaps, inactive-member clean-up and counter channels. /stats, /counter.	Liczy wiadomości, czas na głosowym i reakcje (nigdy treść wiadomości) do statystyk członków, rankingów, tygodniowych podsumowań, sprzątania nieaktywnych członków i kanałów z licznikami. /stats, /counter.
+Announcements (also scheduled and repeating), polls and suggestions on one voting engine, and a configurable starboard. /announce, /poll, /suggest, /suggestion, /starboard.	Ogłoszenia (także zaplanowane i powtarzane), ankiety i sugestie na jednym systemie głosowania oraz konfigurowalna tablica gwiazd. /announce, /poll, /suggest, /suggestion, /starboard.
+Join-to-create voice rooms with full controls, plus event hubs that sort players into teams with their own voice rooms. /room, /voicehub.	Kanały głosowe tworzone po dołączeniu, z pełną kontrolą, oraz centra wydarzeń, które dzielą graczy na drużyny z własnymi kanałami głosowymi. /room, /voicehub.
+Speaks messages in voice channels with a queue, per-member voices, a no-mic channel read aloud, auto-leave and diagnostics. /tts.	Czyta wiadomości na kanałach głosowych, z kolejką, głosami dla każdego członka, kanałem bez mikrofonu czytanym na głos, automatycznym wychodzeniem i diagnostyką. /tts.
+Follow RSS, YouTube, GitHub, Reddit, Twitch, Bluesky, Kick and Mastodon in a channel; Minecraft status; inbound webhooks. /feed, /minecraft, /webhook.	Śledź RSS, YouTube, GitHub, Reddit, Twitch, Bluesky, Kick i Mastodon na kanale; status serwera Minecraft; przychodzące webhooki. /feed, /minecraft, /webhook.
+Turn any message into a shareable image quote (right-click a message > Apps, or /quote).	Zamień dowolną wiadomość w obrazek z cytatem do udostępnienia (prawy klik na wiadomości > Aplikacje lub /quote).
+Looking-for-group posts with Join/Leave buttons, slots, start times, optional voice channels, and opt-in reminders. /party.	Ogłoszenia szukania drużyny z przyciskami Dołącz/Wyjdź, miejscami, godzinami startu, opcjonalnymi kanałami głosowymi i przypomnieniami na życzenie. /party.
+Posts bot updates and new modules: everything to the admin channel, member news to announcements. /botnews.	Publikuje nowości o bocie i nowe moduły: wszystko na kanał adminów, wiadomości dla członków w ogłoszeniach. /botnews.
+A game-clips channel that runs itself: votes, Best clips reposts, clip of the week with coins. /clips.	Kanał z klipami z gier, który działa sam: głosy, przypinanie najlepszych klipów, klip tygodnia z monetami. /clips.
+Badges earned from chatting, voice time, reactions and streaks, plus the server's own. /achievements.	Odznaki zdobywane za pisanie, czas na głosowym, reakcje i serie, plus własne odznaki serwera. /achievements.
+Marry, adopt and build a family tree with other members. /marry, /family.	Bierz ślub, adoptuj i buduj drzewo rodzinne z innymi członkami. /marry, /family.
+For plural systems: register members with a name, a picture and proxy tags, and messages that use the tags are sent as that member (PluralKit style). Needs Manage Webhooks and Message Content. /plural.	Dla systemów wielu osobowości: zarejestruj członków z imieniem, obrazkiem i tagami proxy, a wiadomości z tymi tagami zostaną wysłane jako ten członek (jak w PluralKit). Wymaga Manage Webhooks i Message Content. /plural.
+When someone joins, compares them with members who were banned: the same profile picture, a near-identical name, a brand new account. Staff are told what matched; it only guesses. /altcheck.	Gdy ktoś dołącza, porównuje go z członkami, którzy zostali zbanowani: to samo zdjęcie profilowe, prawie identyczna nazwa, całkiem nowe konto. Ekipa dostaje informację, co się zgadza; to tylko przypuszczenie. /altcheck.
+Members say where they are; /time shows what time it is for someone, and turns '8pm for them' into a time everyone sees in their own zone. /timezone, /time.	Członkowie podają, gdzie są; /time pokazuje, która jest godzina u kogoś, i zamienia „20:00 u nich” w godzinę, którą każdy widzi w swojej strefie. /timezone, /time.
+Pings a role with a conversation starter when a channel goes quiet. Members opt in with a button. /deadchat.	Pinguje rolę z tematem do rozmowy, gdy na kanale robi się cicho. Członkowie zapisują się przyciskiem. /deadchat.
+Post and edit messages as the bot, and sticky messages that stay at the bottom of a channel. /say, /sticky.	Wysyłaj i edytuj wiadomości jako bot, plus przyklejone wiadomości, które zostają na dole kanału. /say, /sticky.
+Save the server's roles, channels and permissions, and put back anything that goes missing. /backup. A backup every week by itself.	Zapisz role, kanały i uprawnienia serwera i przywróć wszystko, co zniknie. /backup. Kopia co tydzień sama z siebie.
+Members DM the bot to reach staff; staff answer from a private thread. Lines starting with // stay as staff notes.	Członkowie piszą do bota na DM, żeby skontaktować się z ekipą; ekipa odpowiada z prywatnego wątku. Linie zaczynające się od // zostają jako notatki ekipy.
+Members post anonymous confessions and answer each other anonymously. Staff can approve each one first and block senders. /confess.	Członkowie publikują anonimowe wyznania i odpowiadają sobie nawzajem anonimowo. Ekipa może najpierw zatwierdzać każde z nich i blokować nadawców. /confess.
+An events calendar: post an event, members answer Going, Maybe or Can't, and everyone going is reminded before it starts. /events.	Kalendarz wydarzeń: opublikuj wydarzenie, członkowie odpowiadają Będę, Może albo Nie mogę, a wszyscy, którzy będą, dostają przypomnienie przed startem. /events.
+Who invited each new member, with counts (still here, left, new accounts) and a leaderboard. /invites. Needs Manage Server to read invites.	Kto zaprosił każdego nowego członka, z licznikami (wciąż są, wyszli, nowe konta) i rankingiem. /invites. Wymaga Manage Server, żeby czytać zaproszenia.
+Hug, pat, boop, bonk and more with a GIF to pick, a count for each pair, and a button to do it back. /rp. GIFs need the bot owner's Tenor key.	Przytul, pogłaszcz, boop, bonk i więcej, z GIF-em do wyboru, licznikiem dla każdej pary i przyciskiem, żeby odwzajemnić. /rp. GIF-y wymagają klucza Tenor właściciela bota.
+Highlights (a DM when someone says your word) and Translate on any message. /highlight, right-click > Apps > Translate. Highlights need Message Content.	Powiadomienia (DM, gdy ktoś napisze Twoje słowo) i Tłumacz na każdej wiadomości. /highlight, prawy klik > Aplikacje > Translate. Powiadomienia wymagają Message Content.
+Slots with a growing jackpot, wild cards and hot streaks; blackjack with split, double, insurance and surrender; coin flip; multiplayer Texas Hold'em poker; fishing; and the arcade: Treasure Climb, Bomb Squad, Bingo, Memory, Balloon Rescue, Trivia and Paddle Duel. Played with economy coins. /slots, /blackjack, /coinflip, /poker, /fish, /tower, /wires, /bingo, /memory, /hangman, /trivia, /pong, /arcade.	Automaty z rosnącym jackpotem, jokerami i gorącymi seriami; blackjack z rozdzieleniem, podwojeniem, ubezpieczeniem i poddaniem; rzut monetą; wieloosobowy poker Texas Hold'em; wędkowanie; i salon gier: Wspinaczka po skarb, Saperzy, Bingo, Memory, Ratunek balonów, Quiz i Pojedynek paletek. Gra się monetami z ekonomii. /slots, /blackjack, /coinflip, /poker, /fish, /tower, /wires, /bingo, /memory, /hangman, /trivia, /pong, /arcade.
+A player with buttons in voice: a queue, repeat, shuffle, seek, volume, playlists, lyrics, move the bot between channels, 24/7 mode, and extra music bots so several channels can play at once. Audio file links and radio stations always work; YouTube and similar sites only once the bot's owner turns on media links. /music.	Odtwarzacz z przyciskami na kanale głosowym: kolejka, powtarzanie, losowa kolejność, przewijanie, głośność, playlisty, teksty piosenek, przenoszenie bota między kanałami, tryb 24/7 i dodatkowe boty muzyczne, żeby kilka kanałów mogło grać naraz. Linki do plików audio i stacje radiowe działają zawsze; YouTube i podobne strony dopiero, gdy właściciel bota włączy linki do mediów. /music.
+See your level, or someone else's	Zobacz swój poziom lub kogoś innego
+Whose level to show (yours if empty)	Czyj poziom pokazać (Twój, jeśli puste)
+Top members	Najlepsi członkowie
+What to rank	Według czego ranking
+Page	Strona
+Bot news: where updates and new modules are posted	Nowości bota: gdzie publikowane są aktualizacje i nowe moduły
+Choose the admin channel and the announcements channel	Wybierz kanał adminów i kanał ogłoszeń
+Staff channel: every update with full notes, module changes	Kanał ekipy: każda aktualizacja z pełnymi notatkami, zmiany modułów
+Everyone: only news for members	Wszyscy: tylko nowości dla członków
+Role to ping with member news (optional)	Rola do pingowania przy nowościach dla członków (opcjonalnie)
+Post a test message to both channels	Wyślij wiadomość testową na oba kanały
+How many coins (500, 2.5k, half, all, or all in)	Ile monet (500, 2.5k, połowa, wszystko lub all in)
+Spin the slot machine	Zakręć automatem
+Play a hand of blackjack	Zagraj rozdanie w blackjacka
+Bet on a coin flip	Postaw na rzut monetą
+Heads or tails	Orzeł czy reszka
+Open a Texas Hold'em table for up to 8 players	Otwórz stół Texas Hold'em dla maksymalnie 8 graczy
+Coins each player brings to the table (1,000 if left empty)	Ile monet każdy gracz wnosi do stołu (1000, jeśli puste)
+Game clips: top clips and setup	Klipy z gier: najlepsze klipy i ustawienia
+The most-voted clips	Klipy z największą liczbą głosów
+When	Kiedy
+Choose the clips channel, the Best clips channel and votes needed (staff)	Wybierz kanał klipów, kanał najlepszych klipów i potrzebne głosy (ekipa)
+Where Medal and members post clips	Gdzie Medal i członkowie publikują klipy
+Where the top clips are reposted	Gdzie są ponownie publikowane najlepsze klipy
+Votes needed for Best clips	Głosy potrzebne do najlepszych klipów
+Who (default: you)	Kto (domyślnie: Ty)
+Why	Dlaczego
+A leaderboard message that keeps itself up to date	Wiadomość z rankingiem, która sama się aktualizuje
+Post it in a channel	Wstaw ją na kanale
+Where	Gdzie
+Update it right now	Zaktualizuj ją teraz
+Turn it off and delete the message	Wyłącz ją i usuń wiadomość
+Reputation	Reputacja
+Give someone reputation	Daj komuś reputację
+Positive (default) or negative	Pozytywna (domyślnie) lub negatywna
+See someone's reputation	Zobacz czyjąś reputację
+Same as check	To samo co check
+Reputation changes (yours, or anyone's for admins)	Zmiany reputacji (Twoje lub kogokolwiek, dla adminów)
+How many (1-25)	Ile (1-25)
+(Admins) Take reputation away	(Admini) Odbierz reputację
+How much (default 1)	Ile (domyślnie 1)
+(Admins) Set an exact score (can be negative)	(Admini) Ustaw dokładny wynik (może być ujemny)
+New score	Nowy wynik
+(Admins) Reset one member to 0	(Admini) Wyzeruj jednego członka
+(Admins) Reset EVERYONE to 0 (asks you to confirm)	(Admini) Wyzeruj WSZYSTKICH (poprosi o potwierdzenie)
+Statistics about this server	Statystyki tego serwera
+Edit someone's XP	Zmień czyjeś XP
+Set total XP	Ustaw łączne XP
+XP	XP
+Reset a member	Wyzeruj członka
+No XP in a channel or a whole category	Bez XP na kanale lub w całej kategorii
+A channel or a category	Kanał lub kategoria
+Give XP there again	Znowu dawaj tam XP
+Where XP is switched off	Gdzie XP jest wyłączone
+Set a boost (e.g. 1.5 for Boosters)	Ustaw bonus (np. 1.5 dla Boosterów)
+1.5 = 50% more XP, 2 = double, 0.5 = half	1.5 = 50% więcej XP, 2 = podwójnie, 0.5 = połowa
+A role (or pick a channel)	Rola (lub wybierz kanał)
+A channel or category (or pick a role)	Kanał lub kategoria (lub wybierz rolę)
+Remove a boost	Usuń bonus
+The role	Rola
+The channel or category	Kanał lub kategoria
+All XP boosts	Wszystkie bonusy XP
+Bring levels over from MEE6 or another bot's export file	Przenieś poziomy z MEE6 lub pliku eksportu innego bota
+End the season now: announce the top members and start everyone's XP over	Zakończ sezon teraz: ogłoś najlepszych członków i zacznij wszystkim XP od nowa
+The season now and past seasons' winners	Obecny sezon i zwycięzcy poprzednich sezonów
+Level rewards	Nagrody za poziomy
+Give a role at a level	Daj rolę na danym poziomie
+Level	Poziom
+Role	Rola
+Remove a reward	Usuń nagrodę
+Show rewards	Pokaż nagrody
+Post an anonymous confession	Opublikuj anonimowe wyznanie
+What you want to say (empty = a popup)	Co chcesz powiedzieć (puste = formularz)
+Counting and word chain channels	Kanały liczenia i łańcucha słów
+Current runs, records and top players	Obecne serie, rekordy i najlepsi gracze
+How many saves you have (a save stops you breaking the count once)	Ile masz ratunków (ratunek chroni Cię raz przed zepsuciem liczenia)
+(Staff) Turn counting on or off in this channel	(Ekipa) Włącz lub wyłącz liczenie na tym kanale
+(Staff) Turn the word chain on or off in this channel	(Ekipa) Włącz lub wyłącz łańcuch słów na tym kanale
+(Staff) Start this channel's game again	(Ekipa) Zacznij grę na tym kanale od nowa
+Its number	Jego numer
+Your critters: list, buddy, trade, battle and more	Twoje stworki: lista, kompan, wymiana, walka i więcej
+The critters you caught	Stworki, które złapałeś
+One critter, with its picture and stats	Jeden stworek, z obrazkiem i statystykami
+Its number (your buddy if empty)	Jego numer (Twój kompan, jeśli puste)
+Pick your buddy (it levels up while you chat)	Wybierz kompana (rośnie, gdy piszesz)
+Give a critter a nickname	Nadaj stworkowi przezwisko
+Empty to remove it	Puste, żeby je usunąć
+Which critters you have found	Które stworki już znalazłeś
+Swap one of yours for one of theirs	Wymień jednego ze swoich na jednego z ich
+Your critter's number	Numer Twojego stworka
+Their critter's number	Numer ich stworka
+Your buddy against theirs	Twój kompan przeciwko ich kompanowi
+Let one go (for coins, with the economy)	Wypuść jednego (za monety, z ekonomią)
+(Staff) Add a character to this server's roster	(Ekipa) Dodaj postać do listy tego serwera
+Its name (members type it to catch it)	Jej nazwa (członkowie ją wpisują, żeby ją złapać)
+Its type	Jej typ
+How often it shows up	Jak często się pojawia
+A picture address (https://…)	Adres obrazka (https://…)
+Health, 10 to 200 (default 50)	Zdrowie, od 10 do 200 (domyślnie 50)
+Attack, 10 to 200 (default 50)	Atak, od 10 do 200 (domyślnie 50)
+Defense, 10 to 200 (default 50)	Obrona, od 10 do 200 (domyślnie 50)
+Speed, 10 to 200 (default 50)	Szybkość, od 10 do 200 (domyślnie 50)
+(Staff) Take a character off the roster	(Ekipa) Usuń postać z listy
+Its name	Jej nazwa
+(Staff) The characters on this server's roster	(Ekipa) Postacie na liście tego serwera
+(Staff) Turn critters on or off in this channel	(Ekipa) Włącz lub wyłącz stworki na tym kanale
+(Staff) Make a critter appear here now	(Ekipa) Niech stworek pojawi się tutaj teraz
+Set up the dead chat ping (opens a form)	Ustaw ping martwego czatu (otwiera formularz)
+Your Eclipse ID gaming profile	Twój profil gracza Eclipse ID
+Show a card	Pokaż kartę
+Fill in your card	Wypełnij swoją kartę
+Who can see a part of your card	Kto może widzieć część Twojej karty
+Which part	Która część
+For linked accounts: just this one	Dla połączonych kont: tylko to jedno
+Add a game account name (not verified)	Dodaj nazwę konta w grze (niezweryfikowaną)
+Which game or platform	Która gra lub platforma
+Your name there	Twoja nazwa tam
+Who can see it (default: only me)	Kto może ją widzieć (domyślnie: tylko ja)
+Remove a game account	Usuń konto w grze
+Which one	Które
+Check that a Roblox username exists	Sprawdź, czy taka nazwa użytkownika Roblox istnieje
+Username	Nazwa użytkownika
+Choose which servers can see your card	Wybierz, które serwery mogą widzieć Twoją kartę
+Let Good Boy pick up what you play from your Discord status, or stop it	Pozwól Good Boyowi odczytywać, w co grasz, ze statusu Discorda, albo to wyłącz
+What to do	Co zrobić
+Find members of this server who play a game	Znajdź członków tego serwera, którzy grają w daną grę
+The game, such as Minecraft	Gra, np. Minecraft
+Get a code that carries your card to another Good Boy	Weź kod, który przeniesie Twoją kartę do innego Good Boya
+Replace your card with one from a code	Zastąp swoją kartę kartą z kodu
+The code from /id export	Kod z /id export
+Erase your card and linked accounts everywhere	Usuń swoją kartę i połączone konta wszędzie
+Your wallet, streak and rank	Twój portfel, seria i miejsce w rankingu
+Claim your daily coins and grow your streak	Odbierz codzienne monety i wydłuż serię
+Send coins to another member (opens a form)	Wyślij monety innemu członkowi (otwiera formularz)
+Live leaderboards: coins, streaks, fishing and more	Rankingi na żywo: monety, serie, wędkowanie i więcej
+Buy roles and items with your coins	Kupuj role i przedmioty za monety
+Do a job for some coins	Wykonaj pracę za trochę monet
+Today's three quests and what they pay	Dzisiejsze trzy zadania i ile płacą
+Try to take some of a member's wallet (if the server allows it)	Spróbuj zabrać część portfela członka (jeśli serwer na to pozwala)
+Your pet: adopt, feed, play	Twój zwierzak: adoptuj, karm, baw się
+Adopt a pet	Adoptuj zwierzaka
+Feed your pet (50 coins)	Nakarm zwierzaka (50 monet)
+Play with your pet	Pobaw się ze zwierzakiem
+See a pet	Zobacz zwierzaka
+Keep coins safe and earn daily interest	Trzymaj monety bezpiecznie i zarabiaj codzienne odsetki
+The server treasury: what taxes and fees have collected, and what it paid out	Skarbiec serwera: ile zebrały podatki i opłaty i co z niego wypłacono
+Swap coins for the server's second currency and back (if the server has one)	Wymieniaj monety na drugą walutę serwera i z powrotem (jeśli serwer ją ma)
+(Admins) Give, take or set a member's coins (opens a form)	(Admini) Daj, zabierz lub ustaw monety członka (otwiera formularz)
+Suggestion number	Numer sugestii
+Where to post	Gdzie opublikować
+Which channel or category	Który kanał lub kategoria
+Announcements (everything is entered in a form)	Ogłoszenia (wszystko wpisujesz w formularzu)
+Post an announcement now	Opublikuj ogłoszenie teraz
+Post an announcement later, once or repeating	Opublikuj ogłoszenie później, raz lub powtarzane
+Show and cancel scheduled announcements	Pokaż i anuluj zaplanowane ogłoszenia
+Polls	Ankiety
+Start a poll in this channel	Rozpocznij ankietę na tym kanale
+The question - leave empty to use a popup	Pytanie - zostaw puste, żeby użyć formularza
+First choice	Pierwsza opcja
+Second choice	Druga opcja
+Third choice	Trzecia opcja
+Fourth choice	Czwarta opcja
+Fifth choice	Piąta opcja
+Auto-close after, e.g. 30m, 2h, 3d	Zamknij automatycznie po, np. 30m, 2h, 3d
+Let people pick more than one option	Pozwól wybrać więcej niż jedną opcję
+Optional: upload a picture to show on the poll	Opcjonalnie: wgraj obrazek do pokazania w ankiecie
+Or a link to a picture (https://...)	Albo link do obrazka (https://...)
+End a poll early	Zakończ ankietę wcześniej
+Poll message ID	ID wiadomości z ankietą
+Suggest something for the server	Zasugeruj coś dla serwera
+Your suggestion - leave empty to write it in a popup	Twoja sugestia - zostaw puste, żeby napisać ją w formularzu
+Hide your name from the post	Ukryj swoje imię w poście
+Manage and browse suggestions	Zarządzaj sugestiami i przeglądaj je
+(Admins) Choose the suggestions channel	(Admini) Wybierz kanał sugestii
+(Staff) Change a suggestion's status	(Ekipa) Zmień status sugestii
+New status	Nowy status
+Note shown to everyone	Notatka widoczna dla wszystkich
+Details about a suggestion	Szczegóły sugestii
+Most popular suggestions	Najpopularniejsze sugestie
+Only this status	Tylko ten status
+Your suggestions	Twoje sugestie
+Edit a suggestion while it is open	Edytuj sugestię, póki jest otwarta
+New text - leave empty to edit in a popup	Nowy tekst - zostaw puste, żeby edytować w formularzu
+(Staff) Delete a suggestion	(Ekipa) Usuń sugestię
+Starboard settings	Ustawienia tablicy gwiazd
+Turn the starboard on in one step	Włącz tablicę gwiazd jednym krokiem
+Emoji to count (default ⭐)	Emoji do liczenia (domyślnie ⭐)
+Stars needed	Potrzebne gwiazdki
+Show settings and check they work	Pokaż ustawienia i sprawdź, czy działają
+Turn the starboard on	Włącz tablicę gwiazd
+Turn the starboard off	Wyłącz tablicę gwiazd
+Change the starboard channel	Zmień kanał tablicy gwiazd
+Change the emoji	Zmień emoji
+The emoji	Emoji
+Change how many stars are needed	Zmień, ile gwiazdek jest potrzebnych
+Stars	Gwiazdki
+Posting behavior	Sposób publikowania
+Count the author's own star	Licz gwiazdkę samego autora
+Ignore messages from bots	Ignoruj wiadomości od botów
+Remove from the board if stars drop below the threshold	Usuń z tablicy, jeśli gwiazdek będzie mniej niż próg
+Allow NSFW channels	Zezwalaj na kanały NSFW
+Ignore a channel or category	Ignoruj kanał lub kategorię
+Stop ignoring a channel	Przestań ignorować kanał
+Show ignored channels	Pokaż ignorowane kanały
+Most starred messages	Wiadomości z największą liczbą gwiazdek
+The server's events calendar	Kalendarz wydarzeń serwera
+What's coming up	Co nadchodzi
+(Staff) Post a new event (opens a form)	(Ekipa) Opublikuj nowe wydarzenie (otwiera formularz)
+Events you said you're going to	Wydarzenia, na które powiedziałeś, że będziesz
+Who (you if empty)	Kto (Ty, jeśli puste)
+Ask someone to marry you	Poproś kogoś o rękę
+Who to propose to	Komu się oświadczyć
+Your family: tree, adopt, divorce and more	Twoja rodzina: drzewo, adopcja, rozwód i więcej
+See a family tree	Zobacz drzewo rodzinne
+Whose family (you if empty)	Czyja rodzina (Twoja, jeśli puste)
+Partner, parent, children and siblings	Partner, rodzic, dzieci i rodzeństwo
+Ask someone to join your family as your child	Poproś kogoś, żeby dołączył do Twojej rodziny jako Twoje dziecko
+Who to adopt	Kogo adoptować
+End a marriage	Zakończ małżeństwo
+Only needed if you have more than one partner	Potrzebne tylko, jeśli masz więcej niż jednego partnera
+Remove one of your children from your family	Usuń jedno ze swoich dzieci z rodziny
+Which child	Które dziecko
+Leave your parent's family	Odejdź z rodziny swojego rodzica
+Go fishing: cast, reel, collect and upgrade your gear	Idź na ryby: zarzucaj, zwijaj, kolekcjonuj i ulepszaj sprzęt
+8-ball, dice, ship, topics and party games	Magiczna kula, kości, ship, tematy i gry towarzyskie
+Ask the magic 8-ball	Zapytaj magiczną kulę
+A yes-or-no question	Pytanie na tak lub nie
+Roll dice	Rzuć kośćmi
+How many (1-10)	Ile (1-10)
+Sides on each (2-1000, default 6)	Ścianki każdej kości (2-1000, domyślnie 6)
+How well two people match	Jak bardzo dwie osoby do siebie pasują
+Someone	Ktoś
+Someone else (you if empty)	Ktoś inny (Ty, jeśli puste)
+Something to talk about	Coś do pogadania
+Two choices; everyone votes with the buttons	Dwie opcje; wszyscy głosują przyciskami
+A truth or a dare, with buttons for the next one	Prawda albo wyzwanie, z przyciskami do następnego
+Truth, dare or random	Prawda, wyzwanie lub losowo
+Never have I ever; press I have or I never	Nigdy przenigdy; naciśnij Zdarzyło mi się albo Nigdy
+Play tic-tac-toe against someone or Good Boy	Zagraj w kółko i krzyżyk z kimś lub z Good Boyem
+Who to play (Good Boy if empty)	Z kim grać (Good Boy, jeśli puste)
+Play Connect Four against someone or Good Boy	Zagraj w Czwórki z kimś lub z Good Boyem
+Guess today's five-letter word in six tries	Zgadnij dzisiejsze pięcioliterowe słowo w sześciu próbach
+Giveaway number	Numer losowania
+Start, end or reroll giveaways	Rozpocznij, zakończ lub losuj ponownie konkursy
+Start a giveaway (opens a form)	Rozpocznij konkurs (otwiera formularz)
+End a giveaway now and draw the winners	Zakończ konkurs teraz i wylosuj zwycięzców
+Pick new winners for an ended giveaway	Wybierz nowych zwycięzców zakończonego konkursu
+How many new winners (1 if empty)	Ilu nowych zwycięzców (1, jeśli puste)
+Recent giveaways	Ostatnie konkursy
+Post a quick drop: the first person to press the button wins	Wrzuć szybki zrzut: wygrywa pierwsza osoba, która naciśnie przycisk
+What they win (e.g. 500 coins, a Nitro code by DM)	Co wygrywają (np. 500 monet, kod Nitro na DM)
+Where to post it (here if empty)	Gdzie to wstawić (tutaj, jeśli puste)
+Set up a giveaway that starts later by itself	Ustaw konkurs, który sam wystartuje później
+What they win	Co wygrywają
+When it starts, like tomorrow 6pm, friday 8pm or in 3 hours	Kiedy startuje, np. jutro 18:00, piątek 20:00 albo za 3 godziny
+How long it runs once started, like 1d or 6h	Jak długo trwa po starcie, np. 1d albo 6h
+How many winners (1 if empty)	Ilu zwycięzców (1, jeśli puste)
+Only members with this role can win	Wygrać mogą tylko członkowie z tą rolą
+Check the server's security, and the panic button (staff)	Sprawdź bezpieczeństwo serwera i przycisk paniki (ekipa)
+Look for security problems, with a button to fix each one	Poszukaj problemów z bezpieczeństwem, z przyciskiem naprawy każdego z nich
+Lock every channel, move people out of voice and pause invites, all at once	Zablokuj wszystkie kanały, wyprowadź ludzi z głosowych i wstrzymaj zaproszenia, wszystko naraz
+What is happening	Co się dzieje
+End the panic: open every channel and let people join again	Zakończ panikę: otwórz wszystkie kanały i znowu wpuszczaj ludzi
+How the bot is doing in this server (admins)	Jak radzi sobie bot na tym serwerze (admini)
+See every feature, or turn one on or off (admins)	Zobacz wszystkie funkcje albo włącz lub wyłącz jedną (admini)
+Which feature, for example levels, money or tickets (empty: list them all)	Która funkcja, np. levels, money lub tickets (puste: pokaż wszystkie)
+On or off	Włącz lub wyłącz
+Every feature, and which ones are on here (admins)	Wszystkie funkcje i które są tu włączone (admini)
+Turn a feature on or off (admins)	Włącz lub wyłącz funkcję (admini)
+Which feature, for example levels, money or tickets (see /server features)	Która funkcja, np. levels, money lub tickets (zobacz /server features)
+Choose which features stay quiet in this channel (admins)	Wybierz, które funkcje milczą na tym kanale (admini)
+Which feature, for example levels (empty: see what is quiet here)	Która funkcja, np. levels (puste: zobacz, co tu milczy)
+Quiet here, or working here again	Cisza tutaj albo znowu działa tutaj
+Move this server to its own Good Boy, or bring it in with a code (admins)	Przenieś ten serwer do własnego Good Boya albo przyjmij go kodem (admini)
+On the new bot: the code the old bot gave you (empty: make a code here)	Na nowym bocie: kod od starego bota (puste: utwórz kod tutaj)
+See or change a feature's settings (admins)	Zobacz lub zmień ustawienia funkcji (admini)
+Which feature, for example levels (empty: list them)	Która funkcja, np. levels (puste: pokaż listę)
+The setting to change (empty: show them all)	Ustawienie do zmiany (puste: pokaż wszystkie)
+Its new value (on/off, a number, a #channel, a @role, text; "none" to clear)	Nowa wartość (on/off, liczba, #kanał, @rola, tekst; "none", żeby wyczyścić)
+Follow feeds in a channel	Śledź kanały informacyjne na kanale
+Follow something	Śledź coś
+rss, youtube, github, reddit, twitch, bluesky, kick, mastodon…	rss, youtube, github, reddit, twitch, bluesky, kick, mastodon…
+URL, channel, owner/repo or r/subreddit	URL, kanał, właściciel/repo lub r/subreddit
+Template: {title} {url} {author}	Szablon: {title} {url} {author}
+Stop following	Przestań śledzić
+Feed number	Numer źródła
+Show feeds	Pokaż źródła
+Check all feeds now	Sprawdź teraz wszystkie źródła
+(Bot owner) Add Twitch keys for live alerts	(Właściciel bota) Dodaj klucze Twitcha do powiadomień o transmisjach
+Minecraft server status	Status serwera Minecraft
+e.g. play.example.com	np. play.example.com
+Inbound webhooks that post into a channel	Przychodzące webhooki, które publikują na kanale
+Create a webhook URL	Utwórz adres webhooka
+Label shown in the footer	Podpis pokazywany w stopce
+Where it posts	Gdzie publikuje
+Show webhooks	Pokaż webhooki
+Delete a webhook	Usuń webhook
+Webhook number	Numer webhooka
+Who invited whom	Kto kogo zaprosił
+Someone's invite count	Liczba czyichś zaproszeń
+Top inviters	Najlepsi zapraszający
+(Admins) Choose log channels and what gets logged	(Admini) Wybierz kanały logów i co ma być zapisywane
+Set log channels and turn events on or off (empty = show the current setup)	Ustaw kanały logów i włączaj lub wyłączaj zdarzenia (puste = pokaż obecne ustawienia)
+Warnings, timeouts, kicks, bans, AutoMod and message logs	Ostrzeżenia, wyciszenia, wyrzucenia, bany, AutoMod i logi wiadomości
+Joins, leaves, roles, nicknames, voice (empty = the mod log)	Dołączenia, wyjścia, role, pseudonimy, głosowe (puste = log moderacji)
+Message edits and deletes	Edycje i usunięcia wiadomości
+Members joining and leaving	Członkowie dołączający i wychodzący
+Role changes	Zmiany ról
+Nickname changes	Zmiany pseudonimów
+Voice joins, leaves and moves	Wejścia, wyjścia i przenosiny na głosowych
+Send one kind of log to its own channel (empty channel = back to the mod or server log)	Wysyłaj jeden rodzaj logów na osobny kanał (pusty kanał = z powrotem do logu moderacji lub serwera)
+Which log	Który log
+Where it goes (empty = back to the usual log)	Dokąd trafia (puste = z powrotem do zwykłego logu)
+Stop logging	Przestań zapisywać logi
+The text	Tekst
+Optional: put it in a box with this title	Opcjonalnie: umieść go w ramce z tym tytułem
+Optional: box color as a code, like #5865F2	Opcjonalnie: kolor ramki jako kod, np. #5865F2
+Or pick a box color from a list	Albo wybierz kolor ramki z listy
+Optional: upload a picture	Opcjonalnie: wgraj obrazek
+Which channel (empty = here)	Który kanał (puste = tutaj)
+Post or edit a message as the bot (staff)	Wyślij lub edytuj wiadomość jako bot (ekipa)
+Build a message with a live preview: text, title, color, picture and link buttons	Zbuduj wiadomość z podglądem na żywo: tekst, tytuł, kolor, obrazek i przyciski z linkami
+Post a message as the bot	Wyślij wiadomość jako bot
+Where (empty = here)	Gdzie (puste = tutaj)
+Change a message the bot posted	Zmień wiadomość wysłaną przez bota
+The message link (right-click → Copy Message Link)	Link do wiadomości (prawy klik → Kopiuj link do wiadomości)
+A message that stays at the bottom of a channel (staff)	Wiadomość, która zostaje na dole kanału (ekipa)
+Set the sticky message for a channel	Ustaw przyklejoną wiadomość na kanale
+Remove a channel's sticky message	Usuń przyklejoną wiadomość z kanału
+Every sticky message	Wszystkie przyklejone wiadomości
+Move from Carl-bot, MEE6, Dyno, YAGPDB and others without setting everything up again (admins)	Przenieś się z Carl-bota, MEE6, Dyno, YAGPDB i innych bez ustawiania wszystkiego od nowa (admini)
+Look at what the old bots left in this server and pick what to bring over (nothing changes yet)	Zobacz, co stare boty zostawiły na tym serwerze, i wybierz, co przenieść (jeszcze nic się nie zmienia)
+name, then the reply under it; --- on its own line between commands	nazwa, potem odpowiedź pod nią; --- w osobnej linii między komendami
+The user	Użytkownik
+Reason - leave empty to type it in a popup	Powód - zostaw puste, żeby wpisać go w formularzu
+e.g. 10m, 2h, 1d (max 28d) - leave empty to use a popup	np. 10m, 2h, 1d (maks. 28d) - zostaw puste, żeby użyć formularza
+Also delete their messages from the last N days (0-7)	Usuń też ich wiadomości z ostatnich N dni (0-7)
+Ban for how long, like 7d or 12h (empty = for good)	Ban na jak długo, np. 7d albo 12h (puste = na zawsze)
+The user's ID	ID użytkownika
+How many (empty = all of them)	Ile (puste = wszystkie)
+Only this member's messages	Tylko wiadomości tego członka
+How	Jak
+Keep pinned messages (default yes)	Zachowaj przypięte wiadomości (domyślnie tak)
+Only this moderator	Tylko ten moderator
+Look back this many days (default 30)	Sprawdź tyle dni wstecz (domyślnie 30)
+User ids, separated by spaces or commas	ID użytkowników, oddzielone spacjami lub przecinkami
+Which warning, by case number (their newest if empty)	Które ostrzeżenie, według numeru sprawy (najnowsze, jeśli puste)
+Strikes and the strike ladder	Ostrzeżenia i drabinka ostrzeżeń
+A member's strikes and what the next one does	Ostrzeżenia członka i co zrobi następne
+Show the server's strike ladder	Pokaż drabinkę ostrzeżeń serwera
+See and change AutoMod: rules, actions, exemptions	Zobacz i zmień AutoMod: zasady, działania, wyjątki
+Every rule: on or off, its action, and how often it fired this week	Każda zasada: włączona lub nie, jej działanie i ile razy zadziałała w tym tygodniu
+Turn a rule on or off, or change its action or number	Włącz lub wyłącz zasadę albo zmień jej działanie lub liczbę
+Which rule	Która zasada
+What happens when it triggers	Co się dzieje, gdy zadziała
+The rule's number (messages, mentions, percent, emoji...)	Liczba dla zasady (wiadomości, wzmianki, procent, emoji...)
+Roles and channels AutoMod should ignore	Role i kanały, które AutoMod ma pomijać
+Add, remove or list	Dodaj, usuń lub pokaż listę
+One rule, or every rule (default)	Jedna zasada albo wszystkie (domyślnie)
+A role to ignore	Rola do pominięcia
+A channel or category to ignore	Kanał lub kategoria do pominięcia
+The latest things AutoMod removed	Ostatnie rzeczy usunięte przez AutoMod
+How many (default 10)	Ile (domyślnie 10)
+Banned words	Zakazane słowa
+The word or phrase	Słowo lub fraza
+Link domains that are always allowed	Domeny linków, które są zawsze dozwolone
+For example youtube.com	Na przykład youtube.com
+Private notes about a member (staff only)	Prywatne notatki o członku (tylko ekipa)
+Add a private note	Dodaj prywatną notatkę
+The note	Notatka
+A member's notes	Notatki członka
+Delete a note	Usuń notatkę
+The note's number	Numer notatki
+A watchlist: staff are told when a watched member posts (staff only)	Lista obserwowanych: ekipa dostaje informację, gdy obserwowany członek coś napisze (tylko ekipa)
+Watch a member	Obserwuj członka
+Stop watching a member	Przestań obserwować członka
+Who is being watched	Kto jest obserwowany
+Ask staff to take back a warning or timeout you got	Poproś ekipę o cofnięcie ostrzeżenia lub wyciszenia, które dostałeś
+The case number (it is in the message you were sent)	Numer sprawy (jest w wiadomości, którą dostałeś)
+Why it should be taken back	Dlaczego powinno zostać cofnięte
+Tell staff about a message (also: right-click a message > Apps > Report message)	Zgłoś ekipie wiadomość (także: prawy klik na wiadomości > Aplikacje > Report message)
+A link to the message	Link do wiadomości
+What is wrong with it	Co jest z nią nie tak
+Stop everyone talking in text and voice channels, and undo it (staff)	Wstrzymaj wszystkie rozmowy na kanałach tekstowych i głosowych, i cofnij to (ekipa)
+Lock the server's text and voice channels	Zablokuj kanały tekstowe i głosowe serwera
+Which channels (both if left empty)	Które kanały (oba rodzaje, jeśli puste)
+Also move everyone who isn't staff out of voice channels	Wyprowadź też z kanałów głosowych wszystkich spoza ekipy
+Put every channel back as it was	Przywróć wszystkie kanały do poprzedniego stanu
+Is the server locked?	Czy serwer jest zablokowany?
+A link, a radio station's name, or a song to search for	Link, nazwa stacji radiowej albo piosenka do wyszukania
+Music in voice: the player, the queue, playlists and lyrics	Muzyka na głosowym: odtwarzacz, kolejka, playlisty i teksty
+Post the music player in this channel	Wstaw odtwarzacz muzyki na tym kanale
+Add a song to the queue (you need to be in a voice channel)	Dodaj piosenkę do kolejki (musisz być na kanale głosowym)
+What's playing and what's next	Co gra i co dalej
+Skip the song that's playing	Pomiń piosenkę, która gra
+Vote to skip the song that's playing	Zagłosuj za pominięciem piosenki, która gra
+Stop the music and clear the queue	Zatrzymaj muzykę i wyczyść kolejkę
+Change how songs sound (bass boost, nightcore, slowed) from the next song on	Zmień brzmienie piosenek (wzmocniony bas, nightcore, zwolnione) od następnej piosenki
+Which sound	Które brzmienie
+Set the volume	Ustaw głośność
+0 to 100	Od 0 do 100
+The words to the song that's playing	Tekst piosenki, która gra
+Pick one of the server's playlists to play	Wybierz jedną z playlist serwera do odtworzenia
+Save the queue as a playlist	Zapisz kolejkę jako playlistę
+The playlist's name	Nazwa playlisty
+Pause the song, or carry on if it's paused	Wstrzymaj piosenkę albo wznów, jeśli jest wstrzymana
+Carry on with the song	Wznów piosenkę
+What's playing, with the player's buttons (only you see it)	Co gra, z przyciskami odtwarzacza (widzisz tylko Ty)
+Add a song to the front of the queue	Dodaj piosenkę na początek kolejki
+Take a song out of the queue	Usuń piosenkę z kolejki
+Its place in the queue (see /music queue)	Jej miejsce w kolejce (zobacz /music queue)
+Empty the queue (the song playing carries on)	Opróżnij kolejkę (grająca piosenka leci dalej)
+Turn shuffle on or off (it mixes up the queue and keeps it mixed)	Włącz lub wyłącz losową kolejność (miesza kolejkę i trzyma ją wymieszaną)
+Repeat one song, the whole queue, or nothing	Powtarzaj jedną piosenkę, całą kolejkę albo nic
+What to repeat (empty = the next one in the cycle)	Co powtarzać (puste = następna opcja w cyklu)
+Jump to a song in the queue	Przeskocz do piosenki w kolejce
+Its place in the queue	Jej miejsce w kolejce
+Jump to a time in the song, or forward or back	Przeskocz do momentu w piosence, do przodu albo do tyłu
+A time like 1:30, or +10 to skip ahead and -10 to go back	Czas, np. 1:30, albo +10, żeby przewinąć do przodu, i -10, żeby cofnąć
+Skip ahead in the song	Przewiń piosenkę do przodu
+How far (default 10)	O ile (domyślnie 10)
+Go back in the song	Cofnij piosenkę
+Bring the bot to your voice channel	Przyprowadź bota na swój kanał głosowy
+Move the bot to another voice channel (the music keeps playing)	Przenieś bota na inny kanał głosowy (muzyka gra dalej)
+The voice channel (empty = the one you're in)	Kanał głosowy (puste = ten, na którym jesteś)
+Stay in voice even when nothing is playing (24/7)	Zostań na głosowym, nawet gdy nic nie gra (24/7)
+Stay (yes) or leave when idle (no)	Zostań (tak) albo wyjdź, gdy nic nie gra (nie)
+Send yourself the song that's playing	Wyślij sobie piosenkę, która gra
+Save the song that's playing to your favorites	Zapisz grającą piosenkę w ulubionych
+Your saved songs, and which number plays which	Twoje zapisane piosenki i który numer co odtwarza
+Queue one of your saved songs	Dodaj do kolejki jedną z zapisanych piosenek
+Its number in /music favorite list	Jej numer w /music favorite list
+Take a song off your favorites	Usuń piosenkę z ulubionych
+The music bots this server can use	Boty muzyczne, z których może korzystać ten serwer
+What kind	Jaki rodzaj
+See what this bot can do in this server, or how one command works	Zobacz, co ten bot potrafi na tym serwerze, albo jak działa jedna komenda
+A command, group or module to explain, such as images, mod or music	Komenda, grupa lub moduł do wyjaśnienia, np. images, mod albo music
+Choose which optional pings and messages you get	Wybierz, które opcjonalne pingi i wiadomości dostajesz
+See your current choices	Zobacz swoje obecne wybory
+Turn a kind of notification on or off for yourself	Włącz lub wyłącz dla siebie rodzaj powiadomień
+(Admins) Set this server's default for a kind of notification	(Admini) Ustaw domyślną wartość serwera dla rodzaju powiadomień
+Party number	Numer drużyny
+Find players for a game	Znajdź graczy do gry
+Post a party	Opublikuj szukanie drużyny
+Which game (leave everything empty for a popup)	Która gra (zostaw wszystko puste, żeby otworzyć formularz)
+Total players wanted, including you	Ilu graczy w sumie, łącznie z Tobą
+Start time: 30m, 2h, 8pm, tomorrow 8pm, or 2026-12-31 18:30 (empty = now)	Start: 30m, 2h, 20:00, jutro 20:00 albo 2026-12-31 18:30 (puste = teraz)
+Rank, mode, mics, anything else	Ranga, tryb, mikrofony, cokolwiek innego
+Also make a voice channel for the party	Utwórz też kanał głosowy dla drużyny
+Where to post it	Gdzie to opublikować
+Open parties	Otwarte drużyny
+Close a party	Zamknij drużynę
+Remove someone from a party	Usuń kogoś z drużyny
+The member's name	Imię członka
+Text before a message that proxies as them, such as k:	Tekst przed wiadomością, która ma być wysłana jako on, np. k:
+Text after a message that proxies as them	Tekst po wiadomości, która ma być wysłana jako on
+Upload their picture	Wgraj jego obrazek
+Or a link to their picture (https://...)	Albo link do jego obrazka (https://...)
+Their pronouns	Jego zaimki
+A short description	Krótki opis
+Proxy messages as the members of your system	Wysyłaj wiadomości jako członkowie swojego systemu
+Add a member to your system	Dodaj członka do systemu
+Change a member (a dash clears a box)	Zmień członka (myślnik czyści pole)
+A new name	Nowe imię
+Pick who is talking, for the whole server	Wybierz, kto mówi, na całym serwerze
+Remove a member	Usuń członka
+Your system's members	Członkowie Twojego systemu
+One member	Jeden członek
+Name your system	Nazwij swój system
+Your system's name	Nazwa Twojego systemu
+Turn proxying on or off for you	Włącz lub wyłącz dla siebie proxy
+Send everything as one member, or as whoever spoke last	Wysyłaj wszystko jako jeden członek albo jako ten, kto mówił ostatnio
+off, latch, or a member's name	off, latch albo imię członka
+Who sent a proxied message	Kto wysłał wiadomość przez proxy
+The message's ID	ID wiadomości
+Turn a message into an image quote	Zamień wiadomość w obrazek z cytatem
+Message link (Copy Message Link) or ID from this channel	Link do wiadomości (Kopiuj link do wiadomości) lub ID z tego kanału
+Reminders	Przypomnienia
+Remind yourself	Przypomnij sobie
+e.g. in 2 hours, tomorrow 8pm, friday, dec 25 9am, or 30m	np. za 2 godziny, jutro 20:00, piątek, 25 gru 9:00 albo 30m
+What to remind you of	O czym Ci przypomnieć
+Where to remind you	Gdzie Ci przypomnieć
+Post a reminder that notifies one or more roles	Wyślij przypomnienie, które pinguje jedną lub więcej ról
+Where to post it (leave everything empty for a popup)	Gdzie je wysłać (zostaw wszystko puste, żeby otworzyć formularz)
+e.g. in 2 hours, tomorrow 8pm, friday at 6pm, or 2h	np. za 2 godziny, jutro 20:00, piątek o 18:00 albo 2h
+A role to notify	Rola do pingowania
+Another role	Kolejna rola
+The text. Leave empty to write it in a popup	Tekst. Zostaw puste, żeby napisać go w formularzu
+Repeat?	Powtarzać?
+Show your reminders	Pokaż swoje przypomnienia
+Cancel a reminder	Anuluj przypomnienie
+Hug, pat, boop and more	Przytul, pogłaszcz, boop i więcej
+Who to do it to	Komu to zrobić
+The menu message ID	ID wiadomości z menu
+Most roles one member can pick from this menu	Najwięcej ról, które jeden członek może wybrać z tego menu
+Only members with this role can use the menu	Z menu mogą korzystać tylko członkowie z tą rolą
+Only members at this level or higher can use the menu	Z menu mogą korzystać tylko członkowie od tego poziomu w górę
+Roles from this menu are taken away after this many hours	Role z tego menu są odbierane po tylu godzinach
+Who gets it	Kto ją dostaje
+Post a self-service role menu in this channel	Wstaw na tym kanale menu ról do samodzielnego wyboru
+Create a menu (up to 10 roles)	Utwórz menu (do 10 ról)
+Menu title	Tytuł menu
+Text under the title	Tekst pod tytułem
+Buttons or a dropdown	Przyciski lub lista rozwijana
+Can members hold several?	Czy członkowie mogą mieć kilka?
+Change an existing menu's limits (run it in the menu's channel)	Zmień limity istniejącego menu (uruchom na kanale z menu)
+Most roles one member can pick (empty = no limit)	Najwięcej ról, które jeden członek może wybrać (puste = bez limitu)
+Only members with this role can use it (empty = everyone)	Korzystać mogą tylko członkowie z tą rolą (puste = wszyscy)
+Roles are taken away after this many hours (empty = they stay)	Role są odbierane po tylu godzinach (puste = zostają)
+Stop a menu working and delete it	Wyłącz menu i je usuń
+Roles from message reactions	Role z reakcji na wiadomości
+React on a message to get a role	Zareaguj na wiadomość, żeby dostać rolę
+Message ID (in this channel)	ID wiadomości (na tym kanale)
+Remove a reaction role	Usuń rolę za reakcję
+Message ID	ID wiadomości
+Show all reaction roles	Pokaż wszystkie role za reakcje
+Roles given automatically on join	Role nadawane automatycznie po dołączeniu
+Add an automatic role	Dodaj automatyczną rolę
+Remove an automatic role	Usuń automatyczną rolę
+Show automatic roles	Pokaż automatyczne role
+Give a role while members play a game	Dawaj rolę, gdy członkowie grają w grę
+Link a game to a role	Połącz grę z rolą
+Game name exactly as Discord shows it, e.g. Minecraft	Nazwa gry dokładnie tak, jak pokazuje ją Discord, np. Minecraft
+Unlink a game	Odłącz grę
+Game name	Nazwa gry
+Show linked games	Pokaż połączone gry
+A friendly general server: info, chat, voice, support tickets and a staff area, with logs and welcome messages connected.	Przyjazny serwer ogólny: informacje, czat, głosowe, zgłoszenia i strefa ekipy, z podłączonymi logami i powitaniami.
+For a gaming group or clan: looking-for-group, clips, squad voice rooms, and everything in the Community layout.	Dla grupy graczy lub klanu: szukanie drużyny, klipy, kanały głosowe dla składów i wszystko z układu Społeczność.
+For a product, shop or creator: announcements, FAQ, tickets, feedback and a staff area.	Dla produktu, sklepu lub twórcy: ogłoszenia, FAQ, zgłoszenia, opinie i strefa ekipy.
+Just the basics: a couple of chat channels, a voice room and a private log, kept simple.	Same podstawy: kilka kanałów czatu, kanał głosowy i prywatny log, prosto.
+A staff-only area for the moderation and server logs.	Strefa tylko dla ekipy z logami moderacji i serwera.
+(Admins) Build a new server's roles and channels, or check one that is already set up	(Admini) Zbuduj role i kanały nowego serwera albo sprawdź taki, który już jest ustawiony
+Pick a layout and build a server's roles, channels, logs and ticket buttons	Wybierz układ i zbuduj role, kanały, logi i przyciski zgłoszeń serwera
+Check this server for clutter, risky permissions and channels the bot is not using	Sprawdź serwer pod kątem bałaganu, ryzykownych uprawnień i kanałów, których bot nie używa
+See what one layout would add, without building it	Zobacz, co dodałby jeden układ, bez budowania go
+Which layout	Który układ
+How far back	Jak daleko wstecz
+Activity statistics	Statystyki aktywności
+A member's messages this month, last month, all time and month by month	Wiadomości członka w tym miesiącu, w zeszłym, od zawsze i miesiąc po miesiącu
+Optional: one period instead of the full report	Opcjonalnie: jeden okres zamiast pełnego raportu
+Your numbers (or someone else's)	Twoje liczby (lub kogoś innego)
+Server totals	Sumy serwera
+Leaderboard	Ranking
+Exactly what the numbers cover	Co dokładnie obejmują liczby
+Preview a recap (staff)	Podgląd podsumowania (ekipa)
+Count older messages from channel history (staff)	Policz starsze wiadomości z historii kanału (ekipa)
+How many days back (leave empty for all time)	Ile dni wstecz (zostaw puste, żeby od zawsze)
+Members who have not been active lately, to clean up (staff)	Członkowie, którzy ostatnio nie byli aktywni, do posprzątania (ekipa)
+No activity for how many days (empty = the server setting)	Brak aktywności przez ile dni (puste = ustawienie serwera)
+Which members to list	Których członków pokazać
+Never list a member as inactive, or stop keeping them (staff)	Nigdy nie pokazuj członka jako nieaktywnego albo przestań go chronić (ekipa)
+Keep or stop keeping	Chroń albo przestań chronić
+Stop being counted	Przestań mnie liczyć
+Be counted again	Znowu mnie licz
+Erase your numbers in this server	Usuń swoje liczby na tym serwerze
+Voice channels that show live numbers in their name (staff)	Kanały głosowe, które pokazują liczby na żywo w nazwie (ekipa)
+Make a channel a counter	Zrób z kanału licznik
+A voice channel (members see the name, nobody needs to join)	Kanał głosowy (członkowie widzą nazwę, nikt nie musi dołączać)
+The name, with {members} {humans} {bots} {online} {boosts} {voice}	Nazwa, z {members} {humans} {bots} {online} {boosts} {voice}
+Stop updating a counter	Przestań aktualizować licznik
+Every counter	Wszystkie liczniki
+Custom commands and auto-replies	Własne komendy i automatyczne odpowiedzi
+Every custom command	Wszystkie własne komendy
+Post a custom command here	Użyj tutaj własnej komendy
+Words after the command, for {args} and {arg1}	Słowa po komendzie, dla {args} i {arg1}
+Add or change a custom command (staff)	Dodaj lub zmień własną komendę (ekipa)
+Its name, e.g. rules (used as ?rules)	Jej nazwa, np. rules (używana jako ?rules)
+Reply. Several replies split by ||| (one picked at random). {user} {args} {random: a | b}	Odpowiedź. Kilka odpowiedzi rozdziel ||| (jedna wybierana losowo). {user} {args} {random: a | b}
+When it replies	Kiedy odpowiada
+The phrase for auto-replies (empty = the name)	Fraza do automatycznych odpowiedzi (puste = nazwa)
+Optional: reply in a box with this title	Opcjonalnie: odpowiedź w ramce z tym tytułem
+Seconds before it can reply again in the same channel	Sekundy, zanim znowu może odpowiedzieć na tym samym kanale
+Up to 5 buttons, split by ; e.g. Website | https://… ; Get pinged | @Updates	Do 5 przycisków, rozdzielonych ; np. Strona | https://… ; Pinguj mnie | @Updates
+Optional: upload a picture shown with the reply	Opcjonalnie: wgraj obrazek pokazywany z odpowiedzią
+Remove a custom command (staff)	Usuń własną komendę (ekipa)
+The voice channel people join	Kanał głosowy, do którego ludzie dołączają
+Control your temporary voice room	Steruj swoim tymczasowym kanałem głosowym
+Rename your room	Zmień nazwę kanału
+New name	Nowa nazwa
+Set how many people fit	Ustaw, ile osób się zmieści
+0 = no limit	0 = bez limitu
+Who can see and join	Kto może widzieć i dołączać
+Mode	Tryb
+Let someone in	Wpuść kogoś
+Let someone in (same as invite)	Wpuść kogoś (to samo co invite)
+Remove someone from the room	Usuń kogoś z kanału
+Keep someone out of the room	Nie wpuszczaj kogoś na kanał
+Give the room to someone inside	Oddaj kanał komuś, kto jest w środku
+Take a room whose owner has left	Przejmij kanał, którego właściciel wyszedł
+About this room	O tym kanale
+Forget your saved room name, limit, privacy and friends	Zapomnij zapisaną nazwę kanału, limit, prywatność i znajomych
+Set up join-to-create lobbies	Ustaw poczekalnie, które tworzą kanały po dołączeniu
+Make a voice channel a lobby	Zrób z kanału głosowego poczekalnię
+Where new rooms go (default: the lobby's category)	Gdzie trafiają nowe kanały (domyślnie: kategoria poczekalni)
+Room name, e.g. {user}'s squad	Nazwa kanału, np. Ekipa {user}
+Member limit for rooms from this lobby	Limit członków kanałów z tej poczekalni
+Stop using a channel as a lobby	Przestań używać kanału jako poczekalni
+Show lobbies and open rooms	Pokaż poczekalnie i otwarte kanały
+Start an event hub: teams get their own voice rooms (opens a popup)	Uruchom centrum wydarzenia: drużyny dostają własne kanały głosowe (otwiera formularz)
+Support tickets	Zgłoszenia do ekipy
+(Staff) Where tickets open, where logs go, and the staff role	(Ekipa) Gdzie otwierają się zgłoszenia, gdzie trafiają logi i rola ekipy
+Post the "open a ticket" buttons	Wstaw przyciski „otwórz zgłoszenie”
+(Staff) Change the ticket buttons: names, emoji, colors, order, questions, report reasons	(Ekipa) Zmień przyciski zgłoszeń: nazwy, emoji, kolory, kolejność, pytania, powody zgłoszeń
+Add a ticket type	Dodaj rodzaj zgłoszenia
+Remove a type	Usuń rodzaj
+List types	Pokaż rodzaje
+Recent entries	Ostatnie wpisy
+Everything about one entry	Wszystko o jednym wpisie
+Mark a report confirmed or unfounded (asks for a reason)	Oznacz zgłoszenie jako potwierdzone lub bezpodstawne (poprosi o powód)
+Watch someone without a ticket (asks for a reason)	Obserwuj kogoś bez zgłoszenia (poprosi o powód)
+(Admins) Delete an entry	(Admini) Usuń wpis
+Close this ticket (staff: opens the notes popup)	Zamknij to zgłoszenie (ekipa: otwiera formularz notatek)
+Add someone to this ticket	Dodaj kogoś do tego zgłoszenia
+Remove someone from this ticket	Usuń kogoś z tego zgłoszenia
+Rename this ticket	Zmień nazwę tego zgłoszenia
+Set priority (asks for a reason)	Ustaw priorytet (poprosi o powód)
+Staff view: reported person, priority changes, watch-log matches	Widok ekipy: zgłoszona osoba, zmiany priorytetu, trafienia w dzienniku obserwacji
+Get a transcript of this ticket	Pobierz zapis tego zgłoszenia
+(Staff) Send a saved reply, or write one that's sent as Staff	(Ekipa) Wyślij zapisaną odpowiedź albo napisz taką, która pójdzie jako Ekipa
+Ticket statistics	Statystyki zgłoszeń
+Say where you are, so others can see your time	Powiedz, gdzie jesteś, żeby inni widzieli Twoją godzinę
+Save your time zone	Zapisz swoją strefę czasową
+A city or zone, such as London, New York, EST or UTC+2	Miasto lub strefa, np. Warszawa, Londyn, CET albo UTC+1
+Forget your time zone	Zapomnij moją strefę czasową
+What time it is for everyone who shared a zone	Która jest godzina u wszystkich, którzy podali strefę
+What time it is for someone, or turn a time into everyone's own	Która jest godzina u kogoś, albo zamień godzinę na godzinę każdego
+Whose time (yours if empty)	Czyja godzina (Twoja, jeśli puste)
+A time for them, such as 8pm or 20:30: shown in each person's own zone	Godzina u nich, np. 20:00 lub 8pm: pokazana w strefie każdej osoby
+Text-to-speech in your voice channel	Czytanie tekstu na Twoim kanale głosowym
+Speak a message	Przeczytaj wiadomość
+What to say	Co powiedzieć
+Make me join your voice channel	Dołącz na mój kanał głosowy
+Make me leave	Wyjdź
+Skip the current message	Pomiń obecną wiadomość
+Stop and clear the queue	Zatrzymaj i wyczyść kolejkę
+Show what is waiting	Pokaż, co czeka
+Every voice you can pick, and which one you use	Wszystkie głosy do wyboru i którego używasz
+Pick your own voice or language	Wybierz swój głos lub język
+A natural voice (hear them all with /tts voices)	Naturalny głos (posłuchaj wszystkich przez /tts voices)
+How fast you talk, from -10 (slow) to 10 (fast)	Jak szybko mówisz, od -10 (wolno) do 10 (szybko)
+Language for the Google engine	Język dla silnika Google
+A Windows voice name (only for the Windows engine)	Nazwa głosu Windows (tylko dla silnika Windows)
+How your name is said out loud (staff can set it for someone else)	Jak Twoje imię jest czytane na głos (ekipa może ustawić to komuś innemu)
+How to say your name (leave empty to use your server name again)	Jak wymawiać Twoje imię (zostaw puste, żeby znowu używać nazwy z serwera)
+(Staff) Set it for this member instead	(Ekipa) Ustaw to temu członkowi
+(Staff) Teach me how to say a word	(Ekipa) Naucz mnie, jak wymawiać słowo
+The word as people type it, for example gg	Słowo tak, jak ludzie je piszą, np. gg
+How to say it, for example good game (leave empty to forget the word)	Jak je wymawiać, np. dobra gra (zostaw puste, żeby zapomnieć słowo)
+(Staff) Stop or allow a member's messages being read aloud	(Ekipa) Zablokuj lub pozwól czytać na głos wiadomości członka
+Yes to stop reading them, no to allow it again	Tak, żeby przestać je czytać, nie, żeby znowu pozwolić
+(Staff) Choose the no-mic channel whose messages are read aloud	(Ekipa) Wybierz kanał bez mikrofonu, którego wiadomości są czytane na głos
+Text channel	Kanał tekstowy
+Choose whether your messages in the no-mic channel are read aloud	Wybierz, czy Twoje wiadomości na kanale bez mikrofonu są czytane na głos
+Test every step of text-to-speech and show what is wrong	Sprawdź każdy krok czytania tekstu i pokaż, co jest nie tak
+Get a DM when someone says your words	Dostań DM, gdy ktoś napisze Twoje słowa
+Add a word	Dodaj słowo
+Remove a word	Usuń słowo
+Your words here	Twoje słowa tutaj
+Remove all your words here	Usuń tutaj wszystkie swoje słowa
+(Staff) The server's picture gallery: every picture saved for the bot, ready to reuse	(Ekipa) Galeria obrazków serwera: wszystkie obrazki zapisane dla bota, gotowe do ponownego użycia
+See the saved pictures and where each one is used	Zobacz zapisane obrazki i gdzie każdy jest używany
+Save pictures to the gallery (opens a form)	Zapisz obrazki w galerii (otwiera formularz)
+Use a saved picture for the welcome, goodbye or rank cards	Użyj zapisanego obrazka do powitań, pożegnań lub kart poziomu
+Stop using a picture for the welcome, goodbye or rank cards	Przestań używać obrazka do powitań, pożegnań lub kart poziomu
+Delete a saved picture (places already using it keep their copy)	Usuń zapisany obrazek (miejsca, które już go używają, zachowają swoją kopię)
+(Staff) Add a picture to welcome or goodbye messages (opens a form)	(Ekipa) Dodaj obrazek do powitań lub pożegnań (otwiera formularz)
+Verification gate	Bramka weryfikacji
+Set the roles and post the verification panel	Ustaw role i wstaw panel weryfikacji
+Post a verification panel	Wstaw panel weryfikacji
+Replace the panel (keeps all settings)	Zastąp panel (zachowuje wszystkie ustawienia)
+Check that verification is working	Sprawdź, czy weryfikacja działa
+Remove the panel	Usuń panel
+Your personal name and color role	Twoja osobista rola z imieniem i kolorem
+Create your profile role	Utwórz swoją rolę profilową
+Change your profile role	Zmień swoją rolę profilową
+Delete your profile role	Usuń swoją rolę profilową
+Look at a profile	Zobacz profil
+Post (or update) your introduction	Opublikuj (lub zaktualizuj) swoje przedstawienie się
+Birthdays	Urodziny
+Save your birthday	Zapisz swoje urodziny
+Forget your birthday	Zapomnij moje urodziny
+Next birthdays in this server	Najbliższe urodziny na tym serwerze
+Mark yourself away	Oznacz się jako nieobecny
+Why isn't something working? Checks a command or feature step by step	Dlaczego coś nie działa? Sprawdza komendę lub funkcję krok po kroku
+A command or feature, such as /birthday or Welcome	Komenda lub funkcja, np. /birthday albo Welcome
+Check it for someone else (staff)	Sprawdź to dla kogoś innego (ekipa)
+Check it in another channel	Sprawdź to na innym kanale
+Your wallet and the bank: pay, work, the shop and pets	Twój portfel i bank: płatności, praca, sklep i zwierzaki
+Games played with coins, fishing and fun	Gry na monety, wędkowanie i zabawa
+You: your profile, birthday, time zone, pings and Eclipse ID	Ty: Twój profil, urodziny, strefa czasowa, pingi i Eclipse ID
+Marriage, families, roleplay, quotes and finding a group	Małżeństwa, rodziny, roleplay, cytaty i szukanie drużyny
+Reputation, activity stats and who invited whom	Reputacja, statystyki aktywności i kto kogo zaprosił
+Your voice room and text-to-speech	Twój kanał głosowy i czytanie tekstu
+Moderation: warn, time out, kick, ban and clean up (staff)	Moderacja: ostrzeżenia, wyciszenia, wyrzucanie, bany i sprzątanie (ekipa)
+Run the server day to day: giveaways, tickets, posts (staff)	Codzienne prowadzenie serwera: konkursy, zgłoszenia, posty (ekipa)
+Role menus, reaction roles and automatic roles (staff)	Menu ról, role za reakcje i automatyczne role (ekipa)
+Server setup and settings: features, logs, welcome, levels (admins)	Ustawienia serwera: funkcje, logi, powitania, poziomy (admini)
+Your own extra ticket types	Twoje własne dodatkowe rodzaje zgłoszeń
+(Staff) The watch log of reported people	(Ekipa) Dziennik obserwacji zgłoszonych osób
+Channels or categories where nobody earns XP	Kanały lub kategorie, gdzie nikt nie zdobywa XP
+More (or less) XP for some roles or channels	Więcej (lub mniej) XP dla niektórych ról lub kanałów
+Songs you saved	Zapisane piosenki
+Where the bot sits in voice	Gdzie bot siedzi na głosowym
+Role rewards	Nagrody w rolach
+More options	Więcej opcji

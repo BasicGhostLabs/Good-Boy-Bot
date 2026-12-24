@@ -120,6 +120,24 @@ fn flags(card: &Card) -> MessageFlags {
         MessageFlags::IS_COMPONENTS_V2
     }
 }
+/// Every description in a command (its parts and boxes too) gets its translations, so members whose Discord is set
+/// to another language read it in theirs.
+fn add_translations(v: &mut serde_json::Value) {
+    if let Some(d) = v.get("description").and_then(|d| d.as_str()).map(str::to_string) {
+        let list: serde_json::Map<String, serde_json::Value> = gb_core::lang::command_text(&d)
+            .into_iter()
+            .map(|(locale, t)| (locale.to_string(), json!(t.chars().take(100).collect::<String>())))
+            .collect();
+        if !list.is_empty() {
+            v["description_localizations"] = json!(list);
+        }
+    }
+    if let Some(options) = v.get_mut("options").and_then(|o| o.as_array_mut()) {
+        for o in options {
+            add_translations(o);
+        }
+    }
+}
 /// Discord requires every slash-command and sub-command description to contain 1–100 characters.
 fn discord_description(value: &str, fallback: &str) -> String {
     let value = value.trim();
@@ -195,7 +213,9 @@ pub fn commands() -> Vec<Command> {
                 out
             };
             // contexts [0] = servers only
-            serde_json::from_value(json!({ "name": c.name, "description": discord_description(c.about, &format!("Run /{}", c.name)), "type": 1, "options": options, "contexts": [0], "version": "1" })).expect("a command Discord's library accepts")
+            let mut v = json!({ "name": c.name, "description": discord_description(c.about, &format!("Run /{}", c.name)), "type": 1, "options": options, "contexts": [0], "version": "1" });
+            add_translations(&mut v);
+            serde_json::from_value(v).expect("a command Discord's library accepts")
         })
         // right-click > Apps > Warn member (Good Boy 3's user command): opens the warning form for that member
         // right-click > Apps: Good Boy 3's user commands
@@ -386,6 +406,8 @@ impl Link {
         Ok((hook.id, token))
     }
     async fn perform(&self, guild: Id<GuildMarker>, mut action: Action) -> Result<(), String> {
+        // posts nobody asked for in words (a welcome, a reminder) are in the server's language
+        gb_core::lang::localize(&self.bot.settings, &guild.to_string(), None, std::slice::from_mut(&mut action));
         // pictures kept on Discord (an uploaded avatar) come with a link that runs out: a fresh one is asked for first
         if let Some(card) = card_of(&mut action) {
             if let Some(p) = card.picture.take() {
@@ -4413,6 +4435,9 @@ impl Link {
             }
             _ => return,
         };
+        // the server's language (or the member's own, when the server lets each member have theirs)
+        let mut actions = actions;
+        gb_core::lang::localize(&self.bot.settings, &guild.to_string(), i.locale.as_deref(), &mut actions);
         // A popup is the whole answer. Discord cannot open a popup in answer to a popup, so then a button opens it.
         if let Some(Action::Form { id, title, fields }) = actions.first() {
             if matches!(&i.data, Some(InteractionData::ModalSubmit(_)))
