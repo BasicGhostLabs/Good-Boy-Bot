@@ -41,11 +41,15 @@ window.GBHelp = {
   'botnews.communityModules':
     'When a module members can use is turned on for the first time, posts a short introduction to it in the announcements channel.',
   // games
+  'core.language':
+    'The language Good Boy writes in on this server. Polski switches replies, buttons, pop-ups and menus to Polish. "Each member\'s Discord language" (auto) answers each member in the language their Discord is set to, and English for everyone else. Text that isn\'t translated yet stays in English.',
   'games.slotsEnabled': 'Turns the slots game on or off for this server.',
   'games.blackjackEnabled': 'Turns blackjack on or off for this server.',
   'games.coinflipEnabled': 'Turns coin flip on or off for this server.',
-  'games.pokerEnabled': 'Turns poker on or off for this server. Members open a Texas Hold\'em table with /poker, and up to 8 can sit down. It uses economy coins as play money, and Good Boy takes no cut of the pot.',
-  'games.pokerTurnSeconds': 'How long each player has to act before Good Boy acts for them. They check when they can, and fold when they can\'t.',
+  'games.pokerEnabled':
+    "Turns poker on or off for this server. Members open a Texas Hold'em table with /poker, and up to 8 can sit down. It uses economy coins as play money, and Good Boy takes no cut of the pot.",
+  'games.pokerTurnSeconds':
+    "How long each player has to act before Good Boy acts for them. They check when they can, and fold when they can't.",
   'games.towerEnabled':
     'Treasure Climb: members climb a tower and cash out before they hit a trap. Turns it on or off.',
   'games.wiresEnabled': 'Bomb Squad: members cut wires and try not to pick the wrong one. Turns it on or off.',
@@ -208,15 +212,18 @@ window.GBHelp = {
   'moderation.raidAction': 'What happens to raiders: staff are alerted, raiders are timed out, or raiders are kicked.',
   'moderation.minAccountAgeDays': 'Flags new members whose Discord account is younger than this. Set 0 to turn off.',
   'moderation.newAccountAction': 'What happens to a flagged young account: staff are alerted, or it is kicked.',
-  'moderation.keepMessages': 'Good Boy keeps a copy of the newest messages in each channel (on this computer), so chat can be put back if channels are deleted or emptied. A lockdown also saves older ones from each channel\'s history and makes a server backup. 0 keeps none.',
+  'moderation.keepMessages':
+    "Good Boy keeps a copy of the newest messages in each channel (on this computer), so chat can be put back if channels are deleted or emptied. A lockdown also saves older ones from each channel's history and makes a server backup. 0 keeps none.",
   'moderation.hackedAction':
     'Stolen accounts post the same scam link or picture in channel after channel. Good Boy removes those posts, warns the channel and tells staff (in the raid and anti-nuke log). Locking also times the account out and takes its roles with dangerous permissions until staff press "It\'s safe". The server owner and roles above Good Boy can\'t be locked; their posts are still removed.',
-  'moderation.hackedChannels': 'How many channels the same post has to appear in (within about a minute and a half) to count. Plain chat never counts, only links, files and @everyone. Staff accounts need a scam link or twice as many channels.',
+  'moderation.hackedChannels':
+    'How many channels the same post has to appear in (within about a minute and a half) to count. Plain chat never counts, only links, files and @everyone. Staff accounts need a scam link or twice as many channels.',
   'moderation.permAlerts':
     'Tells staff (in the raid and anti-nuke log) when someone gives a role or a member dangerous permissions, such as Administrator, or adds a bot. Staff can undo it with one button. "Undo it at once" puts it back straight away unless the owner or a trusted role did it.',
   'moderation.autoLockdown':
-    'Locks every text and voice channel by itself when raid protection or anti-nuke goes off, and saves a backup with every channel\'s messages. Staff are told and can open it early with /lockdown off.',
-  'moderation.autoLockdownMinutes': 'How long an automatic lockdown lasts before every channel opens again by itself. 0 keeps it locked until staff open it.',
+    "Locks every text and voice channel by itself when raid protection or anti-nuke goes off, and saves a backup with every channel's messages. Staff are told and can open it early with /lockdown off.",
+  'moderation.autoLockdownMinutes':
+    'How long an automatic lockdown lasts before every channel opens again by itself. 0 keeps it locked until staff open it.',
   'moderation.antiNuke':
     'Stops a staff account (or a hacked one) that suddenly deletes channels, roles or bans many people.',
   'moderation.nukeThreshold': 'How many destructive actions count as an attack. Works with the next setting.',
@@ -393,7 +400,7 @@ window.GBHelp = {
   'music.crossfade':
     'Each song fades into the next over this many seconds, like a DJ mix. 0 plays them back to back with no gap.',
   'music.evenLoudness':
-    'Quiet songs are turned up and loud ones down, so you don\'t have to keep changing the volume between songs.',
+    "Quiet songs are turned up and loud ones down, so you don't have to keep changing the volume between songs.",
   'music.stay': 'The bot stays in voice even when nothing plays (24/7).',
   'music.voteSkip': 'Listeners can vote to skip a song someone else added.',
   'music.voteSkipPercent': 'How many of the people in voice must vote before the song is skipped.',
