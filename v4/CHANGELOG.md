@@ -53,6 +53,8 @@ the new year's update is here 🎆 good boy now catches hacked accounts, checks 
 
 **👥 Member list.** See everyone in the server with staff first, and change nicknames and roles, time out, kick or ban, with the same rights you have in Discord. Each action is logged as a case.
 
+**🏷️ Role menus from the dashboard.** Make a role menu on the Panels page or the Role menus page, see exactly how it will look, and post it. Change its roles, emojis or limits later, or pick another channel to move it.
+
 **📋 Commands page.** Every command, grouped by module, with new ones marked, plus your server's own custom commands and what they reply.
 
 **⭐ Modules sorted your way.** Modules that need setup come first, and you can sort them or pin favorites to the top.
