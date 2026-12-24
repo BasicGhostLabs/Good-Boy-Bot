@@ -4,7 +4,17 @@
 <!-- name: The New Year's Update -->
 <!-- tagline: Safer servers, smoother music, an easier dashboard and a lot more to play with. -->
 <!-- members -->
-the new year's update is here 🎆 good boy now catches hacked accounts, checks your server's security, locks itself during an attack and has a panic button. music runs on our own engine now, with no gaps between songs, a real shuffle and album covers. the dashboard got easier too, with a member list and one search for everything
+Happy New Year! This is Good Boy's biggest update yet. Here's what's new for everyone:
+
+- **Music** now plays on Good Boy's own sound engine, with no gaps between songs, a real shuffle, album covers and a queue you can take songs out of.
+- **Poker** is here. Start a Texas Hold'em table for up to 8 people with `/poker` (play money only).
+- **Families** can share a wallet, and three or more people can now marry each other.
+- **Fishing** has an aquarium for the fish you love, junk you can turn into Trash Bait, and luck that lasts forever.
+- **Counting** sometimes turns into a 2-minute math round worth double XP.
+- **Dead chat** pings have over 11,000 new questions to get people talking.
+- **Pictures** can be uploaded straight from your phone or computer, and plural systems can switch who's talking from a pop-up.
+- **Languages:** Good Boy can now speak Polish, Spanish, Brazilian Portuguese, French and German.
+- **Games** are fairer: trivia, Memory and Balloon Rescue pay a little less, so coins keep their value for everyone.
 <!-- /members -->
 
 **⬇️ Updates work again.** If you're on 4.4.0 or 4.4.1, install this version once by hand. From then on, updates come by themselves again.
@@ -67,9 +77,23 @@ the new year's update is here 🎆 good boy now catches hacked accounts, checks 
 
 **📱 TikTok and Instagram alerts.** `/feed add` can now follow a TikTok account, posting each new video and each time they go live, and an Instagram account, posting each new post and reel. Type the name, the @name or a link to the profile. Neither site has an open feed, so Good Boy reads the same public pages a browser sees. If one of them changes its pages or slows Good Boy down, the check is simply tried again later, and nothing is posted twice.
 
+**🐦 X (Twitter) alerts.** `/feed add` can follow an X account too, posting each of its own new posts (replies to other people and reposts are left out). Posts with a GIF or a video link through vxtwitter.com, so they play right in Discord. X charges for its own way of reading posts, so Good Boy reads them for free through FxTwitter's public service instead, with no X account or key needed. Because that service is run by other people, it may stop working at times.
+
+**⚠️ Feeds that stop working are no longer dropped quietly.** When a feed's site hasn't answered for about five hours, staff get one plain note in the staff alerts log (or the bot news admin channel, or else the feed's own channel) saying what's wrong. Good Boy keeps trying and says so when it works again. Before, a feed that failed for about half a day was removed without a word.
+
 ### Build your own
 
 **🧩 Make modules of your own, with no code.** The new **Build your own** page puts together rules that read like a sentence: *when* something happens (a message, someone joining or leaving, a reaction, someone joining or leaving voice, or every few hours), *only if* some things are true (they have a role, the message has certain words, their account is new, a random chance, not too often), *then* Good Boy does things (sends a message, sends them a private message, gives or takes a role, reacts, deletes the message, times them out, or gives or takes coins). Rules can only do what's on these lists, can't hand out roles with powerful permissions, never react to bots, and run at most 20 times a minute. Turn them on and off from the page or with `/automation`.
+
+### Games and coins
+
+**⚖️ Fairer game payouts.** Trivia, Memory and Balloon Rescue paid good players about double their bet every game, which made coins too easy to get. They now pay a small reward for playing well: trivia up to 1.35x (answer within 15 seconds), Memory up to 1.4x and Balloon Rescue up to 1.34x.
+
+**🧮 Win limits for skill games.** One trivia, Memory or Balloon Rescue game can win at most 500 coins, and a member can win at most 2,500 a day from them. Change both under Games, or set them to 0 for no limit. The bet itself always comes back.
+
+**❓ No repeat trivia questions.** Each member gets questions they haven't been asked lately, so answers can't just be learned by heart.
+
+**🎈 Nine times more words in Balloon Rescue.** It now picks from 329 words in 11 groups, including games and sports.
 
 ### Poker
 

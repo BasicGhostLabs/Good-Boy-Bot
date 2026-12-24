@@ -37,7 +37,8 @@ window.GBHelp = {
     'Shares what is new for members in the announcements channel. Updates with nothing new for members are never announced.',
   'botnews.reviewAnnouncements':
     'Sends each member announcement to the admin channel first, so staff can read it, reword it or skip it before it goes out.',
-  'botnews.announceStyle': 'Plain text, or the same words inside a colored box.',
+  'botnews.announceStyle':
+    'How member news looks: a gold box with a title and a short list (the default), or a plain message with the title as a heading.',
   'botnews.communityModules':
     'When a module members can use is turned on for the first time, posts a short introduction to it in the announcements channel.',
   // games
@@ -67,6 +68,10 @@ window.GBHelp = {
   'games.minBet': 'The smallest number of coins a member can bet on a game.',
   'games.maxBet':
     'The largest number of coins a member can bet on one game. Keeps one lucky streak from breaking your economy.',
+  'games.skillWinCap':
+    'The most coins one game of trivia, Memory or Balloon Rescue can win, on top of the bet coming back. Good players win these games often, so a limit keeps coins worth something. Set it to 0 for no limit.',
+  'games.skillDayCap':
+    'The most coins one member can win from trivia, Memory and Balloon Rescue in a day (the day starts at midnight UTC). After that, their bets still come back but they win nothing more until tomorrow. Set it to 0 for no limit.',
   'games.gamePictures': 'Shows the games as pictures. Turn it off for plain text, which is faster on slow connections.',
   'games.gameAnimations': 'Animates the game pictures (spinning reels, dealt cards). Turn it off if they feel slow.',
   'games.privateGames': 'Only the player sees their game, so the channel is not filled with game windows.',

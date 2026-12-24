@@ -26,7 +26,7 @@ Bomb Squad: cut the safe wires, one is the bomb	Esquadrão Antibomba: corte os f
 Bingo: balls drop, a line sooner pays more	Bingo: as bolas caem, uma linha mais cedo paga mais
 Memory: match the pairs, combos pay more	Memória: encontre os pares, combos pagam mais
 Balloon Rescue: guess the word before the balloons pop	Resgate de Balões: adivinhe a palavra antes que os balões estourem
-Trivia: answer in 20 seconds, streaks pay more	Quiz: responda em 20 segundos, sequências pagam mais
+Trivia: answer in 15 seconds, streaks pay more	Quiz: responda em 15 segundos, sequências pagam mais
 What kind of question	Que tipo de pergunta
 Paddle Duel: a rally against Good Boy or another member	Duelo de Raquetes: uma troca de bolas contra o Good Boy ou outro membro
 Who to challenge (leave empty to play Good Boy)	Quem desafiar (deixe vazio para jogar contra o Good Boy)
@@ -57,7 +57,7 @@ Counts messages, voice time and reactions (never message text) for member stats,
 Announcements (also scheduled and repeating), polls and suggestions on one voting engine, and a configurable starboard. /announce, /poll, /suggest, /suggestion, /starboard.	Anúncios (também agendados e repetidos), enquetes e sugestões com o mesmo sistema de votos, e um starboard configurável. /announce, /poll, /suggest, /suggestion, /starboard.
 Join-to-create voice rooms with full controls, plus event hubs that sort players into teams with their own voice rooms. /room, /voicehub.	Salas de voz criadas ao entrar, com controles completos, e centrais de eventos que dividem jogadores em times com suas próprias salas de voz. /room, /voicehub.
 Speaks messages in voice channels with a queue, per-member voices, a no-mic channel read aloud, auto-leave and diagnostics. /tts.	Lê mensagens nos canais de voz com fila, vozes por membro, um canal sem microfone lido em voz alta, saída automática e diagnóstico. /tts.
-Follow YouTube, Twitch, TikTok, Instagram, Kick, Bluesky, Mastodon, Reddit, GitHub and RSS in a channel; Minecraft status; inbound webhooks. /feed, /minecraft, /webhook.	Siga YouTube, Twitch, TikTok, Instagram, Kick, Bluesky, Mastodon, Reddit, GitHub e RSS em um canal; status de Minecraft; webhooks de entrada. /feed, /minecraft, /webhook.
+Follow YouTube, Twitch, TikTok, Instagram, X, Kick, Bluesky, Mastodon, Reddit, GitHub and RSS in a channel; Minecraft status; inbound webhooks. /feed, /minecraft, /webhook.	Siga YouTube, Twitch, TikTok, Instagram, X, Kick, Bluesky, Mastodon, Reddit, GitHub e RSS em um canal; status de Minecraft; webhooks de entrada. /feed, /minecraft, /webhook.
 Turn any message into a shareable image quote (right-click a message > Apps, or /quote).	Transforme uma mensagem em citação em imagem (clique direito numa mensagem > Apps, ou /quote).
 Looking-for-group posts with Join/Leave buttons, slots, start times, optional voice channels, and opt-in reminders. /party.	Posts de procura de grupo com botões Entrar/Sair, vagas, horários, canais de voz opcionais e lembretes opcionais. /party.
 Posts bot updates and new modules: everything to the admin channel, member news to announcements. /botnews.	Posta as novidades do bot e módulos novos: tudo no canal dos admins, notícias para membros em anúncios. /botnews.
@@ -3383,7 +3383,7 @@ Your **{}** party in **{}** is full! {}	Seu grupo de **{}** em **{}** está chei
 **Blackjack** · Pays 3 to 2	**Blackjack** · Paga 3 por 2
 **Coin flip** · Call it right to double up	**Cara ou coroa** · Acerte para dobrar
 **Fishing** · Cast, reel and collect	**Pesca** · Lance, puxe e colecione
-**Paddle Duel** · a rally against Good Boy	**Duelo de Raquetes** · uma troca de bolas contra o Good Boy
+**Paddle Duel** · A rally against Good Boy	**Duelo de Raquetes** · Uma troca de bolas contra o Good Boy
 **{}** won **{}x** on slots ({})!	**{}** ganhou **{}x** no caça-níqueis ({})!
 <@{}> asked for another one:	<@{}> pediu outra:
 Saved **{}** with {} song{}. Play it any time with `/music playlists`.	**{1}** salva com {2} {2|música|músicas|músicas}. Toque quando quiser com `/music playlists`.
@@ -3553,7 +3553,32 @@ Use a TikTok name like `@creator` or a tiktok.com link.	Use um nome do TikTok co
 Use an Instagram name like `@creator` or an instagram.com link.	Use um nome do Instagram como `@creator` ou um link do instagram.com.
 tiktok - TikTok videos and lives	tiktok - vídeos e lives do TikTok
 instagram - Instagram posts and reels	instagram - posts e reels do Instagram
-youtube, twitch, tiktok, instagram, kick, bluesky, reddit, rss…	youtube, twitch, tiktok, instagram, kick, bluesky, reddit, rss…
+youtube, twitch, tiktok, instagram, x, kick, bluesky, reddit, rss…	youtube, twitch, tiktok, instagram, x, kick, bluesky, reddit, rss…
+# X (Twitter) alerts and feeds that stop working
+⚠️ A feed has stopped working	⚠️ Um feed parou de funcionar
+{} hasn't answered for a while, so new posts from **{}** aren't reaching <#{}>.	{} não responde há um tempo, então as novas postagens de **{}** não estão chegando em <#{}>.
+The last reason: {}	O último motivo: {}
+Good Boy keeps trying by itself and will say here when it works again. Nothing needs to be done unless the account was renamed or removed: then fix or remove the feed with `/feed`.	O Good Boy continua tentando sozinho e vai avisar aqui quando voltar a funcionar. Não é preciso fazer nada, a menos que a conta tenha mudado de nome ou sido removida: nesse caso, corrija ou remova o feed com `/feed`.
+✅ A feed is working again	✅ Um feed voltou a funcionar
+New posts from **{}** on {} are reaching <#{}> again.	As novas postagens de **{}** no {} voltaram a chegar em <#{}>.
+🐦 {} posted on X: {}	🐦 {} postou no X: {}
+🐦 {} posted on X	🐦 {} postou no X
+That X account doesn't exist, or it has no posts.	Essa conta do X não existe ou não tem postagens.
+That X account is private, so its posts can't be shown.	Essa conta do X é privada, então as postagens dela não podem ser mostradas.
+X sent an answer I couldn't read. It will be tried again.	O X enviou uma resposta que não consegui ler. Vou tentar de novo.
+X didn't answer. It will be tried again.	O X não respondeu. Vou tentar de novo.
+X is asking Good Boy to slow down. It will be tried again.	O X está pedindo para o Good Boy ir mais devagar. Vou tentar de novo.
+Use an X name like `@creator` or an x.com link.	Use um nome do X como `@creator` ou um link do x.com.
+x - X (Twitter) posts	x - Postagens do X (Twitter)
+# Update posts and skill game limits
+Good Boy {}, continued ({} of {})	Good Boy {}, continuação ({} de {})
+There's more in the full notes.	Tem mais nas notas completas.
+Updated from {} · Full notes: {}	Atualizado de {} · Notas completas: {}
+{} is here	{} chegou
+Smaller fixes	Correções menores
+…and {} in the full notes.	…e {} nas notas completas.
+You've reached today's limit for winnings from trivia, Memory and Balloon Rescue ({}), so the rest of this win wasn't paid. It resets at midnight UTC.	Você chegou ao limite de hoje de ganhos com quiz, Memory e Balloon Rescue ({}), então o resto deste ganho não foi pago. Ele reinicia à meia-noite UTC.
+One game can win at most {} here, so the rest wasn't paid.	Uma partida pode ganhar no máximo {} aqui, então o resto não foi pago.
 # More buttons, titles and small words that fill holes
 A match!	Par!
 About	Sobre o quê

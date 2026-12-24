@@ -10,7 +10,9 @@ The app's What's new page and the GitHub release notes both come from `v4/CHANGE
 <!-- tagline: One sentence on what this update is about. -->
 <!-- color: #f5b83d -->
 <!-- members -->
-the short, casual post for the Discord news channel 🎉
+A short, friendly opening line for members. Here's what's new:
+
+- **Feature:** one line on what members can do now.
 <!-- /members -->
 
 **🚨 Feature name.** One plain sentence on what it does for people, and where to find it.
@@ -37,8 +39,8 @@ the short, casual post for the Discord news channel 🎉
 6. **Topics are optional.** A `### Topic` line starts a new row of cards with that heading, such as "The dashboard" or "Music". Use them when an update has more than about six cards.
 7. **Small fixes go last, folded away**, under `### Smaller fixes` as a list with one line each.
 8. **The `color` line is optional.** It changes the banner's glow color. Leave it out to use Good Boy gold.
-9. **The members part is the Discord post.** It sits between the members markers, can be casual, and isn't shown on the What's new page.
-10. **Write properly.** Use full sentences, capital letters, correct punctuation and American spelling, in everything except the casual members post.
+9. **The members part is the Discord post for members.** It sits between the members markers and isn't shown on the What's new page. Write a friendly opening line, then a short list of what members can do now. Leave out staff-only things (security, settings, the dashboard): the admin channel gets every feature card on its own. Bot news posts carry no emoji, so don't rely on them.
+10. **Write properly.** Use full sentences, capital letters, correct punctuation and American spelling everywhere, the members post included.
 
 ## Example
 

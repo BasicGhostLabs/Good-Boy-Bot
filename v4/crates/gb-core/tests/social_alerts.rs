@@ -1,8 +1,8 @@
-//! Social alerts: TikTok and Instagram accounts are followed like any feed, and each new video, live or post is
+//! Social alerts: TikTok, Instagram and X accounts are followed like any feed, and each new video, live or post is
 //! posted once.
 
 use gb_core::integrations::resolve_local;
-use gb_core::social::{instagram_posts, tiktok_live, tiktok_videos};
+use gb_core::social::{instagram_posts, tiktok_live, tiktok_videos, x_posts};
 use gb_core::{Action, Bot};
 use gb_data::Store;
 
@@ -67,4 +67,61 @@ fn instagram_posts_become_items() {
     let body = r#"{"data":{"user":{"full_name":"NASA","edge_owner_to_timeline_media":{"edges":[{"node":{"shortcode":"X1","is_video":false}}]}}}}"#;
     let items = instagram_posts(body, "nasa").unwrap();
     assert_eq!(items[0].url, "https://www.instagram.com/p/X1/");
+}
+
+fn notices(actions: &[Action]) -> Vec<(String, String)> {
+    actions
+        .iter()
+        .filter_map(|a| match a {
+            Action::Send { channel, card, .. } => {
+                Some((channel.clone(), format!("{} {}", card.title.clone().unwrap_or_default(), card.lines.join(" "))))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn x_posts_are_followed_and_staff_hear_when_x_stops_answering() {
+    let tmp = tempfile::tempdir().unwrap();
+    let bot = Bot::new(Store::create(tmp.path().join("eclipse.db")).unwrap());
+    bot.on_server(G, "Ghost Town");
+    bot.db.get().set_module_enabled(G, "integrations", true).unwrap();
+    assert_eq!(resolve_local("x", "https://x.com/NASA/status/1").unwrap_err(), "@lookup:nasa");
+    assert!(!resolve_local("x", "https://x.com/home").unwrap_err().starts_with("@lookup:"));
+    let page = |ids: &[(&str, bool)]| {
+        let list: Vec<String> = ids
+            .iter()
+            .map(|(i, video)| {
+                let media = if *video { r#","media":{"videos":[{"type":"video"}]}"# } else { "" };
+                format!(r#"{{"id":"{i}","text":"Post {i}","author":{{"screen_name":"NASA","name":"NASA"}}{media}}}"#)
+            })
+            .collect();
+        x_posts(&format!(r#"{{"code":200,"results":[{}]}}"#, list.join(",")), "nasa")
+    };
+    bot.feed_added(G, "x", "nasa", CH, None, "1", page(&[("100", false)]), NOW);
+    let key = "sub:1";
+    let out = posted(&bot.feed_polled(G, key, page(&[("102", true), ("101", false), ("100", false)]), NOW + 1));
+    assert_eq!(out.len(), 2);
+    assert!(out[0].contains("https://x.com/NASA/status/101"), "{out:?}");
+    assert!(out[1].contains("https://vxtwitter.com/NASA/status/102"), "{out:?}");
+
+    // X stops answering: nothing for a while, then staff are told once, in the staff alerts log when there is one
+    bot.settings.set(G, "moderation", "logToAlerts", &serde_json::json!("900000000000000001")).unwrap();
+    let mut told = Vec::new();
+    for i in 0..40 {
+        told.extend(notices(&bot.feed_polled(
+            G,
+            key,
+            Err("X didn't answer. It will be tried again.".into()),
+            NOW + 10 + i,
+        )));
+    }
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(told[0].0, "900000000000000001");
+    assert!(told[0].1.contains("stopped working") && told[0].1.contains("X hasn't answered"), "{told:?}");
+    // the feed is kept, not quietly removed, and staff hear when it works again
+    let back = notices(&bot.feed_polled(G, key, page(&[("102", true)]), NOW + 100));
+    assert_eq!(back.len(), 1);
+    assert!(back[0].1.contains("working again"));
 }

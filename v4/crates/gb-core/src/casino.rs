@@ -69,6 +69,18 @@ pub static SETTINGS: &[Def] = &[
         default: Fallback::Int(50_000),
     },
     Def {
+        key: "skillWinCap",
+        label: "Most one trivia, Memory or Balloon Rescue game can win",
+        kind: Kind::Number { min: 0, max: 100_000_000 },
+        default: Fallback::Int(500),
+    },
+    Def {
+        key: "skillDayCap",
+        label: "Most a member can win from those games in a day",
+        kind: Kind::Number { min: 0, max: 100_000_000 },
+        default: Fallback::Int(2_500),
+    },
+    Def {
         key: "gamePictures",
         label: "Pictures for the games",
         kind: Kind::Toggle,

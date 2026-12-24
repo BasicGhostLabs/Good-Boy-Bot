@@ -1,4 +1,5 @@
-//! Social alerts for sites with no free feed: TikTok (new videos and lives) and Instagram (new posts).
+//! Social alerts for sites with no free feed: TikTok (new videos and lives), Instagram (new posts) and X (new
+//! posts).
 //!
 //! These sites have no open feed, so Good Boy reads the same public pages a browser gets: TikTok's creator embed
 //! (the box sites use to show someone's latest videos) and its live-room answer, and Instagram's public profile
@@ -35,6 +36,69 @@ fn profile_name(raw: &str, after: &[&str], lo: usize, hi: usize, extra: &str) ->
         && !s.starts_with('.')
         && !s.ends_with('.'))
     .then(|| s.to_lowercase())
+}
+/// An X (Twitter) name from what a member typed: `name`, `@name` or an x.com / twitter.com link.
+pub fn x_name(raw: &str) -> Option<String> {
+    let n = profile_name(
+        raw,
+        &["x.com/", "twitter.com/", "vxtwitter.com/", "fxtwitter.com/", "fixupx.com/", "nitter.net/"],
+        1,
+        15,
+        "_",
+    )?;
+    // pages of X itself, not accounts
+    (!["home", "search", "explore", "i", "intent", "share", "settings", "messages", "notifications"]
+        .contains(&n.as_str()))
+    .then_some(n)
+}
+/// An X account's latest posts from FxTwitter's free public answer
+/// (`https://api.fxtwitter.com/2/profile/name/statuses`, or `/media` for posts with pictures and videos only).
+/// Replies and reposts are left out; the account's own posts are kept. A post with a GIF or a video links to
+/// vxtwitter.com so it plays inside Discord; the rest link to x.com.
+pub fn x_posts(body: &str, name: &str) -> Result<Vec<FeedItem>, String> {
+    let d: Value =
+        serde_json::from_str(body).map_err(|_| "X sent an answer I couldn't read. It will be tried again.")?;
+    match d["code"].as_i64() {
+        Some(404) => return Err("That X account doesn't exist, or it has no posts.".into()),
+        Some(401 | 403) => return Err("That X account is private, so its posts can't be shown.".into()),
+        Some(200) | None => {}
+        Some(_) => return Err("X didn't answer. It will be tried again.".into()),
+    }
+    let Some(list) = d["results"].as_array() else {
+        return Err("X sent an answer I couldn't read. It will be tried again.".into());
+    };
+    Ok(list
+        .iter()
+        .filter(|p| p["type"].as_str().is_none_or(|t| t == "status"))
+        .filter(|p| p["reposted_by"].is_null())
+        .filter(|p| {
+            // a reply to someone else is left out; a thread (a reply to themselves) is kept
+            let to = p["replying_to"]["screen_name"].as_str().or(p["replying_to"].as_str());
+            to.is_none_or(|t| t.eq_ignore_ascii_case(name))
+        })
+        .filter_map(|p| {
+            let id = text_of(p, &["id"]).filter(|i| i.chars().all(|c| c.is_ascii_digit()))?;
+            let who = p["author"]["screen_name"].as_str().filter(|n| !n.is_empty()).unwrap_or(name).to_string();
+            let nick = text_of(&p["author"], &["name", "screen_name"]).unwrap_or_else(|| format!("@{who}"));
+            let moving = ["videos", "photos", "all"].iter().any(|k| {
+                p["media"][*k]
+                    .as_array()
+                    .is_some_and(|m| m.iter().any(|x| matches!(x["type"].as_str(), Some("video" | "gif"))))
+            });
+            let site = if moving { "vxtwitter.com" } else { "x.com" };
+            let text = p["text"].as_str().unwrap_or("");
+            Some(FeedItem {
+                id: format!("x-{id}"),
+                title: if text.trim().is_empty() {
+                    format!("🐦 {nick} posted on X")
+                } else {
+                    format!("🐦 {nick} posted on X: {}", clip(text, 180))
+                },
+                url: format!("https://{site}/{who}/status/{id}"),
+                author: nick,
+            })
+        })
+        .collect())
 }
 /// Every JSON object or array in the page's `<script>` tags.
 fn scripts(html: &str) -> Vec<Value> {
@@ -290,6 +354,48 @@ mod tests {
         // the live page's own state works too
         let page = r#"<script id="SIGI_STATE" type="application/json">{"LiveRoom":{"liveRoomUserInfo":{"user":{"roomId":"99999","status":2,"nickname":"Max"},"liveRoom":{"title":"Hi","status":2}}}}</script>"#;
         assert_eq!(tiktok_live(page, "chef").unwrap().id, "ttlive-99999");
+    }
+    #[test]
+    fn x_names() {
+        assert_eq!(x_name("@NASA").as_deref(), Some("nasa"));
+        assert_eq!(x_name("https://x.com/Good_Boy/status/123").as_deref(), Some("good_boy"));
+        assert_eq!(x_name("https://twitter.com/elonmusk?lang=en").as_deref(), Some("elonmusk"));
+        assert_eq!(x_name("vxtwitter.com/abc").as_deref(), Some("abc"));
+        assert_eq!(x_name("https://x.com/home"), None);
+        assert_eq!(x_name("way_too_long_for_x_names"), None);
+        assert_eq!(x_name("no.dots"), None);
+    }
+    #[test]
+    fn x_posts_videos_go_to_vxtwitter() {
+        let body = r#"{"code":200,"results":[
+            {"type":"status","id":"1900000000000000003","text":"Watch this launch","author":{"screen_name":"NASA","name":"NASA"},
+             "media":{"videos":[{"type":"video","url":"https://video.twimg.com/a.mp4"}]}},
+            {"type":"status","id":"1900000000000000002","text":"A gif","author":{"screen_name":"NASA","name":"NASA"},
+             "media":{"photos":[{"type":"gif"}]}},
+            {"type":"status","id":"1900000000000000001","text":"Just words","author":{"screen_name":"NASA","name":"NASA"}},
+            {"type":"status","id":"1900000000000000000","text":"Picture","author":{"screen_name":"NASA","name":"NASA"},
+             "media":{"photos":[{"type":"photo"}],"all":[{"type":"photo"}]}},
+            {"type":"status","id":"1899999999999999999","text":"@someone yes","replying_to":{"screen_name":"someone"}},
+            {"type":"status","id":"1899999999999999998","text":"thread part 2","replying_to":{"screen_name":"nasa"}},
+            {"type":"status","id":"1899999999999999997","text":"theirs","reposted_by":{"screen_name":"NASA"}}
+        ]}"#;
+        let p = x_posts(body, "nasa").unwrap();
+        let urls: Vec<&str> = p.iter().map(|i| i.url.as_str()).collect();
+        assert_eq!(
+            urls,
+            [
+                "https://vxtwitter.com/NASA/status/1900000000000000003",
+                "https://vxtwitter.com/NASA/status/1900000000000000002",
+                "https://x.com/NASA/status/1900000000000000001",
+                "https://x.com/NASA/status/1900000000000000000",
+                "https://x.com/nasa/status/1899999999999999998",
+            ]
+        );
+        assert_eq!(p[0].id, "x-1900000000000000003");
+        assert_eq!(p[0].title, "🐦 NASA posted on X: Watch this launch");
+        assert!(x_posts(r#"{"code":404,"message":"NOT_FOUND"}"#, "x").unwrap_err().contains("doesn't exist"));
+        assert!(x_posts("<html>", "x").unwrap_err().contains("tried again"));
+        assert_eq!(x_posts(r#"{"code":200,"results":[]}"#, "x").unwrap(), vec![]);
     }
     #[test]
     fn instagram_posts_and_reels() {

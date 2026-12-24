@@ -60,8 +60,8 @@ pub static SETTINGS: &[Def] = &[
     Def {
         key: "announceStyle",
         label: "Announcements look like",
-        kind: Kind::Select(&["plain", "box"]),
-        default: Fallback::Str("plain"),
+        kind: Kind::Select(&["box", "plain"]),
+        default: Fallback::Str("box"),
     },
     Def {
         key: "communityModules",
@@ -242,6 +242,172 @@ pub fn for_discord(body: &str, max: usize) -> String {
         cut[..cut.rfind('\n').unwrap_or(cut.len())].trim_end()
     )
 }
+/// Where the full update notes can be read.
+pub const NOTES_PAGE: &str = "https://www.basicghostlabs.com/goodboy/updates";
+/// One update's notes, read from its CHANGELOG.md section (the layout in docs/WHATS-NEW-LAYOUT.md).
+#[derive(Debug, Default, PartialEq)]
+pub struct Notes {
+    pub name: Option<String>,
+    pub tagline: Option<String>,
+    /// (topic, its items), in order. Items before the first topic have no topic.
+    pub groups: Vec<(Option<String>, Vec<String>)>,
+    pub fixes: Vec<String>,
+}
+/// A note's bold title with its emoji taken out, so `**🚨 Hacked accounts are stopped.**` stays bold in Discord.
+fn tidy_item(text: &str) -> String {
+    let t = no_emoji(text.trim());
+    match t.strip_prefix("**").and_then(|r| r.split_once("**")) {
+        Some((title, rest)) => format!("**{}**{}", title.trim(), rest),
+        None => t,
+    }
+}
+pub fn notes(body: &str) -> Notes {
+    let mut n = Notes::default();
+    let mut members = false;
+    let mut in_fixes = false;
+    let mut para: Vec<String> = Vec::new();
+    let flush = |para: &mut Vec<String>, n: &mut Notes, in_fixes: bool| {
+        if para.is_empty() {
+            return;
+        }
+        let text = para.join(" ");
+        para.clear();
+        if in_fixes {
+            n.fixes.push(tidy_item(&text));
+        } else {
+            if n.groups.is_empty() {
+                n.groups.push((None, Vec::new()));
+            }
+            n.groups.last_mut().unwrap().1.push(tidy_item(&text));
+        }
+    };
+    for raw in body.lines() {
+        let t = raw.trim();
+        let low = t.to_lowercase();
+        if low == "<!-- members -->" || low == "<!-- /members -->" {
+            members = low == "<!-- members -->";
+            continue;
+        }
+        if members {
+            continue;
+        }
+        if let Some(c) = t.strip_prefix("<!--").and_then(|c| c.strip_suffix("-->")) {
+            if let Some((k, v)) = c.trim().split_once(':') {
+                match k.trim() {
+                    "name" => n.name = Some(v.trim().to_string()),
+                    "tagline" => n.tagline = Some(v.trim().to_string()),
+                    _ => {}
+                }
+            }
+            continue;
+        }
+        if t.starts_with("![") || t.starts_with("Prototype, not for distribution.") {
+            continue;
+        }
+        if let Some(topic) = t.strip_prefix("### ").or_else(|| t.strip_prefix("## ")) {
+            flush(&mut para, &mut n, in_fixes);
+            let topic = no_emoji(topic.trim());
+            in_fixes = topic.eq_ignore_ascii_case("smaller fixes") || topic.eq_ignore_ascii_case("fixes");
+            if !in_fixes {
+                n.groups.push((Some(topic), Vec::new()));
+            }
+            continue;
+        }
+        if t.is_empty() {
+            flush(&mut para, &mut n, in_fixes);
+            continue;
+        }
+        if let Some(item) = t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")) {
+            flush(&mut para, &mut n, in_fixes);
+            para.push(item.to_string());
+            flush(&mut para, &mut n, in_fixes);
+            continue;
+        }
+        para.push(t.to_string());
+    }
+    flush(&mut para, &mut n, in_fixes);
+    n.groups.retain(|g| !g.1.is_empty());
+    n
+}
+/// The admin channel's posts for one update: every feature, topic by topic, over as many cards as it takes (at most
+/// five), then the smaller fixes, and where to read everything.
+pub fn admin_update(version: &str, body: &str, from: &str) -> Vec<Card> {
+    const ROOM: usize = 3_400;
+    const MOST: usize = 5;
+    let n = notes(body);
+    let mut blocks: Vec<String> = Vec::new();
+    for (topic, items) in &n.groups {
+        let mut block = topic.as_ref().map(|t| format!("### {t}\n")).unwrap_or_default();
+        for item in items {
+            let line = format!("- {item}\n");
+            if block.len() + line.len() > ROOM && !block.is_empty() {
+                blocks.push(block.trim_end().to_string());
+                block = topic.as_ref().map(|t| format!("### {t} (continued)\n")).unwrap_or_default();
+            }
+            block.push_str(&line);
+        }
+        blocks.push(block.trim_end().to_string());
+    }
+    if !n.fixes.is_empty() {
+        let shown: Vec<String> = n.fixes.iter().take(12).map(|f| format!("- {f}")).collect();
+        let more = n.fixes.len().saturating_sub(12);
+        blocks.push(format!(
+            "### Smaller fixes\n{}{}",
+            shown.join("\n"),
+            if more > 0 {
+                format!("\n- …and {} in the full notes.", crate::card::count(more as i64, "more fix"))
+            } else {
+                String::new()
+            }
+        ));
+    }
+    // blocks into cards
+    let mut pages: Vec<Vec<String>> = vec![Vec::new()];
+    let mut used = 0;
+    for b in blocks {
+        if used + b.len() > ROOM && !pages.last().unwrap().is_empty() {
+            pages.push(Vec::new());
+            used = 0;
+        }
+        used += b.len() + 5;
+        pages.last_mut().unwrap().push(b);
+    }
+    let cut = pages.len() > MOST;
+    pages.truncate(MOST);
+    let total = pages.len();
+    pages
+        .into_iter()
+        .enumerate()
+        .map(|(k, page)| {
+            let mut card = coloured(0x5865f2).title(if k == 0 {
+                format!("Good Boy updated to {version}")
+            } else {
+                format!("Good Boy {version}, continued ({} of {total})", k + 1)
+            });
+            if k == 0 {
+                match (&n.name, &n.tagline) {
+                    (Some(name), Some(tag)) => card = card.line(format!("**{}**\n{}", no_emoji(name), no_emoji(tag))),
+                    (Some(name), None) => card = card.line(format!("**{}**", no_emoji(name))),
+                    (None, Some(tag)) => card = card.line(no_emoji(tag)),
+                    _ => {}
+                }
+            }
+            for (i, b) in page.into_iter().enumerate() {
+                if i > 0 || k == 0 && (n.name.is_some() || n.tagline.is_some()) {
+                    card = card.line("---");
+                }
+                card = card.line(b);
+            }
+            if k + 1 == total {
+                if cut {
+                    card = card.line("There's more in the full notes.");
+                }
+                card = card.line(format!("-# Updated from {from} · Full notes: {NOTES_PAGE}"));
+            }
+            card
+        })
+        .collect()
+}
 /// Compares versions like semver: 4.0.0-dev.7 < 4.0.0-dev.10 < 4.0.0.
 pub fn newer(a: &str, b: &str) -> std::cmp::Ordering {
     let key = |v: &str| {
@@ -312,19 +478,30 @@ impl BotNews<'_> {
             .map(|c| vec![Action::Send { channel: c, card, ping: Vec::new(), roles: Vec::new() }])
             .unwrap_or_default()
     }
-    /// Member news, as a plain message (in parts) or a card with a title, pinging the role if one is set.
+    /// Member news, as a card with a title (or, with the plain style, a message in parts with the title as a
+    /// heading), pinging the role if one is set.
     pub fn post_announcement(&self, text: &str, title: &str) -> Vec<Action> {
         let (text, title) = (&no_emoji(text), &no_emoji(title));
         let Some(channel) = self.channel("announceChannel") else { return Vec::new() };
         let role = self.settings.text(self.guild, MODULE, "pingRole").filter(|r| !r.is_empty());
-        if self.settings.text(self.guild, MODULE, "announceStyle").as_deref() == Some("box") {
-            let mut card = coloured(0xf2a93b).title(title).line(text.chars().take(3800).collect::<String>());
+        if self.settings.text(self.guild, MODULE, "announceStyle").as_deref() != Some("plain") {
+            let mut card = coloured(0xf2a93b).title(title);
+            for (k, part) in text.trim().split("\n\n").filter(|p| !p.trim().is_empty()).enumerate() {
+                if k > 0 {
+                    card = card.line("");
+                }
+                card = card.line(part.trim().chars().take(3600).collect::<String>());
+            }
+            if card.lines.is_empty() {
+                card = card.line(text.chars().take(3600).collect::<String>());
+            }
             if let Some(r) = &role {
-                card = card.line(format!("<@&{r}>"));
+                card = card.line(format!("-# <@&{r}>"));
             }
             return vec![Action::Send { channel, card, ping: Vec::new(), roles: role.into_iter().collect() }];
         }
-        split_message(text, if role.is_some() { 1950 } else { 2000 })
+        let body = if title.trim().is_empty() { text.to_string() } else { format!("## {title}\n{text}") };
+        split_message(&body, if role.is_some() { 1950 } else { 2000 })
             .into_iter()
             .enumerate()
             .map(|(n, part)| {
@@ -393,22 +570,21 @@ impl BotNews<'_> {
                 news.sort_by(|a, b| newer(&a.0, &b.0));
                 for (v, body) in news {
                     if self.settings.bool(self.guild, MODULE, "adminUpdates") {
-                        out.extend(
-                            self.admin(
-                                coloured(0x5865f2)
-                                    .title(format!("Good Boy updated to {v}"))
-                                    .line(for_discord(&body, 3800))
-                                    .line(format!("-# Updated from {last}")),
-                            ),
-                        );
+                        for card in admin_update(&v, &body, &last) {
+                            out.extend(self.admin(card));
+                        }
                     }
                     if let Some(members) =
                         member_notes(&body).filter(|_| self.settings.bool(self.guild, MODULE, "communityUpdates"))
                     {
+                        let title = match notes(&body).name {
+                            Some(name) => format!("{} is here", no_emoji(&name)),
+                            None => format!("What's new in Good Boy {v}"),
+                        };
                         out.extend(self.announce(
                             &format!("v{v}"),
-                            &members,
-                            &format!("What's new in Good Boy {v}"),
+                            &format!("{members}\n\n-# Good Boy {v}"),
+                            &title,
                             now,
                         ));
                     }
@@ -629,5 +805,47 @@ mod whats_new_tests {
         let four = &all.iter().find(|(v, _)| v == "4.0.0").unwrap().1;
         assert!(four.contains("### Color pickers"));
         assert!(!four.contains("<!--"));
+    }
+}
+#[cfg(test)]
+mod post_tests {
+    use super::*;
+    /// This build's own update, as the admin channel and members would see it.
+    #[test]
+    fn this_update_posts_cleanly() {
+        let (v, body) = sections(CHANGELOG).into_iter().next().unwrap();
+        let cards = admin_update(&v, &body, "4.4.2");
+        assert!((1..=5).contains(&cards.len()), "{} admin posts", cards.len());
+        let all: String = cards.iter().map(|c| c.lines.join("\n")).collect::<Vec<_>>().join("\n");
+        for c in &cards {
+            c.check().unwrap();
+        }
+        assert!(
+            !all.contains("<!--") && !all.contains("- ** ") && !all.contains("![") && !all.contains("__**"),
+            "{all}"
+        );
+        let n = notes(&body);
+        let features: usize = n.groups.iter().map(|g| g.1.len()).sum();
+        // every feature reaches staff, unless there were more than five posts' worth
+        assert_eq!(all.matches("\n- **").count() + usize::from(all.starts_with("- **")), features, "{all}");
+        assert!(cards.last().unwrap().lines.last().unwrap().contains(NOTES_PAGE));
+        if let Some(m) = member_notes(&body) {
+            assert!(m.chars().next().is_some_and(|c| c.is_uppercase()), "members post starts with a capital: {m}");
+            assert!(!m.to_lowercase().contains("dashboard") && !m.contains("/security"), "staff things stay out: {m}");
+        }
+    }
+    #[test]
+    fn notes_read_names_topics_and_fixes() {
+        let body = "<!-- name: The Big One -->\n<!-- tagline: Lots. -->\n<!-- members -->\nhi\n<!-- /members -->\n\n**⬇️ First.** It works.\n![pic](a.png)\n\n### Music\n\n**🎵 Songs.** They play\non two lines.\n\n### Smaller fixes\n\n- One.\n- Two.\n";
+        let n = notes(body);
+        assert_eq!((n.name.as_deref(), n.tagline.as_deref()), (Some("The Big One"), Some("Lots.")));
+        assert_eq!(
+            n.groups,
+            vec![
+                (None, vec!["**First.** It works.".to_string()]),
+                (Some("Music".to_string()), vec!["**Songs.** They play on two lines.".to_string()])
+            ]
+        );
+        assert_eq!(n.fixes, ["One.", "Two."]);
     }
 }

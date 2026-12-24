@@ -277,6 +277,58 @@ async fn instagram(web: &reqwest::Client, name: &str) -> Result<Vec<FeedItem>, S
     }
     gb_core::social::instagram_posts(&body, name)
 }
+/// Where X posts are read from. X charges for its own API, so Good Boy uses FxTwitter's free public one (the same
+/// people who run fxtwitter.com), with no X account or key on our side. Another service with the same answers can be
+/// used by setting GOODBOY_X_SOURCE to its address.
+fn x_source() -> String {
+    std::env::var("GOODBOY_X_SOURCE")
+        .ok()
+        .map(|s| s.trim().trim_end_matches('/').to_string())
+        .filter(|s| s.starts_with("https://"))
+        .unwrap_or_else(|| "https://api.fxtwitter.com".into())
+}
+/// X: the account's latest posts. The full list is asked for first; when that fails, the list of posts with
+/// pictures and videos (a separate answer that keeps working when the other one doesn't).
+async fn x(web: &reqwest::Client, name: &str) -> Result<Vec<FeedItem>, String> {
+    let base = x_source();
+    let mut why = "X didn't answer. It will be tried again.".to_string();
+    for path in ["statuses?count=20&with_replies=1", "media?count=20"] {
+        let url = format!("{base}/2/profile/{name}/{path}");
+        let sent = web
+            .get(&url)
+            .header("User-Agent", "GoodBoy (Discord bot; https://www.basicghostlabs.com/goodboy)")
+            .header("Accept", "application/json")
+            .timeout(std::time::Duration::from_secs(20))
+            .send()
+            .await;
+        let Ok(r) = sent else { continue };
+        let status = r.status().as_u16();
+        let Ok(b) = r.bytes().await else { continue };
+        if b.len() > 4_000_000 {
+            continue;
+        }
+        let body = String::from_utf8_lossy(&b);
+        if status == 404 && body.contains("NOT_FOUND") && path.starts_with("statuses") {
+            return Err("That X account doesn't exist, or it has no posts.".into());
+        }
+        if status == 429 {
+            why = "X is asking Good Boy to slow down. It will be tried again.".into();
+            continue;
+        }
+        if !(200..300).contains(&status) {
+            continue;
+        }
+        if status == 204 {
+            return Ok(Vec::new());
+        }
+        match gb_core::social::x_posts(&body, name) {
+            Ok(items) => return Ok(items),
+            Err(e) if e.contains("doesn't exist") || e.contains("private") => return Err(e),
+            Err(e) => why = e,
+        }
+    }
+    Err(why)
+}
 /// A provider's items right now.
 pub async fn items(web: &reqwest::Client, provider: &str, target: &str) -> Result<Vec<FeedItem>, String> {
     match provider {
@@ -285,6 +337,7 @@ pub async fn items(web: &reqwest::Client, provider: &str, target: &str) -> Resul
         "kick" => kick(web, target).await,
         "tiktok" => tiktok(web, target).await,
         "instagram" => instagram(web, target).await,
+        "x" => x(web, target).await,
         "freegames" => {
             let body = text(web, &free_games_url(target), 2_000_000).await?;
             // an empty list comes back as an object with a status message, which just means nothing is free right now
@@ -318,6 +371,11 @@ pub async fn resolve(web: &reqwest::Client, provider: &str, lookup: &str) -> Res
             bluesky(web, lookup).await?;
             Ok(lookup.to_string())
         }
+        // a name X says isn't there is refused now; X being slow is not a reason to refuse the feed
+        "x" => match x(web, lookup).await {
+            Err(e) if e.contains("doesn't exist") => Err(e),
+            _ => Ok(lookup.to_string()),
+        },
         _ => Ok(lookup.to_string()),
     }
 }
