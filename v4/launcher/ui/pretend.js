@@ -2972,15 +2972,13 @@
         for (let i = 0; i < menu.roleIds.length; i += 5)
           parts.push({
             type: 1,
-            components: menu.roleIds
-              .slice(i, i + 5)
-              .map((id) => ({
-                type: 2,
-                style: 2,
-                custom_id: 'rolemenu:btn:' + id,
-                label: name(id),
-                emoji: menu.emojis[id] ? { name: menu.emojis[id] } : undefined,
-              })),
+            components: menu.roleIds.slice(i, i + 5).map((id) => ({
+              type: 2,
+              style: 2,
+              custom_id: 'rolemenu:btn:' + id,
+              label: name(id),
+              emoji: menu.emojis[id] ? { name: menu.emojis[id] } : undefined,
+            })),
           });
       return { flags: 32768, components: [{ type: 17, components: parts }] };
     },

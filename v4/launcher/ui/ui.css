@@ -4527,3 +4527,30 @@ html[data-motion='less'] .nconfetti {
     grid-template-columns: 1fr;
   }
 }
+
+/* Build your own: When, Only if and Then read as steps of one rule */
+p.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+p.eyebrow::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.card.soft {
+  background: var(--hover);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  box-shadow: none;
+}
