@@ -57,7 +57,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "trivia",
-        about: "Trivia: answer in 20 seconds, streaks pay more",
+        about: "Trivia: answer in 15 seconds, streaks pay more",
         module: crate::casino::MODULE,
         options: &[
             BET,
@@ -108,12 +108,12 @@ pub const COMMANDS: &[CommandSpec] = &[
 ];
 /// (id, emoji, name, one line about it).
 pub const MINI: &[(&str, &str, &str, &str)] = &[
-    ("tower", "🗼", "Treasure Climb", "climb 8 floors, up to 19.54x"),
-    ("wires", "💣", "Bomb Squad", "cut the safe wires, up to 4.8x"),
-    ("bingo", "🔢", "Bingo", "a line in 4 draws pays 20x"),
-    ("memory", "🃏", "Memory", "match the pairs, up to 2.5x"),
-    ("hangman", "🎈", "Balloon Rescue", "guess the word, up to 2.7x"),
-    ("trivia", "❓", "Trivia", "answer fast, streaks pay up to 2.1x"),
+    ("tower", "🗼", "Treasure Climb", "Climb 8 floors, up to 19.54x"),
+    ("wires", "💣", "Bomb Squad", "Cut the safe wires, up to 4.8x"),
+    ("bingo", "🔢", "Bingo", "A line in 4 draws pays 20x"),
+    ("memory", "🃏", "Memory", "Match the pairs, up to 1.4x"),
+    ("hangman", "🎈", "Balloon Rescue", "Guess the word, up to 1.34x"),
+    ("trivia", "❓", "Trivia", "Answer fast, streaks pay up to 1.35x"),
 ];
 const SESSION_MS: i64 = 10 * 60_000;
 fn mini(game: &str) -> (&'static str, &'static str, &'static str, &'static str) {
@@ -358,29 +358,22 @@ pub fn memory_start(bet: i64, at: i64, rng: Rng) -> Memory {
     shuffle(&mut cards, rng);
     Memory { bet, at, cards, status: "playing".into(), ..Default::default() }
 }
-/// Good Boy 3's table by mistakes, plus a bonus for the best run of matches in a row.
+/// What a finished board pays by mistakes (pairs turned over that didn't match), plus a little for a long run of
+/// matches. A player with a perfect memory makes 4 or 5 mistakes on most boards, so this pays them about 1.15x on
+/// average: a small edge for playing well, not a way to double coins every minute.
 pub fn memory_mult(mistakes: u32, best: u32) -> f64 {
-    let base = if mistakes <= 6 {
-        2.0
-    } else if mistakes <= 10 {
-        1.4
-    } else if mistakes <= 14 {
-        1.0
-    } else {
-        0.0
+    let base = match mistakes {
+        0..=3 => 1.35,
+        4 => 1.2,
+        5 => 1.05,
+        6..=8 => 0.9,
+        9..=12 => 0.5,
+        _ => 0.0,
     };
     if base == 0.0 {
         0.0
     } else {
-        round2(
-            base + if best >= 5 {
-                0.5
-            } else if best >= 3 {
-                0.2
-            } else {
-                0.0
-            },
-        )
+        round2(base + if best >= 6 { 0.05 } else { 0.0 })
     }
 }
 /// Flips a card. Two open cards that don't match turn back over on the next flip.
@@ -416,8 +409,102 @@ pub fn memory_flip(s: &mut Memory, k: usize) {
 pub const HANGMAN_LIVES: u32 = 6;
 /// Good Boy 3's words, sorted into categories so the player gets a clue.
 pub const HANGMAN_WORDS: &[(&str, &[&str])] = &[
-    ("Animals", &["puppy", "penguin", "dolphin", "octopus", "hamster", "giraffe", "kangaroo", "squirrel"]),
-    ("Food", &["biscuit", "pancake", "sandwich", "popcorn", "pretzel", "cupcake", "avocado", "pineapple", "cookie"]),
+    (
+        "Animals",
+        &[
+            "puppy",
+            "penguin",
+            "dolphin",
+            "octopus",
+            "hamster",
+            "giraffe",
+            "kangaroo",
+            "squirrel",
+            "badger",
+            "beaver",
+            "buffalo",
+            "camel",
+            "cheetah",
+            "chipmunk",
+            "coyote",
+            "donkey",
+            "ferret",
+            "flamingo",
+            "gazelle",
+            "gorilla",
+            "hedgehog",
+            "jaguar",
+            "koala",
+            "lobster",
+            "meerkat",
+            "moose",
+            "otter",
+            "panther",
+            "parrot",
+            "pelican",
+            "raccoon",
+            "reindeer",
+            "rhino",
+            "salmon",
+            "seahorse",
+            "sparrow",
+            "tortoise",
+            "walrus",
+            "weasel",
+            "wolverine",
+            "zebra",
+            "falcon",
+            "jellyfish",
+            "lemur",
+            "ostrich",
+            "porcupine",
+        ],
+    ),
+    (
+        "Food",
+        &[
+            "biscuit",
+            "pancake",
+            "sandwich",
+            "popcorn",
+            "pretzel",
+            "cupcake",
+            "avocado",
+            "pineapple",
+            "cookie",
+            "burrito",
+            "brownie",
+            "cheddar",
+            "cinnamon",
+            "coconut",
+            "croissant",
+            "dumpling",
+            "lasagna",
+            "lemonade",
+            "meatball",
+            "muffin",
+            "noodle",
+            "omelet",
+            "pickle",
+            "pumpkin",
+            "ravioli",
+            "sausage",
+            "spaghetti",
+            "strawberry",
+            "taco",
+            "tomato",
+            "waffle",
+            "yogurt",
+            "broccoli",
+            "cabbage",
+            "blueberry",
+            "cucumber",
+            "garlic",
+            "mushroom",
+            "pudding",
+            "sushi",
+        ],
+    ),
     (
         "Nature",
         &[
@@ -437,11 +524,62 @@ pub const HANGMAN_WORDS: &[(&str, &[&str])] = &[
             "horizon",
             "sunrise",
             "midnight",
+            "canyon",
+            "desert",
+            "forest",
+            "lagoon",
+            "river",
+            "valley",
+            "swamp",
+            "tundra",
+            "pebble",
+            "boulder",
+            "breeze",
+            "drizzle",
+            "hurricane",
+            "lightning",
+            "puddle",
+            "sunset",
+            "seashell",
+            "tulip",
+            "daisy",
+            "orchid",
+            "acorn",
+            "bamboo",
         ],
     ),
     (
         "Space",
-        &["galaxy", "rocket", "planet", "telescope", "satellite", "spaceship", "meteor", "comet", "nebula", "eclipse"],
+        &[
+            "galaxy",
+            "rocket",
+            "planet",
+            "telescope",
+            "satellite",
+            "spaceship",
+            "meteor",
+            "comet",
+            "nebula",
+            "eclipse",
+            "asteroid",
+            "astronaut",
+            "cosmos",
+            "crater",
+            "gravity",
+            "jupiter",
+            "mercury",
+            "neptune",
+            "orbit",
+            "saturn",
+            "starlight",
+            "sunspot",
+            "universe",
+            "uranus",
+            "venus",
+            "capsule",
+            "lunar",
+            "launchpad",
+        ],
     ),
     (
         "Fantasy",
@@ -462,6 +600,22 @@ pub const HANGMAN_WORDS: &[(&str, &[&str])] = &[
             "robot",
             "adventure",
             "mystery",
+            "potion",
+            "griffin",
+            "sorcerer",
+            "enchanted",
+            "giant",
+            "troll",
+            "werewolf",
+            "fairy",
+            "dungeon",
+            "crown",
+            "scepter",
+            "spellbook",
+            "amulet",
+            "cauldron",
+            "centaur",
+            "ghost",
         ],
     ),
     (
@@ -486,11 +640,141 @@ pub const HANGMAN_WORDS: &[(&str, &[&str])] = &[
             "helicopter",
             "puzzle",
             "pyramid",
+            "bicycle",
+            "calendar",
+            "camera",
+            "envelope",
+            "flashlight",
+            "hammock",
+            "ladder",
+            "magnet",
+            "necklace",
+            "pillow",
+            "scissors",
+            "stapler",
+            "suitcase",
+            "sweater",
+            "teapot",
+            "toaster",
+            "trampoline",
+            "wallet",
+            "zipper",
         ],
     ),
-    ("Places", &["harbour", "lighthouse", "library", "museum", "carnival", "festival"]),
-    ("Music and art", &["orchestra", "guitar", "trumpet", "violin", "drummer", "painter", "sculpture"]),
-    ("Treasures", &["diamond", "emerald", "sapphire", "crystal", "marble", "velvet"]),
+    (
+        "Places",
+        &[
+            "harbor",
+            "lighthouse",
+            "library",
+            "museum",
+            "carnival",
+            "festival",
+            "airport",
+            "bakery",
+            "castle",
+            "cinema",
+            "factory",
+            "farmhouse",
+            "hospital",
+            "igloo",
+            "mansion",
+            "market",
+            "palace",
+            "stadium",
+            "theater",
+            "village",
+            "bridge",
+            "temple",
+            "aquarium",
+        ],
+    ),
+    (
+        "Music and art",
+        &[
+            "orchestra",
+            "guitar",
+            "trumpet",
+            "violin",
+            "drummer",
+            "painter",
+            "sculpture",
+            "banjo",
+            "cello",
+            "clarinet",
+            "harmonica",
+            "keyboard",
+            "melody",
+            "piano",
+            "saxophone",
+            "trombone",
+            "ukulele",
+            "xylophone",
+            "canvas",
+            "easel",
+            "portrait",
+            "sketch",
+            "rhythm",
+            "chorus",
+        ],
+    ),
+    (
+        "Treasures",
+        &[
+            "diamond", "emerald", "sapphire", "crystal", "marble", "velvet", "amethyst", "bronze", "copper", "garnet",
+            "golden", "jewel", "locket", "opal", "pearl", "platinum", "ruby", "silver", "topaz", "trophy",
+        ],
+    ),
+    (
+        "Games",
+        &[
+            "controller",
+            "joystick",
+            "arcade",
+            "checkers",
+            "chess",
+            "dominoes",
+            "marbles",
+            "pinball",
+            "puzzle",
+            "scrabble",
+            "trivia",
+            "sudoku",
+            "crossword",
+            "dice",
+            "cards",
+            "bingo",
+            "jigsaw",
+            "boardgame",
+        ],
+    ),
+    (
+        "Sports",
+        &[
+            "baseball",
+            "basketball",
+            "football",
+            "hockey",
+            "soccer",
+            "tennis",
+            "volleyball",
+            "archery",
+            "bowling",
+            "boxing",
+            "cricket",
+            "cycling",
+            "fencing",
+            "golf",
+            "karate",
+            "rugby",
+            "skating",
+            "skiing",
+            "surfing",
+            "swimming",
+            "wrestling",
+            "marathon",
+        ],
+    ),
 ];
 #[derive(Serialize, Deserialize, Default, Clone, Debug)]
 pub struct Hangman {
@@ -519,9 +803,10 @@ pub fn hangman_start(bet: i64, at: i64, rng: Rng) -> Hangman {
     }
     Hangman { bet, at, word: word.into(), category: category.into(), status: "guessing".into(), ..Default::default() }
 }
-/// Pays more for fewer popped balloons (Good Boy 3's numbers), plus the whole-word bonus.
+/// Pays more for fewer popped balloons, plus the whole-word bonus: 1.1x with every balloon gone but one, up to
+/// 1.34x with none popped and the word guessed early.
 pub fn hangman_mult(s: &Hangman) -> f64 {
-    round2(1.3 + (HANGMAN_LIVES - s.wrong.min(HANGMAN_LIVES)) as f64 * 0.15 + s.bonus)
+    round2(1.05 + (HANGMAN_LIVES - s.wrong.min(HANGMAN_LIVES)) as f64 * 0.04 + s.bonus)
 }
 fn hidden(s: &Hangman) -> Vec<char> {
     let mut left: Vec<char> = s.word.chars().filter(|c| !s.guessed.contains(c)).collect();
@@ -542,7 +827,7 @@ pub fn hangman_guess(s: &mut Hangman, raw: &str) -> (String, u32) {
     if g.len() > 1 {
         if g == s.word {
             // guessing the word with letters still hidden earns a little more
-            s.bonus = (hidden(s).len() as f64 * 0.1).min(0.5);
+            s.bonus = (hidden(s).len() as f64 * 0.02).min(0.05);
             s.status = "won".into();
             return ("You got the word!".into(), 0);
         }
@@ -594,10 +879,10 @@ pub fn hangman_hint(s: &mut Hangman, pick: u32) -> Option<char> {
 }
 
 // Trivia
-pub const TRIVIA_MS: i64 = 20_000;
+pub const TRIVIA_MS: i64 = 15_000;
 /// A little slack for the time a press takes to arrive.
 const TRIVIA_GRACE_MS: i64 = 2_000;
-const TRIVIA_FAST_MS: i64 = 7_000;
+const TRIVIA_FAST_MS: i64 = 5_000;
 #[derive(Serialize, Deserialize, Default, Clone, Debug)]
 pub struct Trivia {
     pub bet: i64,
@@ -611,31 +896,39 @@ pub struct Trivia {
     pub pick: Option<usize>,
     pub status: String,
 }
+/// How many questions a member was asked lately are kept, so they aren't asked again.
+const TRIVIA_REMEMBERED: usize = 500;
+/// A short mark for a question, to remember it was asked.
+fn question_mark(q: &str) -> u64 {
+    q.trim()
+        .to_lowercase()
+        .bytes()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3))
+}
+/// How many questions can be asked for this category ("any" or an unknown one is the whole pool).
+fn pool_size(wanted: &str) -> usize {
+    let all = pool();
+    all.iter().find(|c| c.id == wanted).map(|c| c.rows.len()).unwrap_or_else(|| all.iter().map(|c| c.rows.len()).sum())
+}
 pub fn trivia_label(cat: &str) -> &'static str {
     pool().iter().find(|c| c.id == cat).map(|c| c.label).unwrap_or("Anything")
 }
 pub fn trivia_start(bet: i64, at: i64, wanted: &str, rng: Rng) -> Trivia {
+    trivia_start_fresh(bet, at, wanted, rng, &|_| false)
+}
+/// A new question, passing over the ones `asked_lately` says this member had lately (unless every one is).
+pub fn trivia_start_fresh(bet: i64, at: i64, wanted: &str, rng: Rng, asked_lately: &dyn Fn(&str) -> bool) -> Trivia {
     let all = pool();
-    let cats: Vec<_> = all.iter().filter(|c| c.id == wanted).collect();
     // "any" picks a question from the whole pool, so a big category turns up more often than a small one
-    let (cat, row) = if cats.is_empty() {
-        let total: usize = all.iter().map(|c| c.rows.len()).sum();
-        let mut n = rng(total as u32) as usize;
-        let c = all
-            .iter()
-            .find(|c| {
-                if n < c.rows.len() {
-                    true
-                } else {
-                    n -= c.rows.len();
-                    false
-                }
-            })
-            .unwrap_or(&all[0]);
-        (c.id, c.rows[n.min(c.rows.len() - 1)])
-    } else {
-        (cats[0].id, cats[0].rows[rng(cats[0].rows.len() as u32) as usize])
+    let list: Vec<(&'static str, [&'static str; 5])> = match all.iter().find(|c| c.id == wanted && !c.rows.is_empty()) {
+        Some(c) => c.rows.iter().map(|r| (c.id, *r)).collect(),
+        None => all.iter().flat_map(|c| c.rows.iter().map(move |r| (c.id, *r))).collect(),
     };
+    let first = rng(list.len() as u32) as usize % list.len();
+    let (cat, row) = (0..list.len())
+        .map(|k| list[(first + k) % list.len()])
+        .find(|(_, r)| !asked_lately(r[0]))
+        .unwrap_or(list[first]);
     let mut order = [1usize, 2, 3, 4];
     shuffle(&mut order, rng);
     Trivia {
@@ -650,10 +943,11 @@ pub fn trivia_start(bet: i64, at: i64, wanted: &str, rng: Rng) -> Trivia {
         status: "asking".into(),
     }
 }
-/// A right answer pays 1.6x, 1.8x when it comes within 7 seconds, plus 0.05x for each right answer in a row before
-/// it (up to 0.3x).
+/// A right answer pays 1.15x, 1.25x when it comes within 5 seconds, plus 0.02x for each right answer in a row before
+/// it (up to 0.1x). With four answers to pick from, that is a small edge for knowing things, not a way to double coins
+/// every minute.
 pub fn trivia_mult(elapsed_ms: i64, streak: i64) -> f64 {
-    round2(if elapsed_ms <= TRIVIA_FAST_MS { 1.8 } else { 1.6 } + streak.clamp(0, 6) as f64 * 0.05)
+    round2(if elapsed_ms <= TRIVIA_FAST_MS { 1.25 } else { 1.15 } + streak.clamp(0, 5) as f64 * 0.02)
 }
 
 // Paddle Duel
@@ -792,6 +1086,45 @@ impl Games<'_> {
     }
     fn ar_drop(&self, game: &str, user: &str) {
         self.data().delete(&Self::ar_key(game, user));
+    }
+    /// Pays a won skill game (trivia, Memory, Balloon Rescue), within the server's limits: the most one game can win,
+    /// and the most these games can win a member in a day (UTC). Returns what was paid and, when a limit cut the
+    /// win, a line saying so. The bet itself always comes back.
+    fn skill_pay(&self, user: &str, game: &str, bet: i64, mult: f64, now: i64) -> (i64, Option<String>) {
+        let win = pays(bet, mult) - bet;
+        if win <= 0 {
+            return (self.ar_pay(user, game, bet, mult), None);
+        }
+        let (one, day_cap) = (self.int("skillWinCap"), self.int("skillDayCap"));
+        let day_key = format!("skw:{user}:{}", now.div_euclid(86_400_000));
+        let today = self.data().get(&day_key).and_then(|v| v.as_i64()).unwrap_or(0);
+        let mut allowed = win;
+        if one > 0 {
+            allowed = allowed.min(one);
+        }
+        if day_cap > 0 {
+            allowed = allowed.min((day_cap - today).max(0));
+        }
+        let back = bet + allowed;
+        self.give(user, back, &format!("{} win", mini(game).2));
+        self.record(user, game, bet, back);
+        if allowed > 0 {
+            self.data().set(&day_key, &json!(today + allowed));
+        }
+        let note = if allowed == win {
+            None
+        } else if day_cap > 0 && today + allowed >= day_cap {
+            Some(format!(
+                "-# You've reached today's limit for winnings from trivia, Memory and Balloon Rescue ({}), so the rest \
+                 of this win wasn't paid. It resets at midnight UTC.",
+                self.coins(day_cap)
+            ))
+        } else {
+            Some(format!("-# One game can win at most {} here, so the rest wasn't paid.", self.coins(one)))
+        };
+        // yesterday's count is no longer needed
+        self.data().delete(&format!("skw:{user}:{}", now.div_euclid(86_400_000) - 1));
+        (back, note)
     }
     /// Pays a finished game and writes it into the player's record.
     fn ar_pay(&self, user: &str, game: &str, bet: i64, mult: f64) -> i64 {
@@ -1346,9 +1679,13 @@ impl Games<'_> {
         let mut note = None;
         if s.status == "done" {
             let mult = memory_mult(s.mistakes, s.best);
-            let back = self.ar_pay(user, "memory", s.bet, mult);
+            let (back, limit) = self.skill_pay(user, "memory", s.bet, mult, now);
             note = Some(if mult > 0.0 {
-                format!("🧠 That pays **{}**: you got {}.", x(mult), self.coins(back))
+                let said = format!("🧠 That pays **{}**: you got {}.", x(mult), self.coins(back));
+                match limit {
+                    Some(l) => format!("{said}\n{l}"),
+                    None => said,
+                }
             } else {
                 "Too many mistakes this time, so you lost your bet.".to_string()
             });
@@ -1458,11 +1795,12 @@ impl Games<'_> {
         now: i64,
     ) -> Vec<Action> {
         if s.status == "won" {
-            note = Some(format!(
-                "🎉 It was **{}**! You won {}.",
-                s.word.to_uppercase(),
-                self.coins(self.ar_pay(user, "hangman", s.bet, hangman_mult(&s)))
-            ));
+            let (back, limit) = self.skill_pay(user, "hangman", s.bet, hangman_mult(&s), now);
+            let said = format!("🎉 It was **{}**! You won {}.", s.word.to_uppercase(), self.coins(back));
+            note = Some(match limit {
+                Some(l) => format!("{said}\n{l}"),
+                None => said,
+            });
         }
         if s.status == "lost" {
             self.ar_pay(user, "hangman", s.bet, 0.0);
@@ -1526,7 +1864,7 @@ impl Games<'_> {
             _ => "",
         };
         let small = if live {
-            "Answer within 7 seconds for 1.8x, later for 1.6x. Every right answer in a row adds 0.05x."
+            "Answer within 5 seconds for 1.25x, later for 1.15x. Every right answer in a row adds 0.02x."
         } else {
             ""
         };
@@ -1602,14 +1940,18 @@ impl Games<'_> {
         } else if pick == s.right {
             s.status = "right".into();
             let mult = trivia_mult(elapsed, streak);
-            let back = self.ar_pay(user, "trivia", s.bet, mult);
+            let (back, limit) = self.skill_pay(user, "trivia", s.bet, mult, now);
             self.data().set(&format!("trs:{user}"), &json!(streak + 1));
-            format!(
+            let said = format!(
                 "✅ Right in {:.1} seconds: **{}** pays {}.",
                 elapsed.max(0) as f64 / 1000.0,
                 x(mult),
                 self.coins(back)
-            )
+            );
+            match limit {
+                Some(l) => format!("{said}\n{l}"),
+                None => said,
+            }
         } else {
             s.status = "wrong".into();
             format!("❌ It was **{right_answer}**.")
@@ -1684,7 +2026,18 @@ impl Games<'_> {
                 self.hangman_card(u, &s, None, 0, now)
             }
             _ => {
-                let s = trivia_start(bet, now, category, rng);
+                // a question this member was asked lately is not asked again, so answers can't just be learned
+                let key = format!("trq:{u}");
+                let mut recent: Vec<u64> =
+                    self.data().get(&key).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+                let s = trivia_start_fresh(bet, now, category, rng, &|q| recent.contains(&question_mark(q)));
+                recent.retain(|q| *q != question_mark(&s.q));
+                recent.push(question_mark(&s.q));
+                let keep = TRIVIA_REMEMBERED.min(pool_size(category) * 3 / 4).max(1);
+                if recent.len() > keep {
+                    recent.drain(..recent.len() - keep);
+                }
+                self.data().set(&key, &json!(recent));
                 self.ar_save(game, u, &s);
                 self.trivia_card(u, &s, None, now)
             }
@@ -1705,7 +2058,7 @@ impl Games<'_> {
     fn panel(&self) -> Card {
         let mut card = Card::new(Area::Games).title("🕹️ Arcade")
             .line("Pick a game. Each button opens a private popup just for you.")
-            .line(format!("🎰 **Slots** · Jackpot pool {}\n🃏 **Blackjack** · Pays 3 to 2\n🪙 **Coin flip** · Call it right to double up\n🎣 **Fishing** · Cast, reel and collect\n🏓 **Paddle Duel** · a rally against Good Boy", self.coins(self.pool())))
+            .line(format!("🎰 **Slots** · Jackpot pool {}\n🃏 **Blackjack** · Pays 3 to 2\n🪙 **Coin flip** · Call it right to double up\n🎣 **Fishing** · Cast, reel and collect\n🏓 **Paddle Duel** · A rally against Good Boy", self.coins(self.pool())))
             .line(MINI.iter().filter(|m| self.on(m.0)).map(|m| format!("{} **{}** · {}", m.1, m.2, m.3)).collect::<Vec<_>>().join("\n"))
             .line("-# Play money only. Coins cannot be bought or cashed out.");
         for (id, emoji, label) in [
@@ -2193,8 +2546,91 @@ mod tests {
         assert_eq!((s.status.as_str(), s.best), ("done", 2));
         assert_eq!(
             (memory_mult(0, 8), memory_mult(6, 3), memory_mult(7, 0), memory_mult(14, 5), memory_mult(15, 8)),
-            (2.5, 2.2, 1.4, 1.5, 0.0)
+            (1.4, 0.9, 0.9, 0.0, 0.0)
         );
+        assert_eq!(
+            (memory_mult(3, 2), memory_mult(4, 2), memory_mult(5, 6), memory_mult(12, 2)),
+            (1.35, 1.2, 1.1, 0.5)
+        );
+    }
+    /// A member with a perfect memory, who never turns over a card they have seen without its pair, still only
+    /// gets a small edge: Memory is not a money printer.
+    #[test]
+    fn a_perfect_memory_earns_only_a_little() {
+        let mut rng = lcg(11);
+        let games = 4000;
+        let mut paid = 0.0;
+        for _ in 0..games {
+            let mut s = memory_start(100, 0, &mut rng);
+            let mut seen: Vec<Option<usize>> = vec![None; 16];
+            let mut next = 0;
+            while s.status == "playing" {
+                let open = |s: &Memory, seen: &[Option<usize>]| {
+                    (0..16).find(|&a| {
+                        !s.found.contains(&a)
+                            && seen[a].is_some()
+                            && (0..16).any(|b| b != a && !s.found.contains(&b) && seen[b] == seen[a])
+                    })
+                };
+                if let Some(a) = open(&s, &seen) {
+                    let b = (0..16).find(|&b| b != a && !s.found.contains(&b) && seen[b] == seen[a]).unwrap();
+                    memory_flip(&mut s, a);
+                    memory_flip(&mut s, b);
+                    continue;
+                }
+                let a = next;
+                next += 1;
+                memory_flip(&mut s, a);
+                seen[a] = Some(s.cards[a]);
+                let b = (0..16).find(|&b| b != a && !s.found.contains(&b) && seen[b] == seen[a]).unwrap_or_else(|| {
+                    next += 1;
+                    next - 1
+                });
+                memory_flip(&mut s, b);
+                seen[b] = Some(s.cards[b]);
+            }
+            paid += memory_mult(s.mistakes, s.best);
+        }
+        let average = paid / games as f64;
+        assert!((1.05..1.2).contains(&average), "a perfect memory averages {average:.3}x");
+    }
+    /// A member who knows the whole word list and always guesses the letter most of the possible words have.
+    #[test]
+    fn knowing_every_word_earns_only_a_little() {
+        let (mut paid, mut games) = (0.0, 0);
+        for (cat, words) in HANGMAN_WORDS {
+            for word in words.iter() {
+                let mut s = Hangman {
+                    word: word.to_string(),
+                    category: cat.to_string(),
+                    status: "guessing".into(),
+                    ..Default::default()
+                };
+                while s.status == "guessing" {
+                    let fits: Vec<&&str> = words
+                        .iter()
+                        .filter(|w| {
+                            w.len() == s.word.len()
+                                && s.guessed.iter().all(|g| w.contains(*g) == s.word.contains(*g))
+                                && w.chars().zip(s.word.chars()).all(|(a, b)| a == b || !s.guessed.contains(&b))
+                        })
+                        .collect();
+                    if fits.len() == 1 {
+                        hangman_guess(&mut s, fits[0]);
+                        break;
+                    }
+                    let best = ('a'..='z')
+                        .filter(|c| !s.guessed.contains(c))
+                        .max_by_key(|c| fits.iter().filter(|w| w.contains(*c)).count())
+                        .unwrap();
+                    hangman_guess(&mut s, &best.to_string());
+                }
+                paid += if s.status == "won" { hangman_mult(&s) } else { 0.0 };
+                games += 1;
+            }
+        }
+        let average = paid / games as f64;
+        assert!(average < 1.35, "knowing every word averages {average:.3}x");
     }
     #[test]
     fn hangman_letters_words_hints_and_pay() {
@@ -2205,17 +2641,17 @@ mod tests {
             ..Default::default()
         };
         let mut s = new();
-        assert_eq!(hangman_mult(&s), 2.2);
+        assert_eq!(hangman_mult(&s), 1.29);
         assert_eq!(hangman_guess(&mut s, "A"), ("Yes, there are 2 A!".to_string(), 0));
         assert_eq!(hangman_guess(&mut s, "z"), ("No Z.".to_string(), 1));
         assert_eq!(hangman_guess(&mut s, "z").1, 0);
         assert_eq!(hangman_guess(&mut s, "pankace").1, 2);
-        assert_eq!((s.wrong, hangman_mult(&s)), (3, 1.75));
+        assert_eq!((s.wrong, hangman_mult(&s)), (3, 1.17));
         assert_eq!(hangman_guess(&mut s, "3").0, "Use letters only.");
         let c = hangman_hint(&mut s, 0).unwrap();
         assert!(s.word.contains(c) && s.wrong == 4);
         assert_eq!(hangman_guess(&mut s, "pancake").0, "You got the word!");
-        assert!(s.status == "won" && s.bonus > 0.0 && hangman_mult(&s) > 1.6);
+        assert!(s.status == "won" && s.bonus > 0.0 && hangman_mult(&s) > 1.13);
         let mut s = new();
         for c in ["x", "y", "z", "q", "w", "v"] {
             hangman_guess(&mut s, c);
@@ -2225,9 +2661,9 @@ mod tests {
         for c in ["p", "a", "n", "c", "k", "e"] {
             hangman_guess(&mut s, c);
         }
-        assert_eq!((s.status.as_str(), hangman_mult(&s)), ("won", 2.2));
+        assert_eq!((s.status.as_str(), hangman_mult(&s)), ("won", 1.29));
         // every word is plain lower-case letters and short enough for the picture
-        assert_eq!(HANGMAN_WORDS.iter().map(|c| c.1.len()).sum::<usize>(), 97);
+        assert_eq!(HANGMAN_WORDS.iter().map(|c| c.1.len()).sum::<usize>(), 329);
         assert!(HANGMAN_WORDS
             .iter()
             .flat_map(|c| c.1.iter())
@@ -2261,7 +2697,7 @@ mod tests {
         }
         assert_eq!(
             (trivia_mult(3000, 0), trivia_mult(12_000, 0), trivia_mult(3000, 4), trivia_mult(3000, 99)),
-            (1.8, 1.6, 2.0, 2.1)
+            (1.25, 1.15, 1.33, 1.35)
         );
         assert_eq!(trivia_label("anime"), "Anime");
     }

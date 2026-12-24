@@ -105,8 +105,16 @@ pub struct GuildFacts {
     pub boosts: u64,
     pub tier: u8,
     pub icon: Option<String>,
+    /// Discord's verification level: 0 none, 1 low (email), 2 medium (5 minutes old), 3 high, 4 highest (phone).
+    pub verification: u8,
+    /// Which pictures Discord scans for adult content: 0 nobody's, 1 members without roles, 2 everyone's.
+    pub content_filter: u8,
+    /// 1 when moderators must have two-factor sign-in on.
+    pub mfa: u8,
+    /// The facts were read from Discord (false before the server has loaded).
+    pub known: bool,
 }
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct RoleFacts {
     pub name: String,
     pub position: i64,
@@ -185,6 +193,10 @@ impl Directory {
     pub fn my_power(&self, guild: &str) -> Option<u64> {
         let mine = self.my_roles.read().unwrap_or_else(|p| p.into_inner()).get(guild).cloned()?;
         Some(self.power_of(guild, "\u{0}bot", &mine))
+    }
+    /// The bot's own roles in a server.
+    pub fn my_roles(&self, guild: &str) -> Vec<String> {
+        self.my_roles.read().unwrap_or_else(|p| p.into_inner()).get(guild).cloned().unwrap_or_default()
     }
     pub fn set_my_roles(&self, guild: &str, roles: Vec<String>) {
         self.my_roles.write().unwrap_or_else(|p| p.into_inner()).insert(guild.to_string(), roles);
@@ -438,6 +450,15 @@ impl Directory {
     pub fn channels(&self, guild: &str) -> Vec<Named> {
         self.channels.read().unwrap_or_else(|p| p.into_inner()).get(guild).cloned().unwrap_or_default()
     }
+    /// Every role's facts, by id.
+    pub fn all_role_facts(&self, guild: &str) -> Vec<(String, RoleFacts)> {
+        self.role_facts
+            .read()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(guild)
+            .map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+            .unwrap_or_default()
+    }
     pub fn roles(&self, guild: &str) -> Vec<Named> {
         self.roles.read().unwrap_or_else(|p| p.into_inner()).get(guild).cloned().unwrap_or_default()
     }
@@ -468,7 +489,7 @@ pub const MODULES: &[ModuleInfo] = &[
     ModuleInfo { id: engagement::MODULE, name: "Announcements, polls and suggestions", about: "Announcements (also scheduled and repeating), polls and suggestions on one voting engine, and a configurable starboard. /announce, /poll, /suggest, /suggestion, /starboard." },
     ModuleInfo { id: tempvoice::MODULE, name: "Temporary voice rooms", about: "Join-to-create voice rooms with full controls, plus event hubs that sort players into teams with their own voice rooms. /room, /voicehub." },
     ModuleInfo { id: tts::MODULE, name: "Voice (text-to-speech)", about: "Speaks messages in voice channels with a queue, per-member voices, a no-mic channel read aloud, auto-leave and diagnostics. /tts." },
-    ModuleInfo { id: integrations::MODULE, name: "Integrations", about: "Follow RSS, YouTube, GitHub, Reddit, Twitch, Bluesky, Kick and Mastodon in a channel; Minecraft status; inbound webhooks. /feed, /minecraft, /webhook." },
+    ModuleInfo { id: integrations::MODULE, name: "Integrations", about: "Follow YouTube, Twitch, TikTok, Instagram, X, Kick, Bluesky, Mastodon, Reddit, GitHub and RSS in a channel; Minecraft status; inbound webhooks. /feed, /minecraft, /webhook." },
     ModuleInfo { id: quotes::MODULE, name: "Quotes", about: "Turn any message into a shareable image quote (right-click a message > Apps, or /quote)." },
     ModuleInfo { id: partyfinder::MODULE, name: "Party finder", about: "Looking-for-group posts with Join/Leave buttons, slots, start times, optional voice channels, and opt-in reminders. /party." },
     ModuleInfo { id: botnews::MODULE, name: "Bot news", about: "Posts bot updates and new modules: everything to the admin channel, member news to announcements. /botnews." },
@@ -482,12 +503,13 @@ pub const MODULES: &[ModuleInfo] = &[
     ModuleInfo { id: messages::MODULE, name: "Messages", about: "Post and edit messages as the bot, and sticky messages that stay at the bottom of a channel. /say, /sticky." },
     ModuleInfo { id: backup::MODULE, name: "Backup", about: "Save the server's roles, channels and permissions, and put back anything that goes missing. /backup. A backup every week by itself." },
     ModuleInfo { id: modmail::MODULE, name: "Modmail", about: "Members DM the bot to reach staff; staff answer from a private thread. Lines starting with // stay as staff notes." },
+    ModuleInfo { id: crate::automations::MODULE, name: "Your own modules", about: "Build modules of your own with no code: when something happens, only if some things are true, then do things. Built on the dashboard's Build page. /automation." },
     ModuleInfo { id: crate::confessions::MODULE, name: "Confessions", about: "Members post anonymous confessions and answer each other anonymously. Staff can approve each one first and block senders. /confess." },
     ModuleInfo { id: crate::events::MODULE, name: "Events", about: "An events calendar: post an event, members answer Going, Maybe or Can't, and everyone going is reminded before it starts. /events." },
     ModuleInfo { id: invites::MODULE, name: "Invites", about: "Who invited each new member, with counts (still here, left, new accounts) and a leaderboard. /invites. Needs Manage Server to read invites." },
     ModuleInfo { id: roleplay::MODULE, name: "Roleplay", about: "Hug, pat, boop, bonk and more with a GIF to pick, a count for each pair, and a button to do it back. /rp. GIFs need the bot owner's Tenor key." },
     ModuleInfo { id: utility::MODULE, name: "Utility", about: "Highlights (a DM when someone says your word) and Translate on any message. /highlight, right-click > Apps > Translate. Highlights need Message Content." },
-    ModuleInfo { id: casino::MODULE, name: "Games", about: "Slots with a growing jackpot, wild cards and hot streaks; blackjack with split, double, insurance and surrender; coin flip; fishing; and the arcade: Treasure Climb, Bomb Squad, Bingo, Memory, Balloon Rescue, Trivia and Paddle Duel. Played with economy coins. /slots, /blackjack, /coinflip, /fish, /tower, /wires, /bingo, /memory, /hangman, /trivia, /pong, /arcade." },
+    ModuleInfo { id: casino::MODULE, name: "Games", about: "Slots with a growing jackpot, wild cards and hot streaks; blackjack with split, double, insurance and surrender; coin flip; multiplayer Texas Hold'em poker; fishing; and the arcade: Treasure Climb, Bomb Squad, Bingo, Memory, Balloon Rescue, Trivia and Paddle Duel. Played with economy coins. /slots, /blackjack, /coinflip, /poker, /fish, /tower, /wires, /bingo, /memory, /hangman, /trivia, /pong, /arcade." },
     ModuleInfo { id: music::MODULE, name: "Music", about: "A player with buttons in voice: a queue, repeat, shuffle, seek, volume, playlists, lyrics, move the bot between channels, 24/7 mode, and extra music bots so several channels can play at once. Audio file links and radio stations always work; YouTube and similar sites only once the bot's owner turns on media links. /music." },
 ];
 
@@ -511,6 +533,10 @@ pub enum Takes {
     YesNo,
     /// One of a fixed list: (what people see, what the bot gets).
     Choice(&'static [(&'static str, &'static str)]),
+    /// A picture uploaded with the command (its address comes as the box's value).
+    Picture,
+    /// Any file uploaded with the command, such as a song (its address comes as the box's value).
+    Upload,
 }
 /// One box of a command.
 #[derive(Debug, Clone, Copy)]
@@ -625,12 +651,15 @@ pub fn commands() -> impl Iterator<Item = &'static CommandSpec> {
         .chain(crate::about::COMMANDS)
         .chain(moderation::COMMANDS)
         .chain(modplus::COMMANDS)
+        .chain(crate::guard::COMMANDS)
+        .chain(crate::why::COMMANDS)
         .chain(logs::COMMANDS)
         .chain(music::COMMANDS)
         .chain(timezones::COMMANDS)
         .chain(altwatch::COMMANDS)
         .chain(plural::COMMANDS)
         .chain(setup::COMMANDS)
+        .chain(crate::automations::COMMANDS)
         .chain(crate::confessions::COMMANDS)
         .chain(crate::events::COMMANDS)
 }
@@ -696,6 +725,7 @@ impl Bot {
         let _ = store.module_migrate(critters::MODULE, gb_data::critters::MIGRATIONS);
         let db = Db::new(store);
         let mut settings = Settings::new(db.clone());
+        settings.register(crate::lang::MODULE, crate::lang::SETTINGS);
         settings.register(levels::MODULE, levels::SETTINGS);
         settings.register(money::MODULE, money::SETTINGS);
         settings.register(moderation::MODULE, moderation::SETTINGS);
@@ -861,8 +891,17 @@ impl Bot {
             // an admin can switch it on right here instead of going to the dashboard
             let admin = member.perms & (crate::perms::ADMINISTRATOR | crate::perms::MANAGE_GUILD) != 0;
             let name = MODULES.iter().find(|m| m.id == module).map(|m| m.name).unwrap_or(module);
-            let card =
-                Card::new(Area::General).line(format!("{} turned off in this server.", friendly(module))).private();
+            let card = Card::new(Area::General)
+                .line(format!(
+                    "{} turned off in this server. {}",
+                    friendly(module),
+                    if admin {
+                        "You can turn it on here, or on the dashboard's Modules page."
+                    } else {
+                        "Only an admin (someone with Manage Server) can turn it on, on the dashboard's Modules page."
+                    }
+                ))
+                .private();
             return Some(Action::Reply {
                 card: if admin && MODULES.iter().any(|m| m.id == module) {
                     card.button(format!("modon:{module}"), format!("Turn on {name}"), crate::ButtonStyle::Good)
@@ -874,7 +913,10 @@ impl Bot {
         // admins can always use a module, even in a channel it is switched off in (as in Good Boy 3)
         let admin = member.perms & (crate::perms::ADMINISTRATOR | crate::perms::MANAGE_GUILD) != 0;
         if !admin && place.is_in(&self.settings.off_channels(guild, module)) {
-            return Some(private("That is switched off in this channel. Try it in another one."));
+            let name = MODULES.iter().find(|m| m.id == module).map(|m| m.name).unwrap_or(module);
+            return Some(private(format!(
+                "**{name}** is switched off in this channel, so it works everywhere else. Only an admin can change that, on the dashboard: {name} > Switched off in these channels."
+            )));
         }
         None
     }
@@ -886,15 +928,62 @@ impl Bot {
         let kept =
             if self.on(&ev.guild, tickets::MODULE) { self.tickets(&ev.guild).on_message(ev) } else { Vec::new() };
         let mut out = self.on_message_rest(ev, roll);
+        // the server's own modules, unless something already removed the message
+        let removed = out.iter().any(|a| matches!(a, Action::Delete { message, .. } if *message == ev.id))
+            || out.iter().any(|a| matches!(a, Action::DeleteMany { .. }));
+        if !removed && !ev.author.bot {
+            let h = crate::automations::Happened {
+                event: "message",
+                member: Some(&ev.author),
+                channel: Some(&ev.place.channel),
+                base: Some(ev.place.base()),
+                category: ev.place.category.as_deref(),
+                message: Some(ev),
+                at: ev.at_ms,
+                ..Default::default()
+            };
+            out.extend(self.automate(&ev.guild, &h, roll));
+        }
         out.extend(kept);
         out
+    }
+    /// Runs the server's own modules for something that happened.
+    pub(crate) fn automate(
+        &self,
+        guild: &str,
+        h: &crate::automations::Happened,
+        roll: &mut dyn FnMut(i64, i64) -> i64,
+    ) -> Vec<Action> {
+        if !self.on(guild, crate::automations::MODULE) {
+            return Vec::new();
+        }
+        let name = self.server_name(guild);
+        crate::automations::Automations {
+            db: &self.db,
+            settings: &self.settings,
+            dir: &self.directory,
+            guild,
+            guild_name: &name,
+            money_on: self.on(guild, money::MODULE),
+            roll,
+        }
+        .run(h)
     }
     fn on_message_rest(&self, ev: &MessageEvent, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
         // AutoMod goes first: a message it removes earns no XP and sets nothing off. A copy is kept for the
         // message log before that, so a removed message can still be shown.
         if self.on(&ev.guild, moderation::MODULE) {
             self.logs(&ev.guild).keep(&ev.id, &ev.place.channel, &ev.author, &ev.text, &ev.files, ev.at_ms);
-            let caught = self.moderation(&ev.guild, &self.server_name(&ev.guild)).on_message(ev);
+            // a hacked account first: it is counted before AutoMod removes the scam, and held accounts are cleaned up
+            let server = self.server_name(&ev.guild);
+            let hacked = crate::hacked::on_message(&self.db, &self.settings, &self.directory, &server, ev);
+            if !hacked.is_empty() {
+                return hacked;
+            }
+            let caught = self.moderation(&ev.guild, &server).on_message(ev);
+            if caught.is_empty() {
+                crate::msgbackup::on_message(&self.db, &self.settings, ev);
+            }
             if !caught.is_empty() {
                 return caught;
             }
@@ -917,7 +1006,9 @@ impl Bot {
             ));
         }
         if self.on(&ev.guild, counting::MODULE) {
-            actions.extend(counting::on_message(&self.db, &self.settings, ev));
+            let xp_on = self.on(&ev.guild, levels::MODULE)
+                && levels::xp_allowed(&self.db, &self.settings, &ev.guild, &ev.place);
+            actions.extend(counting::on_message(&self.db, &self.settings, ev, xp_on, roll));
         }
         if self.on(&ev.guild, welcome::MODULE) {
             actions.extend(self.members(&ev.guild, "").on_message(ev));
@@ -997,6 +1088,9 @@ impl Bot {
     fn modplus<'a>(&'a self, guild: &'a str) -> modplus::ModPlus<'a> {
         modplus::ModPlus { db: &self.db, settings: &self.settings, dir: &self.directory, guild }
     }
+    fn guard<'a>(&'a self, guild: &'a str) -> crate::guard::Guard<'a> {
+        crate::guard::Guard { db: &self.db, settings: &self.settings, dir: &self.directory, guild }
+    }
     fn moderation<'a>(&'a self, guild: &'a str, name: &'a str) -> moderation::Mod<'a> {
         moderation::Mod { db: &self.db, settings: &self.settings, dir: &self.directory, guild, guild_name: name }
     }
@@ -1010,6 +1104,7 @@ impl Bot {
     }
     /// A message was deleted (one, or several at once).
     pub fn on_messages_deleted(&self, guild: &str, channel: &str, ids: &[String]) -> Vec<Action> {
+        crate::msgbackup::on_deleted(&self.db, guild, ids);
         if self.on(guild, tickets::MODULE) {
             for id in ids {
                 self.tickets(guild).on_message_deleted(id);
@@ -1052,6 +1147,7 @@ impl Bot {
         url: &str,
         at: i64,
     ) -> Vec<Action> {
+        crate::msgbackup::on_edit(&self.db, guild, id, text);
         if self.on(guild, tickets::MODULE) && self.settings.bool(guild, tickets::MODULE, "archiveTickets") {
             self.tickets(guild).on_message_edited(id, text, at);
         }
@@ -1138,6 +1234,20 @@ impl Bot {
             out.extend(self.logs(guild).voice(member, channel));
         }
         out.extend(self.members(guild, "").on_voice(member, channel));
+        if before.as_deref() != channel {
+            for (event, ch) in [("voice_leave", before.as_deref()), ("voice_join", channel)] {
+                if let Some(ch) = ch {
+                    let h = crate::automations::Happened {
+                        event,
+                        member: Some(member),
+                        channel: Some(ch),
+                        at: now_ms(),
+                        ..Default::default()
+                    };
+                    out.extend(self.automate(guild, &h, &mut random_roll));
+                }
+            }
+        }
         out
     }
     fn music<'a>(&'a self, guild: &'a str) -> music::Music<'a> {
@@ -1361,6 +1471,30 @@ impl Bot {
         self.db.get().set_perm_roles(guild, key, roles).map_err(|e| e.to_string())
     }
     /// The role menus as the launcher shows them.
+    /// The dashboard's Build page: the lists to build from and the server's own modules.
+    pub fn automations_view(&self, guild: &str) -> serde_json::Value {
+        let mods: Vec<serde_json::Value> =
+            crate::automations::modules(&self.db, guild).into_iter().map(|(_, m)| m).collect();
+        serde_json::json!({
+            "catalog": crate::automations::catalog(),
+            "modules": mods,
+            "on": self.on(guild, crate::automations::MODULE),
+            "money": self.on(guild, money::MODULE),
+        })
+    }
+    /// Keeps a module from the Build page, and turns the feature on so it runs.
+    pub fn automation_save(&self, guild: &str, id: Option<i64>, module: &serde_json::Value) -> Result<i64, String> {
+        let now = now_ms();
+        let n = crate::automations::save(&self.db, guild, &self.directory, id, module, "dashboard", now)?;
+        let _ = self.db.get().set_module_enabled(guild, crate::automations::MODULE, true);
+        Ok(n)
+    }
+    pub fn automation_delete(&self, guild: &str, id: i64) -> Result<(), String> {
+        crate::automations::delete(&self.db, guild, id)
+    }
+    pub fn automation_on(&self, guild: &str, id: i64, on: bool) -> Result<(), String> {
+        crate::automations::set_on(&self.db, guild, id, on).map(|_| ())
+    }
     pub fn role_menus(&self, guild: &str) -> serde_json::Value {
         let names: std::collections::HashMap<String, String> =
             self.directory.channels(guild).into_iter().map(|c| (c.id, c.name)).collect();
@@ -1370,6 +1504,22 @@ impl Bot {
             m["channel_name"] = serde_json::json!(n);
         }
         serde_json::json!({ "menus": menus })
+    }
+    /// Makes or changes a role menu from the dashboard. Gives what to say and what to do in Discord.
+    pub fn role_menu_save(
+        &self,
+        guild: &str,
+        message: Option<&str>,
+        spec: &serde_json::Value,
+    ) -> Result<(String, Vec<Action>), String> {
+        if !self.on(guild, roles::MODULE) {
+            return Err("Role menus are turned off in this server. Turn them on first.".into());
+        }
+        self.roles(guild).menu_save(message, spec)
+    }
+    /// How a role menu from the dashboard's builder will look in Discord.
+    pub fn role_menu_preview(&self, guild: &str, spec: &serde_json::Value) -> Result<serde_json::Value, String> {
+        self.roles(guild).menu_preview(spec)?.to_discord().map_err(|e| e.to_string())
     }
     /// Takes a role menu away: its message is deleted and its buttons stop working.
     pub fn role_menu_delete(&self, guild: &str, message: &str) -> Result<Vec<Action>, String> {
@@ -1755,6 +1905,35 @@ impl Bot {
         roleplay::post(&self.db, &self.settings, guild, action, from, to, gif, me)
     }
     /// A snapshot of the server's layout was made for `/backup create` (or the weekly one, `by` "auto").
+    /// Messages read from a channel's history, saved where there was no copy yet.
+    pub fn messages_fill(&self, guild: &str, list: &[gb_data::backup::SavedMessage]) -> usize {
+        crate::msgbackup::fill(&self.db, guild, list)
+    }
+    /// How many of each channel's newest messages are kept (0: none).
+    pub fn messages_keep(&self, guild: &str) -> i64 {
+        crate::msgbackup::keep(&self.settings, guild)
+    }
+    pub fn saved_messages(&self, guild: &str, channel: &str) -> Vec<gb_data::backup::SavedMessage> {
+        self.db.get().saved_messages(guild, channel).unwrap_or_default()
+    }
+    /// A restore made a channel again: its saved messages belong to the new one now.
+    pub fn saved_messages_move(&self, guild: &str, from: &str, to: &str) {
+        let _ = self.db.get().saved_messages_move(guild, from, to);
+    }
+    /// The lockdown's backup is done: the lockdown log hears what was saved.
+    pub fn on_snapshot(&self, guild: &str, backup: Option<i64>, filled: usize) -> Vec<Action> {
+        let (all, channels) = self.db.get().saved_message_count(guild).unwrap_or((0, 0));
+        let first = match backup {
+            Some(n) => format!("💾 Saved server backup **#{n}** (roles, channels and permissions)"),
+            None => "⚠️ I couldn't make a server backup (I need to see every channel)".into(),
+        };
+        let card = Card::new(Area::Moderation).line(format!("{first}, and copies of **{all}** messages in {channels} channels ({filled} read from history just now). If anything gets wiped: `/backup restore` puts channels back with their messages, and `/backup messages` refills one channel."));
+        crate::logs::to_log(&self.settings, guild, "lockdown", card).into_iter().collect()
+    }
+    /// What a restore posts back, and how it reports.
+    pub fn repost_text(m: &gb_data::backup::SavedMessage) -> (String, String) {
+        (crate::msgbackup::repost_name(m), crate::msgbackup::repost_text(m))
+    }
     pub fn backup_saved(&self, guild: &str, by: &str, data: &serde_json::Value, now: i64) -> Card {
         backup::saved(&self.db, guild, by, data, now)
     }
@@ -1775,6 +1954,13 @@ impl Bot {
     pub fn on_later(&self, guild: &str, note: &str) -> Vec<Action> {
         if note.starts_with("crit:") {
             return self.critters(guild).later(note);
+        }
+        if let Some(ch) = note.strip_prefix("countmath:") {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0);
+            return crate::countmath::end_if_over(&self.db, guild, ch, now);
         }
         if note.starts_with("tv:") {
             let now = std::time::SystemTime::now()
@@ -1969,6 +2155,21 @@ impl Bot {
         tempvoice::TempVoice { db: &self.db, settings: &self.settings, dir: &self.directory, guild }
     }
     /// A temporary room was made (`Action::OpenRoom`).
+    /// A picture someone uploaded was kept (`Action::HostPicture`): the lasting link, or why it could not be kept.
+    pub fn on_picture(&self, guild: &str, note: &str, kept: Result<String, String>, _now: i64) -> Vec<Action> {
+        if note.starts_with("plural:pic:") {
+            return self.plural(guild).picture_kept(note, kept);
+        }
+        if note.starts_with("pollpic:") {
+            return self.engagement(guild).poll_picture_kept(note, kept);
+        }
+        if note.starts_with("plsong:") {
+            return self.music_slot(guild, 0).song_kept(note, kept);
+        }
+        // anything else: the Discord layer remembers the lasting link in place of the upload's own
+        let _ = (guild, kept);
+        Vec::new()
+    }
     pub fn on_room_made(&self, guild: &str, note: &str, channel: &str) -> Vec<Action> {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -2156,6 +2357,16 @@ impl Bot {
         if self.on(guild, roles::MODULE) {
             out.extend(self.roles(guild).reaction(message, emoji, user, add));
         }
+        if add {
+            let h = crate::automations::Happened {
+                event: "reaction",
+                user: Some(user),
+                emoji: Some(emoji),
+                at: now_ms(),
+                ..Default::default()
+            };
+            out.extend(self.automate(guild, &h, &mut random_roll));
+        }
         out
     }
     pub(crate) fn tickets<'a>(&'a self, guild: &'a str) -> tickets::Tickets<'a> {
@@ -2217,6 +2428,18 @@ impl Bot {
             Some(crate::forms::Answered::Run(cmd)) => return self.on_command(&cmd, name_of, roll),
             Some(crate::forms::Answered::Say(out)) => return out,
             None => {}
+        }
+        if ev.id.starts_with("pkr:") {
+            if let Some(no) = self.refused(&ev.guild, casino::MODULE, &ev.place, &ev.member) {
+                return vec![no];
+            }
+            return crate::poker::raise_form(&self.games(&ev.guild), ev);
+        }
+        if ev.id == "plu:switch" {
+            if let Some(no) = self.refused(&ev.guild, plural::MODULE, &ev.place, &ev.member) {
+                return vec![no];
+            }
+            return self.plural(&ev.guild).form(ev);
         }
         if ev.id.starts_with("arh:") || ev.id.starts_with("arstart:") {
             if let Some(no) = self.refused(&ev.guild, casino::MODULE, &ev.place, &ev.member) {
@@ -2505,6 +2728,12 @@ impl Bot {
             }
             return messages::builder_form_sent(&self.db, ev);
         }
+        if ev.id == "say:pic" {
+            if let Some(no) = self.refused(&ev.guild, messages::MODULE, &ev.place, &ev.member) {
+                return vec![no];
+            }
+            return messages::builder_picture_sent(&self.db, ev);
+        }
         if ev.id == "bkset:load" {
             if let Some(no) = self.refused(&ev.guild, backup::MODULE, &ev.place, &ev.member) {
                 return vec![no];
@@ -2550,15 +2779,17 @@ impl Bot {
                 Some(&ev.files),
             );
         }
+        let playlist_form = ev.id.split(':').nth(1).is_some_and(|w| w == "plnew" || w == "pladd" || w == "plren");
         if ev.id.starts_with("mu")
-            && ev.id.ends_with(":add")
+            && (ev.id.ends_with(":add") || playlist_form)
             && ev.id.split(':').next().is_some_and(|k| k == "mu" || k.starts_with("mu~"))
         {
             if let Some(no) = self.refused(&ev.guild, music::MODULE, &ev.place, &ev.member) {
                 return vec![no];
             }
             let slot = music::slot_of_kind(ev.id.split(':').next().unwrap_or("mu"));
-            return self.music_for(&ev.guild, &ev.member.id, slot, "add").form(ev);
+            let what = if playlist_form { "playlist" } else { "add" };
+            return self.music_for(&ev.guild, &ev.member.id, slot, what).form(ev);
         }
         if !ev.id.starts_with("ticket:") {
             return vec![private("That form is from an older message. Use the command again.")];
@@ -2842,7 +3073,38 @@ impl Bot {
         let immune_roles = self.db.get().perm_roles(guild, "moderation.antinuke-immune").unwrap_or_default();
         let immune = roles.iter().any(|(r, _, _)| immune_roles.contains(r));
         let owner = self.directory.owner(guild);
-        self.shield.destructive(&self.db, &self.settings, guild, executor, owner.as_deref(), me, roles, immune, now)
+        let mut out = self.shield.destructive(
+            &self.db,
+            &self.settings,
+            guild,
+            executor,
+            owner.as_deref(),
+            me,
+            roles,
+            immune,
+            now,
+        );
+        if let Some(why) = self.shield.take_fired(guild) {
+            out.extend(self.guard(guild).attack(why, now));
+        }
+        out
+    }
+    /// Someone handed out power (Discord's audit log): a role's permissions grew, a member was given a staff role, or
+    /// a bot was added. `roles`: the person who did it's roles, to see if they are trusted (anti-nuke immune).
+    pub fn on_perm_change(
+        &self,
+        guild: &str,
+        executor: &str,
+        roles: &[String],
+        change: crate::guard::PermChange,
+        now: i64,
+    ) -> Vec<Action> {
+        if !self.on(guild, moderation::MODULE) {
+            return Vec::new();
+        }
+        let immune_roles = self.db.get().perm_roles(guild, "moderation.antinuke-immune").unwrap_or_default();
+        let immune = roles.iter().any(|r| immune_roles.contains(r));
+        self.guard(guild).perm_change(executor, change, immune, now)
     }
     /// A purge finished in the Discord layer: what to tell whoever ran it, and the mod log.
     #[allow(clippy::too_many_arguments)]
@@ -3054,8 +3316,8 @@ impl Bot {
             ("work", _) => Some("work"),
             ("rep", Some("give")) => Some("rep"),
             (
-                "slots" | "blackjack" | "coinflip" | "tower" | "wires" | "bingo" | "memory" | "hangman" | "trivia"
-                | "pong",
+                "slots" | "blackjack" | "coinflip" | "poker" | "tower" | "wires" | "bingo" | "memory" | "hangman"
+                | "trivia" | "pong",
                 _,
             ) => Some("game"),
             _ => None,
@@ -3138,6 +3400,7 @@ impl Bot {
                 return self.music_for(&ev.guild, &ev.member.id, 0, sub.unwrap_or("play")).command(ev);
             }
             ("invites", _) => return invites::command(&self.db, ev),
+            ("automation", _) => return crate::automations::command(&self.db, ev),
             ("confess", _) => return self.confessions(&ev.guild).command(ev),
             ("events", _) => return self.events(&ev.guild).command(ev),
             ("backup", _) => return backup::command(&self.db, &self.settings, ev),
@@ -3153,9 +3416,12 @@ impl Bot {
                 }
                 return self.fishing(&ev.guild).command(&ev.member, ev.at_ms);
             }
-            ("slots" | "blackjack" | "coinflip", _) => {
+            ("slots" | "blackjack" | "coinflip" | "poker", _) => {
                 if !self.on(&ev.guild, money::MODULE) {
                     return vec![private("Games need the **economy** module. An admin can turn it on.")];
+                }
+                if ev.name == "poker" {
+                    return crate::poker::command(&self.games(&ev.guild), ev);
                 }
                 return self.games(&ev.guild).command(ev, &mut |n| roll(0, n as i64 - 1) as u32);
             }
@@ -3168,6 +3434,8 @@ impl Bot {
             ("note" | "watch" | "appeal" | "report" | "Report message" | "lockdown", _) => {
                 return self.modplus(&ev.guild).command(ev);
             }
+            ("security", _) => return self.guard(&ev.guild).command(ev),
+            ("why", _) => return self.why(ev),
             ("stats" | "Message stats" | "counter", _) => {
                 let server = self.server_name(&ev.guild);
                 return self.stats(&ev.guild, &server).command(ev, name_of);
@@ -3334,6 +3602,9 @@ impl Bot {
                 .map(|d| d.as_millis() as i64)
                 .unwrap_or(0);
             out.extend(self.shield.joined(&self.settings, guild, member, now));
+            if let Some(why) = self.shield.take_fired(guild) {
+                out.extend(self.guard(guild).attack(why, now));
+            }
             out.extend(self.modplus(guild).joined(member, now));
         }
         if self.on(guild, moderation::MODULE) {
@@ -3373,6 +3644,13 @@ impl Bot {
             let m = self.members(guild, &server);
             out.extend(if joined { m.on_join(member, count, now) } else { m.on_leave(member, count, now) });
         }
+        let h = crate::automations::Happened {
+            event: if joined { "join" } else { "leave" },
+            member: Some(member),
+            at: now_ms(),
+            ..Default::default()
+        };
+        out.extend(self.automate(guild, &h, &mut random_roll));
         out
     }
 
@@ -3398,6 +3676,11 @@ impl Bot {
         self.pulse.save(&self.db, &self.directory, now_ms);
         // leave records past their time, once an hour
         roster::prune_due(&self.db, &self.settings, now_ms);
+        // automatic lockdowns past their time open again
+        let all = self.db.get().guilds().unwrap_or_default();
+        for g in all.into_iter().filter(|g| self.on(&g.id, moderation::MODULE)) {
+            out.extend(self.guard(&g.id).due(now_ms).into_iter().map(|a| (g.id.clone(), a)));
+        }
         // dead chat pings
         let all = self.db.get().guilds().unwrap_or_default();
         for g in all.into_iter().filter(|g| self.on(&g.id, deadchat::MODULE)) {
@@ -3423,8 +3706,25 @@ impl Bot {
         let all = self.db.get().guilds().unwrap_or_default();
         for g in all.into_iter().filter(|g| self.on(&g.id, casino::MODULE)) {
             self.games(&g.id).due(now_ms, &mut |n| roll(0, n as i64 - 1) as u32);
+            out.extend(crate::poker::due(&self.games(&g.id), now_ms).into_iter().map(|a| (g.id.clone(), a)));
             self.games(&g.id).arcade_due(now_ms);
             self.fishing(&g.id).due(now_ms);
+        }
+        // the server's own modules that run every few hours
+        let all = self.db.get().guilds().unwrap_or_default();
+        for g in all.into_iter().filter(|g| self.on(&g.id, crate::automations::MODULE)) {
+            let name = self.server_name(&g.id);
+            let acts = crate::automations::Automations {
+                db: &self.db,
+                settings: &self.settings,
+                dir: &self.directory,
+                guild: &g.id,
+                guild_name: &name,
+                money_on: self.on(&g.id, money::MODULE),
+                roll,
+            }
+            .due(now_ms);
+            out.extend(acts.into_iter().map(|a| (g.id.clone(), a)));
         }
         // levels: voice XP, the live leaderboard, the member counter
         let all = self.db.get().guilds().unwrap_or_default();
@@ -3669,7 +3969,10 @@ impl Bot {
             "money" | "econ" | "econlb" | "mpx" => money::MODULE,
             "mpurge" | "mapp" | "mapr" | "mrep" | "mban" => moderation::MODULE,
             "rsnz" | "remsave" => reminders::MODULE,
-            "sl" | "cf" | "bj" | "fh" | "fr" | "fsel" | "frod" | "fs" | "fdx" | "ar" | "pg" => casino::MODULE,
+            "hk" | "sec" | "pa" => moderation::MODULE,
+            "sl" | "cf" | "bj" | "pk" | "fh" | "fr" | "fsel" | "ftk" | "frod" | "fs" | "fdx" | "ar" | "pg" => {
+                casino::MODULE
+            }
             "gw" => giveaways::MODULE,
             "tagbtn" => tags::MODULE,
             "fun" => fun::MODULE,
@@ -3690,6 +3993,7 @@ impl Bot {
             "tvev" => tempvoice::MODULE,
             "eng" | "poll" | "sugg" => engagement::MODULE,
             "st" => stats::MODULE,
+            "plu" => plural::MODULE,
             k if k == "mu" || k.starts_with("mu~") => music::MODULE,
             _ => return old(),
         };
@@ -3735,9 +4039,16 @@ impl Bot {
                 return self.economy(&ev.guild, &server).board_press(ev);
             }
             ("mpx", _) => return self.economy(&ev.guild, "").open_form(ev),
+            ("plu", _) => return self.plural(&ev.guild).press(ev),
             ("fh" | "fr", _) => return self.fishing(&ev.guild).press(ev, roll),
-            ("fsel" | "frod" | "fs" | "fdx", _) => return self.fishing(&ev.guild).select(ev),
+            ("fsel" | "ftk" | "frod" | "fs" | "fdx", _) => return self.fishing(&ev.guild).select(ev),
             ("sl" | "cf" | "bj", _) => return self.games(&ev.guild).press(ev, &mut |n| roll(0, n as i64 - 1) as u32),
+            ("pk", _) => {
+                if !self.on(&ev.guild, money::MODULE) {
+                    return vec![private("Games need the **economy** module. An admin can turn it on.")];
+                }
+                return crate::poker::press(&self.games(&ev.guild), ev, &mut |n| roll(0, n as i64 - 1) as u32);
+            }
             ("ar" | "pg", _) => {
                 if !self.on(&ev.guild, money::MODULE) {
                     return vec![private("Games need the **economy** module. An admin can turn it on.")];
@@ -3803,6 +4114,8 @@ impl Bot {
                 };
             }
             ("mpurge", rest) => return self.moderation(&ev.guild, "").purge_press(&ev.member, rest, ev.at_ms),
+            ("hk", rest) => return crate::hacked::button(&self.db, ev, rest),
+            (k @ ("sec" | "pa"), rest) => return self.guard(&ev.guild).button(ev, k, rest),
             ("remsave", rest) => {
                 return vec![private(reminders::save_remind(
                     &self.db,
@@ -3937,4 +4250,17 @@ fn friendly_denials(out: &mut [Action]) {
             }
         }
     }
+}
+
+/// A roll of the dice for events that bring none of their own: a whole number from `lo` to `hi`.
+fn random_roll(lo: i64, hi: i64) -> i64 {
+    let mut b = [0u8; 8];
+    let _ = getrandom::getrandom(&mut b);
+    if hi <= lo {
+        return lo;
+    }
+    lo + (u64::from_le_bytes(b) % (hi - lo + 1) as u64) as i64
+}
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }

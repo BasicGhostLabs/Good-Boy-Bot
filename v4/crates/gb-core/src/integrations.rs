@@ -65,6 +65,9 @@ pub const PROVIDERS: &[(&str, &str)] = &[
     ("kick", "Kick channel: name or kick.com link (live alerts)"),
     ("mastodon", "Mastodon account: @name@server"),
     ("freegames", "Free games: all, epic, steam or gog"),
+    ("tiktok", "TikTok account: @name or tiktok.com link (new videos and lives)"),
+    ("instagram", "Instagram account: @name or instagram.com link (new posts and reels)"),
+    ("x", "X (Twitter) account: @name or x.com link (new posts; GIFs and videos play in Discord)"),
 ];
 const PROVIDER_CHOICES: &[(&str, &str)] = &[
     ("rss - RSS / Atom feed", "rss"),
@@ -76,6 +79,9 @@ const PROVIDER_CHOICES: &[(&str, &str)] = &[
     ("kick - Kick live alerts", "kick"),
     ("mastodon - Mastodon account", "mastodon"),
     ("freegames - Free game alerts (Epic, Steam, GOG)", "freegames"),
+    ("tiktok - TikTok videos and lives", "tiktok"),
+    ("instagram - Instagram posts and reels", "instagram"),
+    ("x - X (Twitter) posts", "x"),
 ];
 const NUM: Takes = Takes::Whole { min: 1, max: 1_000_000 };
 pub const COMMANDS: &[CommandSpec] = &[
@@ -91,7 +97,7 @@ pub const COMMANDS: &[CommandSpec] = &[
                 options: &[
                     Opt {
                         name: "provider",
-                        about: "rss, youtube, github, reddit, twitch, bluesky, kick, mastodon…",
+                        about: "youtube, twitch, tiktok, instagram, x, kick, bluesky, reddit, rss…",
                         takes: Takes::Choice(PROVIDER_CHOICES),
                         required: true,
                     },
@@ -430,6 +436,15 @@ pub fn resolve_local(provider: &str, raw: &str) -> Result<String, String> {
                 Err("Use a Mastodon address like `@name@mastodon.social`.".into())
             }
         }
+        "tiktok" => crate::social::tiktok_name(raw)
+            .map(|n| Err(format!("@lookup:{n}")))
+            .unwrap_or_else(|| Err("Use a TikTok name like `@creator` or a tiktok.com link.".into())),
+        "instagram" => crate::social::instagram_name(raw)
+            .map(|n| Err(format!("@lookup:{n}")))
+            .unwrap_or_else(|| Err("Use an Instagram name like `@creator` or an instagram.com link.".into())),
+        "x" => crate::social::x_name(raw)
+            .map(|n| Err(format!("@lookup:{n}")))
+            .unwrap_or_else(|| Err("Use an X name like `@creator` or an x.com link.".into())),
         "freegames" => {
             let t = raw.trim().to_lowercase();
             let t = if t.is_empty() { "all".to_string() } else { t };
@@ -512,6 +527,8 @@ pub fn sha_hex(s: &str) -> String {
     sha2::Sha256::digest(s.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Failed checks in a row before staff are told a feed has stopped working (about five hours with the waits).
+const FEED_WARN_AFTER: i64 = 12;
 pub struct Integrations<'a> {
     pub db: &'a Db,
     pub settings: &'a Settings,
@@ -772,21 +789,66 @@ impl Integrations<'_> {
                 }
                 all.truncate(60);
                 s["seen"] = json!(all);
+                if s["warned"].as_bool() == Some(true) {
+                    out.push(self.feed_notice(&s, None));
+                }
                 s["failures"] = json!(0);
+                s["warned"] = json!(false);
                 s["lastPoll"] = json!(now);
             }
-            Err(_) => {
+            Err(why) => {
+                // A feed that keeps failing is never dropped quietly: staff are told once, plainly, and it keeps
+                // being tried (every 6 hours once it has failed for about half a day) until it works again or they remove it.
                 let failures = s["failures"].as_i64().unwrap_or(0) + 1;
-                if failures >= 30 {
-                    self.data().delete(key);
-                    return Vec::new();
+                if failures >= FEED_WARN_AFTER && s["warned"].as_bool() != Some(true) {
+                    out.push(self.feed_notice(&s, Some(&why)));
+                    s["warned"] = json!(true);
                 }
                 s["failures"] = json!(failures);
-                s["lastPoll"] = json!(now + failures.min(6) * 300_000);
+                let wait = if failures >= 30 { 6 * 3_600_000 } else { failures.min(6) * 300_000 };
+                s["lastPoll"] = json!(now + wait);
             }
         }
         self.data().set(key, &s);
         out
+    }
+    /// The note to staff when a feed stops working (`why`), or starts working again (`None`). It goes to the staff
+    /// alerts log, else the bot news admin channel, else the feed's own channel.
+    fn feed_notice(&self, s: &Value, why: Option<&str>) -> Action {
+        let provider = s["provider"].as_str().unwrap_or("");
+        let site = match provider {
+            "x" => "X",
+            "youtube" => "YouTube",
+            "tiktok" => "TikTok",
+            "instagram" => "Instagram",
+            "bluesky" => "Bluesky",
+            "reddit" => "Reddit",
+            "twitch" => "Twitch",
+            "kick" => "Kick",
+            "mastodon" => "Mastodon",
+            _ => "The site",
+        };
+        let target = short(s["target"].as_str().unwrap_or(""), 60);
+        let feed_channel = s["channelId"].as_str().unwrap_or("").to_string();
+        let card = match why {
+            Some(why) => Card::new(Area::General)
+                .title("⚠️ A feed has stopped working")
+                .line(format!(
+                    "{site} hasn't answered for a while, so new posts from **{target}** aren't reaching <#{feed_channel}>."
+                ))
+                .line(format!("The last reason: {}", short(why, 300)))
+                .line(
+                    "Good Boy keeps trying by itself and will say here when it works again. Nothing needs to be done \
+                     unless the account was renamed or removed: then fix or remove the feed with `/feed`.",
+                ),
+            None => Card::new(Area::General)
+                .title("✅ A feed is working again")
+                .line(format!("New posts from **{target}** on {site} are reaching <#{feed_channel}> again.")),
+        };
+        let channel = crate::logs::log_channel(self.settings, self.guild, "alerts")
+            .or_else(|| self.settings.text(self.guild, crate::botnews::MODULE, "adminChannel"))
+            .unwrap_or(feed_channel);
+        Action::Send { channel, card, ping: Vec::new(), roles: Vec::new() }
     }
     /// A webhook was called: its JSON is posted in its channel, or false when the address is wrong.
     pub fn webhook(&self, token: &str, body: &Value) -> Option<Action> {

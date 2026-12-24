@@ -38,11 +38,17 @@ jobs:
             ~/.cargo/git
             v4/target
           key: linux-${{ matrix.arch }}-${{ hashFiles('v4/Cargo.lock') }}
-      # the linter must stay at zero warnings: any new warning fails the build
+      # the linter must stay at zero warnings: any new warning fails the build. It runs on a fixed Rust version, so a
+      # newer linter with new rules can't fail a build whose code didn't change; raise it on purpose, with the fixes.
+      - uses: dtolnay/rust-toolchain@master
+        if: matrix.arch == 'x86_64'
+        with:
+          toolchain: 1.97.0
+          components: clippy
       - name: Lint
         if: matrix.arch == 'x86_64'
         working-directory: v4
-        run: cargo clippy --workspace --exclude gb-launcher --all-targets --locked -- -D warnings
+        run: cargo +1.97.0 clippy --workspace --exclude gb-launcher --all-targets --locked -- -D warnings
       - name: Test the hosting parts (secrets, the web dashboard, access)
         working-directory: v4
         run: cargo test --release -p gb-host -p gb-cli

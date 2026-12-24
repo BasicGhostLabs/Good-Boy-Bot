@@ -66,6 +66,7 @@
     help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01',
     more: 'M5 12h.01M12 12h.01M19 12h.01',
     panels: 'M4 4h16v16H4zM4 10h16M10 10v10',
+    build: 'M14 4h6v6h-6zM4 14h6v6H4zM10 17h4a3 3 0 0 0 3-3v-4',
   };
   function icon(name) {
     const svg = document.createElementNS(SVG, 'svg');
@@ -134,11 +135,8 @@
       btn.textContent = label;
     }
   }
-  // The look: the Good Boy theme (default) or the classic look; and how much moves. Kept on this device.
-  const LOOKS = [
-    ['goodboy', 'Good Boy'],
-    ['classic', 'Classic'],
-  ];
+  // The look: there is one, the Good Boy theme (a supporter's own colors go over it); and how much moves. Kept on this device.
+  const LOOKS = [['goodboy', 'Good Boy']];
   const lookNow = () => document.documentElement.dataset.look || 'goodboy';
   const motionNow = () => (document.documentElement.dataset.motion === 'less' ? 'less' : 'full');
   function setLook(v) {
@@ -162,10 +160,9 @@
     else delete document.documentElement.dataset.motion;
     draw();
   }
+  // The Good Boy theme is dark; a supporter who wants a light page picks light colors of their own.
   function theme() {
-    const t = S.o ? S.o.prefs.theme : 'system';
-    const dark = t === 'dark' || (t === 'system' && !matchMedia('(prefers-color-scheme: light)').matches);
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.theme = 'dark';
   }
   // Your own colors: a perk for paid supporters. Four colors are picked; the rest of the look is worked out from them.
   const OWN_VARS = [
@@ -180,6 +177,17 @@
     '--accent',
     '--accent-ink',
     '--accent-soft',
+    '--accent-hi',
+    '--line-2',
+    '--hover',
+    '--side',
+    '--side-phone',
+    '--navy',
+    '--sky',
+    '--sky-soft',
+    '--good',
+    '--warn',
+    '--bad',
     'color-scheme',
   ];
   const OWN_PRESETS = [
@@ -237,6 +245,19 @@
       '--accent': c.accent,
       '--accent-soft': alpha(c.accent, 0.16),
       '--accent-ink': light(c.accent) > 0.4 ? '#0b0b12' : '#ffffff',
+      '--accent-hi': mix(c.accent, dim ? '#ffffff' : '#000000', 0.15),
+      '--line-2': alpha(c.ink, 0.22),
+      '--hover': alpha(c.ink, 0.07),
+      // the side menu is a shade of the page, so its text is as readable as the page's
+      '--side': mix(c.bg, c.ink, dim ? 0.04 : 0.05),
+      '--side-phone': mix(c.panel, c.ink, 0.03),
+      '--navy': dim ? mix(c.bg, '#000000', 0.5) : mix(c.ink, c.bg, 0.15),
+      '--sky': c.accent,
+      '--sky-soft': alpha(c.accent, 0.16),
+      // status colors stay readable on light backgrounds too
+      '--good': dim ? '#62f0b4' : '#137a52',
+      '--warn': dim ? '#ffb057' : '#a85800',
+      '--bad': dim ? '#ff6b7d' : '#c2263d',
       'color-scheme': dim ? 'dark' : 'light',
     };
     for (const [k, v] of Object.entries(set)) st.setProperty(k, v);
@@ -318,7 +339,7 @@
           h(
             'p',
             { class: 'muted' },
-            'Thanks for supporting Good Boy. These colors go over the look you picked above, here and on the phone and web dashboard.',
+            'Thanks for supporting Good Boy. Pick your own colors, light or dark, for the app and the phone and web dashboard.',
           ),
         ),
         h('input', {
@@ -1878,10 +1899,11 @@
   /** Members, quiet members and who left are one page with three tabs (they were three menus that repeated each other). */
   const MEMBER_TABS = [
     ['server', 'Overview'],
+    ['people', 'Member list'],
     ['inactive', 'Quiet members'],
     ['leavers', 'Who left'],
   ];
-  const NAV_AS = { inactive: 'server', leavers: 'server' };
+  const NAV_AS = { inactive: 'server', leavers: 'server', people: 'server' };
   function memberTabs() {
     return h(
       'div',
@@ -4744,6 +4766,373 @@
 
   // Leavers: who left, how, and whether anything stood out (kept for a while, then forgotten)
   const HOW = { left: 'Left', kicked: 'Kicked', banned: 'Banned' };
+  // The member list: staff first, then everyone else. Staff can change nicknames and roles, time out, kick or ban.
+  // The bot checks every change against the person's own Discord rights and logs it under their name; the page only
+  // hides what they can't do.
+  const RANKS = [
+    ['owner', 'Owner'],
+    ['admin', 'Admins'],
+    ['mod', 'Moderators'],
+    ['member', 'Members'],
+    ['bot', 'Bots'],
+  ];
+  const TIMEOUTS = [
+    [1, '1 minute'],
+    [5, '5 minutes'],
+    [10, '10 minutes'],
+    [60, '1 hour'],
+    [360, '6 hours'],
+    [1440, '1 day'],
+    [10080, '1 week'],
+    [40320, '4 weeks'],
+  ];
+  const roleDot = (r) =>
+    h('i', { class: 'rdot', style: `--rc:${r.color && r.color !== '#000000' ? r.color : 'var(--ink-2)'}` });
+  function pagePeople() {
+    S.peopleQ ??= '';
+    S.peopleRank ??= 'all';
+    return withServer('Members', 'Everyone in the server, staff first', async (guild) => {
+      const box = h('div', { class: 'stack' });
+      const listBox = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading members…'));
+      let data = null;
+      async function load() {
+        try {
+          data = await call('members_list', { guild, q: S.peopleQ, rank: S.peopleRank, cursor: null });
+        } catch (e) {
+          listBox.replaceChildren(h('p', { class: 'msg bad' }, e.message));
+          return;
+        }
+        paint();
+      }
+      const find = h('input', {
+        type: 'search',
+        placeholder: 'Find a member by name, nickname or ID',
+        'aria-label': 'Find a member',
+        value: S.peopleQ,
+        oninput: (e) => {
+          S.peopleQ = e.target.value;
+          clearTimeout(S.peopleT);
+          S.peopleT = setTimeout(load, 250);
+        },
+      });
+      const seg = h(
+        'div',
+        { class: 'seg', role: 'group', 'aria-label': 'Show' },
+        [
+          ['all', 'Everyone'],
+          ['staff', 'Staff'],
+          ['members', 'Members'],
+          ['bots', 'Bots'],
+        ].map(([k, l]) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              'aria-pressed': String(S.peopleRank === k),
+              onclick: (e) => {
+                S.peopleRank = k;
+                for (const b of seg.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+                load();
+              },
+            },
+            l,
+          ),
+        ),
+      );
+      function paint() {
+        const roleOf = new Map(data.roles.map((r) => [r.id, r]));
+        const groups = RANKS.map(([rank, label]) => [rank, label, data.members.filter((m) => m.rank === rank)]).filter(
+          ([, , list]) => list.length,
+        );
+        listBox.replaceChildren(
+          ...(groups.length
+            ? groups.map(([rank, label, list]) =>
+                h(
+                  'section',
+                  { class: `card pgroup rank-${rank}` },
+                  h('h2', {}, label, h('small', {}, list.length.toLocaleString())),
+                  h(
+                    'ul',
+                    { class: 'plist' },
+                    list.map((m) => personRow(m, roleOf)),
+                  ),
+                ),
+              )
+            : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'Nobody matches that.'))]),
+          data.next
+            ? h('p', { class: 'muted small' }, 'Showing the first part of the list. Search to find anyone else.')
+            : null,
+        );
+      }
+      function personRow(m, roleOf) {
+        const roles = m.roles
+          .map((id) => roleOf.get(id))
+          .filter(Boolean)
+          .sort((a, b) => b.position - a.position);
+        const out = m.timed_out_until && m.timed_out_until > Date.now();
+        const panel = h('div', { class: 'pmanage', hidden: true });
+        const li = h(
+          'li',
+          { class: 'prow' },
+          h(
+            'div',
+            { class: 'pmain' },
+            m.avatar
+              ? h('img', { class: 'pav', src: m.avatar, alt: '', referrerpolicy: 'no-referrer', loading: 'lazy' })
+              : h('span', { class: 'pav pav-none', 'aria-hidden': 'true' }, (m.nick || m.name).charAt(0).toUpperCase()),
+            h(
+              'div',
+              { class: 'pwho' },
+              h('strong', {}, m.nick || m.name),
+              h(
+                'small',
+                {},
+                m.nick ? `${m.name} · ` : '',
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'pid',
+                    title: 'Copy ID',
+                    onclick: async () => {
+                      try {
+                        await navigator.clipboard.writeText(m.id);
+                        toast('ID copied.');
+                      } catch {
+                        toast(m.id);
+                      }
+                    },
+                  },
+                  `ID ${m.id}`,
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { class: 'proles' },
+              out
+                ? h(
+                    'span',
+                    { class: 'ptag bad' },
+                    `Timed out until ${new Date(m.timed_out_until).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`,
+                  )
+                : null,
+              roles.slice(0, 4).map((r) => h('span', { class: 'rchip' }, roleDot(r), r.name)),
+              roles.length > 4 ? h('span', { class: 'rchip more' }, `+${roles.length - 4}`) : null,
+            ),
+            m.rank === 'owner'
+              ? h('span', { class: 'muted small pnote' }, 'The owner')
+              : h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'btn quiet',
+                    'aria-expanded': 'false',
+                    onclick: (e) => {
+                      const open = panel.hidden;
+                      panel.hidden = !open;
+                      e.currentTarget.setAttribute('aria-expanded', String(open));
+                      e.currentTarget.textContent = open ? 'Close' : 'Manage';
+                      if (open) panel.replaceChildren(...manage(m, roles, roleOf));
+                    },
+                  },
+                  'Manage',
+                ),
+          ),
+          panel,
+        );
+        return li;
+      }
+      // what each action did comes back as a sentence; the list reloads so it shows the change
+      async function doAct(name, args) {
+        const r = await call(name, { guild, ...args });
+        toast(r?.said || 'Done.');
+        await load();
+      }
+      const act = (name, args, btn) => busy(btn, () => doAct(name, args));
+      function manage(m, roles, roleOf) {
+        const you = data.you;
+        const cant = (what) => h('p', { class: 'muted small' }, `Your role can't ${what} here.`);
+        const below = (r) => !r.managed && r.position < you.top_position;
+        const nick = h('input', {
+          type: 'text',
+          value: m.nick || '',
+          maxlength: 32,
+          placeholder: m.name,
+          'aria-label': 'Nickname',
+        });
+        const addable = data.roles
+          .filter((r) => below(r) && !m.roles.includes(r.id) && r.name !== '@everyone')
+          .sort((a, b) => b.position - a.position);
+        const addRole = h(
+          'select',
+          { 'aria-label': 'Add a role' },
+          h('option', { value: '' }, 'Add a role…'),
+          addable.map((r) => h('option', { value: r.id }, r.name)),
+        );
+        const length = h(
+          'select',
+          { 'aria-label': 'How long' },
+          TIMEOUTS.map(([v, l]) => h('option', { value: String(v), selected: v === 60 }, l)),
+        );
+        const why = h('input', {
+          type: 'text',
+          placeholder: 'Reason (shown in the mod log)',
+          maxlength: 400,
+          'aria-label': 'Reason',
+        });
+        const wipe = h(
+          'select',
+          { 'aria-label': 'Delete their recent messages' },
+          [
+            [0, 'Keep their messages'],
+            [1, 'Delete the last day of messages'],
+            [7, 'Delete the last week of messages'],
+          ].map(([v, l]) => h('option', { value: String(v) }, l)),
+        );
+        const out = m.timed_out_until && m.timed_out_until > Date.now();
+        const kickBtn = h('button', { type: 'button', class: 'btn danger' }, 'Kick');
+        kickBtn.onclick = () =>
+          confirmInline(kickBtn, `Kick ${m.nick || m.name}? They can join again with an invite.`, 'Kick them', () =>
+            doAct('member_kick', { user: m.id, reason: why.value }),
+          );
+        const banBtn = h('button', { type: 'button', class: 'btn danger' }, 'Ban');
+        banBtn.onclick = () =>
+          confirmInline(
+            banBtn,
+            `Ban ${m.nick || m.name}? They can't come back until someone unbans them.`,
+            'Ban them',
+            () => doAct('member_ban', { user: m.id, reason: why.value, delete_days: Number(wipe.value) }),
+          );
+        return [
+          h(
+            'div',
+            { class: 'pcol' },
+            h('h3', {}, 'Nickname'),
+            you.nick
+              ? h(
+                  'div',
+                  { class: 'prow-form' },
+                  nick,
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'btn',
+                      onclick: (e) => act('member_nick', { user: m.id, nick: nick.value.trim() }, e.currentTarget),
+                    },
+                    'Save',
+                  ),
+                )
+              : cant('change nicknames'),
+            h('h3', {}, 'Roles'),
+            h(
+              'div',
+              { class: 'proles edit' },
+              roles.length
+                ? roles.map((r) =>
+                    h(
+                      'span',
+                      { class: 'rchip' },
+                      roleDot(r),
+                      r.name,
+                      you.roles && below(r)
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              class: 'rx',
+                              'aria-label': `Take away ${r.name}`,
+                              title: `Take away ${r.name}`,
+                              onclick: (e) =>
+                                act('member_role', { user: m.id, role: r.id, add: false }, e.currentTarget),
+                            },
+                            '×',
+                          )
+                        : null,
+                    ),
+                  )
+                : h('span', { class: 'muted small' }, 'No roles yet.'),
+            ),
+            you.roles
+              ? h(
+                  'div',
+                  { class: 'prow-form' },
+                  addRole,
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'btn',
+                      onclick: (e) =>
+                        addRole.value
+                          ? act('member_role', { user: m.id, role: addRole.value, add: true }, e.currentTarget)
+                          : toast('Pick a role first.', true),
+                    },
+                    'Add',
+                  ),
+                )
+              : cant('change roles'),
+          ),
+          h(
+            'div',
+            { class: 'pcol' },
+            h('h3', {}, 'Time out, kick or ban'),
+            you.timeout || you.kick || you.ban ? why : null,
+            you.timeout
+              ? h(
+                  'div',
+                  { class: 'prow-form' },
+                  out
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          class: 'btn',
+                          onclick: (e) =>
+                            act('member_timeout', { user: m.id, minutes: 0, reason: why.value }, e.currentTarget),
+                        },
+                        'End the time out',
+                      )
+                    : [
+                        length,
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            class: 'btn',
+                            onclick: (e) =>
+                              act(
+                                'member_timeout',
+                                { user: m.id, minutes: Number(length.value), reason: why.value },
+                                e.currentTarget,
+                              ),
+                          },
+                          'Time out',
+                        ),
+                      ],
+                )
+              : cant('time out members'),
+            you.kick ? h('div', { class: 'prow-form' }, kickBtn) : null,
+            you.ban ? h('div', { class: 'prow-form' }, wipe, banBtn) : null,
+            !you.kick && !you.ban ? cant('kick or ban') : null,
+            h('p', { class: 'muted small' }, 'Every change is saved in the mod log under your name.'),
+          ),
+        ];
+      }
+      box.append(
+        h(
+          'div',
+          { class: 'card ptools' },
+          h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), find),
+          seg,
+        ),
+        listBox,
+      );
+      load();
+      return [box];
+    });
+  }
   function pageLeavers() {
     S.lvDays = S.lvDays || 30;
     S.lvFind = S.lvFind || '';
@@ -5212,6 +5601,10 @@
           );
           return;
         }
+        if (m.id === 'roles') {
+          slot.replaceChildren(roleMenuEditor(guild));
+          return;
+        }
         slot.replaceChildren(h('p', { class: 'muted' }, 'Loading…'));
         const settings = await call('settings', { guild, module: m.id });
         slot.replaceChildren(
@@ -5225,12 +5618,25 @@
         h(
           'p',
           { class: 'muted' },
-          'Pick a panel, choose its channel, check the preview and post it. Panels are messages with buttons that members use in Discord.',
+          'Pick a panel, choose its channel, check the preview and post it. Panels are messages with buttons or menus that members use in Discord. Role menus can be made, changed and moved here too.',
         ),
         pick,
         slot,
       ];
     });
+  }
+  /** The language Good Boy speaks in this server: one choice for the whole server, so it sits on Server setup. */
+  async function languageCard(guild) {
+    let r;
+    try {
+      r = await call('settings', { guild, module: 'core' });
+    } catch {
+      return null;
+    }
+    const d = (r?.settings || []).find((x) => x.key === 'language');
+    if (!d) return null;
+    const row = settingRow(guild, 'core', d, r);
+    return row ? h('div', { class: 'card' }, row) : null;
   }
   function pageSetup() {
     return withServer(
@@ -5586,7 +5992,7 @@
           box.replaceChildren(check, build, result);
         };
         await draw();
-        return [box];
+        return [await languageCard(guild), box].filter(Boolean);
       },
     );
   }
@@ -5834,8 +6240,115 @@
         const mods = [...new Map(all.map((c) => [c.module, c.module_name])).entries()].sort((x, y) =>
           x[1].localeCompare(y[1]),
         );
+        // Built-in commands come straight from the bot, so a new command shows here as soon as the bot has it.
+        // Ones the app hasn't shown before get a "New" badge once.
+        let seen;
+        try {
+          seen = JSON.parse(localStorage.getItem('gb-cmds-seen') || 'null');
+        } catch {
+          seen = null;
+        }
+        const fresh = new Set(seen ? all.map((c) => c.name).filter((n) => !seen.includes(n)) : []);
+        try {
+          localStorage.setItem('gb-cmds-seen', JSON.stringify(all.map((c) => c.name)));
+        } catch {
+          /* not kept */
+        }
+        let custom = { prefix: '?', commands: [] };
+        try {
+          custom = await call('custom_commands', { guild });
+        } catch {
+          /* an older bot without the list */
+        }
+        S.cmdTab ??= 'built';
+        const refocus = () => {
+          const i = slot.querySelector('input[type=search]');
+          if (i) {
+            i.focus();
+            i.setSelectionRange(i.value.length, i.value.length);
+          }
+        };
         function listView() {
           const q = S.cmdFind.trim().toLowerCase();
+          const find = h('input', {
+            type: 'search',
+            placeholder: S.cmdTab === 'custom' ? 'Find a custom command' : 'Find a command',
+            'aria-label': 'Find a command',
+            value: S.cmdFind,
+            oninput: (e) => {
+              S.cmdFind = e.target.value;
+              clearTimeout(S.cmdT);
+              S.cmdT = setTimeout(() => {
+                slot.replaceChildren(listView());
+                refocus();
+              }, 150);
+            },
+          });
+          const tabs = h(
+            'div',
+            { class: 'seg', role: 'group', 'aria-label': 'Which commands' },
+            [
+              ['built', `Built-in (${all.length})`],
+              ['custom', `Custom (${custom.commands.length})`],
+            ].map(([k, l]) =>
+              h(
+                'button',
+                {
+                  type: 'button',
+                  'aria-pressed': String(S.cmdTab === k),
+                  onclick: () => {
+                    S.cmdTab = k;
+                    slot.replaceChildren(listView());
+                  },
+                },
+                l,
+              ),
+            ),
+          );
+          const pick =
+            S.cmdTab === 'built'
+              ? h(
+                  'label',
+                  { class: 'mcat' },
+                  h(
+                    'select',
+                    {
+                      'aria-label': 'Show commands of',
+                      onchange: (e) => {
+                        S.cmdMod = e.target.value;
+                        slot.replaceChildren(listView());
+                      },
+                    },
+                    h('option', { value: 'all' }, 'Every module'),
+                    mods.map(([id, name]) => h('option', { value: id, selected: S.cmdMod === id ? true : null }, name)),
+                  ),
+                )
+              : null;
+          return h(
+            'div',
+            { class: 'stack' },
+            h(
+              'div',
+              { class: 'card cmdhead' },
+              h(
+                'div',
+                { class: 'cmdtools' },
+                h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), find),
+                pick,
+                tabs,
+              ),
+              h(
+                'p',
+                { class: 'muted small' },
+                S.cmdTab === 'built'
+                  ? 'This list comes from the bot itself, so new commands appear here on their own after an update.'
+                  : `Commands your staff made with /tags add. Members use them by typing ${custom.prefix}name, or by saying the right words.`,
+              ),
+            ),
+            S.cmdTab === 'built' ? builtView(q) : customView(q),
+          );
+        }
+        function builtView(q) {
           const rows = all.filter(
             (c) =>
               (S.cmdMod === 'all' || c.module === S.cmdMod) &&
@@ -5844,71 +6357,117 @@
                   .toLowerCase()
                   .includes(q)),
           );
-          const find = h('input', {
-            type: 'search',
-            placeholder: 'Find a command',
-            'aria-label': 'Find a command',
-            value: S.cmdFind,
-            oninput: (e) => {
-              S.cmdFind = e.target.value;
-              clearTimeout(S.cmdT);
-              S.cmdT = setTimeout(() => {
-                slot.replaceChildren(listView());
-                const i = slot.querySelector('input[type=search]');
-                if (i) {
-                  i.focus();
-                  i.setSelectionRange(i.value.length, i.value.length);
-                }
-              }, 150);
-            },
-          });
-          const pick = h(
-            'select',
-            {
-              'aria-label': 'Show commands of',
-              onchange: (e) => {
-                S.cmdMod = e.target.value;
-                slot.replaceChildren(listView());
-              },
-            },
-            h('option', { value: 'all' }, 'Everything'),
-            mods.map(([id, name]) => h('option', { value: id, selected: S.cmdMod === id ? true : null }, name)),
-          );
+          if (!rows.length)
+            return h(
+              'div',
+              { class: 'card empty' },
+              h('p', { class: 'muted' }, 'No command matches that. Try another word.'),
+            );
+          const byMod = new Map();
+          for (const c of rows) (byMod.get(c.module) || byMod.set(c.module, []).get(c.module)).push(c);
           return h(
             'div',
-            { class: 'stack' },
-            h('div', { class: 'tools' }, find, pick),
-            h(
-              'div',
-              { class: 'card' },
-              rows.length
-                ? h(
-                    'div',
-                    { class: 'list' },
-                    rows.map((c) =>
+            { class: 'cmdgroups' },
+            [...byMod.entries()]
+              .sort((x, y) => x[1][0].module_name.localeCompare(y[1][0].module_name))
+              .map(([mod, list]) =>
+                h(
+                  'section',
+                  { class: 'card cmdgroup' },
+                  h(
+                    'h2',
+                    {},
+                    h(
+                      'span',
+                      { class: 'ticon', 'data-cat': String(MOD_CAT[mod] ?? 9), 'aria-hidden': 'true' },
+                      modIcon(mod),
+                    ),
+                    list[0].module_name,
+                    h('small', {}, plural(list.length, 'command', 'commands')),
+                  ),
+                  h(
+                    'ul',
+                    { class: 'cmdrows' },
+                    list.map((c) =>
                       h(
-                        'div',
-                        { class: 'case' },
-                        h(
-                          'div',
-                          { class: 'text' },
-                          h('b', {}, `/${c.name}`),
-                          h(
-                            'p',
-                            { class: 'muted small' },
-                            `${c.about} · ${c.module_name}${c.subs.length ? ` · ${c.subs.length} parts` : ''}`,
-                          ),
-                          h('p', { class: 'muted small' }, `In Discord: ${c.discord}`),
-                        ),
+                        'li',
+                        {},
                         h(
                           'button',
-                          { class: 'btn quiet', type: 'button', onclick: () => slot.replaceChildren(formView(c)) },
-                          c.own_popup && !c.subs.length ? 'About' : 'Open',
+                          { type: 'button', class: 'cmdrow', onclick: () => slot.replaceChildren(formView(c)) },
+                          h('code', {}, `/${c.name}`),
+                          fresh.has(c.name) ? h('span', { class: 'newtag' }, 'New') : null,
+                          h('span', { class: 'cmdabout' }, c.about),
+                          c.subs.length
+                            ? h('small', { class: 'cmdparts' }, plural(c.subs.length, 'part', 'parts'))
+                            : null,
+                          h('span', { class: 'shgo', 'aria-hidden': 'true' }, '›'),
                         ),
                       ),
                     ),
-                  )
-                : h('p', { class: 'muted' }, 'No command matches that.'),
+                  ),
+                ),
+              ),
+          );
+        }
+        const HOW = {
+          exact: 'When a message is exactly',
+          starts: 'When a message starts with',
+          contains: 'When a message contains',
+        };
+        function customView(q) {
+          const rows = custom.commands.filter(
+            (c) => !q || `${c.name} ${c.phrase} ${c.title || ''} ${c.replies.join(' ')}`.toLowerCase().includes(q),
+          );
+          if (!custom.commands.length)
+            return h(
+              'div',
+              { class: 'card empty cmdempty' },
+              h('h2', {}, 'No custom commands yet'),
+              h(
+                'p',
+                { class: 'muted' },
+                'Make one in Discord with /tags add. Give it a name and a reply, and it shows here with what it says.',
+              ),
+            );
+          if (!rows.length)
+            return h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No custom command matches that.'));
+          return h(
+            'div',
+            { class: 'cctiles' },
+            rows.map((c) =>
+              h(
+                'article',
+                { class: 'card cctile' },
+                h(
+                  'div',
+                  { class: 'cchow' },
+                  c.trigger === 'command'
+                    ? [h('small', {}, 'Type'), h('code', {}, `${custom.prefix}${c.name}`)]
+                    : [h('small', {}, HOW[c.trigger] || 'When a message says'), h('code', {}, c.phrase)],
+                ),
+                h(
+                  'div',
+                  { class: 'ccreply' },
+                  h('span', { class: 'ccbot', 'aria-hidden': 'true' }, h('img', { src: 'icon-192.png', alt: '' })),
+                  h(
+                    'div',
+                    {},
+                    h('small', { class: 'ccsays' }, 'Good Boy replies'),
+                    c.title ? h('b', {}, c.title) : null,
+                    h('p', {}, c.replies[0] || '(No text, only a picture or buttons.)'),
+                    c.image ? h('img', { class: 'ccpic', src: c.image, alt: '', loading: 'lazy' }) : null,
+                  ),
+                ),
+                h(
+                  'div',
+                  { class: 'cctags' },
+                  c.replies.length > 1 ? h('span', {}, `🎲 One of ${c.replies.length} replies`) : null,
+                  c.buttons ? h('span', {}, `🔘 ${plural(c.buttons, 'button', 'buttons')}`) : null,
+                  c.cooldown ? h('span', {}, `⏱ ${plural(c.cooldown, 'second', 'seconds')} between uses`) : null,
+                  h('span', {}, `Used ${plural(c.uses, 'time', 'times')}`),
+                ),
+              ),
             ),
           );
         }
@@ -6130,99 +6689,778 @@
     );
   }
 
-  // Role menus: the menus posted in the server, and taking one away
+  // Role menus: the menus posted in the server, made, changed, moved and taken away right here
   function pageRoleMenus() {
-    return withServer('Role menus', 'The menus members use to pick their own roles', async (guild) => {
-      const box = h('div', { class: 'stack big' });
-      let v = await call('role_menus', { guild });
-      const how = (m) =>
-        [
-          m.mode === 'unique'
-            ? 'Pick one (choosing another swaps it)'
-            : m.max > 0
-              ? `Up to ${m.max} each`
-              : 'Any number',
-          m.type === 'dropdown' ? 'drop-down' : 'buttons',
-          m.hours > 0 ? `roles last ${m.hours} hour${m.hours === 1 ? '' : 's'}` : null,
-        ]
-          .filter(Boolean)
-          .join(' · ');
-      function paint() {
-        box.replaceChildren(
-          v.menus.length
-            ? h(
-                'div',
-                { class: 'card' },
+    return withServer('Role menus', 'The menus members use to pick their own roles', async (guild) => [
+      roleMenuEditor(guild),
+    ]);
+  }
+  /** Every role menu in a server, and a builder to make one or change one (used here and on the Panels page). */
+  function roleMenuEditor(guild) {
+    const box = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
+    let v = null,
+      lists = { roles: [], channels: [] },
+      editing = null;
+    const how = (m) =>
+      [
+        m.mode === 'unique' ? 'Pick one (choosing another swaps it)' : m.max > 0 ? `Up to ${m.max} each` : 'Any number',
+        m.type === 'dropdown' ? 'Drop-down' : 'Buttons',
+        m.hours > 0 ? `Roles last ${m.hours} hour${m.hours === 1 ? '' : 's'}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    const blank = () => ({
+      message: null,
+      title: 'Pick your roles',
+      description: '',
+      roleIds: [],
+      emojis: {},
+      type: 'buttons',
+      mode: 'toggle',
+      max: 0,
+      needs: '',
+      level: 0,
+      hours: 0,
+      channel: '',
+    });
+    const fromMenu = (m) => ({
+      message: m.message,
+      title: m.title || 'Pick your roles',
+      description: m.description || '',
+      roleIds: m.roles.filter((r) => r.name).map((r) => r.id),
+      emojis: Object.fromEntries(m.roles.filter((r) => r.emoji).map((r) => [r.id, r.emoji])),
+      type: m.type === 'dropdown' ? 'dropdown' : 'buttons',
+      mode: m.mode === 'unique' ? 'unique' : 'toggle',
+      max: m.max || 0,
+      needs: m.needs || '',
+      level: m.level || 0,
+      hours: m.hours || 0,
+      channel: m.channel || '',
+    });
+    const roleName = (id) => lists.roles.find((r) => r.id === id)?.name || 'a deleted role';
+    const field = (label, el, hint) =>
+      h('div', { class: 'field' }, h('label', {}, label), el, hint ? h('span', { class: 'hint' }, hint) : null);
+    const seg = (label, value, choices, onPick) =>
+      h(
+        'div',
+        { class: 'seg', role: 'group', 'aria-label': label },
+        choices.map(([id, text]) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              'aria-pressed': String(id === value),
+              onclick: (e) => {
+                e.currentTarget.parentElement
+                  .querySelectorAll('button')
+                  .forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)));
+                onPick(id);
+              },
+            },
+            text,
+          ),
+        ),
+      );
+    function builder(f) {
+      const preview = h('div', { class: 'dpreview' }, h('p', { class: 'muted small' }, 'Pick a role to see the menu.'));
+      let timer = null;
+      const refresh = () => {
+        clearTimeout(timer);
+        timer = setTimeout(async () => {
+          if (!f.roleIds.length) {
+            preview.replaceChildren(h('p', { class: 'muted small' }, 'Pick a role to see the menu.'));
+            return;
+          }
+          try {
+            preview.replaceChildren(
+              discordMessage(await call('role_menu_preview', { guild, menu: f }), S.o.live.name || 'Good Boy'),
+            );
+          } catch (e) {
+            preview.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e)));
+          }
+        }, 200);
+      };
+      const text = (key, max, area, ph) => {
+        const el = area
+          ? h('textarea', { rows: 3, maxlength: max, placeholder: ph || '' })
+          : h('input', { type: 'text', maxlength: max, placeholder: ph || '' });
+        el.value = f[key] ?? '';
+        el.addEventListener('input', () => {
+          f[key] = el.value;
+          refresh();
+        });
+        return el;
+      };
+      const num = (key, max) => {
+        const el = h('input', { type: 'number', min: 0, max, value: f[key] || 0 });
+        el.addEventListener('input', () => {
+          f[key] = Math.max(0, Math.min(max, parseInt(el.value, 10) || 0));
+          refresh();
+        });
+        return el;
+      };
+      const emojis = h('div', { class: 'stack' });
+      const paintEmojis = () =>
+        emojis.replaceChildren(
+          ...f.roleIds.map((id) => {
+            const el = h('input', {
+              type: 'text',
+              maxlength: 60,
+              placeholder: 'An emoji (optional)',
+              value: f.emojis[id] || '',
+              'aria-label': `Emoji for ${roleName(id)}`,
+            });
+            el.addEventListener('input', () => {
+              if (el.value.trim()) f.emojis[id] = el.value.trim();
+              else delete f.emojis[id];
+              refresh();
+            });
+            return h('div', { class: 'row' }, h('span', { class: 'grow' }, roleName(id)), el);
+          }),
+        );
+      const pickable = lists.roles.filter((r) => !r.managed && r.id !== guild);
+      const roles = pickList({
+        id: 'rm-roles',
+        values: f.roleIds,
+        options: pickable.map((r) => ({ id: r.id, label: r.name })),
+        noun: 'role',
+        onChange: (l) => {
+          f.roleIds = l.slice(0, 25);
+          paintEmojis();
+          refresh();
+        },
+      });
+      paintEmojis();
+      const texts = lists.channels.filter((c) => c.kind === 'text');
+      const channel = h(
+        'select',
+        {
+          onchange: (e) => {
+            f.channel = e.target.value;
+          },
+        },
+        h('option', { value: '' }, texts.length ? 'Pick a channel…' : 'Start the bot to pick a channel'),
+        texts.map((c) => h('option', { value: c.id, selected: c.id === f.channel }, `# ${c.name}`)),
+      );
+      const needs = h(
+        'select',
+        {
+          onchange: (e) => {
+            f.needs = e.target.value;
+            refresh();
+          },
+        },
+        h('option', { value: '' }, 'Everyone'),
+        pickable.map((r) => h('option', { value: r.id, selected: r.id === f.needs }, r.name)),
+      );
+      const save = h(
+        'button',
+        {
+          class: 'btn',
+          type: 'button',
+          onclick: (e) =>
+            busy(e.currentTarget, async () => {
+              if (!f.channel) throw new Error('Pick the channel to put the menu in.');
+              const r = await call('role_menu_save', { guild, message: f.message, menu: f });
+              toast(r.said || 'Saved.');
+              editing = null;
+              // the new message's place in Discord arrives a moment later
+              await new Promise((ok) => setTimeout(ok, 1200));
+              await load();
+            }),
+        },
+        f.message ? 'Save changes' : 'Post it',
+      );
+      refresh();
+      return h(
+        'div',
+        { class: 'card' },
+        h('h2', {}, f.message ? 'Change this role menu' : 'New role menu'),
+        h(
+          'div',
+          { class: 'row2' },
+          h(
+            'div',
+            { class: 'stack' },
+            field('Title', text('title', 200, false, 'Pick your roles')),
+            field('Words under the title', text('description', 1500, true, 'Optional')),
+            field(
+              'Roles people can pick',
+              roles,
+              'Up to 25. Roles with powerful permissions, or above Good Boy, can’t be used.',
+            ),
+            f.roleIds.length ? field('Emojis', emojis, 'Shown on each button or menu choice.') : emojis,
+            field(
+              'Look',
+              seg(
+                'Look',
+                f.type,
+                [
+                  ['buttons', 'Buttons'],
+                  ['dropdown', 'Drop-down'],
+                ],
+                (x) => {
+                  f.type = x;
+                  refresh();
+                },
+              ),
+            ),
+            field(
+              'How many each person can have',
+              seg(
+                'How many',
+                f.mode,
+                [
+                  ['toggle', 'Several'],
+                  ['unique', 'Only one'],
+                ],
+                (x) => {
+                  f.mode = x;
+                  refresh();
+                },
+              ),
+            ),
+            h(
+              'div',
+              { class: 'row2' },
+              field('Most at once', num('max', 25), '0 means no limit.'),
+              field('Roles last (hours)', num('hours', 8760), '0 means they stay.'),
+            ),
+            h(
+              'div',
+              { class: 'row2' },
+              field('Only for members with', needs),
+              field('Opens at level', num('level', 1000), '0 means any level.'),
+            ),
+            field('Channel', channel, f.message ? 'Pick another channel to move the menu there.' : null),
+            h(
+              'div',
+              { class: 'btns' },
+              save,
+              h(
+                'button',
+                {
+                  class: 'btn quiet',
+                  type: 'button',
+                  onclick: () => {
+                    editing = null;
+                    paint();
+                  },
+                },
+                'Cancel',
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { class: 'stack', style: 'align-self: start; position: sticky; top: 16px' },
+            h('p', { class: 'muted small' }, 'How it looks in Discord'),
+            preview,
+          ),
+        ),
+      );
+    }
+    function paint() {
+      const top = h(
+        'div',
+        { class: 'row' },
+        h(
+          'p',
+          { class: 'muted grow' },
+          'Members press a button or pick from a drop-down to give themselves roles. Make a menu here, check the preview, and post it. You can change or move it any time.',
+        ),
+        editing
+          ? null
+          : h(
+              'button',
+              {
+                class: 'btn',
+                type: 'button',
+                onclick: () => {
+                  editing = blank();
+                  paint();
+                },
+              },
+              'New role menu',
+            ),
+      );
+      const list = v.menus.length
+        ? h(
+            'div',
+            { class: 'card' },
+            h(
+              'div',
+              { class: 'list' },
+              v.menus.map((m) =>
                 h(
                   'div',
-                  { class: 'list' },
-                  v.menus.map((m) =>
+                  { class: 'case' },
+                  h(
+                    'div',
+                    { class: 'text' },
+                    h('b', {}, m.title || 'Pick your roles'),
                     h(
-                      'div',
-                      { class: 'case' },
-                      h(
-                        'div',
-                        { class: 'text' },
-                        h('b', {}, m.title || 'Pick your roles'),
-                        h(
-                          'p',
-                          { class: 'muted small' },
-                          `${m.channel_name ? `#${m.channel_name}` : 'a channel'} · ${how(m)}`,
-                        ),
-                        h(
-                          'p',
-                          { class: 'small' },
-                          m.roles
-                            .map((r) => `${r.emoji ? `${r.emoji} ` : ''}${r.name || 'a role that was deleted'}`)
-                            .join(', ') || 'No roles left on this menu',
-                        ),
-                      ),
-                      h(
-                        'button',
-                        {
-                          class: 'btn quiet',
-                          type: 'button',
-                          title: 'Delete the menu message; its buttons stop working',
-                          onclick: (e) => {
-                            const b = e.currentTarget;
-                            if (b.dataset.sure !== '1') {
-                              b.dataset.sure = '1';
-                              b.textContent = 'Delete it?';
-                              setTimeout(() => {
-                                b.dataset.sure = '';
-                                b.textContent = 'Delete';
-                              }, 5000);
-                              return;
-                            }
-                            busy(b, async () => {
-                              await call('role_menu_delete', { guild, message: m.message });
-                              toast('The menu was deleted.');
-                              v = await call('role_menus', { guild });
-                              paint();
-                            });
-                          },
+                      'p',
+                      { class: 'muted small' },
+                      `${m.channel_name ? `#${m.channel_name}` : 'A channel'} · ${how(m)}`,
+                    ),
+                    h(
+                      'p',
+                      { class: 'small' },
+                      m.roles
+                        .map((r) => `${r.emoji ? `${r.emoji} ` : ''}${r.name || 'A role that was deleted'}`)
+                        .join(', ') || 'No roles left on this menu',
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { class: 'btns' },
+                    h(
+                      'button',
+                      {
+                        class: 'btn quiet',
+                        type: 'button',
+                        onclick: () => {
+                          editing = fromMenu(m);
+                          paint();
+                          box.scrollIntoView({ behavior: motionNow() === 'less' ? 'auto' : 'smooth', block: 'start' });
                         },
-                        'Delete',
-                      ),
+                      },
+                      'Change',
+                    ),
+                    h(
+                      'button',
+                      {
+                        class: 'btn quiet',
+                        type: 'button',
+                        title: 'Delete the menu message; its buttons stop working',
+                        onclick: (e) => {
+                          const b = e.currentTarget;
+                          if (b.dataset.sure !== '1') {
+                            b.dataset.sure = '1';
+                            b.textContent = 'Delete it?';
+                            setTimeout(() => {
+                              b.dataset.sure = '';
+                              b.textContent = 'Delete';
+                            }, 5000);
+                            return;
+                          }
+                          busy(b, async () => {
+                            await call('role_menu_delete', { guild, message: m.message });
+                            toast('The menu was deleted.');
+                            await load();
+                          });
+                        },
+                      },
+                      'Delete',
                     ),
                   ),
                 ),
+              ),
+            ),
+          )
+        : editing
+          ? null
+          : h(
+              'div',
+              { class: 'card empty' },
+              h('h2', {}, 'No role menus yet'),
+              h(
+                'p',
+                { class: 'muted' },
+                'Press New role menu to make one. It goes up in Discord as soon as you post it.',
+              ),
+            );
+      box.replaceChildren(top, editing ? builder(editing) : null, list);
+      addHelps();
+    }
+    async function load() {
+      try {
+        const [menus, r] = await Promise.all([
+          call('role_menus', { guild }),
+          call('settings', { guild, module: 'roles' }),
+        ]);
+        v = menus;
+        lists = { roles: r.roles || [], channels: r.channels || [] };
+        paint();
+      } catch (e) {
+        box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e)));
+      }
+    }
+    load();
+    return box;
+  }
+
+  // Build: the server's own modules, made with no code as "When / Only if / Then" rules
+  function pageBuild() {
+    return withServer('Build your own', 'Make modules of your own with no code', async (guild) => [buildEditor(guild)]);
+  }
+  function buildEditor(guild) {
+    const box = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
+    let v = null,
+      lists = { roles: [], channels: [] },
+      editing = null;
+    const field = (label, el, hint) =>
+      h('div', { class: 'field' }, h('label', {}, label), el, hint ? h('span', { class: 'hint' }, hint) : null);
+    const part = (list, kind) => list.find((p) => p.kind === kind);
+    const fits = (p, event) => !p.worksWith.length || p.worksWith.includes(event);
+    const blankRule = () => ({ when: { kind: 'message' }, onlyIf: [], then: [{ kind: 'send', text: '' }] });
+    const blank = () => ({ id: null, name: '', emoji: '🧩', on: true, rules: [blankRule()] });
+    const copy = (m) => JSON.parse(JSON.stringify(m));
+    /** The boxes one part asks for (a channel, a role, a number or words). */
+    function boxes(p, obj) {
+      return p.fields.map((f) => {
+        let el;
+        const set = (x) => {
+          if (x === '' || x === null) delete obj[f.key];
+          else obj[f.key] = x;
+        };
+        if (f.type === 'channel') {
+          const voice = f.label.toLowerCase().includes('voice');
+          const pick = lists.channels.filter((c) => (voice ? c.kind === 'voice' : c.kind !== 'voice'));
+          el = h(
+            'select',
+            { onchange: (e) => set(e.target.value) },
+            h('option', { value: '' }, f.optional ? f.label : 'Pick a channel…'),
+            pick.map((c) =>
+              h(
+                'option',
+                { value: c.id, selected: c.id === obj[f.key] },
+                `${c.kind === 'voice' ? '🔊' : '#'} ${c.name}`,
+              ),
+            ),
+          );
+        } else if (f.type === 'role') {
+          el = h(
+            'select',
+            { onchange: (e) => set(e.target.value) },
+            h('option', { value: '' }, 'Pick a role…'),
+            lists.roles
+              .filter((r) => !r.managed && r.id !== guild)
+              .map((r) => h('option', { value: r.id, selected: r.id === obj[f.key] }, r.name)),
+          );
+        } else if (f.type === 'number') {
+          el = h('input', { type: 'number', min: f.min, max: f.max, value: obj[f.key] ?? '' });
+          el.addEventListener('input', () => set(el.value === '' ? '' : parseInt(el.value, 10)));
+        } else {
+          const long = f.key === 'text' && p.kind !== 'contains' && p.kind !== 'starts_with' && p.kind !== 'is';
+          el = long ? h('textarea', { rows: 2, maxlength: 1500 }) : h('input', { type: 'text', maxlength: 200 });
+          el.value = obj[f.key] ?? '';
+          el.placeholder = f.optional ? f.label : '';
+          el.addEventListener('input', () => set(el.value));
+        }
+        el.setAttribute('aria-label', f.label);
+        return field(f.label, el);
+      });
+    }
+    /** A drop-down of the parts that fit the event, then its boxes. */
+    function partRow(list, obj, event, onKind, onRemove) {
+      const sel = h(
+        'select',
+        {
+          onchange: (e) => {
+            for (const k of Object.keys(obj)) delete obj[k];
+            obj.kind = e.target.value;
+            onKind();
+          },
+        },
+        list
+          .filter((p) => event === null || fits(p, event))
+          .map((p) => h('option', { value: p.kind, selected: p.kind === obj.kind }, p.label)),
+      );
+      const p = part(list, obj.kind);
+      return h(
+        'div',
+        { class: 'card soft stack' },
+        h(
+          'div',
+          { class: 'row' },
+          h('div', { class: 'grow' }, sel),
+          onRemove ? h('button', { class: 'btn quiet', type: 'button', onclick: onRemove }, 'Remove') : null,
+        ),
+        p ? boxes(p, obj) : null,
+      );
+    }
+    function ruleCard(f, rule, i, repaint) {
+      const c = v.catalog;
+      const event = rule.when.kind;
+      // checks and steps that don't fit a new event are swapped for ones that do
+      const fix = () => {
+        rule.onlyIf = rule.onlyIf.filter((x) => fits(part(c.onlyIf, x.kind) || { worksWith: [] }, rule.when.kind));
+        rule.then = rule.then.map((x) =>
+          fits(part(c.then, x.kind) || { worksWith: [] }, rule.when.kind) ? x : { kind: 'send', text: '' },
+        );
+        repaint();
+      };
+      const add = (key, list, max, label) =>
+        rule[key].length < max
+          ? h(
+              'button',
+              {
+                class: 'btn quiet',
+                type: 'button',
+                onclick: () => {
+                  const first = list.find((p) => fits(p, event));
+                  rule[key].push({ kind: first.kind });
+                  repaint();
+                },
+              },
+              label,
+            )
+          : null;
+      return h(
+        'div',
+        { class: 'card stack' },
+        h(
+          'div',
+          { class: 'row' },
+          h('h3', { class: 'grow' }, `Rule ${i + 1}`),
+          f.rules.length > 1
+            ? h(
+                'button',
+                {
+                  class: 'btn quiet',
+                  type: 'button',
+                  onclick: () => {
+                    f.rules.splice(i, 1);
+                    repaint();
+                  },
+                },
+                'Remove rule',
               )
-            : h(
-                'div',
-                { class: 'card empty' },
-                h('h2', {}, 'No menus yet'),
+            : null,
+        ),
+        h('p', { class: 'eyebrow' }, 'When'),
+        partRow(c.when, rule.when, null, fix, null),
+        h('p', { class: 'eyebrow' }, 'Only if (all must be true)'),
+        rule.onlyIf.length ? null : h('p', { class: 'muted small' }, 'Every time, with no checks.'),
+        ...rule.onlyIf.map((x, j) =>
+          partRow(c.onlyIf, x, event, repaint, () => {
+            rule.onlyIf.splice(j, 1);
+            repaint();
+          }),
+        ),
+        add('onlyIf', c.onlyIf, c.limits.checks, 'Add a check'),
+        h('p', { class: 'eyebrow' }, 'Then'),
+        ...rule.then.map((x, j) =>
+          partRow(
+            c.then,
+            x,
+            event,
+            repaint,
+            rule.then.length > 1
+              ? () => {
+                  rule.then.splice(j, 1);
+                  repaint();
+                }
+              : null,
+          ),
+        ),
+        add('then', c.then, c.limits.steps, 'Add a step'),
+      );
+    }
+    function builder(f) {
+      const wrap = h('div', { class: 'stack big' });
+      const repaint = () => wrap.replaceChildren(...inside());
+      const name = h('input', { type: 'text', maxlength: 40, placeholder: 'Like "Newcomer helper"', value: f.name });
+      name.addEventListener('input', () => (f.name = name.value));
+      const emoji = h('input', { type: 'text', maxlength: 16, value: f.emoji, style: 'max-width: 6em' });
+      emoji.addEventListener('input', () => (f.emoji = emoji.value));
+      const words = v.catalog.words.map((w) => `${w.word} ${w.means}`).join(' · ');
+      const inside = () => [
+        h(
+          'div',
+          { class: 'card stack' },
+          h('h2', {}, f.id ? 'Change this module' : 'New module'),
+          h('div', { class: 'row2' }, field('Name', name), field('Emoji', emoji)),
+          h('p', { class: 'muted small' }, `Messages can use: ${words}.`),
+          v.money ? null : h('p', { class: 'muted small' }, 'Turn on Economy to give or take coins.'),
+        ),
+        ...f.rules.map((r, i) => ruleCard(f, r, i, repaint)),
+        h(
+          'div',
+          { class: 'btns' },
+          f.rules.length < v.catalog.limits.rules
+            ? h(
+                'button',
+                {
+                  class: 'btn quiet',
+                  type: 'button',
+                  onclick: () => {
+                    f.rules.push(blankRule());
+                    repaint();
+                  },
+                },
+                'Add a rule',
+              )
+            : null,
+          h(
+            'button',
+            {
+              class: 'btn',
+              type: 'button',
+              onclick: (e) =>
+                busy(e.currentTarget, async () => {
+                  await call('automation_save', { guild, id: f.id, module: f });
+                  toast(`${f.name || 'The module'} is saved and running.`);
+                  editing = null;
+                  await load();
+                }),
+            },
+            f.id ? 'Save changes' : 'Save and turn on',
+          ),
+          h(
+            'button',
+            {
+              class: 'btn quiet',
+              type: 'button',
+              onclick: () => {
+                editing = null;
+                paint();
+              },
+            },
+            'Cancel',
+          ),
+        ),
+      ];
+      repaint();
+      return wrap;
+    }
+    function summary(m) {
+      const c = v.catalog;
+      return m.rules
+        .map((r) => {
+          const when = part(c.when, r.when.kind)?.label || '';
+          const then = r.then.map((s) => (part(c.then, s.kind)?.label || '').toLowerCase()).join(', ');
+          return `${when}${r.onlyIf.length ? ` (${r.onlyIf.length} check${r.onlyIf.length === 1 ? '' : 's'})` : ''}: ${then}`;
+        })
+        .join(' · ');
+    }
+    function paint() {
+      const top = h(
+        'div',
+        { class: 'row' },
+        h(
+          'p',
+          { class: 'muted grow' },
+          'Pick what sets it off, what has to be true, and what Good Boy does. For example: when someone joins, only if their account is new, then give them a role and say hello. Rules can only do what is on these lists, can’t hand out roles with powerful permissions, and never react to bots.',
+        ),
+        editing || v.modules.length >= v.catalog.limits.modules
+          ? null
+          : h(
+              'button',
+              {
+                class: 'btn',
+                type: 'button',
+                onclick: () => {
+                  editing = blank();
+                  paint();
+                },
+              },
+              'New module',
+            ),
+      );
+      const list = v.modules.length
+        ? h(
+            'div',
+            { class: 'card' },
+            h(
+              'div',
+              { class: 'list' },
+              v.modules.map((m) =>
                 h(
-                  'p',
-                  { class: 'muted' },
-                  'Make one in Discord with /rolemenu create. It shows up here once it is posted.',
+                  'div',
+                  { class: 'case' },
+                  h(
+                    'div',
+                    { class: 'text' },
+                    h('b', {}, `${m.emoji || '🧩'} ${m.name}`),
+                    h('p', { class: 'muted small' }, `${m.on === false ? 'Off' : 'On'} · ${summary(m)}`),
+                  ),
+                  h(
+                    'div',
+                    { class: 'btns' },
+                    h(
+                      'button',
+                      {
+                        class: 'btn quiet',
+                        type: 'button',
+                        onclick: (e) =>
+                          busy(e.currentTarget, async () => {
+                            await call('automation_on', { guild, id: m.id, on: m.on === false });
+                            await load();
+                          }),
+                      },
+                      m.on === false ? 'Turn on' : 'Turn off',
+                    ),
+                    h(
+                      'button',
+                      {
+                        class: 'btn quiet',
+                        type: 'button',
+                        onclick: () => {
+                          editing = copy(m);
+                          paint();
+                        },
+                      },
+                      'Change',
+                    ),
+                    h(
+                      'button',
+                      {
+                        class: 'btn quiet',
+                        type: 'button',
+                        onclick: (e) => {
+                          const b = e.currentTarget;
+                          if (b.dataset.sure !== '1') {
+                            b.dataset.sure = '1';
+                            b.textContent = 'Delete it?';
+                            setTimeout(() => {
+                              b.dataset.sure = '';
+                              b.textContent = 'Delete';
+                            }, 5000);
+                            return;
+                          }
+                          busy(b, async () => {
+                            await call('automation_delete', { guild, id: m.id });
+                            toast(`${m.name} was deleted.`);
+                            await load();
+                          });
+                        },
+                      },
+                      'Delete',
+                    ),
+                  ),
                 ),
               ),
-        );
+            ),
+          )
+        : editing
+          ? null
+          : h(
+              'div',
+              { class: 'card empty' },
+              h('h2', {}, 'No modules of your own yet'),
+              h('p', { class: 'muted' }, 'Press New module to build one. It starts working as soon as you save it.'),
+            );
+      box.replaceChildren(top, editing ? builder(editing) : null, list);
+      addHelps();
+    }
+    async function load() {
+      try {
+        const [a, r] = await Promise.all([
+          call('automations', { guild }),
+          call('settings', { guild, module: 'roles' }),
+        ]);
+        v = a;
+        lists = { roles: r.roles || [], channels: r.channels || [] };
+        paint();
+      } catch (e) {
+        box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e)));
       }
-      paint();
-      return [box];
-    });
+    }
+    load();
+    return box;
   }
 
   // Shop: the roles and items members buy with coins
@@ -6741,7 +7979,32 @@
     'move-afk': 'Move them to an AFK channel',
     deafen: 'Deafen them where they are',
     stay: 'Leave them where they are',
+    lock: 'Remove the messages and lock the account until staff check',
+    undo: 'Undo it at once and tell staff',
+    both: 'A raid or a nuke',
+    raid: 'A raid (lots of joins at once)',
+    nuke: 'A nuke (fast deleting or banning)',
+    clean: 'Only remove the messages and tell staff',
+    off: 'Off',
+    ping: 'A message that pings them',
+    quiet: 'A message with no ping',
+    card: 'A picture card',
+    plain: 'Plain text',
+    'language:en': 'English',
+    'language:pl': 'Polski',
+    'language:es': 'Español',
+    'language:pt-BR': 'Português (Brasil)',
+    'language:fr': 'Français',
+    'language:de': 'Deutsch',
+    'language:auto': "Each member's Discord language",
+    flat: 'Flat (as it was made)',
+    night: 'Night (softer)',
   };
+  // a choice with no words of its own still reads like a sentence: "auto-detect" shows as "Auto detect"
+  const choiceWords = (x, d) =>
+    CHOICE_WORDS[`${d?.key}:${x}`] ??
+    CHOICE_WORDS[x] ??
+    String(x).charAt(0).toUpperCase() + String(x).slice(1).replace(/[-_]/g, ' ');
   // Settings that turn a module's only feature on or off: the module's own switch does that, so they only show when they
   // were switched off (paused) in Discord, to switch back on.
   const PAUSE_ONLY = ['altwatch.enabled', 'deadchat.enabled'];
@@ -6769,6 +8032,28 @@
   };
   // Lists with a fixed set of choices: ticks.
   const TICK_LISTS = {
+    'deadchat.topics': [
+      ['gaming', 'Gaming'],
+      ['furry', 'Furry'],
+      ['food', 'Food'],
+      ['cars', 'Cars'],
+      ['movies', 'Movies and shows'],
+      ['anime', 'Anime'],
+      ['music', 'Music'],
+      ['animals', 'Animals and pets'],
+      ['travel', 'Travel'],
+      ['sports', 'Sports'],
+      ['hobbies', 'Hobbies'],
+      ['books', 'Books'],
+      ['life', 'Life and you'],
+      ['hypothetical', 'What if'],
+      ['wyr', 'Would you rather'],
+      ['nostalgia', 'Nostalgia'],
+      ['tech', 'Tech'],
+      ['science', 'Science and space'],
+      ['work', 'School and work'],
+      ['seasons', 'Holidays and seasons'],
+    ],
     'support.hiddenCategories': [
       ['scam', 'Scam or hacked account'],
       ['safety', 'Safety concern'],
@@ -7093,7 +8378,7 @@
       input = h(
         'select',
         { id, onchange: (e) => save(e.target.value) },
-        d.options.map((x) => h('option', { value: x, selected: x === d.value }, CHOICE_WORDS[x] ?? x)),
+        d.options.map((x) => h('option', { value: x, selected: x === d.value }, choiceWords(x, d))),
       );
     } else if (d.kind === 'list' && PICK_LISTS[full] && (lists.channels || []).length) {
       const what = PICK_LISTS[full];
@@ -7321,7 +8606,7 @@
     );
   }
 
-  // Modules as Good Boy version 3's dashboard shows them: a grid of app tiles in groups, each opening its own page.
+  // Modules as a grid of app tiles, each opening its own page. The type is a filter and a sort, not a heading.
   const MOD_CATS = [
     'Safety & support',
     'Welcome & members',
@@ -7597,15 +8882,61 @@
       ),
     );
   }
+  // Favorite modules sit at the top of the grid. Kept on this device.
+  const favMods = () => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem('gb-fav-mods') || '[]'));
+    } catch {
+      return new Set();
+    }
+  };
+  function toggleFav(id) {
+    const f = favMods();
+    if (f.has(id)) f.delete(id);
+    else f.add(id);
+    try {
+      localStorage.setItem('gb-fav-mods', JSON.stringify([...f]));
+    } catch {
+      /* not kept */
+    }
+  }
+  const MOD_SORTS = [
+    ['setup', 'Needs setup first'],
+    ['az', 'A to Z'],
+    ['on', 'Turned on first'],
+    ['type', 'By type'],
+  ];
+  function sortMods(list, how) {
+    const fav = favMods(),
+      byName = (a, b) => a.name.localeCompare(b.name);
+    const rank =
+      {
+        setup: (m) => (m.needs_setup ? 0 : m.on ? 1 : 2),
+        az: () => 0,
+        on: (m) => (m.on ? 0 : 1),
+        type: (m) => MOD_CAT[m.id] ?? 9,
+      }[how] || (() => 0);
+    return [...list].sort(
+      (a, b) => (fav.has(b.id) ? 1 : 0) - (fav.has(a.id) ? 1 : 0) || rank(a) - rank(b) || byName(a, b),
+    );
+  }
   function moduleGrid(g, picker, invite, move) {
     S.modq = S.modq || '';
     S.modf = S.modf || 'all';
     S.modc = S.modc ?? -1;
+    if (!S.mods) {
+      try {
+        S.mods = localStorage.getItem('gb-mod-sort') || 'setup';
+      } catch {
+        S.mods = 'setup';
+      }
+    }
     const list = h('div', { class: 'modlist' });
     const search = h('input', {
       type: 'search',
-      placeholder: 'Search modules',
-      'aria-label': 'Search modules',
+      placeholder: 'Search modules and settings',
+      'aria-label': 'Search modules and settings',
+      id: 'modsearch',
       value: S.modq,
       oninput: (e) => {
         S.modq = e.target.value.toLowerCase();
@@ -7654,8 +8985,107 @@
         ),
       ),
     );
+    const sorter = h(
+      'label',
+      { class: 'mcat' },
+      h('span', { class: 'sr-only' }, 'Sort'),
+      h(
+        'select',
+        {
+          'aria-label': 'Sort modules',
+          onchange: (e) => {
+            S.mods = e.target.value;
+            try {
+              localStorage.setItem('gb-mod-sort', S.mods);
+            } catch {
+              /* not kept */
+            }
+            paint();
+          },
+        },
+        MOD_SORTS.map(([k, label]) => h('option', { value: k, selected: S.mods === k }, label)),
+      ),
+    );
+    // one search for every setting in every module: the first search loads them all, later ones are instant
+    const hits = h('div', { class: 'sethits-holder' });
+    async function settingIndex() {
+      if (S.setIndex?.guild === g.id) return S.setIndex.list;
+      const all = await Promise.all(
+        g.modules.map((m) =>
+          call('settings', { guild: g.id, module: m.id })
+            .then((r) => (r?.settings || []).map((d) => ({ m, d, r })))
+            .catch(() => []),
+        ),
+      );
+      const list = all
+        .flat()
+        .filter(({ m, d }) => !DESIGNER_ONLY.includes(`${m.id}.${d.key}`) && !/Password$/.test(d.key));
+      S.setIndex = { guild: g.id, list };
+      return list;
+    }
+    async function paintHits() {
+      const q = S.modq.trim();
+      if (q.length < 2) return hits.replaceChildren();
+      const list = await settingIndex();
+      if (S.modq.trim() !== q) return;
+      const words = q.split(/\s+/);
+      const found = list.filter(({ m, d }) => {
+        const text = `${d.label} ${d.group || ''} ${window.GBHelp?.[`${m.id}.${d.key}`] || ''} ${m.name}`.toLowerCase();
+        return words.every((w) => text.includes(w));
+      });
+      if (!found.length) return hits.replaceChildren();
+      const more = found.length - 8;
+      hits.replaceChildren(
+        h(
+          'div',
+          { class: 'card sethits' },
+          h('h2', {}, plural(found.length, 'setting matches', 'settings match')),
+          h(
+            'ul',
+            {},
+            found
+              .slice(0, 8)
+              .map(({ m, d, r }) =>
+                h(
+                  'li',
+                  {},
+                  h(
+                    'button',
+                    { type: 'button', onclick: () => openSetting(m, d, r) },
+                    h(
+                      'span',
+                      { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
+                      modIcon(m.id),
+                    ),
+                    h(
+                      'span',
+                      { class: 'shtext' },
+                      h('strong', {}, d.label),
+                      h('small', {}, d.group ? `${m.name} · ${d.group}` : m.name),
+                    ),
+                    h('span', { class: 'shgo', 'aria-hidden': 'true' }, '›'),
+                  ),
+                ),
+              ),
+          ),
+          more > 0
+            ? h('p', { class: 'muted' }, `And ${plural(more, 'more', 'more')}. Add another word to narrow it down.`)
+            : null,
+        ),
+      );
+    }
+    function openSetting(m, d, r) {
+      const easy = essentialKeys(m, r).includes(d.key);
+      S.open = m.id;
+      S.modTab = easy ? 'setup' : 'advanced';
+      S.advq = easy ? '' : d.label;
+      flashSetting(`s-${m.id}-${d.key}`);
+      draw();
+    }
     function paint() {
-      const shown = g.modules.filter(
+      paintHits();
+      const fav = favMods();
+      const filtered = g.modules.filter(
         (m) =>
           (!S.modq || `${m.name} ${m.id} ${m.about}`.toLowerCase().includes(S.modq)) &&
           (S.modc < 0 || (MOD_CAT[m.id] ?? 9) === S.modc) &&
@@ -7664,59 +9094,76 @@
             (S.modf === 'off' && !m.on) ||
             (S.modf === 'setup' && m.needs_setup)),
       );
-      const groups = MOD_CATS.map((c, ci) => [c, shown.filter((m) => (MOD_CAT[m.id] ?? 9) === ci)]).filter(
-        ([, ms]) => ms.length,
-      );
+      const shown = sortMods(filtered, S.mods);
       list.replaceChildren(
-        ...(groups.length
+        ...(shown.length
           ? [
               h(
                 'div',
                 { class: 'tiles' },
-                groups
-                  .flatMap(([, ms]) => ms)
-                  .map((m) =>
-                    h(
-                      'div',
-                      {
-                        class: 'tile',
-                        role: 'button',
-                        tabindex: '0',
-                        onclick: () => {
+                shown.map((m) =>
+                  h(
+                    'div',
+                    {
+                      class: 'tile',
+                      role: 'button',
+                      tabindex: '0',
+                      onclick: () => {
+                        S.open = m.id;
+                        S.modTab = null;
+                        S.advq = '';
+                        draw();
+                      },
+                      onkeydown: (e) => {
+                        if (e.key === 'Enter') {
                           S.open = m.id;
                           S.modTab = null;
+                          S.advq = '';
                           draw();
-                        },
-                        onkeydown: (e) => {
-                          if (e.key === 'Enter') {
-                            S.open = m.id;
-                            S.modTab = null;
-                            draw();
-                          }
-                        },
+                        }
                       },
+                    },
+                    h(
+                      'div',
+                      { class: 'ttop' },
                       h(
-                        'div',
-                        { class: 'ttop' },
-                        h(
-                          'span',
-                          { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
-                          modIcon(m.id),
-                        ),
-                        h(
-                          'span',
-                          { class: 'tname' },
-                          h('strong', {}, m.name),
-                          h('small', { class: 'tcat' }, MOD_CATS[MOD_CAT[m.id] ?? 9] || ''),
-                        ),
+                        'span',
+                        { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
+                        modIcon(m.id),
                       ),
-                      h('p', { class: 'tdesc' }, m.about),
-                      h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
+                      h(
+                        'span',
+                        { class: 'tname' },
+                        h('strong', {}, m.name),
+                        h('small', { class: 'tcat' }, MOD_CATS[MOD_CAT[m.id] ?? 9] || ''),
+                      ),
+                      h(
+                        'button',
+                        {
+                          class: 'favbtn',
+                          type: 'button',
+                          'aria-pressed': String(fav.has(m.id)),
+                          'aria-label': fav.has(m.id) ? `Unpin ${m.name}` : `Pin ${m.name} to the top`,
+                          title: fav.has(m.id) ? 'Pinned to the top' : 'Pin to the top',
+                          onclick: (e) => {
+                            e.stopPropagation();
+                            toggleFav(m.id);
+                            paint();
+                          },
+                          onkeydown: (e) => e.stopPropagation(),
+                        },
+                        fav.has(m.id) ? '★' : '☆',
+                      ),
                     ),
+                    h('p', { class: 'tdesc' }, m.about),
+                    h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
                   ),
+                ),
               ),
             ]
-          : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]),
+          : S.modq.trim().length >= 2
+            ? []
+            : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]),
       );
     }
     paint();
@@ -7735,12 +9182,14 @@
           { class: 'modtools' },
           picker,
           h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), search),
+          sorter,
           cats,
           seg,
           invite,
           move,
         ),
       ),
+      hits,
       list,
       g.waiting
         ? h(
@@ -7775,6 +9224,13 @@
       short: 'Play, skip, volume and queue buttons',
       about:
         'A live player with buttons to play, pause, skip, change the volume and see the queue. It updates by itself while music plays. Posting it again moves it to the new channel.',
+      wording: false,
+    },
+    roles: {
+      name: 'Role menus',
+      title: 'Role menus',
+      short: 'Members pick their own roles',
+      about: 'Buttons or a drop-down that members use to give themselves roles.',
       wording: false,
     },
     games: {
@@ -9365,6 +10821,176 @@
       body,
     );
   }
+  /** Scrolls to a setting once its page has loaded and makes it glow for a moment. */
+  function flashSetting(id) {
+    let tries = 0;
+    const look = () => {
+      const row = document.getElementById(id)?.closest('.mstep, .setting');
+      if (!row) return ++tries < 30 && setTimeout(look, 100);
+      row.scrollIntoView({ behavior: motionNow() === 'less' ? 'auto' : 'smooth', block: 'center' });
+      row.classList.add('flash');
+      setTimeout(() => row.classList.remove('flash'), 2400);
+    };
+    setTimeout(look, 50);
+  }
+  // Ctrl+K (or Cmd+K) jumps to the search for modules and settings from anywhere
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+      const nav = document.querySelector('button.nav[data-page="servers"]');
+      if (!nav) return;
+      e.preventDefault();
+      S.open = null;
+      nav.click();
+      setTimeout(() => document.getElementById('modsearch')?.focus(), 80);
+    }
+  });
+  // The few settings each module needs to get going, in the order to do them. Everything else is in Advanced settings.
+  // A module not listed here shows its channels, roles and first switches as its steps.
+  const ESSENTIALS = {
+    community: ['levelUpChannel', 'levelUpStyle', 'rankCards', 'voiceXp', 'reactionXp', 'repEnabled'],
+    moderation: ['logChannel', 'dmOnAction', 'raidProtection', 'antiNuke', 'hackedAction'],
+    support: ['ticketCategory', 'staffRole', 'logChannel', 'askRating'],
+    'member-management': ['welcomeChannel', 'goodbyeChannel', 'verificationRole', 'restoreRoles', 'birthdayChannel'],
+    music: ['requestChannel', 'djRole', 'eq', 'autoplay', 'resumeAfterRestart'],
+    economy: ['currencyName', 'currencyEmoji', 'dailyBase', 'robbing'],
+    engagement: ['starboardChannel', 'suggestionChannel'],
+    voice: ['naturalVoice', 'noMicChannel', 'readVoiceChat'],
+    tempvoice: ['nameTemplate', 'defaultLimit'],
+    stats: ['recapChannel', 'reviewChannel', 'inactiveDays'],
+    deadchat: ['channel', 'role', 'quietMinutes'],
+    altwatch: ['channel', 'threshold', 'action'],
+    giveaways: ['bonusRole'],
+    counting: ['oneAtATime', 'saveEvery'],
+    reminders: ['timezoneOffset'],
+  };
+  function essentialKeys(m, r) {
+    const shown = r.settings.filter((d) => !DESIGNER_ONLY.includes(`${m.id}.${d.key}`));
+    if (ESSENTIALS[m.id]) return ESSENTIALS[m.id].filter((k) => shown.some((d) => d.key === k));
+    const pick = shown.filter((d) => TAB_OF(d.kind) === 'setup');
+    for (const d of shown) if (pick.length < 5 && TAB_OF(d.kind) === 'settings' && !pick.includes(d)) pick.push(d);
+    return pick.slice(0, 6).map((d) => d.key);
+  }
+  const isDone = (d) =>
+    d.kind === 'toggle' || d.kind === 'select' || d.kind === 'colour' || d.kind === 'number'
+      ? true
+      : Array.isArray(d.value)
+        ? d.value.length > 0
+        : d.value !== null && d.value !== undefined && String(d.value).trim() !== '';
+  /** The Set up tab: numbered steps, each with its control, ticked off once filled in. */
+  function setupSteps(g, m, r) {
+    const keys = essentialKeys(m, r);
+    const steps = keys.map((k) => r.settings.find((d) => d.key === k)).filter(Boolean);
+    const count = h('span', { class: 'stepcount' });
+    const bar = h('i');
+    const items = steps.map((d, i) => {
+      const row = settingRow(g.id, m.id, d, r);
+      if (!row) return null;
+      const li = h(
+        'li',
+        { class: 'mstep' + (isDone(d) ? ' done' : '') },
+        h('span', { class: 'stepnum', 'aria-hidden': 'true' }, String(i + 1)),
+        h('div', { class: 'stepbody' }, row),
+      );
+      // a step ticks itself off as soon as it is saved
+      row.addEventListener('change', () =>
+        setTimeout(() => {
+          li.classList.toggle('done', isDone(d));
+          tally();
+        }, 600),
+      );
+      return li;
+    });
+    function tally() {
+      const done = steps.filter(isDone).length;
+      count.textContent = steps.length ? `${done} of ${steps.length} done` : '';
+      bar.style.width = steps.length ? `${Math.round((done / steps.length) * 100)}%` : '0';
+    }
+    tally();
+    const advanced = r.settings.length - steps.length;
+    return h(
+      'div',
+      { class: 'card setupcard' },
+      h(
+        'div',
+        { class: 'setuphead' },
+        h(
+          'div',
+          {},
+          h('h2', {}, `Get ${m.name} going`),
+          h('p', { class: 'muted' }, 'Just these. Everything else already works.'),
+        ),
+        count,
+      ),
+      h('div', { class: 'stepbar', 'aria-hidden': 'true' }, bar),
+      steps.length
+        ? h('ol', { class: 'msteps' }, items.filter(Boolean))
+        : h('p', { class: 'muted' }, `${m.name} works as soon as it is on. Nothing to set up.`),
+      advanced > 0
+        ? h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn quiet advlink',
+              onclick: () => {
+                S.modTab = 'advanced';
+                draw();
+              },
+            },
+            `Advanced settings (${advanced}) ›`,
+          )
+        : null,
+    );
+  }
+  /** The Advanced settings tab: every other setting, in tidy groups, with a box to find one. */
+  function advancedCard(g, m, r) {
+    const keys = new Set(essentialKeys(m, r));
+    // settings that a card on the Set up tab already shows (the welcome designer, the Eclipse ID card) stay there
+    const inCard = (d) =>
+      (m.id === 'member-management' && /^(welcome|goodbye)(Look|Message|Image|Card[A-Za-z]*)$/.test(d.key)) ||
+      (m.id === 'eclipseid' && /^(autoDetect|robloxLookup)$/.test(d.key));
+    const rest = r.settings.filter((d) => !keys.has(d.key) && !inCard(d));
+    const holder = h('div', { class: 'advgroups' });
+    const find = h('input', {
+      type: 'search',
+      placeholder: `Find a ${m.name} setting`,
+      'aria-label': `Find a ${m.name} setting`,
+      value: S.advq || '',
+      oninput: (e) => {
+        S.advq = e.target.value;
+        paint();
+      },
+    });
+    function paint() {
+      const q = (S.advq || '').toLowerCase().trim();
+      const hit = (d) =>
+        !q ||
+        `${d.label} ${d.group || ''} ${(window.GBHelp || {})[`${m.id}.${d.key}`] || ''}`.toLowerCase().includes(q);
+      const list = rest.filter(hit);
+      if (q) for (const d of list) (S.groupOpen ??= {})[`${m.id}:${d.group || ''}`] = true;
+      holder.replaceChildren(
+        ...(list.length
+          ? grouped(g.id, m.id, { ...r, settings: list })
+          : [h('p', { class: 'muted' }, q ? 'No setting matches that. Try another word.' : 'No advanced settings.')]),
+      );
+    }
+    paint();
+    return h(
+      'div',
+      { class: 'card advcard' },
+      h(
+        'div',
+        { class: 'advhead' },
+        h(
+          'div',
+          {},
+          h('h2', {}, 'Advanced settings'),
+          h('p', { class: 'muted' }, 'Fine-tune how it works. The defaults are fine for most servers.'),
+        ),
+        h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), find),
+      ),
+      holder,
+    );
+  }
   function modulePage(g, m) {
     const body = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading…'));
     const bar = h('div', { class: 'seg modtabs', role: 'tablist' });
@@ -9379,21 +11005,13 @@
     call('settings', { guild: g.id, module: m.id }).then(
       (r) => {
         const tabs = [
-          ['setup', 'Setup'],
+          ['setup', 'Set up'],
           ...(PANELS[m.id] ? [['panels', 'Panels']] : []),
-          ['settings', 'Settings'],
-          ['advanced', 'Advanced'],
-          ['where', 'Where it works'],
-          ['who', 'Who can use it'],
+          ['advanced', 'Advanced settings'],
+          ['access', 'Where and who'],
           ['commands', m.commands.length ? 'Commands' : 'About'],
           ['history', 'History'],
-        ].filter(
-          ([k]) =>
-            k === 'commands' ||
-            k === 'where' ||
-            k === 'history' ||
-            (k === 'who' ? (r.permissions || []).length : r.settings.some((d) => TAB_OF(d.kind) === k)),
-        );
+        ].filter(([k]) => k !== 'advanced' || r.settings.length > essentialKeys(m, r).length);
         S.modTab = tabs.some(([k]) => k === S.modTab) ? S.modTab : tabs[0][0];
         bar.replaceChildren(
           ...tabs.map(([k, l]) =>
@@ -9418,12 +11036,12 @@
             body.replaceChildren(panelCard(g, m, r));
             return;
           }
-          if (S.modTab === 'where') {
-            body.replaceChildren(whereCard(g, m, r));
+          if (S.modTab === 'access') {
+            body.replaceChildren(whereCard(g, m, r), ...((r.permissions || []).length ? [whoCard(g, m, r)] : []));
             return;
           }
-          if (S.modTab === 'who') {
-            body.replaceChildren(whoCard(g, m, r));
+          if (S.modTab === 'advanced') {
+            body.replaceChildren(advancedCard(g, m, r));
             return;
           }
           if (S.modTab === 'history') {
@@ -9454,28 +11072,12 @@
             );
             return;
           }
-          const intro = {
-            setup: 'The channels and roles this module uses.',
-            settings: 'Switches and choices.',
-            advanced: 'Numbers, lists and text you can fine-tune.',
-          }[S.modTab];
-          const part = {
-            ...r,
-            settings: r.settings.filter(
-              (d) =>
-                TAB_OF(d.kind) === S.modTab &&
-                !(
-                  m.id === 'member-management' && /^(welcome|goodbye)(Look|Message|Image|Card[A-Za-z]*)$/.test(d.key)
-                ) &&
-                !(m.id === 'eclipseid' && /^(autoDetect|robloxLookup)$/.test(d.key)),
-            ),
-          };
           body.replaceChildren(
-            ...(S.modTab === 'setup' && m.id === 'member-management' ? [greetingPicturesCard(g, r)] : []),
-            ...(S.modTab === 'setup' && m.id === 'critters' ? [crittersCard(g)] : []),
-            ...((S.modTab === 'setup' || S.modTab === 'settings') && m.id === 'eclipseid' ? [eclipseCard(g, r)] : []),
-            ...(m.id === 'economy' && S.modTab === 'settings' ? [resetZone(g)] : []),
-            h('div', { class: 'card' }, h('p', { class: 'muted' }, intro), ...grouped(g.id, m.id, part)),
+            setupSteps(g, m, r),
+            ...(m.id === 'member-management' ? [greetingPicturesCard(g, r)] : []),
+            ...(m.id === 'critters' ? [crittersCard(g)] : []),
+            ...(m.id === 'eclipseid' ? [eclipseCard(g, r)] : []),
+            ...(m.id === 'economy' ? [resetZone(g)] : []),
           );
         }
         tab();
@@ -10875,30 +12477,6 @@
             h(
               'span',
               { class: 'lbl' },
-              'Look',
-              helpTip(
-                'How the app and the phone and web dashboard look on this device. Good Boy is the theme from our website; Pixel is the retro game look; Classic is the plain look with light and dark colors.',
-                'Look',
-              ),
-            ),
-            h(
-              'div',
-              { class: 'segs', role: 'group', 'aria-label': 'Look' },
-              ...LOOKS.map(([v, l]) =>
-                h(
-                  'button',
-                  { class: 'seg', type: 'button', 'aria-pressed': String(lookNow() === v), onclick: () => setLook(v) },
-                  l,
-                ),
-              ),
-            ),
-          ),
-          h(
-            'div',
-            {},
-            h(
-              'span',
-              { class: 'lbl' },
               'Animations',
               helpTip(
                 'On: pages slide in, buttons bounce and paw prints trot across when you change page. Less: everything stays still. Your system\'s "reduce motion" choice is always followed.',
@@ -10925,27 +12503,6 @@
               ),
             ),
           ),
-          lookNow() === 'classic' &&
-            h(
-              'div',
-              {},
-              h(
-                'span',
-                { class: 'lbl' },
-                'Colors (classic look)',
-                helpTip(
-                  'Match Windows follows your Windows light or dark setting. Dark and Light stay as picked.',
-                  'Colors',
-                ),
-              ),
-              h(
-                'div',
-                { class: 'segs', role: 'group', 'aria-label': 'Colors' },
-                seg('system', 'Match Windows'),
-                seg('dark', 'Dark'),
-                seg('light', 'Light'),
-              ),
-            ),
         ),
       ),
       coloursCard(),
@@ -11304,19 +12861,152 @@
     }
     return out.length ? out : [h('p', { class: 'muted' }, 'No notes for this version.')];
   }
+  // What's new. Each update's notes in CHANGELOG.md follow one layout (docs/WHATS-NEW-LAYOUT.md): capital-letter
+  // sections of bullets with details under them. This page shows a banner, then each section as a colored card, with
+  // FIXES folded away. Older notes, written as bold-title paragraphs, are read as one item per paragraph.
+  const NEWS_HUES = ['#f5b83d', '#5aa9ff', '#62e0a8', '#c08bff', '#ff8a6b', '#5ce1e6', '#ffd54a'];
+  /** One update's notes as parts: its name, tagline and color, and its sections of items. */
+  function newsParts(body) {
+    const p = { name: null, tagline: null, color: null, sections: [] };
+    let sec = null,
+      item = null,
+      summary = false;
+    const section = (title) => {
+      sec = { title, items: [] };
+      p.sections.push(sec);
+      item = null;
+    };
+    for (const raw of String(body || '').split('\n')) {
+      const t = raw.trim();
+      const meta = /^<!--\s*(name|tagline|color):\s*(.+?)\s*-->$/i.exec(t);
+      if (meta) {
+        p[meta[1].toLowerCase()] = meta[2];
+        continue;
+      }
+      if (t.startsWith('<!--')) {
+        if (/^<!--\s*members\s*-->$/i.test(t)) summary = true;
+        if (/^<!--\s*\/members\s*-->$/i.test(t)) summary = false;
+        continue;
+      }
+      if (summary || !t) {
+        if (!t && item && !/^\s*[-*] /.test(raw)) item = item.bullet ? item : null;
+        continue;
+      }
+      const head = /^#{2,4} (.*)$/.exec(t);
+      if (head) {
+        section(head[1]);
+        continue;
+      }
+      if (!sec) section(null);
+      const pic = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(t);
+      if (pic && item) {
+        item.pic = { alt: pic[1], src: pic[2] };
+        continue;
+      }
+      const sub = /^\s{2,}[-*] (.*)$/.exec(raw);
+      if (sub && item) {
+        item.subs.push(sub[1]);
+        continue;
+      }
+      const bullet = /^[-*] (.*)$/.exec(t);
+      if (bullet) {
+        item = { text: bullet[1], subs: [], bullet: true };
+        sec.items.push(item);
+        continue;
+      }
+      // the old layout: a paragraph is one item; the lines after it belong to it
+      if (item && !item.bullet && !t.startsWith('**')) item.text += ' ' + t;
+      else {
+        item = { text: t, subs: [], bullet: false };
+        sec.items.push(item);
+      }
+    }
+    p.sections = p.sections.filter((x) => x.items.length);
+    return p;
+  }
+  const isFixes = (title) => /^(fixes|smaller fixes|bug fixes)$/i.test(title || '');
+  const sectionName = (title) =>
+    title && title === title.toUpperCase() ? title.charAt(0) + title.slice(1).toLowerCase() : title;
+  function newsItem(it) {
+    return h(
+      'li',
+      {},
+      h('p', {}, noteInline(it.text.replace(/ -> /g, ' → '))),
+      it.subs.length
+        ? h(
+            'ul',
+            { class: 'nsubs' },
+            it.subs.map((t) => h('li', {}, noteInline(t.replace(/ -> /g, ' → ')))),
+          )
+        : null,
+      it.pic ? h('img', { class: 'npic', src: it.pic.src, alt: it.pic.alt, loading: 'lazy' }) : null,
+    );
+  }
+  function newsSections(p, animate) {
+    let hue = 0;
+    return p.sections.map((sec, i) => {
+      const list = h('ul', { class: 'nitems' }, sec.items.map(newsItem));
+      if (isFixes(sec.title))
+        return h(
+          'details',
+          { class: 'nfixes', style: `--i:${i}` },
+          h('summary', {}, `Fixes (${sec.items.length})`),
+          list,
+        );
+      return h(
+        'section',
+        { class: 'nsec' + (animate ? ' anim' : ''), style: `--i:${i};--h:${NEWS_HUES[hue++ % NEWS_HUES.length]}` },
+        sec.title ? h('h3', { class: 'nsechead' }, sectionName(sec.title)) : null,
+        list,
+      );
+    });
+  }
   function pageWhatsNew() {
-    const box = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading…'));
+    const box = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
     call('whatsnew').then(
       (r) => {
-        box.replaceChildren(
-          ...r.sections.map((s, i) =>
-            h(
-              'details',
-              { class: 'card news', open: i < 2 },
-              h('summary', {}, h('b', {}, s.title)),
-              noteBlocks(s.body),
-            ),
+        const [latest, ...older] = r.sections;
+        if (!latest) return box.replaceChildren(h('p', { class: 'muted' }, 'No notes yet.'));
+        const p = newsParts(latest.body);
+        const count = (test) => p.sections.filter((x) => test(x.title)).reduce((a, x) => a + x.items.length, 0);
+        const fixes = count(isFixes);
+        const banner = h(
+          'section',
+          { class: 'nbanner', style: p.color ? `--nb:${p.color}` : null },
+          h(
+            'div',
+            { class: 'nconfetti', 'aria-hidden': 'true' },
+            Array.from({ length: 14 }, (_, k) => h('i', { style: `--k:${k}` })),
           ),
+          h('span', { class: 'nver' }, `Version ${latest.title}`),
+          h('h2', {}, p.name || `Good Boy ${latest.title}`),
+          p.tagline ? h('p', {}, noteInline(p.tagline)) : null,
+          h(
+            'div',
+            { class: 'nstats' },
+            p.sections.filter((x) => x.title && !isFixes(x.title)).map((x) => h('span', {}, sectionName(x.title))),
+            fixes ? h('span', {}, plural(fixes, 'fix', 'fixes')) : null,
+          ),
+        );
+        box.replaceChildren(
+          banner,
+          h('div', { class: 'nsecs' }, newsSections(p, true)),
+          older.length ? h('h2', { class: 'ntopic' }, 'Earlier updates') : null,
+          ...older.map((s) => {
+            const q = newsParts(s.body);
+            const n = q.sections.reduce((a, x) => a + x.items.length, 0);
+            return h(
+              'details',
+              { class: 'card nold' },
+              h(
+                'summary',
+                {},
+                h('b', {}, q.name ? `${s.title}: ${q.name}` : s.title),
+                h('span', { class: 'muted small' }, plural(n, 'change', 'changes')),
+              ),
+              h('div', { class: 'nsecs' }, newsSections(q, false)),
+            );
+          }),
         );
       },
       (e) => box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e))),
@@ -11326,7 +13016,11 @@
         'div',
         { class: 'head' },
         h('h1', {}, "What's new"),
-        h('p', { class: 'muted' }, `Good Boy ${(S.o && S.o.version) || ''} and what came with each update`),
+        h(
+          'p',
+          { class: 'muted' },
+          `You're on Good Boy ${(S.o && S.o.version) || ''}. Here's what came with each update.`,
+        ),
       ),
       box,
     ];
@@ -11608,6 +13302,7 @@
     panels: ['Panels', pagePanels, ''],
     tickets: ['Tickets', pageTickets, ''],
     server: ['Members', pageServer, ''],
+    people: ['Member list', pagePeople, ''],
     inactive: ['Quiet members', pageInactive, ''],
     leavers: ['Who left', pageLeavers, ''],
     cases: ['Moderation', pageCases, ''],
@@ -11615,6 +13310,7 @@
     economy: ['Economy', pageEconomy, ''],
     shop: ['Shop', pageShop, ''],
     rolemenus: ['Role menus', pageRoleMenus, ''],
+    build: ['Build your own', pageBuild, ''],
     setup: ['Server setup', pageSetup, ''],
     images: ['Images', pageImages, ''],
     lists: ['Lists', pageLists, ''],
@@ -11639,7 +13335,7 @@
     ['People', ['server', 'tickets', 'music', 'rolemenus', 'images']],
     ['Safety', ['cases', 'automod', 'permissions']],
     ['Money', ['economy', 'shop']],
-    ['Tools', ['setup', 'panels', 'lists', 'commands']],
+    ['Tools', ['setup', 'panels', 'build', 'lists', 'commands']],
     ['Bot', ['support', 'checkup', 'switch', 'activity', 'updates', 'whatsnew', 'access', 'bot', 'help']],
   ];
   function navMenu(pages) {

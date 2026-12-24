@@ -6,7 +6,10 @@
 use crate::bot::{CommandSpec, Opt, Sub, Takes};
 use crate::settings::Fallback;
 use crate::store::Data;
-use crate::{Action, Area, Card, CommandEvent, Db, Def, Kind, MessageEvent, Settings};
+use crate::{
+    Action, Area, ButtonEvent, ButtonStyle, Card, CommandEvent, Db, Def, Field, FieldKind, FormEvent, Kind,
+    MessageEvent, Settings,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -43,7 +46,9 @@ const PREFIX: Opt = Opt {
 };
 const SUFFIX: Opt =
     Opt { name: "suffix", about: "Text after a message that proxies as them", takes: Takes::Text, required: false };
-const AVATAR: Opt = Opt { name: "avatar", about: "A picture link (https://...)", takes: Takes::Text, required: false };
+const PICTURE: Opt = Opt { name: "picture", about: "Upload their picture", takes: Takes::Picture, required: false };
+const AVATAR: Opt =
+    Opt { name: "avatar", about: "Or a link to their picture (https://...)", takes: Takes::Text, required: false };
 const PRONOUNS: Opt = Opt { name: "pronouns", about: "Their pronouns", takes: Takes::Text, required: false };
 const ABOUT: Opt = Opt { name: "description", about: "A short description", takes: Takes::Text, required: false };
 pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
@@ -52,7 +57,11 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
     module: MODULE,
     options: &[],
     subs: &[
-        Sub { name: "add", about: "Add a member to your system", options: &[NAME, PREFIX, SUFFIX, AVATAR, PRONOUNS] },
+        Sub {
+            name: "add",
+            about: "Add a member to your system",
+            options: &[NAME, PREFIX, SUFFIX, PICTURE, AVATAR, PRONOUNS],
+        },
         Sub {
             name: "edit",
             about: "Change a member (a dash clears a box)",
@@ -61,11 +70,13 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
                 Opt { name: "new_name", about: "A new name", takes: Takes::Text, required: false },
                 PREFIX,
                 SUFFIX,
+                PICTURE,
                 AVATAR,
                 PRONOUNS,
                 ABOUT,
             ],
         },
+        Sub { name: "switch", about: "Pick who is talking, for the whole server", options: &[] },
         Sub { name: "remove", about: "Remove a member", options: &[NAME] },
         Sub { name: "list", about: "Your system's members", options: &[] },
         Sub { name: "show", about: "One member", options: &[NAME] },
@@ -172,6 +183,28 @@ fn name_problem(name: &str) -> Option<&'static str> {
     }
 }
 
+/// What is wrong with a picture link, if anything.
+fn picture_problem(url: &str) -> Option<&'static str> {
+    (!url.is_empty() && !(url.starts_with("https://") && url.len() <= 1000 && !url.contains(char::is_whitespace)))
+        .then_some("A picture must be uploaded or be an https link.")
+}
+/// Keep an uploaded picture for a member of someone's system.
+fn keep_picture(user: &str, name: &str, url: String) -> Action {
+    Action::HostPicture {
+        user: user.to_string(),
+        url,
+        label: format!("{name} (plural system)"),
+        note: format!("plural:pic:{user}:{name}"),
+    }
+}
+/// Who is talking now, in words.
+fn talking(sys: &System) -> String {
+    match sys.auto.as_str() {
+        "off" => "Just you are talking: only messages with tags are sent as a member.".to_string(),
+        "latch" => "Whoever you last spoke as keeps talking.".to_string(),
+        n => format!("**{n}** is talking: everything you write in this server is sent as them until you switch."),
+    }
+}
 pub struct Plural<'a> {
     pub db: &'a Db,
     pub settings: &'a Settings,
@@ -207,11 +240,10 @@ impl Plural<'_> {
                 if sys.members.len() as i64 >= self.settings.int(self.guild, MODULE, "maxMembers") {
                     return private("Your system is full.");
                 }
-                let avatar = arg("avatar").unwrap_or_default();
-                if !avatar.is_empty()
-                    && !(avatar.starts_with("https://") && avatar.len() <= 500 && !avatar.contains(char::is_whitespace))
-                {
-                    return private("A picture must be an https link.");
+                let uploaded = arg("picture").filter(|p| !p.is_empty());
+                let avatar = uploaded.clone().unwrap_or_else(|| arg("avatar").unwrap_or_default());
+                if let Some(p) = picture_problem(&avatar) {
+                    return private(p);
                 }
                 let alter = Alter {
                     name: name.clone(),
@@ -228,7 +260,10 @@ impl Plural<'_> {
                 };
                 sys.members.push(alter);
                 self.save(me, &sys);
-                private(format!("🧩 Added **{name}** ({tags}). Messages that use their tags are sent as them."))
+                let mut out =
+                    private(format!("🧩 Added **{name}** ({tags}). Messages that use their tags are sent as them."));
+                out.extend(uploaded.map(|url| keep_picture(me, &name, url)));
+                out
             }
             "edit" => {
                 let Some(at) = Self::find(&sys, &arg("member").unwrap_or_default()) else {
@@ -240,11 +275,10 @@ impl Plural<'_> {
                     Some(v) if !v.is_empty() => v,
                     _ => old.to_string(),
                 };
-                let avatar = pick("avatar", &sys.members[at].avatar);
-                if !avatar.is_empty()
-                    && !(avatar.starts_with("https://") && avatar.len() <= 500 && !avatar.contains(char::is_whitespace))
-                {
-                    return private("A picture must be an https link.");
+                let uploaded = arg("picture").filter(|p| !p.is_empty());
+                let avatar = uploaded.clone().unwrap_or_else(|| pick("avatar", &sys.members[at].avatar));
+                if let Some(p) = picture_problem(&avatar) {
+                    return private(p);
                 }
                 let new_name = clean(
                     &arg("new_name").filter(|n| !n.is_empty()).unwrap_or_else(|| sys.members[at].name.clone()),
@@ -274,7 +308,9 @@ impl Plural<'_> {
                     sys.auto = new_name.clone();
                 }
                 self.save(me, &sys);
-                private(format!("🧩 Saved **{new_name}**."))
+                let mut out = private(format!("🧩 Saved **{new_name}**."));
+                out.extend(uploaded.map(|url| keep_picture(me, &new_name, url)));
+                out
             }
             "remove" => {
                 let Some(at) = Self::find(&sys, &arg("member").unwrap_or_default()) else {
@@ -312,6 +348,7 @@ impl Plural<'_> {
                 }
                 vec![Action::Reply { card: card.private() }]
             }
+            "switch" => vec![self.switch_form(&sys)],
             "system" => {
                 sys.name = clean(&arg("name").unwrap_or_default(), 80);
                 self.save(me, &sys);
@@ -373,14 +410,107 @@ impl Plural<'_> {
                 }
                 vec![Action::Reply {
                     card: card
-                        .line(format!(
-                            "-# Proxying is {}. Autoproxy: {}.",
-                            if sys.proxy { "on" } else { "off" },
-                            sys.auto
-                        ))
+                        .line(format!("-# Proxying is {}. {}", if sys.proxy { "on" } else { "off" }, talking(&sys)))
+                        .button_with("plu:switch", "Switch who's talking", ButtonStyle::Primary, Some("🔁".into()))
                         .private(),
                 }]
             }
+        }
+    }
+    /// The popup that asks who is talking: one of the members, just the person, or whoever they spoke as last. The
+    /// pick holds everywhere in the server until it is changed.
+    fn switch_form(&self, sys: &System) -> Action {
+        if sys.members.is_empty() {
+            return private("Your system has no members yet. Add one with `/plural add`.").remove(0);
+        }
+        let mut choices = vec![("Just me (no one is proxied)".to_string(), "~off".to_string())];
+        let mut hints = vec!["Only messages with tags are sent as a member.".to_string()];
+        choices.push(("Whoever I spoke as last".to_string(), "~latch".to_string()));
+        hints.push("Using someone's tags once makes them the one talking.".to_string());
+        for m in sys.members.iter().take(23) {
+            choices.push((
+                m.name.chars().take(100).collect(),
+                format!("={}", m.name.chars().take(98).collect::<String>()),
+            ));
+            hints.push(if m.pronouns.is_empty() { String::new() } else { m.pronouns.chars().take(100).collect() });
+        }
+        let now = match sys.auto.as_str() {
+            "off" => "~off".to_string(),
+            "latch" => "~latch".to_string(),
+            n => format!("={n}"),
+        };
+        let mut fields = vec![Field {
+            id: "who".into(),
+            label: "Who is talking?".into(),
+            desc: Some("Everything you write in this server is sent as them until you switch again.".into()),
+            kind: FieldKind::Select(choices),
+            required: sys.members.len() <= 23,
+            value: Some(now),
+            hints,
+            ..Default::default()
+        }];
+        if sys.members.len() > 23 {
+            fields.push(Field {
+                id: "name".into(),
+                label: "Or type a member's name".into(),
+                desc: Some("For members not in the list.".into()),
+                max: 80,
+                ..Default::default()
+            });
+        }
+        Action::Form { id: "plu:switch".into(), title: "Switch who's talking".into(), fields }
+    }
+    /// A button on a plural card.
+    pub fn press(&self, ev: &ButtonEvent) -> Vec<Action> {
+        match ev.id.as_str() {
+            "plu:switch" => vec![self.switch_form(&self.system(&ev.member.id))],
+            _ => private("That button is from an older message. Use `/plural` again."),
+        }
+    }
+    /// The "Switch who's talking" popup was filled in.
+    pub fn form(&self, ev: &FormEvent) -> Vec<Action> {
+        let mut sys = self.system(&ev.member.id);
+        if sys.members.is_empty() {
+            return private("Your system has no members yet. Add one with `/plural add`.");
+        }
+        let typed = ev.values.get("name").map(|s| s.trim()).filter(|s| !s.is_empty());
+        let picked = ev.values.get("who").map(|s| s.as_str()).unwrap_or("");
+        sys.auto = match (typed, picked) {
+            (Some(n), _) => match Self::find(&sys, n) {
+                Some(at) => sys.members[at].name.clone(),
+                None => return private("You don't have a member with that name. See `/plural list`."),
+            },
+            (None, "~off") => "off".into(),
+            (None, "~latch") => "latch".into(),
+            (None, p) => match p.strip_prefix('=').and_then(|n| Self::find(&sys, n)) {
+                Some(at) => sys.members[at].name.clone(),
+                None => return private("Pick someone from the list."),
+            },
+        };
+        sys.proxy = true;
+        self.save(&ev.member.id, &sys);
+        private(format!("🔁 {}", talking(&sys)))
+    }
+    /// An uploaded picture was kept (or could not be): the member's picture is changed to the lasting link.
+    pub fn picture_kept(&self, note: &str, kept: Result<String, String>) -> Vec<Action> {
+        let Some(rest) = note.strip_prefix("plural:pic:") else { return Vec::new() };
+        let Some((user, name)) = rest.split_once(':') else { return Vec::new() };
+        match kept {
+            Ok(url) => {
+                let mut sys = self.system(user);
+                if let Some(at) = Self::find(&sys, name) {
+                    sys.members[at].avatar = url;
+                    self.save(user, &sys);
+                }
+                Vec::new()
+            }
+            Err(why) => vec![Action::Dm {
+                user: user.to_string(),
+                card: Card::new(Area::General).line(format!(
+                    "🧩 **{name}**'s picture may stop showing in a day: {why} Use `/plural edit` to upload it again."
+                )),
+                or_in: None,
+            }],
         }
     }
     /// A message: when it uses a member's tags (or autoproxy is on), it is sent again as that member.

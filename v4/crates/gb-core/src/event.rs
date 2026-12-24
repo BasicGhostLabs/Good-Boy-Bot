@@ -279,6 +279,16 @@ pub enum Action {
         files: Vec<KeepFile>,
         post: Option<(String, String)>,
     },
+    /// Keep a picture someone uploaded (Discord's link to an upload stops working after a while): the Discord layer
+    /// sends it to the member in a private message (a message's picture can be used for as long as the message is
+    /// there), keeps a copy in the data folder, and tells the bot the lasting link along with `note`.
+    HostPicture {
+        user: String,
+        url: String,
+        /// What the picture is for, in the private message ("Kai's picture").
+        label: String,
+        note: String,
+    },
     /// Something for the music player to do (play, pause, join a voice channel...).
     Music {
         cmd: crate::music::MusicCmd,
@@ -316,6 +326,30 @@ pub enum Action {
     },
     DeleteRole {
         role: String,
+        reason: String,
+    },
+    /// Change a member's nickname (None: back to their own name).
+    Nick {
+        user: String,
+        nick: Option<String>,
+        reason: String,
+    },
+    /// Set a role's permissions (security fixes, and undoing a risky permission change).
+    RolePerms {
+        role: String,
+        perms: u64,
+        reason: String,
+    },
+    /// Make the server's own safety settings stricter: Discord's verification level and its picture scan.
+    GuildSafety {
+        verification: Option<u8>,
+        content_filter: Option<u8>,
+        reason: String,
+    },
+    /// Stop new people joining through invites (and stop members DMing each other from the server) for `hours`, at
+    /// most 24; 0 lets them in again.
+    PauseInvites {
+        hours: u32,
         reason: String,
     },
     /// Count who reacted with `emoji` on a message, leaving out bots and `skip`, and tell the bot (`clip_votes`).
@@ -397,10 +431,23 @@ pub enum Action {
         after_ms: u64,
     },
     /// Lock every text channel so nobody can talk (`on`), or put each one back exactly as it was (`/lockdown`).
+    /// A lockdown started: take a server backup and fill in each channel's saved messages from its history.
+    Snapshot {
+        by: String,
+    },
+    /// Post a channel's saved messages again (after a wipe), skipping any still there. `by` asked.
+    Repost {
+        channel: String,
+        by: String,
+    },
+    /// Lock or open the server's channels. `scope`: "all" (text and voice), "text" or "voice". `clear_voice`: members
+    /// to move out of voice channels as the lock starts.
     Lockdown {
         on: bool,
         by: String,
         reason: String,
+        scope: String,
+        clear_voice: Vec<String>,
     },
     /// Look at the server's members for quiet ones (the Discord layer sends the member list to `inactive`).
     Inactive(Box<crate::stats::InactiveAsk>),

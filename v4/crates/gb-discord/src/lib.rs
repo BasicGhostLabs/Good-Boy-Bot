@@ -31,6 +31,7 @@ mod feeds;
 pub mod hub;
 mod lookup;
 pub mod speech;
+mod stream;
 mod voice;
 pub use lookup::{find_ytdlp, search_songs};
 mod links;
@@ -41,6 +42,27 @@ mod servermove;
 /// library accepts.
 /// Whether a card carries something the member should keep (an export, a transcript). A picture (a game's board, a
 /// card) is not: a private message with only pictures is taken down like any other once nobody is using it.
+/// A short private note that only says something small ("Added to the queue", "Nothing is playing"): it goes away
+/// by itself after `BRIEF_SECONDS`. Anything with a title, buttons, a menu, a picture or a file, several lines, a
+/// command or a link to follow stays for the usual time.
+fn brief(card: &Card) -> bool {
+    let text = card.lines.join("\n");
+    card.private
+        && card.title.is_none()
+        && card.buttons.is_empty()
+        && card.select.is_none()
+        && card.files.is_empty()
+        && card.images.is_empty()
+        && card.picture.is_none()
+        && card.art.is_none()
+        && card.bar.is_none()
+        && !text.trim().is_empty()
+        && text.chars().count() <= 200
+        && !text.contains('\n')
+        && !text.contains('`')
+        && !text.contains("http")
+}
+const BRIEF_SECONDS: i64 = 10;
 fn keeps_files(card: &Card) -> bool {
     card.files.iter().any(|f| {
         !matches!(
@@ -119,6 +141,24 @@ fn flags(card: &Card) -> MessageFlags {
         MessageFlags::IS_COMPONENTS_V2
     }
 }
+/// Every description in a command (its parts and boxes too) gets its translations, so members whose Discord is set
+/// to another language read it in theirs.
+fn add_translations(v: &mut serde_json::Value) {
+    if let Some(d) = v.get("description").and_then(|d| d.as_str()).map(str::to_string) {
+        let list: serde_json::Map<String, serde_json::Value> = gb_core::lang::command_text(&d)
+            .into_iter()
+            .map(|(locale, t)| (locale.to_string(), json!(t.chars().take(100).collect::<String>())))
+            .collect();
+        if !list.is_empty() {
+            v["description_localizations"] = json!(list);
+        }
+    }
+    if let Some(options) = v.get_mut("options").and_then(|o| o.as_array_mut()) {
+        for o in options {
+            add_translations(o);
+        }
+    }
+}
 /// Discord requires every slash-command and sub-command description to contain 1–100 characters.
 fn discord_description(value: &str, fallback: &str) -> String {
     let value = value.trim();
@@ -145,6 +185,7 @@ fn option_json(o: &Opt) -> serde_json::Value {
         }
         Takes::AnyChannel => v["type"] = json!(7),
         Takes::YesNo => v["type"] = json!(5),
+        Takes::Picture | Takes::Upload => v["type"] = json!(11),
         Takes::Channel => {
             v["type"] = json!(7);
             v["channel_types"] = json!([0, 5]);
@@ -193,7 +234,9 @@ pub fn commands() -> Vec<Command> {
                 out
             };
             // contexts [0] = servers only
-            serde_json::from_value(json!({ "name": c.name, "description": discord_description(c.about, &format!("Run /{}", c.name)), "type": 1, "options": options, "contexts": [0], "version": "1" })).expect("a command Discord's library accepts")
+            let mut v = json!({ "name": c.name, "description": discord_description(c.about, &format!("Run /{}", c.name)), "type": 1, "options": options, "contexts": [0], "version": "1" });
+            add_translations(&mut v);
+            serde_json::from_value(v).expect("a command Discord's library accepts")
         })
         // right-click > Apps > Warn member (Good Boy 3's user command): opens the warning form for that member
         // right-click > Apps: Good Boy 3's user commands
@@ -383,7 +426,25 @@ impl Link {
         cache.lock().unwrap_or_else(|p| p.into_inner()).insert(channel.get(), (hook.id, token.clone()));
         Ok((hook.id, token))
     }
-    async fn perform(&self, guild: Id<GuildMarker>, action: Action) -> Result<(), String> {
+    async fn perform(&self, guild: Id<GuildMarker>, mut action: Action) -> Result<(), String> {
+        // posts nobody asked for in words (a welcome, a reminder) are in the server's language
+        gb_core::lang::localize(&self.bot.settings, &guild.to_string(), None, std::slice::from_mut(&mut action));
+        // pictures kept on Discord (an uploaded avatar) come with a link that runs out: a fresh one is asked for first
+        if let Some(card) = card_of(&mut action) {
+            if let Some(p) = card.picture.take() {
+                card.picture = Some(self.fresh_link(&p).await);
+            }
+            for i in 0..card.images.len() {
+                let fresh = self.fresh_link(&card.images[i]).await;
+                card.images[i] = fresh;
+            }
+        }
+        if let Action::Send { card, .. } | Action::Post { card, .. } = &mut action {
+            self.attach_uploads(card).await;
+        }
+        if let Action::Proxy { avatar: Some(a), .. } = &mut action {
+            *a = self.fresh_link(a).await;
+        }
         const NO: &str = "Discord refused. My role may be below theirs, or I'm missing the permission for that.";
         let user_id = |u: &str| u.parse::<Id<UserMarker>>().map_err(|_| "That is not a member.".to_string());
         match action {
@@ -582,19 +643,67 @@ impl Link {
                 }
             }
             Action::KeepFiles { dir, files, post } => self.keep_files(&dir, &files, post).await,
-            // these two only make sense as the answer to a button or a form (see `on_interaction`)
-            Action::Form { .. } | Action::OpenChannel { .. } => {}
-            Action::Edit { channel, message, card } => {
-                if let (Ok(c), Ok(m)) = (channel.parse::<Id<ChannelMarker>>(), message.parse()) {
-                    let parts = components(&card)?;
-                    self.http
-                        .update_message(c, m)
-                        .components(Some(&parts))
-                        .await
-                        .map_err(|e| format!("Could not update a message in channel {c}: {e}"))?;
+            Action::HostPicture { user, url, label, note } => {
+                let kept = if note.starts_with("plsong:") {
+                    self.host_song(guild, &user, &url, &label).await
+                } else {
+                    self.host_picture(guild, &user, &url, &label).await
+                };
+                if let Ok(lasting) = &kept {
+                    if *lasting != url {
+                        self.remember_picture(&url, lasting);
+                    }
+                }
+                for a in self.bot.on_picture(&guild.to_string(), &note, kept, now_ms()) {
+                    Box::pin(self.perform(guild, a)).await.unwrap_or_else(|e| eprintln!("{e}"));
                 }
             }
-            Action::Lockdown { on, .. } => self.lockdown(guild, on).await?,
+            // these two only make sense as the answer to a button or a form (see `on_interaction`)
+            Action::Form { .. } | Action::OpenChannel { .. } => {}
+            Action::Edit { channel, message, mut card } => {
+                if let (Ok(c), Ok(m)) = (channel.parse::<Id<ChannelMarker>>(), message.parse()) {
+                    // a picture uploaded with the change goes up with the message as its own file
+                    self.attach_uploads(&mut card).await;
+                    let parts = components(&card)?;
+                    let files = files_of(&card);
+                    let mut req = self.http.update_message(c, m).components(Some(&parts));
+                    if !files.is_empty() {
+                        req = req.attachments(&files);
+                    }
+                    req.await.map_err(|e| format!("Could not update a message in channel {c}: {e}"))?;
+                }
+            }
+            Action::Snapshot { by } => {
+                let g = guild.to_string();
+                let backup = match self.layout(guild).await {
+                    Ok(layout) => {
+                        let _ = self.bot.backup_saved(&g, &format!("lockdown by {by}"), &layout, now_ms());
+                        self.bot.db.get().backups(&g).ok().and_then(|l| l.first().map(|b| b.0))
+                    }
+                    Err(_) => None,
+                };
+                let filled = self.read_history(guild).await;
+                for a in self.bot.on_snapshot(&g, backup, filled) {
+                    Box::pin(self.perform(guild, a)).await?;
+                }
+            }
+            Action::Repost { channel, by } => {
+                let Ok(c) = channel.parse::<Id<ChannelMarker>>() else { return Ok(()) };
+                let (done, why) = self.repost_saved(guild, c).await;
+                eprintln!(
+                    "Put back {done} saved messages in {c} for {by}{}",
+                    why.map(|w| format!(" ({w})")).unwrap_or_default()
+                );
+            }
+            Action::Lockdown { on, scope, clear_voice, .. } => {
+                let locked = self.lockdown(guild, on, &scope).await;
+                // out of voice as the lock starts (Discord: a member's channel set to none)
+                for u in clear_voice.iter().filter_map(|u| u.parse::<Id<twilight_model::id::marker::UserMarker>>().ok())
+                {
+                    let _ = self.http.update_guild_member(guild, u).channel_id(None).reason("Lockdown").await;
+                }
+                locked?
+            }
             Action::BiteWatch { .. } => {} // handled with the answer to the press (see `on_interaction`)
             Action::EditOrPost { channel, message, card, note } => {
                 let edited = match (
@@ -672,6 +781,61 @@ impl Link {
                         req = req.color(Some(c));
                     }
                     req.await.map_err(|e| format!("Could not change role {r}: {e}"))?;
+                }
+            }
+            Action::Nick { user, nick, reason } => {
+                let u = user.parse::<Id<UserMarker>>().map_err(|_| "That member is gone.".to_string())?;
+                self.http.update_guild_member(guild, u).nick(nick.as_deref()).reason(&reason).await.map_err(|e| {
+                    format!("Could not change the nickname (the bot needs Manage Nicknames and a higher role): {e}")
+                })?;
+            }
+            Action::RolePerms { role, perms, reason } => {
+                let r = role.parse::<Id<RoleMarker>>().map_err(|_| "That role is gone.".to_string())?;
+                self.http
+                    .update_role(guild, r)
+                    .permissions(twilight_model::guild::Permissions::from_bits_truncate(perms))
+                    .reason(&reason)
+                    .await
+                    .map_err(|e| format!("Could not change the role's permissions (the bot needs Manage Roles and a higher role): {e}"))?;
+            }
+            Action::GuildSafety { verification, content_filter, reason } => {
+                let mut req = self.http.update_guild(guild).reason(&reason);
+                if let Some(v) = verification {
+                    req = req.verification_level(Some(twilight_model::guild::VerificationLevel::from(v)));
+                }
+                if let Some(c) = content_filter {
+                    req = req.explicit_content_filter(Some(twilight_model::guild::ExplicitContentFilter::from(c)));
+                }
+                req.await.map_err(|e| {
+                    format!("Could not change the server's safety settings (the bot needs Manage Server): {e}")
+                })?;
+            }
+            Action::PauseInvites { hours, reason } => {
+                // Discord's "pause invites" and "pause DMs" switch, at most 24 hours ahead
+                let until = if hours == 0 {
+                    serde_json::Value::Null
+                } else {
+                    let at = now_ms() + i64::from(hours.min(24)) * 3_600_000 - 60_000;
+                    match twilight_model::util::Timestamp::from_micros(at * 1000) {
+                        Ok(t) => serde_json::Value::String(t.iso_8601().to_string()),
+                        Err(_) => return Err("Could not work out the time to pause invites until.".into()),
+                    }
+                };
+                let token = self.http.token().unwrap_or_default().to_string();
+                let res = self
+                    .web
+                    .put(format!("https://discord.com/api/v10/guilds/{guild}/incident-actions"))
+                    .header("Authorization", token)
+                    .header("X-Audit-Log-Reason", percent_reason(&reason))
+                    .json(&serde_json::json!({ "invites_disabled_until": until, "dms_disabled_until": until }))
+                    .send()
+                    .await
+                    .map_err(|e| format!("Could not reach Discord to pause invites: {e}"))?;
+                if !res.status().is_success() {
+                    return Err(format!(
+                        "Discord would not pause invites ({}). The bot needs the Manage Server permission.",
+                        res.status()
+                    ));
                 }
             }
             Action::DeleteRole { role, reason } => {
@@ -1489,7 +1653,28 @@ impl Link {
                     }
                 }
                 gb_core::music::MusicCmd::Lyrics { .. } => {}
-                cmd => self.voice_for(slot).send(guild, cmd),
+                mut cmd => {
+                    // a song uploaded to Discord (kept in a playlist) plays from a fresh link: Discord's run out
+                    let track = match &mut cmd {
+                        gb_core::music::MusicCmd::Play { track, .. } => Some(track),
+                        gb_core::music::MusicCmd::Preload { track: Some(track), .. } => Some(track),
+                        _ => None,
+                    };
+                    if let Some(t) = track {
+                        if let Some(u) = t.url.clone().filter(|u| is_discord_upload(u)) {
+                            t.url = Some(self.fresh_link(&u).await);
+                        }
+                        // BandLab's file addresses run out too: ask BandLab again for a song that waited
+                        if t.site.as_deref() == Some("BandLab") {
+                            if let Some(page) = t.page.clone() {
+                                if let Ok(fresh) = crate::lookup::bandlab(&self.web, &page).await {
+                                    t.url = fresh.url;
+                                }
+                            }
+                        }
+                    }
+                    self.voice_for(slot).send(guild, cmd)
+                }
             },
             Action::Reply { .. } | Action::Update { .. } | Action::FollowUp { .. } => {} // answers to a command or button (see `on_interaction`)
         }
@@ -2245,7 +2430,7 @@ impl Link {
     /// Carries an action out on the side and notes a failure in the log.
     /// `/lockdown`: stops @everyone talking in every text channel, remembering exactly what each channel had so that
     /// opening the server again puts everything back as it was.
-    async fn lockdown(&self, guild: Id<GuildMarker>, on: bool) -> Result<(), String> {
+    async fn lockdown(&self, guild: Id<GuildMarker>, on: bool, scope: &str) -> Result<(), String> {
         use twilight_model::guild::Permissions as P;
         use twilight_model::http::permission_overwrite::{PermissionOverwrite, PermissionOverwriteType};
         let g = guild.to_string();
@@ -2254,6 +2439,16 @@ impl Link {
             | P::ADD_REACTIONS
             | P::CREATE_PUBLIC_THREADS
             | P::CREATE_PRIVATE_THREADS;
+        // voice: nobody new joins, and nobody in a call can talk, share their screen or use its text chat
+        let hush = P::CONNECT
+            | P::SPEAK
+            | P::STREAM
+            | P::SEND_MESSAGES
+            | P::ADD_REACTIONS
+            | P::REQUEST_TO_SPEAK
+            | P::USE_SOUNDBOARD;
+        use twilight_model::channel::ChannelType as T;
+        let (text, voice) = (scope != "voice", scope != "text");
         let everyone = guild.cast();
         let refused = |why: String| format!("Lockdown: {why} (I need Manage Channels and Manage Roles)");
         let mut failed = 0;
@@ -2268,13 +2463,10 @@ impl Link {
                 .map_err(|e| e.to_string())?;
             let mut saved = Vec::new();
             for c in all.iter().filter(|c| {
-                matches!(
-                    c.kind,
-                    twilight_model::channel::ChannelType::GuildText
-                        | twilight_model::channel::ChannelType::GuildAnnouncement
-                        | twilight_model::channel::ChannelType::GuildForum
-                )
+                (text && matches!(c.kind, T::GuildText | T::GuildAnnouncement | T::GuildForum))
+                    || (voice && matches!(c.kind, T::GuildVoice | T::GuildStageVoice))
             }) {
+                let block = if matches!(c.kind, T::GuildVoice | T::GuildStageVoice) { hush } else { talk };
                 let mine = c.permission_overwrites.as_ref().and_then(|o| {
                     o.iter().find(|o| {
                         o.id.get() == guild.get()
@@ -2285,8 +2477,8 @@ impl Link {
                     mine.map(|o| (o.allow, o.deny, true)).unwrap_or((P::empty(), P::empty(), false));
                 saved.push(json!({ "c": c.id.to_string(), "had": had, "allow": allow.bits(), "deny": deny.bits() }));
                 let over = PermissionOverwrite {
-                    allow: Some(allow & !talk),
-                    deny: Some(deny | talk),
+                    allow: Some(allow & !block),
+                    deny: Some(deny | block),
                     id: everyone,
                     kind: PermissionOverwriteType::Role,
                 };
@@ -2332,6 +2524,115 @@ impl Link {
         }
         Ok(())
     }
+    /// Reads the newest messages of every text channel (as many as the server keeps) and saves the ones there is no
+    /// copy of yet. Gives how many were new.
+    async fn read_history(&self, guild: Id<GuildMarker>) -> usize {
+        use twilight_model::channel::ChannelType as T;
+        let g = guild.to_string();
+        let keep = self.bot.messages_keep(&g);
+        if keep == 0 {
+            return 0;
+        }
+        let Some(all) = async { self.http.guild_channels(guild).await.ok()?.models().await.ok() }.await else {
+            return 0;
+        };
+        let mut filled = 0;
+        for c in all.iter().filter(|c| matches!(c.kind, T::GuildText | T::GuildAnnouncement)) {
+            let (mut before, mut got) = (None, 0i64);
+            while got < keep {
+                let req = self.http.channel_messages(c.id).limit(100);
+                let page = match before {
+                    Some(b) => req.before(b).await,
+                    None => req.await,
+                };
+                let Some(list) = (match page {
+                    Ok(p) => p.models().await.ok(),
+                    Err(_) => None,
+                }) else {
+                    break;
+                };
+                if list.is_empty() {
+                    break;
+                }
+                got += list.len() as i64;
+                before = list.iter().min_by_key(|m| m.timestamp.as_micros()).map(|m| m.id);
+                let saved: Vec<gb_data::backup::SavedMessage> =
+                    list.iter()
+                        .filter(|m| !m.author.bot)
+                        .map(|m| gb_data::backup::SavedMessage {
+                            id: m.id.to_string(),
+                            channel: c.id.to_string(),
+                            author: m.author.id.to_string(),
+                            name: m
+                                .member
+                                .as_ref()
+                                .and_then(|p| p.nick.clone())
+                                .or_else(|| m.author.global_name.clone())
+                                .unwrap_or_else(|| m.author.name.clone()),
+                            avatar: m.author.avatar.map(|h| {
+                                format!("https://cdn.discordapp.com/avatars/{}/{h}.png?size=128", m.author.id)
+                            }),
+                            content: m.content.clone(),
+                            files: serde_json::to_string(
+                                &m.attachments.iter().take(10).map(|a| a.filename.clone()).collect::<Vec<_>>(),
+                            )
+                            .unwrap_or_else(|_| "[]".into()),
+                            at: m.timestamp.as_micros() / 1000,
+                        })
+                        .collect();
+                filled += self.bot.messages_fill(&g, &saved);
+                if list.len() < 100 {
+                    break;
+                }
+            }
+        }
+        filled
+    }
+    /// Posts a channel's saved messages again through a webhook, under each author's name and picture, oldest first.
+    /// Messages still in the channel are skipped. Gives how many were posted, and why it stopped early.
+    async fn repost_saved(&self, guild: Id<GuildMarker>, channel: Id<ChannelMarker>) -> (usize, Option<String>) {
+        let saved = self.bot.saved_messages(&guild.to_string(), &channel.to_string());
+        if saved.is_empty() {
+            return (0, None);
+        }
+        // what is still there (the newest 100 are enough: a wiped channel has few or none)
+        let still: std::collections::HashSet<String> =
+            async { self.http.channel_messages(channel).limit(100).await.ok()?.models().await.ok() }
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .map(|m| m.id.to_string())
+                .collect();
+        let hook = match self.http.create_webhook(channel, "Good Boy restore").await {
+            Ok(r) => match r.model().await {
+                Ok(w) => w,
+                Err(e) => return (0, Some(e.to_string())),
+            },
+            Err(e) => return (0, Some(format!("I need Manage Webhooks in that channel ({e})"))),
+        };
+        let Some(token) = hook.token.clone() else { return (0, Some("Discord gave no webhook token".into())) };
+        let none = AllowedMentions { parse: Vec::new(), replied_user: false, roles: Vec::new(), users: Vec::new() };
+        let (mut done, mut why) = (0, None);
+        for m in saved.iter().filter(|m| !still.contains(&m.id)) {
+            let (name, text) = gb_core::Bot::repost_text(m);
+            let mut req =
+                self.http.execute_webhook(hook.id, &token).username(&name).content(&text).allowed_mentions(Some(&none));
+            if let Some(a) = m.avatar.as_deref() {
+                req = req.avatar_url(a);
+            }
+            match req.await {
+                Ok(_) => done += 1,
+                Err(e) => {
+                    why = Some(e.to_string());
+                    break;
+                }
+            }
+            // webhooks may post about 5 times every 2 seconds
+            tokio::time::sleep(std::time::Duration::from_millis(450)).await;
+        }
+        let _ = self.http.delete_webhook(hook.id).await;
+        (done, why)
+    }
     /// The sound of one of the music bots: 0 is the main bot, 1 and up are helpers.
     fn voice_for(&self, slot: usize) -> &Arc<voice::Voice> {
         self.helper_voices.get(slot).and_then(|v| v.as_ref()).unwrap_or(&self.voice)
@@ -2369,6 +2670,13 @@ impl Link {
         });
     }
 
+    /// A short private note (see `brief`) is taken down after 10 seconds.
+    fn dismiss_soon(&self, key: String, token: &str, followup: Option<Id<twilight_model::id::marker::MessageMarker>>) {
+        self.dismiss
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(key, Dismiss { token: token.to_string(), followup, due: now_ms() + BRIEF_SECONDS * 1000 });
+    }
     /// A private (only-you) message was sent: it is taken down when nobody has touched it for the server's idle time.
     /// `key` names the message (a button on the same message uses the same key, so a press starts the wait again).
     fn dismiss_later(&self, key: String, token: &str, followup: Option<Id<twilight_model::id::marker::MessageMarker>>) {
@@ -2615,13 +2923,24 @@ impl Link {
                     .await
                     .map(|_| ())
             } else {
-                api.create_followup(&interaction.token)
+                let sent = api
+                    .create_followup(&interaction.token)
                     .flags(flags(card))
                     .components(&parts)
                     .attachments(&files)
                     .allowed_mentions(Some(&quiet))
-                    .await
-                    .map(|_| ())
+                    .await;
+                match sent {
+                    Ok(r) => {
+                        if brief(card) {
+                            if let Ok(m) = r.model().await {
+                                self.dismiss_soon(format!("f{}", m.id), &interaction.token, Some(m.id));
+                            }
+                        }
+                        Ok(())
+                    }
+                    Err(e) => Err(e),
+                }
             };
             if let Err(e) = sent {
                 self.problem(interaction.guild_id, &format!("Could not send a slow answer: {e}"));
@@ -2643,6 +2962,8 @@ impl Link {
             self.http.interaction(self.app).create_response(interaction.id, &interaction.token, &response).await
         {
             self.problem(interaction.guild_id, &format!("Could not answer a command: {e}"));
+        } else if brief(card) && !update {
+            self.dismiss_soon(format!("i{}", interaction.id), &interaction.token, None);
         } else if card.private && !keeps_files(card) {
             self.dismiss_answer(interaction, !update);
         }
@@ -3477,6 +3798,225 @@ impl Link {
         }
     }
     /// Downloads files straight away and keeps them in the data folder; with `post`, the small ones go in the channel.
+    /// A picture someone uploaded, kept: it is sent to them in a private message (Discord keeps a message's pictures
+    /// for as long as the message is there, and gives fresh links to them on request) and a copy goes in the data
+    /// folder. The answer is the lasting link, or why it could not be kept.
+    async fn host_picture(&self, guild: Id<GuildMarker>, user: &str, url: &str, label: &str) -> Result<String, String> {
+        const MOST: usize = 8 << 20;
+        if !is_discord_upload(url) {
+            // a link someone typed: used as it is
+            return Ok(url.to_string());
+        }
+        let r = tokio::time::timeout(std::time::Duration::from_secs(20), self.web.get(url).send())
+            .await
+            .map_err(|_| "The picture took too long to download.".to_string())?
+            .map_err(|_| "I couldn't download the picture.".to_string())?;
+        if !r.status().is_success() {
+            return Err("I couldn't download the picture. Upload it again.".into());
+        }
+        let bytes = tokio::time::timeout(std::time::Duration::from_secs(20), r.bytes())
+            .await
+            .map_err(|_| "The picture took too long to download.".to_string())?
+            .map_err(|_| "I couldn't download the picture.".to_string())?;
+        if bytes.len() > MOST {
+            return Err("That picture is too big. Pictures can be up to 8 MB.".into());
+        }
+        let ext =
+            picture_ext(&bytes).ok_or_else(|| "That file isn't a picture (PNG, JPG, GIF or WebP).".to_string())?;
+        let name = format!("picture.{ext}");
+        // a copy in the data folder, so nothing is lost if the message is deleted
+        let folder = self.data.join("files").join("pictures").join(guild.to_string());
+        let _ = std::fs::create_dir_all(&folder);
+        let _ =
+            std::fs::write(folder.join(format!("{}-{}.{ext}", user.replace(['/', '\\', '.'], ""), now_ms())), &bytes);
+        let to = user.parse::<Id<UserMarker>>().map_err(|_| "That is not a member.".to_string())?;
+        let dm = async { self.http.create_private_channel(to).await.ok()?.model().await.ok() }
+            .await
+            .ok_or_else(|| "I couldn't send you a private message to keep the picture in. Allow messages from server members and try again.".to_string())?;
+        let file = twilight_model::http::attachment::Attachment::from_bytes(name, bytes.to_vec(), 0);
+        let text = format!(
+            "🖼️ I'm keeping this picture for **{}** here. Keep this message: if it is deleted, the picture stops showing.",
+            label.replace('*', "")
+        );
+        let sent = self
+            .http
+            .create_message(dm.id)
+            .content(&text)
+            .attachments(&[file])
+            .await
+            .map_err(|_| "I couldn't send you a private message to keep the picture in. Allow messages from server members and try again.".to_string())?
+            .model()
+            .await
+            .map_err(|e| e.to_string())?;
+        sent.attachments
+            .first()
+            .map(|a| a.url.clone())
+            .ok_or_else(|| "Discord didn't keep the picture. Try again.".into())
+    }
+    /// Keeps a song someone uploaded into a playlist: a copy in the data folder (while the server's copies stay under
+    /// 1 GB) and the file in a private message to them, whose link lasts as long as the message.
+    async fn host_song(&self, guild: Id<GuildMarker>, user: &str, url: &str, label: &str) -> Result<String, String> {
+        const MOST: usize = gb_core::music::MAX_UPLOAD_BYTES as usize;
+        const FOLDER_MOST: u64 = 1 << 30;
+        if !is_discord_upload(url) {
+            return Ok(url.to_string());
+        }
+        let r = tokio::time::timeout(std::time::Duration::from_secs(60), self.web.get(url).send())
+            .await
+            .map_err(|_| "The song took too long to download.".to_string())?
+            .map_err(|_| "I couldn't download the song.".to_string())?;
+        if !r.status().is_success() {
+            return Err("I couldn't download the song. Upload it again.".into());
+        }
+        let bytes = tokio::time::timeout(std::time::Duration::from_secs(120), r.bytes())
+            .await
+            .map_err(|_| "The song took too long to download.".to_string())?
+            .map_err(|_| "I couldn't download the song.".to_string())?;
+        if bytes.len() > MOST {
+            return Err("That song is too big. Songs can be up to 25 MB.".into());
+        }
+        let path = url.split(['?', '#']).next().unwrap_or(url);
+        let ext =
+            path.rsplit('.').next().map(str::to_lowercase).filter(|e| gb_core::music::AUDIO_EXT.contains(&e.as_str()));
+        let ext = ext.ok_or_else(|| "That file isn't a song.".to_string())?;
+        let folder = self.data.join("files").join("songs").join(guild.to_string());
+        let _ = std::fs::create_dir_all(&folder);
+        let used: u64 = std::fs::read_dir(&folder)
+            .map(|d| d.flatten().filter_map(|e| e.metadata().ok()).map(|m| m.len()).sum())
+            .unwrap_or(0);
+        if used + bytes.len() as u64 <= FOLDER_MOST {
+            let _ = std::fs::write(
+                folder.join(format!("{}-{}.{ext}", user.replace(['/', '\\', '.'], ""), now_ms())),
+                &bytes,
+            );
+        }
+        let to = user.parse::<Id<UserMarker>>().map_err(|_| "That is not a member.".to_string())?;
+        let dm = async { self.http.create_private_channel(to).await.ok()?.model().await.ok() }
+            .await
+            .ok_or_else(|| "I couldn't send you a private message to keep the song in. Allow messages from server members and try again.".to_string())?;
+        let name = path.rsplit('/').next().filter(|n| !n.is_empty()).unwrap_or("song").to_string();
+        let file = twilight_model::http::attachment::Attachment::from_bytes(name, bytes.to_vec(), 0);
+        let text = format!(
+            "🎵 I'm keeping this song for **{}** here. Keep this message: if it is deleted, the song can't play from the playlist.",
+            label.replace('*', "")
+        );
+        let sent = self
+            .http
+            .create_message(dm.id)
+            .content(&text)
+            .attachments(&[file])
+            .await
+            .map_err(|_| "I couldn't send you a private message to keep the song in. Allow messages from server members and try again.".to_string())?
+            .model()
+            .await
+            .map_err(|e| e.to_string())?;
+        sent.attachments.first().map(|a| a.url.clone()).ok_or_else(|| "Discord didn't keep the song. Try again.".into())
+    }
+    /// The kept pictures: an upload's link (without its changing parts) → the lasting link. Kept in the data folder.
+    fn pictures(&self) -> &Mutex<HashMap<String, String>> {
+        static KEPT: std::sync::OnceLock<Mutex<HashMap<String, String>>> = std::sync::OnceLock::new();
+        KEPT.get_or_init(|| {
+            let read = std::fs::read(self.data.join("kept-pictures.json")).ok();
+            Mutex::new(read.and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default())
+        })
+    }
+    fn remember_picture(&self, upload: &str, lasting: &str) {
+        let mut kept = self.pictures().lock().unwrap_or_else(|p| p.into_inner());
+        kept.insert(link_key(upload), lasting.to_string());
+        if let Ok(b) = serde_json::to_vec(&*kept) {
+            let path = self.data.join("kept-pictures.json");
+            let part = path.with_extension("json.part");
+            if std::fs::write(&part, b).is_ok() {
+                let _ = std::fs::rename(part, path);
+            }
+        }
+    }
+    fn kept_picture(&self, upload: &str) -> Option<String> {
+        if !is_discord_upload(upload) {
+            return None;
+        }
+        self.pictures().lock().unwrap_or_else(|p| p.into_inner()).get(&link_key(upload)).cloned()
+    }
+    /// A public card's pictures that are uploads only good for a short while (sent with a command) go up with the
+    /// message as its own files, so they stay.
+    async fn attach_uploads(&self, card: &mut Card) {
+        if card.private {
+            return;
+        }
+        let mut keep = Vec::new();
+        for url in std::mem::take(&mut card.images) {
+            if !url.contains("/ephemeral-attachments/") || card.files.len() >= 10 {
+                keep.push(url);
+                continue;
+            }
+            let got = async {
+                let r = tokio::time::timeout(std::time::Duration::from_secs(20), self.web.get(&url).send())
+                    .await
+                    .ok()?
+                    .ok()?;
+                let b = tokio::time::timeout(std::time::Duration::from_secs(20), r.bytes()).await.ok()?.ok()?;
+                (b.len() <= 8 << 20).then_some(b)
+            }
+            .await;
+            match got.as_deref().and_then(|b| picture_ext(b).map(|e| (b, e))) {
+                Some((b, ext)) => card.files.push(gb_core::CardFile {
+                    name: format!("picture-{}.{ext}", card.files.len() + 1),
+                    data: std::sync::Arc::from(b),
+                }),
+                None => keep.push(url),
+            }
+        }
+        card.images = keep;
+    }
+    /// A link to a picture kept on Discord, made fresh when it has run out (or soon will). Other links come back as
+    /// they are. Fresh links are remembered for a while, so a busy channel does not ask each time.
+    async fn fresh_link(&self, url: &str) -> String {
+        static CACHE: std::sync::OnceLock<Mutex<HashMap<String, (String, i64)>>> = std::sync::OnceLock::new();
+        let now = now_ms() / 1000;
+        // an upload that was kept: its lasting link
+        let kept = self.kept_picture(url);
+        let url = kept.as_deref().unwrap_or(url);
+        let Some(ends) = link_ends(url) else { return url.to_string() };
+        if ends > now + 3600 {
+            return url.to_string();
+        }
+        let key = link_key(url);
+        let cache = CACHE.get_or_init(Mutex::default);
+        if let Some((fresh, until)) = cache.lock().unwrap_or_else(|p| p.into_inner()).get(&key).cloned() {
+            if until > now + 3600 {
+                return fresh;
+            }
+        }
+        let token = self.http.token().unwrap_or_default().to_string();
+        let asked = async {
+            let r = tokio::time::timeout(
+                std::time::Duration::from_secs(8),
+                self.web
+                    .post("https://discord.com/api/v10/attachments/refresh-urls")
+                    .header("Authorization", token)
+                    .json(&json!({ "attachment_urls": [url] }))
+                    .send(),
+            )
+            .await
+            .ok()?
+            .ok()?;
+            let v: serde_json::Value = r.json().await.ok()?;
+            v["refreshed_urls"][0]["refreshed"].as_str().map(str::to_string)
+        }
+        .await;
+        match asked {
+            Some(fresh) => {
+                let until = link_ends(&fresh).unwrap_or(now + 3600 * 12);
+                let mut c = cache.lock().unwrap_or_else(|p| p.into_inner());
+                if c.len() > 5000 {
+                    c.retain(|_, (_, u)| *u > now);
+                }
+                c.insert(key, (fresh.clone(), until));
+                fresh
+            }
+            None => url.to_string(),
+        }
+    }
     async fn keep_files(&self, dir: &str, files: &[gb_core::KeepFile], post: Option<(String, String)>) {
         const MAX_FILE: u64 = 25 * 1024 * 1024;
         const MAX_REPOST: usize = 10 * 1024 * 1024;
@@ -3815,6 +4355,16 @@ impl Link {
                         CommandOptionValue::Channel(id) => {
                             args.insert(o.name.clone(), id.to_string());
                         }
+                        // an uploaded file: its address (pictures only; anything else is left out)
+                        CommandOptionValue::Attachment(id) => {
+                            if let Some(a) = cmd.resolved.as_ref().and_then(|r| r.attachments.get(id)) {
+                                let picture = a.content_type.as_deref().is_some_and(|t| t.starts_with("image/"))
+                                    || is_picture_name(&a.filename);
+                                if picture {
+                                    args.insert(o.name.clone(), a.url.clone());
+                                }
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -4010,6 +4560,9 @@ impl Link {
             }
             _ => return,
         };
+        // the server's language (or the member's own, when the server lets each member have theirs)
+        let mut actions = actions;
+        gb_core::lang::localize(&self.bot.settings, &guild.to_string(), i.locale.as_deref(), &mut actions);
         // A popup is the whole answer. Discord cannot open a popup in answer to a popup, so then a button opens it.
         if let Some(Action::Form { id, title, fields }) = actions.first() {
             if matches!(&i.data, Some(InteractionData::ModalSubmit(_)))
@@ -4197,7 +4750,38 @@ impl Link {
                         Some((roles, channels)) => {
                             let (r, c, f) =
                                 self.restore(guild, &roles, &channels, &format!("Backup #{n} restored")).await;
-                            gb_core::backup::restored(r, c, &f)
+                            // the channels made again get their saved messages back, in the background
+                            let made = async { self.http.guild_channels(guild).await.ok()?.models().await.ok() }
+                                .await
+                                .unwrap_or_default();
+                            let mut refill = Vec::new();
+                            for old in &channels {
+                                let (Some(id), Some(name)) = (old["id"].as_str(), old["name"].as_str()) else {
+                                    continue;
+                                };
+                                let kind = old["type"].as_u64().unwrap_or(99) as u8;
+                                if let Some(new) = made.iter().find(|x| {
+                                    x.name.as_deref() == Some(name)
+                                        && u8::from(x.kind) == kind
+                                        && x.id.to_string() != id
+                                }) {
+                                    if !self.bot.saved_messages(&g, id).is_empty() {
+                                        self.bot.saved_messages_move(&g, id, &new.id.to_string());
+                                        refill.push(new.id);
+                                    }
+                                }
+                            }
+                            let mut card = gb_core::backup::restored(r, c, &f);
+                            if !refill.is_empty() {
+                                card = card.line(format!("♻️ Putting back the saved messages of {} now. This takes about a second per message.", gb_core::card::count(refill.len() as i64, "channel")));
+                                let link = self.clone();
+                                tokio::spawn(async move {
+                                    for c in refill {
+                                        let _ = link.repost_saved(guild, c).await;
+                                    }
+                                });
+                            }
+                            card
                         }
                         None => Card::new(gb_core::Area::General)
                             .line(format!("There's no backup #{n}. See `/backup list`."))
@@ -4748,7 +5332,7 @@ impl Link {
             };
             let Some(card) = first else { continue };
             let Ok(parts) = components(&card) else { continue };
-            if let Err(e) = self
+            match self
                 .http
                 .interaction(self.app)
                 .create_followup(&i.token)
@@ -4757,13 +5341,31 @@ impl Link {
                 .attachments(&files_of(&card))
                 .await
             {
-                eprintln!("Could not send a follow-up: {e}");
+                Ok(r) if brief(&card) => {
+                    if let Ok(m) = r.model().await {
+                        self.dismiss_soon(format!("f{}", m.id), &i.token, Some(m.id));
+                    }
+                }
+                Ok(_) => {}
+                Err(e) => eprintln!("Could not send a follow-up: {e}"),
             }
         }
     }
 }
 
 /// Safe GIFs from Tenor (strict safe search). Empty when Tenor doesn't answer or the key is wrong.
+/// An audit log reason as Discord wants it in a header: percent-encoded, at most 512 characters.
+fn percent_reason(reason: &str) -> String {
+    let mut out = String::new();
+    for b in reason.chars().take(200).collect::<String>().bytes() {
+        if b.is_ascii_alphanumeric() || b" -_.~".contains(&b) {
+            out.push(if b == b' ' { ' ' } else { b as char });
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out.replace(' ', "%20")
+}
 async fn tenor_gifs(web: &reqwest::Client, key: &str, query: &str) -> Vec<String> {
     let Ok(url) = reqwest::Url::parse_with_params(
         "https://tenor.googleapis.com/v2/search",
@@ -5044,6 +5646,11 @@ fn refusal(e: &twilight_http::Error) -> String {
     }
 }
 /// Asks Discord whose token this is, without connecting the bot or changing anything.
+/// Changes a bot's own name (Discord allows this a couple of times an hour, so it is only done when it differs).
+async fn rename_bot(token: &str, name: &str) -> Result<(), String> {
+    let http = Client::new(token.to_string());
+    http.update_current_user().username(name).await.map(|_| ()).map_err(|e| refusal(&e))
+}
 pub async fn identify(token: &str) -> Result<Identity, String> {
     let _ = rustls::crypto::ring::default_provider().install_default();
     let http = Client::new(token.to_string());
@@ -5180,7 +5787,8 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
         .set_global_commands(&commands())
         .await
         .map_err(|e| format!("Could not register the commands: {e}"))?;
-    let me = http.current_user().await.map_err(|e| refusal(&e))?.model().await.map_err(|e| e.to_string())?.id;
+    let me_user = http.current_user().await.map_err(|e| refusal(&e))?.model().await.map_err(|e| e.to_string())?;
+    let me = me_user.id;
     let data = bot.db.get().path().parent().map(std::path::Path::to_path_buf).unwrap_or_default();
     let (heard_tx, mut heard) = tokio::sync::mpsc::unbounded_channel();
     let voice = voice::Voice::new(me, 0, &data, heard_tx.clone());
@@ -5188,14 +5796,25 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
     let mut helper_voices: Vec<Option<Arc<voice::Voice>>> = vec![None];
     let mut helper_list: Vec<(usize, String, Id<UserMarker>, Arc<voice::Voice>)> = Vec::new();
     let mut known = Vec::new();
+    let mut in_order: Vec<usize> = ctl.helpers.iter().map(|h| h.0).collect();
+    in_order.sort_unstable();
     for (slot, helper_token) in &ctl.helpers {
-        let who = match identify(helper_token).await {
+        let mut who = match identify(helper_token).await {
             Ok(w) => w,
             Err(why) => {
                 (ctl.report)(Status::Notice(format!("Music bot {slot} could not start: {why}")));
                 continue;
             }
         };
+        // each music bot is named after this bot: "Good Boy Music", or "Good Boy Music 1", "Good Boy Music 2"...
+        let place = in_order.iter().position(|s| s == slot).unwrap_or(0) + 1;
+        let want = gb_core::music::music_bot_name(&me_user.name, place, in_order.len());
+        if who.name != want {
+            match rename_bot(helper_token, &want).await {
+                Ok(()) => who.name = want,
+                Err(why) => eprintln!("Music bot {slot} could not be renamed to {want}: {why}"),
+            }
+        }
         let Some(id) = who.id.parse::<Id<UserMarker>>().ok() else { continue };
         let v = voice::Voice::new(id, *slot, &data, heard_tx.clone());
         while helper_voices.len() <= *slot {
@@ -5242,7 +5861,7 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
         tokio::task::spawn_blocking(gb_art::warm);
         tokio::spawn(async move {
             loop {
-                tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
                 link.sweep_private().await;
             }
         });
@@ -5475,6 +6094,10 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                         boosts: g.premium_subscription_count.unwrap_or(0),
                         tier: u8::from(g.premium_tier),
                         icon: g.icon.map(|h| format!("https://cdn.discordapp.com/icons/{}/{h}.png?size=128", g.id)),
+                        verification: u8::from(g.verification_level),
+                        content_filter: u8::from(g.explicit_content_filter),
+                        mfa: u8::from(g.mfa_level),
+                        known: true,
                     },
                 );
                 if let Some(v) = &g.vanity_url_code {
@@ -5578,6 +6201,10 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                             icon: guild
                                 .icon
                                 .map(|h| format!("https://cdn.discordapp.com/icons/{}/{h}.png?size=128", guild.id)),
+                            verification: u8::from(guild.verification_level),
+                            content_filter: u8::from(guild.explicit_content_filter),
+                            mfa: u8::from(guild.mfa_level),
+                            known: true,
                         },
                     );
                     for v in &guild.voice_states {
@@ -5725,6 +6352,58 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                 use twilight_model::guild::audit_log::AuditLogEventType as A;
                 let e = &e.0;
                 let (Some(guild), Some(executor)) = (e.guild_id, e.user_id) else { continue };
+                // power handed out: a role's permissions grew, a member got roles, or a bot was added
+                let change = match e.action_type {
+                    A::RoleUpdate => e.target_id.and_then(|role| {
+                        e.changes.iter().find_map(|c| match c {
+                            twilight_model::guild::audit_log::AuditLogChange::Permissions { new, old } => {
+                                Some(gb_core::guard::PermChange::RolePerms {
+                                    role: role.to_string(),
+                                    old: old.map(|p| p.bits()).unwrap_or(0),
+                                    new: new.map(|p| p.bits()).unwrap_or(0),
+                                })
+                            }
+                            _ => None,
+                        })
+                    }),
+                    A::MemberRoleUpdate => e.target_id.and_then(|user| {
+                        let roles: Vec<String> = e
+                            .changes
+                            .iter()
+                            .flat_map(|c| match c {
+                                twilight_model::guild::audit_log::AuditLogChange::RoleAdded { new, .. } => {
+                                    new.iter().map(|r| r.id.to_string()).collect()
+                                }
+                                _ => Vec::new(),
+                            })
+                            .collect();
+                        (!roles.is_empty())
+                            .then(|| gb_core::guard::PermChange::RoleGiven { user: user.to_string(), roles })
+                    }),
+                    A::BotAdd => e.target_id.map(|bot| gb_core::guard::PermChange::BotAdded { bot: bot.to_string() }),
+                    _ => None,
+                };
+                if let Some(change) = change {
+                    if executor == link.me {
+                        continue;
+                    }
+                    let link = link.clone();
+                    tokio::spawn(async move {
+                        let g = guild.to_string();
+                        let roles: Vec<String> = match link.http.guild_member(guild, executor).await {
+                            Ok(r) => r
+                                .model()
+                                .await
+                                .map(|m| m.roles.iter().map(|r| r.to_string()).collect())
+                                .unwrap_or_default(),
+                            Err(_) => Vec::new(),
+                        };
+                        for action in link.bot.on_perm_change(&g, &executor.to_string(), &roles, change, now_ms()) {
+                            link.spawn(guild, action);
+                        }
+                    });
+                    continue;
+                }
                 if !matches!(e.action_type, A::ChannelDelete | A::RoleDelete | A::MemberBanAdd | A::MemberKick) {
                     continue;
                 }
@@ -6033,10 +6712,98 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
     Ok(())
 }
 
+/// Whether a file name looks like a picture Discord can show.
+fn is_picture_name(name: &str) -> bool {
+    matches!(
+        name.rsplit('.').next().map(str::to_ascii_lowercase).as_deref(),
+        Some("png" | "gif" | "jpg" | "jpeg" | "webp")
+    )
+}
+
+/// The card an action sends or changes, if it has one.
+fn card_of(a: &mut Action) -> Option<&mut Card> {
+    match a {
+        Action::Send { card, .. }
+        | Action::Post { card, .. }
+        | Action::Edit { card, .. }
+        | Action::EditOrPost { card, .. }
+        | Action::FollowUp { card }
+        | Action::Reply { card }
+        | Action::Update { card }
+        | Action::Dm { card, .. } => Some(card),
+        _ => None,
+    }
+}
+/// Whether a link is to a file uploaded to Discord (these links run out).
+fn is_discord_upload(url: &str) -> bool {
+    let rest = url.strip_prefix("https://").unwrap_or("");
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    matches!(host, "cdn.discordapp.com" | "media.discordapp.net")
+        && (path.starts_with("attachments/") || path.starts_with("ephemeral-attachments/"))
+}
+/// When a link to a Discord upload runs out (seconds since 1970), from its `ex` part. None for other links.
+fn link_ends(url: &str) -> Option<i64> {
+    if !is_discord_upload(url) {
+        return None;
+    }
+    let query = url.split_once('?')?.1;
+    let ex = query.split('&').find_map(|p| p.strip_prefix("ex="))?;
+    i64::from_str_radix(ex, 16).ok()
+}
+/// A Discord upload's link without the parts that change when it is made fresh.
+fn link_key(url: &str) -> String {
+    url.split('?').next().unwrap_or(url).replace("media.discordapp.net", "cdn.discordapp.com")
+}
+/// The file ending for a picture, from its first bytes. None when it isn't a PNG, JPG, GIF or WebP.
+fn picture_ext(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        Some("png")
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("jpg")
+    } else if bytes.starts_with(b"GIF8") {
+        Some("gif")
+    } else if bytes.len() > 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("webp")
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use gb_core::{Area, ButtonStyle};
+
+    #[test]
+    fn uploads_are_told_apart_and_their_end_is_read() {
+        let up = "https://cdn.discordapp.com/attachments/1/2/a.png?ex=6720f0a0&is=671f9f20&hm=ab";
+        assert!(is_discord_upload(up));
+        assert!(is_discord_upload("https://media.discordapp.net/ephemeral-attachments/1/2/a.png"));
+        assert!(!is_discord_upload("https://cdn.discordapp.com/avatars/1/a.png"));
+        assert!(!is_discord_upload("https://example.com/attachments/a.png"));
+        assert!(!is_discord_upload("https://cdn.discordapp.com.evil.com/attachments/a.png"));
+        assert_eq!(link_ends(up), Some(0x6720f0a0));
+        assert_eq!(link_ends("https://example.com/a.png?ex=10"), None);
+        assert_eq!(
+            link_key("https://media.discordapp.net/attachments/1/2/a.png?ex=1&is=2"),
+            link_key("https://cdn.discordapp.com/attachments/1/2/a.png?ex=3&is=4"),
+        );
+    }
+    #[test]
+    fn only_real_pictures_are_kept() {
+        assert_eq!(picture_ext(b"\x89PNG\r\n\x1a\nrest"), Some("png"));
+        assert_eq!(picture_ext(&[0xFF, 0xD8, 0xFF, 0xE0, 0, 0]), Some("jpg"));
+        assert_eq!(picture_ext(b"GIF89a....."), Some("gif"));
+        assert_eq!(picture_ext(b"RIFF\0\0\0\0WEBPVP8 "), Some("webp"));
+        assert_eq!(picture_ext(b"<html>not a picture</html>"), None);
+        assert_eq!(picture_ext(b"MZ\x90\0"), None);
+        assert!(is_picture_name("Kai.PNG") && !is_picture_name("notes.txt"));
+    }
+    #[test]
+    fn a_picture_box_is_an_upload_in_discord() {
+        let o = Opt { name: "picture", about: "Upload their picture", takes: Takes::Picture, required: false };
+        assert_eq!(option_json(&o)["type"], 11);
+    }
 
     fn file(name: &str) -> gb_core::CardFile {
         gb_core::CardFile { name: name.into(), data: std::sync::Arc::from(vec![1u8, 2, 3]) }

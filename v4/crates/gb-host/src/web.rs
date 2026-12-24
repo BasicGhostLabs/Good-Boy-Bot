@@ -282,6 +282,8 @@ const LOOKS: &[&str] = &[
     "leavers",
     "inactive_view",
     "commands_view",
+    "custom_commands",
+    "members_list",
     "commands_guide",
     "directory",
     "images_view",
@@ -289,6 +291,8 @@ const LOOKS: &[&str] = &[
     "panel",
     "permissions",
     "role_menus",
+    "role_menu_preview",
+    "automations",
     "shop",
     "boards",
     "panel_preview",
@@ -518,6 +522,26 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
         ),
         "pulse" => desk.pulse(&g()?),
         "commands_view" => desk.commands_view(),
+        "custom_commands" => desk.custom_commands(&g()?),
+        "members_list" => desk.members_list(
+            &g()?,
+            a.get("q").and_then(Value::as_str).unwrap_or(""),
+            a.get("rank").and_then(Value::as_str).unwrap_or("all"),
+            int(a, "cursor").unwrap_or(0).max(0) as usize,
+            (!who.owner).then_some(who.user.as_str()),
+        ),
+        "member_nick" | "member_role" | "member_timeout" | "member_kick" | "member_ban" => desk.member_change(
+            &g()?,
+            (!who.owner).then_some(who.user.as_str()),
+            name.trim_start_matches("member_"),
+            &text(a, "user")?,
+            a.get(if name == "member_nick" { "nick" } else { "reason" }).and_then(Value::as_str).unwrap_or(""),
+            a.get("role").and_then(Value::as_str).unwrap_or(""),
+            flag(a, "add").unwrap_or(false),
+            int(a, "minutes").unwrap_or(0),
+            int(a, "delete_days").unwrap_or(0),
+        ),
+
         "directory" => desk.directory_view(&g()?),
         "command_run" => {
             let values: std::collections::BTreeMap<String, String> = a
@@ -569,8 +593,18 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
         }
         "permissions" => desk.permissions(&g()?),
         "permission_set" => desk.permission_set(&g()?, &text(a, "key")?, &texts(a, "roles")).map(|_| Value::Null),
+        "automations" => desk.automations(&g()?),
+        "automation_save" => desk.automation_save(&g()?, a["id"].as_i64(), &a["module"]),
+        "automation_delete" => {
+            desk.automation_delete(&g()?, a["id"].as_i64().ok_or("Which module?")?).map(|_| Value::Null)
+        }
+        "automation_on" => desk
+            .automation_on(&g()?, a["id"].as_i64().ok_or("Which module?")?, a["on"].as_bool().unwrap_or(true))
+            .map(|_| Value::Null),
         "role_menus" => desk.role_menus(&g()?),
         "role_menu_delete" => desk.role_menu_delete(&g()?, &text(a, "message")?).map(|_| Value::Null),
+        "role_menu_save" => desk.role_menu_save(&g()?, a["message"].as_str().filter(|m| !m.is_empty()), &a["menu"]),
+        "role_menu_preview" => desk.role_menu_preview(&g()?, &a["menu"]),
         "shop" => desk.shop(&g()?),
         "shop_save" => desk
             .shop_save(
@@ -1038,7 +1072,6 @@ const FILES: &[(&str, &str, &[u8])] = &[
     ("/tour.css", "text/css; charset=utf-8", include_bytes!("../../../launcher/ui/tour.css")),
     ("/mascot.png", "image/png", include_bytes!("../../../launcher/ui/mascot.png")),
     ("/wordmark.png", "image/png", include_bytes!("../../../launcher/ui/wordmark.png")),
-    ("/bgl.css", "text/css; charset=utf-8", include_bytes!("../../../launcher/ui/bgl.css")),
     ("/ctxmenu.css", "text/css; charset=utf-8", include_bytes!("../../../launcher/ui/ctxmenu.css")),
     ("/ctxmenu.js", "text/javascript; charset=utf-8", include_bytes!("../../../launcher/ui/ctxmenu.js")),
     ("/menu.js", "text/javascript; charset=utf-8", include_bytes!("../../../launcher/ui/menu.js")),

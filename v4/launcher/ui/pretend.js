@@ -4,6 +4,7 @@
 (function () {
   const q = new URLSearchParams(location.search);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let PEOPLE_DB = null;
   const S = {
     roleMenus: [
       {
@@ -259,13 +260,32 @@
       };
     }));
   const DEFS = {
+    core: [
+      {
+        key: 'language',
+        label: 'Language',
+        kind: 'select',
+        options: ['en', 'pl', 'es', 'pt-BR', 'fr', 'de', 'auto'],
+        default: 'en',
+      },
+    ],
     community: [
       { key: 'xpMin', label: 'Least XP per message', kind: 'number', min: 1, max: 500, default: 15 },
       { key: 'xpMax', label: 'Most XP per message', kind: 'number', min: 1, max: 500, default: 25 },
       { key: 'xpCooldownSeconds', label: 'Seconds between XP gains', kind: 'number', min: 5, max: 3600, default: 60 },
       { key: 'noXpChannels', label: 'No XP in these channels or categories', kind: 'list', default: [] },
       { key: 'levelUpEnabled', label: 'Announce level-ups', kind: 'toggle', default: true },
+      {
+        key: 'levelUpStyle',
+        label: 'Level-up message style',
+        kind: 'select',
+        options: ['ping', 'quiet', 'card'],
+        default: 'ping',
+      },
       { key: 'levelUpChannel', label: 'Level-up channel', kind: 'channel', default: null },
+      { key: 'reactionXp', label: 'XP for reacting to messages', kind: 'toggle', default: true },
+      { key: 'voiceXp', label: 'Voice XP: members earn XP while talking in voice', kind: 'toggle', default: true },
+      { key: 'repEnabled', label: 'Reputation on', kind: 'toggle', default: true },
       {
         key: 'levelUpMessage',
         label: 'Level-up message',
@@ -275,7 +295,7 @@
       },
       {
         key: 'rankCards',
-        label: '/rank shows a picture card (text if pictures are off)',
+        label: '/rank shows a picture card',
         kind: 'toggle',
         default: true,
       },
@@ -445,7 +465,7 @@
       {
         name: 'music',
         about: 'Music in voice: the player, the queue, playlists and lyrics',
-        subs: ['player', 'play', 'queue', 'skip', 'stop', 'volume', 'lyrics', 'playlists', 'save'],
+        subs: ['player', 'play', 'queue', 'skip', 'stop', 'volume', 'lyrics', 'playlist'],
       },
     ],
   };
@@ -642,6 +662,14 @@
     { key: 'automodWords', label: 'Word filter', kind: 'toggle', default: false },
     { key: 'bannedWords', label: 'Banned words', kind: 'list', default: [] },
   );
+  const PRETEND_ROLES = [
+    { id: '1', name: 'Red' },
+    { id: '2', name: 'Blue' },
+    { id: '3', name: 'Green' },
+    { id: '4', name: 'Minecraft' },
+    { id: '5', name: 'Valorant' },
+    { id: '6', name: 'Announcements' },
+  ];
   const CHANNELS = [
     { id: '200000000000000001', name: 'general', kind: 'text' },
     { id: '200000000000000002', name: 'bot-commands', kind: 'text' },
@@ -738,6 +766,7 @@
     volume: MS.volume,
     filter: MS.filter,
     repeat: MS.repeat,
+    shuffle: !!MS.shuffle,
     current: MS.current,
     preparing: false,
     elapsed: (MS.paused ? MS.pausedAt : Date.now()) / 1000 - MS.startedAt / 1000,
@@ -800,7 +829,10 @@
         MS.current = MS.queue.shift() || null;
         MS.startedAt = Date.now();
       } else if (a.do === 'repeat') MS.repeat = a.value || { off: 'one', one: 'all', all: 'off' }[MS.repeat];
-      else if (a.do === 'shuffle') MS.queue.reverse();
+      else if (a.do === 'shuffle') {
+        MS.shuffle = !MS.shuffle;
+        if (MS.shuffle) MS.queue.reverse();
+      } else if (a.do === 'mix') MS.queue.reverse();
       else if (a.do === 'stop') {
         MS.on = false;
         MS.current = null;
@@ -1153,6 +1185,202 @@
     ['mod', 'dex was timed out automatically (case #43)'],
     ['member', 'ozzy left the server'],
     ['command', 'pia used /fish in #bot-commands'],
+  ];
+  // the Build page: the same lists the bot gives (gb-core automations::catalog)
+  const AUTO_CATALOG = {
+    limits: { checks: 5, modules: 15, perMinute: 20, rules: 10, steps: 5 },
+    onlyIf: [
+      {
+        fields: [{ key: 'role', label: 'Role', optional: false, type: 'role' }],
+        kind: 'has_role',
+        label: 'They have a role',
+        worksWith: ['message', 'join', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'role', label: 'Role', optional: false, type: 'role' }],
+        kind: 'lacks_role',
+        label: "They don't have a role",
+        worksWith: ['message', 'join', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'channel', label: 'Channel or category', optional: false, type: 'channel' }],
+        kind: 'in_channel',
+        label: 'It happens in a channel',
+        worksWith: ['message', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'channel', label: 'Channel or category', optional: false, type: 'channel' }],
+        kind: 'not_in_channel',
+        label: "It doesn't happen in a channel",
+        worksWith: ['message', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'text', label: 'Words or phrases, split with commas', optional: false, type: 'text' }],
+        kind: 'contains',
+        label: 'The message contains words',
+        worksWith: ['message'],
+      },
+      {
+        fields: [{ key: 'text', label: 'Text', optional: false, type: 'text' }],
+        kind: 'starts_with',
+        label: 'The message starts with',
+        worksWith: ['message'],
+      },
+      {
+        fields: [{ key: 'text', label: 'Text', optional: false, type: 'text' }],
+        kind: 'is',
+        label: 'The message is exactly',
+        worksWith: ['message'],
+      },
+      { fields: [], kind: 'has_link', label: 'The message has a link', worksWith: ['message'] },
+      { fields: [], kind: 'has_file', label: 'The message has a file or picture', worksWith: ['message'] },
+      {
+        fields: [
+          { key: 'days', label: 'Newer than this many days', max: 365, min: 1, optional: false, type: 'number' },
+        ],
+        kind: 'new_account',
+        label: 'Their Discord account is new',
+        worksWith: ['message', 'join', 'leave', 'reaction', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'days', label: 'Within this many days', max: 365, min: 1, optional: false, type: 'number' }],
+        kind: 'new_member',
+        label: 'They joined recently',
+        worksWith: ['message', 'join', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'percent', label: 'Percent of the time', max: 99, min: 1, optional: false, type: 'number' }],
+        kind: 'chance',
+        label: 'A random chance',
+        worksWith: [],
+      },
+      {
+        fields: [
+          {
+            key: 'minutes',
+            label: 'At most once every this many minutes (for each member)',
+            max: 10080,
+            min: 1,
+            optional: false,
+            type: 'number',
+          },
+        ],
+        kind: 'cooldown',
+        label: 'Not too often',
+        worksWith: [],
+      },
+    ],
+    then: [
+      {
+        fields: [
+          { key: 'text', label: 'The message', optional: false, type: 'text' },
+          { key: 'channel', label: 'Where (empty: the same channel)', optional: true, type: 'channel' },
+        ],
+        kind: 'send',
+        label: 'Send a message',
+        worksWith: [],
+      },
+      {
+        fields: [{ key: 'text', label: 'The message', optional: false, type: 'text' }],
+        kind: 'dm',
+        label: 'Send them a private message',
+        worksWith: ['message', 'join', 'leave', 'reaction', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'role', label: 'Role', optional: false, type: 'role' }],
+        kind: 'give_role',
+        label: 'Give them a role',
+        worksWith: ['message', 'join', 'leave', 'reaction', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'role', label: 'Role', optional: false, type: 'role' }],
+        kind: 'take_role',
+        label: 'Take a role away',
+        worksWith: ['message', 'join', 'leave', 'reaction', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'emoji', label: 'Emoji', optional: false, type: 'emoji' }],
+        kind: 'react',
+        label: 'React to the message',
+        worksWith: ['message'],
+      },
+      { fields: [], kind: 'delete', label: 'Delete the message', worksWith: ['message'] },
+      {
+        fields: [{ key: 'minutes', label: 'Minutes', max: 1440, min: 1, optional: false, type: 'number' }],
+        kind: 'timeout',
+        label: 'Time them out',
+        worksWith: ['message', 'reaction', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [
+          {
+            key: 'amount',
+            label: 'Coins (a minus number takes them)',
+            max: 1000000,
+            min: -1000000,
+            optional: false,
+            type: 'number',
+          },
+        ],
+        kind: 'coins',
+        label: 'Give or take coins',
+        worksWith: ['message', 'join', 'leave', 'reaction', 'voice_join', 'voice_leave'],
+      },
+    ],
+    when: [
+      { fields: [], kind: 'message', label: 'Someone sends a message', worksWith: [] },
+      { fields: [], kind: 'join', label: 'Someone joins the server', worksWith: [] },
+      { fields: [], kind: 'leave', label: 'Someone leaves the server', worksWith: [] },
+      {
+        fields: [{ key: 'emoji', label: 'Which emoji (empty: any)', optional: true, type: 'emoji' }],
+        kind: 'reaction',
+        label: 'Someone reacts with an emoji',
+        worksWith: [],
+      },
+      {
+        fields: [{ key: 'channel', label: 'Which voice channel (empty: any)', optional: true, type: 'channel' }],
+        kind: 'voice_join',
+        label: 'Someone joins a voice channel',
+        worksWith: [],
+      },
+      {
+        fields: [{ key: 'channel', label: 'Which voice channel (empty: any)', optional: true, type: 'channel' }],
+        kind: 'voice_leave',
+        label: 'Someone leaves a voice channel',
+        worksWith: [],
+      },
+      {
+        fields: [{ key: 'hours', label: 'How many hours apart', max: 168, min: 1, optional: false, type: 'number' }],
+        kind: 'every',
+        label: 'Every few hours',
+        worksWith: [],
+      },
+    ],
+    words: [
+      { means: 'their name', word: '{user}' },
+      { means: 'pings them', word: '{mention}' },
+      { means: "the server's name", word: '{server}' },
+      { means: 'the channel', word: '{channel}' },
+      { means: 'what they wrote', word: '{message}' },
+    ],
+  };
+  const AUTOS = [
+    {
+      id: 1,
+      name: 'Newcomer helper',
+      emoji: '👋',
+      on: true,
+      rules: [
+        {
+          when: { kind: 'join' },
+          onlyIf: [{ kind: 'new_account', days: 7 }],
+          then: [
+            { kind: 'give_role', role: '600000000000000001' },
+            { kind: 'send', text: 'Welcome, {mention}!' },
+          ],
+        },
+      ],
+    },
   ];
   const PANELS = {
     giveaways: {
@@ -2011,15 +2239,43 @@
     whatsnew: async () => {
       await wait(100);
       return {
-        version: '4.1.1',
+        version: '4.5.0',
         sections: [
           {
-            title: '4.1.1',
-            body: '**`/rank` works again.** It stopped with "something went wrong".\n\n**The phone dashboard uses the whole screen again.**',
+            title: '4.5.0',
+            body: [
+              '<!-- name: The Christmas Update -->',
+              '<!-- tagline: Safer servers, smoother music, an easier dashboard and a lot more to play with. -->',
+              '',
+              '### SECURITY',
+              '- Hacked accounts are stopped. When an account posts the same scam in 3 channels within 90 seconds, Good Boy removes the posts and locks the account until staff check it.',
+              '  - Staff get **Safe**, **Kick** and **Ban** buttons on the alert.',
+              '- Added `/security check`, which scores your server out of 100 and lists what to fix.',
+              '',
+              '### MUSIC',
+              '- No gaps between songs, a real shuffle and album covers.',
+              '  - **Sound style**: flat, bass, vocal, treble, party or night',
+              '',
+              '### DASHBOARD',
+              '- Each module shows only the few settings it needs, as steps that tick off. Everything else is under **Advanced settings**.',
+              '- One search for every module and setting (Ctrl+K).',
+              '- A member list with staff first, where you can change nicknames and roles, time out, kick or ban if your role allows it.',
+              '',
+              '### BALANCING',
+              '- Trivia: up to 2.1x -> up to 1.35x',
+              '',
+              '### FIXES',
+              '- Light colors no longer leave the side menu dark.',
+              '- Dropdowns show plain words instead of codes.',
+            ].join('\n'),
           },
           {
-            title: '4.0.0',
-            body: '**Good Boy, rebuilt.** The same bot, written again for speed.\n\n### Color pickers\n- A real color picker in the dashboard.\n- Swatches in Discord.',
+            title: '4.4.2',
+            body: '**Automatic updates work again.** Versions 4.4.0 and 4.4.1 were built without the key that lets Good Boy trust new versions. Install 4.4.2 once by hand.',
+          },
+          {
+            title: '4.4.0',
+            body: '**Text-to-speech sounds like a person.** Natural voices now read the chat aloud.\n\n**One music player for all your music bots.** Whoever presses play gets a free music bot.\n\n**Levels.** `/xp import` brings levels over from MEE6.\n\n**Money and games.** Trading, quests and new games.',
           },
         ],
       };
@@ -2088,7 +2344,7 @@
       if (module === 'games')
         return card(
           16757038,
-          '### 🕹️ Arcade\nPick a game. Each button opens a private popup just for you.\n🎰 **Slots** · Jackpot pool **5,000** 🪙\n🃏 **Blackjack** · Pays 3 to 2\n🪙 **Coin flip** · Call it right to double up\n🎣 **Fishing** · Cast, reel and collect\n🏓 **Paddle Duel** · a rally against Good Boy\n🗼 **Treasure Climb** · Climb 8 floors, up to 19.54x\n💣 **Bomb Squad** · Cut the safe wires, up to 4.8x\n🔢 **Bingo** · a line in 4 draws pays 20x\n🃏 **Memory** · Match the pairs, up to 2.5x\n🎈 **Balloon Rescue** · Guess the word, up to 2.7x\n❓ **Trivia** · Answer fast, streaks pay up to 2.1x\n-# Play money only. Coins cannot be bought or cashed out.',
+          '### 🕹️ Arcade\nPick a game. Each button opens a private popup just for you.\n🎰 **Slots** · Jackpot pool **5,000** 🪙\n🃏 **Blackjack** · Pays 3 to 2\n🪙 **Coin flip** · Call it right to double up\n🎣 **Fishing** · Cast, reel and collect\n🏓 **Paddle Duel** · A rally against Good Boy\n🗼 **Treasure Climb** · Climb 8 floors, up to 19.54x\n💣 **Bomb Squad** · Cut the safe wires, up to 4.8x\n🔢 **Bingo** · A line in 4 draws pays 20x\n🃏 **Memory** · Match the pairs, up to 1.4x\n🎈 **Balloon Rescue** · Guess the word, up to 1.34x\n❓ **Trivia** · Answer fast, streaks pay up to 1.35x\n-# Play money only. Coins cannot be bought or cashed out.',
           [
             ['slots', '🎰', 'Slots', 1],
             ['blackjack', '🃏', 'Blackjack', 1],
@@ -2350,6 +2606,121 @@
       }
       throw new Error('That is not something a ticket can do from here.');
     },
+    members_list: async ({ q, rank }) => {
+      await wait(120);
+      const R = [
+        { id: 'r1', name: 'Owner', color: '#ffd54a', position: 9, managed: false },
+        { id: 'r2', name: 'Admin', color: '#ff6b7d', position: 8, managed: false },
+        { id: 'r3', name: 'Moderator', color: '#5ce1e6', position: 7, managed: false },
+        { id: 'r4', name: 'Good Boy', color: '#f5b83d', position: 10, managed: true },
+        { id: 'r5', name: 'Regular', color: '#62f0b4', position: 4, managed: false },
+        { id: 'r6', name: 'Gamer', color: '#a98bff', position: 3, managed: false },
+        { id: 'r7', name: 'Artist', color: '#ff9ad5', position: 2, managed: false },
+        { id: 'r8', name: 'New member', color: '#000000', position: 1, managed: false },
+      ];
+      const P = (PEOPLE_DB ||= [
+        { id: '210000000000000001', name: 'jamie', nick: 'Jamie', roles: ['r1'], rank: 'owner' },
+        { id: '210000000000000002', name: 'ari.k', nick: 'Ari', roles: ['r2', 'r5'], rank: 'admin' },
+        { id: '210000000000000003', name: 'mossy', nick: null, roles: ['r3', 'r5', 'r6'], rank: 'mod' },
+        { id: '210000000000000004', name: 'quinnplays', nick: 'Quinn', roles: ['r3', 'r7'], rank: 'mod' },
+        { id: '210000000000000005', name: 'pixelfox', nick: null, roles: ['r5', 'r6', 'r7'], rank: 'member' },
+        {
+          id: '210000000000000006',
+          name: 'sunny_d',
+          nick: 'Sunny',
+          roles: ['r6'],
+          rank: 'member',
+          timed_out_until: Date.now() + 3600e3,
+        },
+        { id: '210000000000000007', name: 'tobias', nick: null, roles: ['r8'], rank: 'member' },
+        { id: '210000000000000008', name: 'river', nick: 'River 🌊', roles: ['r5'], rank: 'member' },
+        { id: '210000000000000009', name: 'Good Boy', nick: null, roles: ['r4'], rank: 'bot' },
+      ]);
+      const ql = (q || '').toLowerCase();
+      const want = {
+        all: () => true,
+        staff: (m) => ['owner', 'admin', 'mod'].includes(m.rank),
+        members: (m) => m.rank === 'member',
+        bots: (m) => m.rank === 'bot',
+      }[rank || 'all'];
+      return {
+        members: P.filter(
+          (m) => want(m) && (!ql || `${m.name} ${m.nick || ''} ${m.id}`.toLowerCase().includes(ql)),
+        ).map((m) => ({ avatar: null, joined_at: Date.now() - 864e5 * 40, timed_out_until: null, ...m })),
+        roles: R,
+        you: { nick: true, roles: true, timeout: true, kick: true, ban: true, top_position: 9 },
+        next: null,
+      };
+    },
+    member_nick: async ({ user, nick }) => {
+      await wait(150);
+      const m = PEOPLE_DB.find((x) => x.id === user);
+      m.nick = nick || null;
+      return { said: nick ? `Nickname changed to ${nick}.` : 'Nickname reset.' };
+    },
+    member_role: async ({ user, role, add }) => {
+      await wait(150);
+      const m = PEOPLE_DB.find((x) => x.id === user);
+      m.roles = add ? [...m.roles, role] : m.roles.filter((r) => r !== role);
+      return { said: add ? 'Role added.' : 'Role taken away.' };
+    },
+    member_timeout: async ({ user, minutes }) => {
+      await wait(150);
+      const m = PEOPLE_DB.find((x) => x.id === user);
+      m.timed_out_until = minutes ? Date.now() + minutes * 60e3 : null;
+      return { said: minutes ? `Timed out for ${minutes} minutes.` : 'Time out ended.' };
+    },
+    member_kick: async ({ user }) => {
+      await wait(150);
+      PEOPLE_DB = PEOPLE_DB.filter((x) => x.id !== user);
+      return { said: 'Kicked.' };
+    },
+    member_ban: async ({ user }) => {
+      await wait(150);
+      PEOPLE_DB = PEOPLE_DB.filter((x) => x.id !== user);
+      return { said: 'Banned.' };
+    },
+    custom_commands: async () => {
+      await wait(60);
+      return {
+        prefix: '?',
+        commands: [
+          {
+            name: 'rules',
+            trigger: 'command',
+            phrase: 'rules',
+            title: 'Server rules',
+            replies: ['1. Be kind. 2. No spam. 3. Keep it in the right channel. Read the full list in #rules.'],
+            image: null,
+            buttons: 1,
+            cooldown: 0,
+            uses: 214,
+          },
+          {
+            name: 'hi',
+            trigger: 'contains',
+            phrase: 'good morning',
+            title: null,
+            replies: ['Good morning, {user}! ☀️', 'Morning! Coffee first. ☕', 'Rise and shine, {user}!'],
+            image: null,
+            buttons: 0,
+            cooldown: 30,
+            uses: 1093,
+          },
+          {
+            name: 'ip',
+            trigger: 'command',
+            phrase: 'ip',
+            title: 'Minecraft server',
+            replies: ['Join us at play.ghosttown.gg (Java and Bedrock).'],
+            image: null,
+            buttons: 0,
+            cooldown: 10,
+            uses: 87,
+          },
+        ],
+      };
+    },
     commands_view: async () => {
       await wait(80);
       const f = (id, label, kind, extra = {}) =>
@@ -2543,6 +2914,27 @@
       if (i >= 0) LEAVERS.splice(i, 1);
       return 1;
     },
+    automations: async () => {
+      await wait(120);
+      return { catalog: AUTO_CATALOG, modules: JSON.parse(JSON.stringify(AUTOS)), on: true, money: true };
+    },
+    automation_save: async ({ id, module }) => {
+      await wait(200);
+      if (!module.name.trim()) throw new Error('Give the module a name.');
+      const m = { ...JSON.parse(JSON.stringify(module)), id: id || AUTOS.length + 1 };
+      const i = AUTOS.findIndex((x) => x.id === m.id);
+      if (i >= 0) AUTOS[i] = m;
+      else AUTOS.push(m);
+      return { id: m.id };
+    },
+    automation_delete: async ({ id }) => {
+      const i = AUTOS.findIndex((x) => x.id === id);
+      if (i >= 0) AUTOS.splice(i, 1);
+    },
+    automation_on: async ({ id, on }) => {
+      const m = AUTOS.find((x) => x.id === id);
+      if (m) m.on = on;
+    },
     panel: async ({ panel }) => {
       await wait(120);
       return PANELS[panel]
@@ -2562,6 +2954,67 @@
     role_menus: async () => {
       await wait(100);
       return { menus: S.roleMenus.slice() };
+    },
+    role_menu_preview: async ({ menu }) => {
+      await wait(60);
+      const name = (id) => PRETEND_ROLES.find((r) => r.id === id)?.name || 'Role';
+      const lines = menu.roleIds.map((id) => `${menu.emojis[id] ? menu.emojis[id] + ' ' : ''}@${name(id)}`).join('\n');
+      const foot =
+        menu.mode === 'unique' ? 'Pick one. Choosing another swaps it.' : 'Tap a button to add or remove a role.';
+      const body = [`### ${menu.title || 'Pick your roles'}`, menu.description, lines, `-# ${foot}`]
+        .filter(Boolean)
+        .join('\n\n');
+      const parts = [{ type: 10, content: body }];
+      if (menu.type === 'dropdown')
+        parts.push({
+          type: 1,
+          components: [
+            {
+              type: 3,
+              custom_id: 'rolemenu:sel',
+              placeholder: 'Choose your roles',
+              options: menu.roleIds.map((id) => ({ label: name(id), value: id })),
+            },
+          ],
+        });
+      else
+        for (let i = 0; i < menu.roleIds.length; i += 5)
+          parts.push({
+            type: 1,
+            components: menu.roleIds.slice(i, i + 5).map((id) => ({
+              type: 2,
+              style: 2,
+              custom_id: 'rolemenu:btn:' + id,
+              label: name(id),
+              emoji: menu.emojis[id] ? { name: menu.emojis[id] } : undefined,
+            })),
+          });
+      return { flags: 32768, components: [{ type: 17, components: parts }] };
+    },
+    role_menu_save: async ({ message, menu }) => {
+      await wait(200);
+      if (!menu.roleIds.length) throw 'Pick at least one role for the menu.';
+      const ch = CHANNELS.find((c) => c.id === menu.channel);
+      const m = {
+        message: message || String(555000000000000100 + S.roleMenus.length),
+        channel: menu.channel,
+        channel_name: ch?.name,
+        title: menu.title,
+        description: menu.description,
+        type: menu.type,
+        mode: menu.mode,
+        max: menu.max,
+        hours: menu.hours,
+        level: menu.level,
+        needs: menu.needs,
+        roles: menu.roleIds.map((id) => ({
+          id,
+          name: PRETEND_ROLES.find((r) => r.id === id)?.name,
+          emoji: menu.emojis[id] || null,
+        })),
+      };
+      S.roleMenus = message ? S.roleMenus.map((x) => (x.message === message ? m : x)) : [m, ...S.roleMenus];
+      return { said: message ? 'Saved. The menu in Discord is updated.' : 'Posted.' };
     },
     role_menu_delete: async ({ message }) => {
       S.roleMenus = S.roleMenus.filter((m) => m.message !== message);
@@ -2625,7 +3078,7 @@
         Object.assign({ value: S.values[guild + module + d.key] ?? d.default, group: GROUP(module, d.key) }, d),
       ),
       channels: S.live.phase === 'online' ? CHANNELS : [],
-      roles: [],
+      roles: PRETEND_ROLES,
       off_channels: (S.off ||= {})[guild + module] || [],
       permissions: PERMS.permissions.filter((p) => p.group === module).map((p) => JSON.parse(JSON.stringify(p))),
     }),

@@ -563,6 +563,7 @@ fn plural_is_reachable_through_the_me_menu_and_each_part_opens_a_popup_or_runs()
         }
     }
     assert!(!said(&pick("gmenu:me:plural", "list")).is_empty(), "list runs");
+    assert!(said(&pick("gmenu:me:plural", "switch")).contains("no members yet"), "switch says what to do first");
 }
 
 #[test]
@@ -928,7 +929,9 @@ fn a_restart_heads_up_goes_to_the_announcements_channel_only() {
     let text = out
         .iter()
         .find_map(|a| match a {
-            Action::SendText { channel, text, .. } if channel == "800000000000000099" => Some(text.clone()),
+            Action::Send { channel, card, .. } if channel == "800000000000000099" => {
+                Some(format!("{} {}", card.title.clone().unwrap_or_default(), card.lines.join(" ")))
+            }
             _ => None,
         })
         .expect("posted there");
@@ -936,7 +939,7 @@ fn a_restart_heads_up_goes_to_the_announcements_channel_only() {
     assert!(bot
         .restart_notice(G, 1)
         .iter()
-        .any(|a| matches!(a, Action::SendText { text, .. } if text.contains("in a minute"))));
+        .any(|a| matches!(a, Action::Send { card, .. } if card.lines.join(" ").contains("in a minute"))));
 }
 
 #[test]

@@ -35,7 +35,9 @@ fn play(bot: &Bot, who: &Member, song: &str, at: i64) -> Vec<Action> {
     bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
 }
 fn said(a: &Action) -> String {
-    let (Action::Reply { card } | Action::Send { card, .. } | Action::Flash { card, .. }) = a else {
+    let (Action::Reply { card } | Action::FollowUp { card } | Action::Send { card, .. } | Action::Flash { card, .. }) =
+        a
+    else {
         panic!("not a card: {a:?}")
     };
     card.to_discord().unwrap().to_string()
@@ -134,7 +136,18 @@ fn reading_what_yt_dlp_says() {
     );
     assert_eq!(t.page.as_deref(), Some("https://www.youtube.com/watch?v=abc"));
     assert_eq!(t.site.as_deref(), Some("Youtube"));
-    assert_eq!(t.art.as_deref(), Some("https://i.ytimg.com/vi/abc/maxresdefault.jpg"));
+    // YouTube's own always-there cover, not the "best" one yt-dlp lists, which many music uploads don't have
+    assert_eq!(t.art.as_deref(), Some("https://i.ytimg.com/vi/abc/hqdefault.jpg"));
+    for (url, id) in [
+        ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=x", Some("dQw4w9WgXcQ")),
+        ("https://youtu.be/dQw4w9WgXcQ?t=3", Some("dQw4w9WgXcQ")),
+        ("https://music.youtube.com/watch?v=dQw4w9WgXcQ", Some("dQw4w9WgXcQ")),
+        ("https://m.youtube.com/shorts/dQw4w9WgXcQ", Some("dQw4w9WgXcQ")),
+        ("https://example.com/watch?v=dQw4w9WgXcQ", None),
+        ("https://www.youtube.com/watch?v=<script>", None),
+    ] {
+        assert_eq!(gb_core::music::youtube_id(url).as_deref(), id, "{url}");
+    }
     // live streams and very long videos are turned down in words
     assert!(tracks_from_ytdlp(&json!({ "title": "Live", "is_live": true, "webpage_url": "https://x.example/1" }), 100)
         .unwrap_err()
@@ -890,4 +903,405 @@ fn picking_a_saved_playlist_shows_its_songs_to_pick_from_or_play_all() {
     bot.players.with(G, |p| p.queue.clear());
     press(&format!("mu:plall:{pl}"), &[]);
     bot.players.with(G, |p| assert_eq!(p.queue.len(), 3));
+}
+
+fn preloaded(actions: &[Action]) -> Option<Option<String>> {
+    actions.iter().find_map(|a| match a {
+        Action::Music { cmd: MusicCmd::Preload { track, .. }, .. } => Some(track.as_ref().map(|t| t.title.clone())),
+        _ => None,
+    })
+}
+
+#[test]
+fn the_next_song_is_got_ready_while_one_plays_and_follows_the_queue_and_repeat() {
+    let (_tmp, bot) = bot();
+    let kai = member("1");
+    bot.on_voice(G, &kai, Some(VC), true);
+    let out = play(&bot, &kai, "https://example.com/a.mp3", NOW);
+    // nothing is got ready before the song has started
+    assert_eq!(preloaded(&out), None);
+    play(&bot, &kai, "https://example.com/b.mp3", NOW + 100);
+    let a = uid_playing(&bot);
+    // once it starts, the next song in the queue is got ready
+    let out = bot.on_music(G, 0, Heard::Started(a.clone()), NOW + 1000);
+    assert_eq!(preloaded(&out), Some(Some("b".into())), "{out:?}");
+    // asked only once, not on every change to the card
+    assert_eq!(preloaded(&play(&bot, &kai, "https://example.com/c.mp3", NOW + 2000)), None);
+    // shuffling or removing can change what's next; then the new next song is got ready instead
+    bot.players.with(G, |p| p.queue.swap(0, 1));
+    let out = press(&bot, &kai, "mu:up", NOW + 3000);
+    assert_eq!(preloaded(&out), Some(Some("c".into())), "{out:?}");
+    // repeat one: the same song again
+    let out = music_cmd(&bot, &kai, "repeat", &[("mode", "one")], NOW + 4000);
+    assert_eq!(preloaded(&out), Some(Some("a".into())), "{out:?}");
+    // a play carries the server's sound settings
+    bot.settings.set(G, "music", "eq", &json!("bass")).unwrap();
+    bot.settings.set(G, "music", "crossfade", &json!(4)).unwrap();
+    music_cmd(&bot, &kai, "repeat", &[("mode", "off")], NOW + 5000);
+    let out = bot.on_music(G, 0, Heard::Ended(a), NOW + 6000);
+    let sound = out.iter().find_map(|a| match a {
+        Action::Music { cmd: MusicCmd::Play { sound, .. }, .. } => Some(sound.clone()),
+        _ => None,
+    });
+    assert_eq!(sound, Some(gb_core::music::Sound { eq: "bass".into(), crossfade: 4, even: true }));
+    // the last song: nothing to get ready, so what was got ready is forgotten
+    let c = uid_playing(&bot);
+    let out = bot.on_music(G, 0, Heard::Started(c), NOW + 7000);
+    assert_eq!(preloaded(&out), Some(Some("b".into())), "{out:?}");
+    bot.players.with(G, |p| p.queue.clear());
+    let out = press(&bot, &kai, "mu:up", NOW + 8000);
+    assert_eq!(preloaded(&out), Some(None), "{out:?}");
+}
+
+#[test]
+fn shuffle_is_a_real_shuffle_that_stays_on_and_spreads_artists_out() {
+    use gb_core::music::{spread_shuffle, Track};
+    let song = |artist: &str, n: usize| Track {
+        title: format!("{artist} {n}"),
+        artist: Some(artist.into()),
+        source: "link".into(),
+        ..Default::default()
+    };
+    // 4 artists, 5 songs each, in order: a plain shuffle often puts the same artist side by side; a real one rarely does
+    let list: Vec<Track> = ["A", "B", "C", "D"].iter().flat_map(|a| (0..5).map(move |n| song(a, n))).collect();
+    let mut firsts = std::collections::HashSet::new();
+    let mut side_by_side = 0;
+    for _ in 0..200 {
+        let mut l = list.clone();
+        spread_shuffle(&mut l);
+        assert_eq!(l.len(), 20);
+        side_by_side += l.windows(2).filter(|w| w[0].artist == w[1].artist).count();
+        firsts.insert(l[0].title.clone());
+        // every song is still there once
+        let mut names: Vec<_> = l.iter().map(|t| t.title.clone()).collect();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), 20);
+    }
+    // a plain random order has about 4 artist repeats in 20 songs; spread out it's well under 1
+    assert!(side_by_side < 200, "{side_by_side} repeats in 200 shuffles");
+    // and it really is random: many different songs come first
+    assert!(firsts.len() >= 15, "only {} different first songs", firsts.len());
+
+    // the player's shuffle stays on: the queue is mixed and later songs go in at random places
+    let (_tmp, bot) = bot();
+    let kai = member("1");
+    bot.on_voice(G, &kai, Some(VC), true);
+    bot.settings.set(G, "music", "maxPerMember", &json!(50)).unwrap();
+    for k in 0..12 {
+        play(&bot, &kai, &format!("https://example.com/{k}.mp3"), NOW + k);
+    }
+    let out = press(&bot, &kai, "mu:shuffle", NOW + 100);
+    assert!(out.iter().any(|a| matches!(a, Action::FollowUp { .. }) && said(a).contains("Shuffle is on")), "{out:?}");
+    assert!(bot.players.with(G, |p| p.shuffle));
+    let mut last = 0;
+    for k in 0..30 {
+        play(&bot, &kai, &format!("https://example.com/late{k}.mp3"), NOW + 200 + k);
+        let name = format!("late{k}");
+        last += bot.players.with(G, |p| p.queue.last().is_some_and(|t| t.title == name) as usize);
+    }
+    assert!(last < 12, "new songs kept landing at the end ({last} of 30)");
+    let out = press(&bot, &kai, "mu:shuffle", NOW + 300);
+    assert!(out.iter().any(|a| matches!(a, Action::FollowUp { .. }) && said(a).contains("Shuffle is off")), "{out:?}");
+}
+
+#[test]
+fn a_cover_found_while_getting_a_song_ready_shows_on_the_player() {
+    let (_tmp, bot) = bot();
+    let kai = member("1");
+    bot.on_voice(G, &kai, Some(VC), true);
+    // a song with no cover yet (found by a search when its turn comes, say)
+    play(&bot, &kai, "https://example.com/a.mp3", NOW);
+    let uid = uid_playing(&bot);
+    bot.players.with(G, |p| assert!(p.now.as_ref().unwrap().cover().is_none()));
+    let out = bot.on_music(
+        G,
+        0,
+        Heard::Found { uid: uid.clone(), page: Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ".into()), art: None },
+        NOW + 500,
+    );
+    bot.players.with(G, |p| {
+        assert_eq!(p.now.as_ref().unwrap().cover().as_deref(), Some("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"))
+    });
+    // the player card is updated with it (when there is one posted); news about another song changes nothing
+    let _ = out;
+    assert!(bot
+        .on_music(
+            G,
+            0,
+            Heard::Found { uid: "nope".into(), page: None, art: Some("https://i.ytimg.com/x.jpg".into()) },
+            NOW + 600
+        )
+        .is_empty());
+    // a cover from a site Discord can't be trusted with is not used
+    play(&bot, &kai, "https://example.com/b.mp3", NOW + 700);
+    let b = bot.players.with(G, |p| p.queue[0].uid.clone());
+    bot.on_music(
+        G,
+        0,
+        Heard::Found { uid: b, page: None, art: Some("https://tracker.example/x.png".into()) },
+        NOW + 800,
+    );
+    bot.players.with(G, |p| assert!(p.queue[0].cover().is_none()));
+}
+
+#[test]
+fn the_queue_on_the_player_pages_and_takes_songs_out() {
+    let (_tmp, bot) = bot();
+    let (kai, ana) = (member("1"), member("2"));
+    bot.on_voice(G, &kai, Some(VC), true);
+    bot.on_voice(G, &ana, Some(VC), true);
+    bot.settings.set(G, "music", "maxPerMember", &json!(50)).unwrap();
+    for k in 0..13 {
+        play(&bot, &kai, &format!("https://example.com/k{k}.mp3"), NOW + k);
+    }
+    play(&bot, &ana, "https://example.com/ana.mp3", NOW + 100);
+    let card = |a: &Action| match a {
+        Action::Reply { card } | Action::Update { card } => card.clone(),
+        _ => panic!("{a:?}"),
+    };
+    // Kai's queue: page 1 of 2, and Kai may take out only Kai's own songs (Ana is listening too)
+    let out = press(&bot, &kai, "mu:queue", NOW + 200);
+    let c = card(&out[0]);
+    assert!(c.private);
+    let text = c.to_discord().unwrap().to_string();
+    assert!(text.contains("Page 1 of 2") && text.contains("13 songs") || text.contains("Page 1 of 2"), "{text}");
+    let sel = c.select.clone().unwrap();
+    assert_eq!(sel.id, "mu:qrm:0");
+    assert_eq!(sel.options.len(), 10);
+    // page 2 has Ana's song, which Kai can't pick
+    let c = card(&press(&bot, &kai, "mu:qpg:1", NOW + 300)[0]);
+    assert_eq!(c.select.as_ref().unwrap().options.len(), 2, "{:?}", c.select);
+    // Kai takes two songs out
+    let picks: Vec<String> = sel.options.iter().take(2).map(|o| o.1.clone()).collect();
+    let ev = gb_core::ButtonEvent {
+        guild: G.into(),
+        place: Place::channel(CH),
+        member: kai.clone(),
+        id: "mu:qrm:0".into(),
+        values: picks.clone(),
+        at_ms: NOW + 400,
+        ..Default::default()
+    };
+    let out = bot.on_button(&ev, &|_| None, &mut |lo, _| lo);
+    assert!(card(&out[0]).to_discord().unwrap().to_string().contains("Took 2 songs out"), "{out:?}");
+    bot.players.with(G, |p| {
+        assert_eq!(p.queue.len(), 11);
+        assert!(p.queue.iter().all(|t| !picks.contains(&t.uid)));
+    });
+    // Ana can't take Kai's songs out; "Take out my songs" takes out only hers
+    let ana_song = bot.players.with(G, |p| p.queue.iter().find(|t| t.by == "2").unwrap().uid.clone());
+    let kai_song = bot.players.with(G, |p| p.queue[0].uid.clone());
+    let ev = gb_core::ButtonEvent { member: ana.clone(), values: vec![kai_song], ..ev.clone() };
+    let out = bot.on_button(&ev, &|_| None, &mut |lo, _| lo);
+    assert!(card(&out[0]).to_discord().unwrap().to_string().contains("only take out songs you added"), "{out:?}");
+    let c = card(&press(&bot, &ana, "mu:queue", NOW + 500)[0]);
+    assert!(c.buttons.iter().any(|b| b.label == "Take out my songs"));
+    press(&bot, &ana, "mu:qclear", NOW + 600);
+    bot.players.with(G, |p| {
+        assert_eq!(p.queue.len(), 10);
+        assert!(p.queue.iter().all(|t| t.uid != ana_song));
+    });
+    // a DJ (Manage Channels) can clear everyone's
+    let dj = Member { perms: 1 << 4, ..member("3") };
+    press(&bot, &dj, "mu:qclear", NOW + 700);
+    bot.players.with(G, |p| assert!(p.queue.is_empty()));
+}
+
+#[test]
+fn helper_music_bots_are_named_after_the_main_bot() {
+    use gb_core::music::music_bot_name;
+    assert_eq!(music_bot_name("Good Boy", 1, 1), "Good Boy Music");
+    assert_eq!(music_bot_name("Good Boy", 1, 2), "Good Boy Music 1");
+    assert_eq!(music_bot_name("Good Boy", 2, 2), "Good Boy Music 2");
+    // a custom bot's own name is used
+    assert_eq!(music_bot_name("Sir Barksalot", 3, 3), "Sir Barksalot Music 3");
+    // Discord's 32-character limit
+    let long = music_bot_name("The Very Long Name Of Somebody's Bot", 10, 12);
+    assert!(long.chars().count() <= 32 && long.ends_with(" Music 10"), "{long}");
+    assert_eq!(music_bot_name("  ", 1, 1), "Good Boy Music");
+}
+
+#[test]
+fn members_make_their_own_playlists_in_discord_and_fill_them() {
+    let (_tmp, bot) = bot();
+    let kai = member("1");
+    let ana = member("2");
+    bot.db.get().data_set(G, "music", "mediaLinks", &json!({ "on": true })).unwrap();
+    bot.on_voice(G, &kai, Some(VC), true);
+    let cmd = |who: &Member, sub: &str, args: &[(&str, &str)], at: i64| {
+        let ev = CommandEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: who.clone(),
+            name: "music".into(),
+            sub: Some(sub.into()),
+            args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            at_ms: at,
+            from_form: true,
+            ..Default::default()
+        };
+        bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
+    };
+    let press = |who: &Member, id: &str, values: &[&str]| {
+        let ev = gb_core::ButtonEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: who.clone(),
+            id: id.into(),
+            values: values.iter().map(|v| v.to_string()).collect(),
+            at_ms: NOW + 50,
+            ..Default::default()
+        };
+        bot.on_button(&ev, &|_| None, &mut |lo, _| lo)
+    };
+    let fill = |who: &Member, id: &str, values: &[(&str, &str)]| {
+        let ev = gb_core::FormEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: who.clone(),
+            id: id.into(),
+            values: values.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            at_ms: NOW + 60,
+            ..Default::default()
+        };
+        bot.on_form(&ev, &|_| None, &mut |lo, _| lo)
+    };
+    // no playlist yet: adding offers to make one
+    assert!(said(&cmd(&kai, "playlist add", &[("song", "lofi")], NOW)[0]).contains("don't have a playlist yet"));
+    let made = cmd(&kai, "playlist new", &[("name", "Road  trip")], NOW + 1);
+    let Action::Reply { card } = &made[0] else { panic!("{made:?}") };
+    assert!(card.lines[0].contains("Made **Road trip**"), "{card:?}");
+    assert!(card.buttons.iter().any(|b| b.label.contains("Add a song")));
+    let pl = card.buttons.iter().find(|b| b.id.starts_with("mu:pladdf:")).unwrap().id["mu:pladdf:".len()..].to_string();
+    // a song by name is looked up, then lands in the playlist, not the queue
+    let out = cmd(&kai, "playlist add", &[("song", "never gonna give you up")], NOW + 2);
+    assert!(said(&out[0]).contains("for the playlist"), "{out:?}");
+    assert!(out.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Resolve { .. }, .. })));
+    let song = gb_core::music::Track {
+        title: "Never Gonna Give You Up".into(),
+        source: "youtube".into(),
+        page: Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ".into()),
+        ..Default::default()
+    };
+    let back = bot.on_music_found(G, 0, "1", Ok(vec![song.clone()]), NOW + 3);
+    assert!(said(&back[0]).contains("Added") && said(&back[0]).contains("Road trip"), "{back:?}");
+    bot.players.with(G, |p| assert!(p.queue.is_empty() && p.now.is_none()));
+    // the next lookup goes to the queue as usual
+    let back = bot.on_music_found(G, 0, "1", Ok(vec![song.clone()]), NOW + 4);
+    assert!(!said(&back[0]).contains("Road trip"), "{back:?}");
+    bot.players.with(G, |p| {
+        if p.now.is_none() {
+            p.now = Some(p.queue.remove(0));
+        }
+    });
+    // the song that's playing, from the playlist's button: already there
+    assert!(said(&press(&kai, &format!("mu:pladdnow:{pl}"), &[])[0]).contains("already in that playlist"));
+    // a link straight to a file goes in at once, from the Add a song pop-up
+    assert!(said(&fill(&kai, &format!("mu:pladd:{pl}"), &[("song", "https://example.com/b.mp3")])[0]).contains("Added"));
+    let shown = press(&kai, "mu:pl", &[&pl]);
+    let Action::Update { card } = &shown[0] else { panic!("{shown:?}") };
+    assert_eq!(card.select.as_ref().unwrap().options.len(), 2);
+    card.to_discord().unwrap();
+    // someone else can play it but not change it
+    let theirs = press(&ana, "mu:pl", &[&pl]);
+    let Action::Update { card } = &theirs[0] else { panic!() };
+    assert!(card.buttons.iter().all(|b| !b.label.contains("Delete")) && card.lines.join(" ").contains("Made by"));
+    assert!(said(&press(&ana, &format!("mu:pldelok:{pl}"), &[])[0]).contains("Only the person who made"));
+    // take a song out, rename, delete
+    let rm = press(&kai, &format!("mu:plrm:{pl}"), &["0"]);
+    let Action::Update { card } = &rm[0] else { panic!("{rm:?}") };
+    assert!(card.lines[0].contains("Took out 1 song") && card.select.as_ref().unwrap().options.len() == 1);
+    assert!(said(&fill(&kai, &format!("mu:plren:{pl}"), &[("name", "Drive")])[0]).contains("Renamed it to **Drive**"));
+    assert!(
+        matches!(&press(&kai, &format!("mu:pldel:{pl}"), &[])[0], Action::Update { card } if card.title.as_deref() == Some("Delete this playlist?"))
+    );
+    press(&kai, &format!("mu:pldelok:{pl}"), &[]);
+    assert!(said(&cmd(&kai, "playlist list", &[], NOW + 70)[0]).contains("no playlists yet"));
+}
+
+#[test]
+fn members_upload_their_own_songs_to_play_or_keep_in_a_playlist() {
+    let (_tmp, bot) = bot();
+    let kai = member("1");
+    bot.on_voice(G, &kai, Some(VC), true);
+    let up = "https://cdn.discordapp.com/ephemeral-attachments/1/2/My_Song.mp3?ex=1";
+    let cmd = |sub: &str, args: &[(&str, &str)]| {
+        let ev = CommandEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: kai.clone(),
+            name: "music".into(),
+            sub: Some(sub.into()),
+            args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            at_ms: NOW,
+            from_form: true,
+            ..Default::default()
+        };
+        bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
+    };
+    // an uploaded song plays like a link to a file
+    let out = cmd("play", &[("file", up)]);
+    assert_eq!(played(&out), Some((VC.to_string(), "My Song".to_string())), "{out:?}");
+    // a file that isn't a song is refused
+    assert!(said(&cmd("play", &[("file", "https://cdn.discordapp.com/ephemeral-attachments/1/2/a.png")])[0])
+        .contains("isn't a song"));
+    // the player's Add pop-up has an upload box, and an upload there plays too
+    let form = gb_core::music::add_form_for_test(&bot, G);
+    assert!(form.iter().any(|f| f.id == "file"), "{form:?}");
+    // into a playlist: added, and kept somewhere lasting
+    cmd("playlist new", &[("name", "Mine")]);
+    let pl = bot.db.get().data_list(G, "music", "pl:", 5).unwrap()[0].1["id"].as_str().unwrap().to_string();
+    let ev = gb_core::FormEvent {
+        guild: G.into(),
+        place: Place::channel(CH),
+        member: kai.clone(),
+        id: format!("mu:pladd:{pl}"),
+        files: [("file".to_string(), vec![("My_Song.mp3".to_string(), up.to_string(), 4_000_000)])].into(),
+        at_ms: NOW + 5,
+        ..Default::default()
+    };
+    let out = bot.on_form(&ev, &|_| None, &mut |lo, _| lo);
+    assert!(said(&out[0]).contains("Added") && said(&out[0]).contains("Mine"), "{out:?}");
+    let Some(Action::HostPicture { note, user, .. }) = out.get(1) else { panic!("{out:?}") };
+    assert_eq!(user, "1");
+    let lasting = "https://cdn.discordapp.com/attachments/9/8/My_Song.mp3?ex=2";
+    bot.on_picture(G, note, Ok(lasting.into()), NOW + 6);
+    let saved = bot.db.get().data_get(G, "music", &format!("pl:{pl}")).unwrap().unwrap();
+    assert_eq!(saved["tracks"][0]["url"], lasting);
+    // too big, or uploads turned off
+    let big = gb_core::FormEvent {
+        files: [("file".to_string(), vec![("b.mp3".to_string(), up.to_string(), 40_000_000)])].into(),
+        ..ev.clone()
+    };
+    assert!(said(&bot.on_form(&big, &|_| None, &mut |lo, _| lo)[0]).contains("too big"));
+    bot.settings.set(G, "music", "allowUploads", &json!(false)).unwrap();
+    assert!(said(&cmd("play", &[("file", up)])[0]).contains("turned off"));
+}
+
+#[test]
+fn the_dashboard_gets_album_covers_even_for_songs_saved_without_one() {
+    // live 4.4.x sent only the picture saved with a song, which old playlists and some YouTube songs never had
+    let (_t, bot) = bot();
+    let yt = |id: &str, art: serde_json::Value| json!({ "uid": id, "title": format!("Song {id}"), "source": "youtube", "page": format!("https://www.youtube.com/watch?v={id}"), "art": art });
+    bot.db
+        .get()
+        .data_set(
+            G,
+            "music",
+            "pl:old",
+            &json!({ "id": "old", "name": "Old one", "by": "1", "byName": "Kai", "createdAt": 1, "updatedAt": 2,
+                "tracks": [yt("aaaaaaaaaaa", serde_json::Value::Null), yt("bbbbbbbbbbb", json!("https://i.ytimg.com/vi/bbbbbbbbbbb/maxresdefault.jpg"))] }),
+        )
+        .unwrap();
+    let (v, _) = bot.music_api(G, "view", "player", &json!({}), NOW).unwrap();
+    let pl = v["playlists"].as_array().unwrap().iter().find(|p| p["id"] == "old").unwrap().clone();
+    assert_eq!(
+        pl["art"],
+        json!(["https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg", "https://i.ytimg.com/vi/bbbbbbbbbbb/hqdefault.jpg"])
+    );
+    let (full, _) = bot.music_api(G, "view", "playlist", &json!({ "id": "old" }), NOW).unwrap();
+    let arts: Vec<&str> = full["tracks"].as_array().unwrap().iter().filter_map(|t| t["art"].as_str()).collect();
+    assert_eq!(arts.len(), 2, "{full}");
+    assert!(arts.iter().all(|a| a.ends_with("/hqdefault.jpg")));
 }

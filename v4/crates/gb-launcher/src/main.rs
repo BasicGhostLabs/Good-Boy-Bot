@@ -210,6 +210,70 @@ fn commands_view(bots: Held) -> Result<Value, String> {
     desk.commands_view()
 }
 #[tauri::command]
+fn custom_commands(bots: Held, guild: String) -> Result<Value, String> {
+    let desk = bots.current();
+    desk.custom_commands(&guild)
+}
+#[tauri::command]
+fn members_list(
+    bots: Held,
+    guild: String,
+    q: Option<String>,
+    rank: Option<String>,
+    cursor: Option<i64>,
+) -> Result<Value, String> {
+    let desk = bots.current();
+    desk.members_list(
+        &guild,
+        q.as_deref().unwrap_or(""),
+        rank.as_deref().unwrap_or("all"),
+        cursor.unwrap_or(0).max(0) as usize,
+        None,
+    )
+}
+#[tauri::command]
+fn member_nick(bots: Held, guild: String, user: String, nick: Option<String>) -> Result<Value, String> {
+    bots.current().member_change(&guild, None, "nick", &user, nick.as_deref().unwrap_or(""), "", false, 0, 0)
+}
+#[tauri::command]
+fn member_role(bots: Held, guild: String, user: String, role: String, add: bool) -> Result<Value, String> {
+    bots.current().member_change(&guild, None, "role", &user, "", &role, add, 0, 0)
+}
+#[tauri::command]
+fn member_timeout(
+    bots: Held,
+    guild: String,
+    user: String,
+    minutes: i64,
+    reason: Option<String>,
+) -> Result<Value, String> {
+    bots.current().member_change(&guild, None, "timeout", &user, reason.as_deref().unwrap_or(""), "", false, minutes, 0)
+}
+#[tauri::command]
+fn member_kick(bots: Held, guild: String, user: String, reason: Option<String>) -> Result<Value, String> {
+    bots.current().member_change(&guild, None, "kick", &user, reason.as_deref().unwrap_or(""), "", false, 0, 0)
+}
+#[tauri::command(rename_all = "snake_case")]
+fn member_ban(
+    bots: Held,
+    guild: String,
+    user: String,
+    reason: Option<String>,
+    delete_days: Option<i64>,
+) -> Result<Value, String> {
+    bots.current().member_change(
+        &guild,
+        None,
+        "ban",
+        &user,
+        reason.as_deref().unwrap_or(""),
+        "",
+        false,
+        0,
+        delete_days.unwrap_or(0),
+    )
+}
+#[tauri::command]
 fn directory(bots: Held, guild: String) -> Result<Value, String> {
     let desk = bots.current();
     desk.directory_view(&guild)
@@ -515,9 +579,35 @@ fn permission_set(bots: Held, guild: String, key: String, roles: Vec<String>) ->
     desk.permission_set(&guild, &key, &roles)
 }
 #[tauri::command]
+fn automations(bots: Held, guild: String) -> Result<Value, String> {
+    bots.current().automations(&guild)
+}
+#[tauri::command]
+fn automation_save(bots: Held, guild: String, id: Option<i64>, module: Value) -> Result<Value, String> {
+    bots.current().automation_save(&guild, id, &module)
+}
+#[tauri::command]
+fn automation_delete(bots: Held, guild: String, id: i64) -> Result<(), String> {
+    bots.current().automation_delete(&guild, id)
+}
+#[tauri::command]
+fn automation_on(bots: Held, guild: String, id: i64, on: bool) -> Result<(), String> {
+    bots.current().automation_on(&guild, id, on)
+}
+#[tauri::command]
 fn role_menus(bots: Held, guild: String) -> Result<Value, String> {
     let desk = bots.current();
     desk.role_menus(&guild)
+}
+#[tauri::command]
+fn role_menu_save(bots: Held, guild: String, message: Option<String>, menu: Value) -> Result<Value, String> {
+    let desk = bots.current();
+    desk.role_menu_save(&guild, message.as_deref().filter(|m| !m.is_empty()), &menu)
+}
+#[tauri::command]
+fn role_menu_preview(bots: Held, guild: String, menu: Value) -> Result<Value, String> {
+    let desk = bots.current();
+    desk.role_menu_preview(&guild, &menu)
 }
 #[tauri::command]
 fn role_menu_delete(bots: Held, guild: String, message: String) -> Result<(), String> {
@@ -833,8 +923,14 @@ fn main() {
             panel_action,
             permissions,
             permission_set,
+            automations,
+            automation_save,
+            automation_delete,
+            automation_on,
             role_menus,
             role_menu_delete,
+            role_menu_save,
+            role_menu_preview,
             health,
             v3_status,
             v3_folder_set,
@@ -860,6 +956,13 @@ fn main() {
             ticket_view,
             ticket_transcript,
             commands_view,
+            custom_commands,
+            members_list,
+            member_nick,
+            member_role,
+            member_timeout,
+            member_kick,
+            member_ban,
             directory,
             command_run,
             images_view,

@@ -38,8 +38,9 @@ const COLOUR: Opt = Opt {
     takes: Takes::Choice(crate::colours::CHOICES),
     required: false,
 };
-const IMAGE: Opt =
-    Opt { name: "image", about: "Optional: a picture link (https://...)", takes: Takes::Text, required: false };
+const IMAGE: Opt = Opt { name: "image", about: "Optional: upload a picture", takes: Takes::Picture, required: false };
+const IMAGE_LINK: Opt =
+    Opt { name: "image_link", about: "Or a link to a picture (https://...)", takes: Takes::Text, required: false };
 const CHANNEL: Opt =
     Opt { name: "channel", about: "Which channel (empty = here)", takes: Takes::Channel, required: false };
 pub const COMMANDS: &[CommandSpec] = &[
@@ -64,6 +65,7 @@ pub const COMMANDS: &[CommandSpec] = &[
                     COLOUR,
                     Opt { name: "channel", about: "Where (empty = here)", takes: Takes::Channel, required: false },
                     IMAGE,
+                    IMAGE_LINK,
                 ],
             },
             Sub {
@@ -80,6 +82,7 @@ pub const COMMANDS: &[CommandSpec] = &[
                     TITLE,
                     COLOR,
                     IMAGE,
+                    IMAGE_LINK,
                 ],
             },
         ],
@@ -205,13 +208,17 @@ fn builder_form(v: &serde_json::Value, channel: &str) -> Action {
             },
             Field {
                 id: "look".into(),
-                label: "Color and picture (optional)".into(),
+                label: "Color, or a picture link (optional)".into(),
                 max: 300,
                 placeholder: Some("#5865F2 https://picture-link".into()),
                 value: Some(
-                    format!("{} {}", v["color"].as_str().unwrap_or(""), v["image"].as_str().unwrap_or(""))
-                        .trim()
-                        .to_string(),
+                    format!(
+                        "{} {}",
+                        v["color"].as_str().unwrap_or(""),
+                        v["image"].as_str().filter(|i| !crate::forms::is_upload(i)).unwrap_or("")
+                    )
+                    .trim()
+                    .to_string(),
                 )
                 .filter(|s| !s.is_empty()),
                 ..Default::default()
@@ -236,6 +243,57 @@ fn builder_form(v: &serde_json::Value, channel: &str) -> Action {
         ],
     }
 }
+/// A popup to upload a picture (or paste a link to one). It comes back with the upload's link as "link".
+pub fn picture_form(id: &str, title: &str, now: Option<&str>) -> Action {
+    use crate::{Field, FieldKind};
+    Action::Form {
+        id: id.into(),
+        title: title.into(),
+        fields: vec![
+            Field {
+                id: "upload".into(),
+                label: "Upload a picture".into(),
+                desc: Some("PNG, JPG, GIF or WebP, up to 8 MB.".into()),
+                kind: FieldKind::Files { most: 1 },
+                ..Default::default()
+            },
+            Field {
+                id: "link".into(),
+                label: "Or paste a link to one".into(),
+                placeholder: Some("https://…".into()),
+                max: 1000,
+                value: now.filter(|n| !crate::forms::is_upload(n)).map(str::to_string),
+                ..Default::default()
+            },
+        ],
+    }
+}
+/// The picture a `picture_form` came back with: Some(link), Some("") to take it off, or Err for a wrong link.
+pub fn picture_answer(ev: &crate::FormEvent) -> Result<String, &'static str> {
+    if let Some((_, link, _)) = ev.files.get("upload").and_then(|f| f.first()) {
+        return Ok(link.clone());
+    }
+    let typed = ev.values.get("link").map(|s| s.trim()).unwrap_or("");
+    if typed.is_empty() || (typed.starts_with("https://") && !typed.contains(char::is_whitespace)) {
+        Ok(typed.to_string())
+    } else {
+        Err("A picture must be uploaded or be an https:// link.")
+    }
+}
+/// The "Add a picture" popup came back: the draft's picture is changed and the preview shown again.
+pub fn builder_picture_sent(db: &Db, ev: &crate::FormEvent) -> Vec<Action> {
+    if !perms::allowed(db, &ev.guild, &ev.member, POST) {
+        return private(format!("You don't have permission for that (`{}`).", POST.key));
+    }
+    let d = Data { db, guild: &ev.guild, module: MODULE };
+    let mut draft = d.get(&format!("draft:{}", ev.member.id)).unwrap_or_else(|| json!({}));
+    match picture_answer(ev) {
+        Ok(link) => draft["image"] = json!(link),
+        Err(no) => return private(no),
+    }
+    d.set(&format!("draft:{}", ev.member.id), &draft);
+    preview(&draft)
+}
 /// The builder's form came back: the draft is saved and shown with Post / Edit buttons.
 pub fn builder_form_sent(db: &Db, ev: &crate::FormEvent) -> Vec<Action> {
     if !perms::allowed(db, &ev.guild, &ev.member, POST) {
@@ -244,7 +302,12 @@ pub fn builder_form_sent(db: &Db, ev: &crate::FormEvent) -> Vec<Action> {
     let val = |k: &str| ev.values.get(k).cloned().unwrap_or_default();
     let look = val("look");
     let color = look.split_whitespace().find(|w| w.starts_with('#')).unwrap_or("").to_string();
-    let image = look.split_whitespace().find(|w| w.starts_with("http")).unwrap_or("").to_string();
+    let typed = look.split_whitespace().find(|w| w.starts_with("http")).map(str::to_string);
+    // an uploaded picture isn't shown in the box, so it stays unless a link is typed
+    let before = Data { db, guild: &ev.guild, module: MODULE }.get(&format!("draft:{}", ev.member.id));
+    let uploaded =
+        before.as_ref().and_then(|b| b["image"].as_str()).filter(|i| crate::forms::is_upload(i)).map(str::to_string);
+    let image = typed.or(uploaded).unwrap_or_default();
     let draft = json!({ "title": val("title"), "text": val("text"), "color": color, "image": image, "buttons": val("buttons"), "channel": ev.values.get("channel").filter(|c| !c.is_empty()).cloned().unwrap_or_else(|| ev.place.channel.clone()) });
     Data { db, guild: &ev.guild, module: MODULE }.set(&format!("draft:{}", ev.member.id), &draft);
     preview(&draft)
@@ -261,6 +324,7 @@ fn preview(draft: &serde_json::Value) -> Vec<Action> {
                 ))
                 .button("say:post", "Post it", ButtonStyle::Good)
                 .button("say:edit", "Edit", ButtonStyle::Plain)
+                .button_with("say:pic", "Add a picture", ButtonStyle::Plain, Some("🖼️".into()))
                 .private();
             out.push(Action::Reply { card });
         }
@@ -282,6 +346,9 @@ pub fn builder_press(db: &Db, ev: &crate::ButtonEvent) -> Vec<Action> {
     let draft = d.get(&format!("draft:{}", ev.member.id)).unwrap_or_else(|| json!({}));
     if ev.id == "say:edit" {
         return vec![builder_form(&draft, &ev.place.channel)];
+    }
+    if ev.id == "say:pic" {
+        return vec![picture_form("say:pic", "Add a picture", draft["image"].as_str())];
     }
     let card = match draft_card(&draft) {
         Ok(c) => c,
@@ -315,10 +382,11 @@ pub fn command(db: &Db, ev: &CommandEvent) -> Vec<Action> {
         }
         ("say", "send") => {
             let channel = arg("channel").unwrap_or(&ev.place.channel).to_string();
-            let card = match build(arg("message").unwrap_or(""), arg("title"), colour(), arg("image")) {
-                Ok(c) => c,
-                Err(no) => return private(no),
-            };
+            let card =
+                match build(arg("message").unwrap_or(""), arg("title"), colour(), arg("image").or(arg("image_link"))) {
+                    Ok(c) => c,
+                    Err(no) => return private(no),
+                };
             let mut out = private(format!(
                 "✅ Posted in <#{channel}>. To change it later: `/say edit` with that message's link."
             ));
@@ -332,10 +400,11 @@ pub fn command(db: &Db, ev: &CommandEvent) -> Vec<Action> {
                 );
             };
             let _ = g;
-            let card = match build(arg("message").unwrap_or(""), arg("title"), colour(), arg("image")) {
-                Ok(c) => c,
-                Err(no) => return private(no),
-            };
+            let card =
+                match build(arg("message").unwrap_or(""), arg("title"), colour(), arg("image").or(arg("image_link"))) {
+                    Ok(c) => c,
+                    Err(no) => return private(no),
+                };
             let mut out = private("✅ Message updated.");
             out.push(Action::Edit { channel, message, card });
             out

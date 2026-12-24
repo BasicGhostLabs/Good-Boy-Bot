@@ -1,14 +1,13 @@
 // The phone app's service worker. It keeps the app's own screens ready so it opens at once and shows a calm message when
 // there is no connection. It never keeps anything from /api or /auth (what the bot says is always asked for fresh).
 'use strict';
-const KEEP = 'goodboy-shell-v7';
+const KEEP = 'goodboy-shell-v8';
 const SHELL = [
   '/',
   '/ui.css',
   '/boot.css',
   '/music.css',
   '/tour.css',
-  '/bgl.css',
   '/ctxmenu.css',
   '/ctxmenu.js',
   '/access.css',

@@ -7,7 +7,7 @@
 
 use gb_core::music::{Heard, MusicCmd, Track};
 use songbird::events::{Event, EventContext, EventHandler, TrackEvent};
-use songbird::input::{File as FileInput, HttpRequest, Input};
+use songbird::input::{File as FileInput, RawAdapter};
 use songbird::tracks::{PlayMode, TrackHandle};
 use songbird::{Config, ConnectionInfo, CoreEvent, Driver};
 use std::collections::HashMap;
@@ -34,6 +34,12 @@ enum Job {
         got: Result<Source, String>,
         turn: u64,
     },
+    /// The song to follow the one playing is ready (or could not be got ready).
+    Preloaded {
+        uid: String,
+        got: Result<Source, String>,
+        turn: u64,
+    },
     /// Discord says the bot is out of voice.
     Gone,
     /// Discord sent a new voice server, or the bot was moved to another channel: connect to what Discord says now.
@@ -47,9 +53,16 @@ enum Job {
         volume: f32,
     },
 }
+/// A song's page and cover, found while getting it ready.
+#[derive(Default)]
+struct Found {
+    page: Option<String>,
+    art: Option<String>,
+}
 enum Source {
     File(PathBuf),
-    Url(String, Vec<(String, String)>),
+    /// An address, the headers it needs, and whether it's live radio (it never ends).
+    Url(String, Vec<(String, String)>, bool),
 }
 
 /// What the voice connection is waiting for from Discord, per server.
@@ -235,76 +248,85 @@ impl Voice {
     ) {
         let mut driver: Option<Driver> = None;
         let mut joined: Option<u64> = None;
-        let mut playing: Option<TrackHandle> = None;
-        let mut volume = 0.7f32;
-        let mut leftovers: Vec<PathBuf> = Vec::new();
+        // the music: one endless track in the call, fed by AudioHowl
+        let mut howl: Option<Howl> = None;
+        let leftovers: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
         let mut speaking: Option<TrackHandle> = None;
         while let Some(job) = jobs.recv().await {
             // downloaded songs that have finished are deleted (a song still open is tried again next time)
-            leftovers.retain(|f| std::fs::remove_file(f).is_err() && f.exists());
+            leftovers
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .retain(|f| std::fs::remove_file(f).is_err() && f.exists());
+            // the music goes with the voice connection
+            if driver.is_none() {
+                if let Some(h) = howl.take() {
+                    h.end();
+                }
+            }
             match job {
-                Job::Cmd(MusicCmd::Play { voice, track, volume: v, smooth, filter }, turn) => {
-                    volume = f32::from(v) / 100.0;
-                    if let Some(h) = playing.take() {
-                        let _ = h.stop();
-                    }
+                Job::Cmd(MusicCmd::Play { voice, track, volume, smooth, filter, sound }, turn) => {
                     if let Err(why) = self.join(guild, &mut driver, &mut joined, &voice).await {
+                        if let Some(h) = &howl {
+                            h.player.stop();
+                        }
                         self.tell(guild, Heard::Failed(track.uid.clone(), why));
                         continue;
                     }
+                    let Some(d) = driver.as_mut() else { continue };
+                    let h = howl.get_or_insert_with(|| Howl::start(self.clone(), guild, d, leftovers.clone()));
+                    h.sound(&sound, volume);
+                    // the song may already be playing (it followed the last one by itself), or be ready to go
+                    if h.claim(&track.uid) {
+                        continue;
+                    }
+                    h.player.forget_next();
                     let me = self.clone();
                     let own = own.clone();
                     tokio::spawn(async move {
-                        let got = me.prepare(&track, smooth).await;
-                        // a downloaded song can be filtered; if that does not work, it plays as it is
-                        let got = match (got, crate::dsp::Filter::parse(&filter)) {
-                            (Ok(Source::File(f)), fl) if fl != crate::dsp::Filter::Off => {
-                                Ok(Source::File(me.filtered(f, fl).await))
-                            }
-                            (other, _) => other,
-                        };
+                        let got = me.get_ready(guild, &track, smooth, &filter).await;
                         own.send(Job::Ready { uid: track.uid.clone(), got, turn }).ok();
+                    });
+                }
+                Job::Cmd(MusicCmd::Preload { track, smooth, filter }, turn) => {
+                    let Some(h) = &howl else { continue };
+                    h.forget_next();
+                    let Some(track) = track else { continue };
+                    let me = self.clone();
+                    let own = own.clone();
+                    tokio::spawn(async move {
+                        let got = me.get_ready(guild, &track, smooth, &filter).await;
+                        own.send(Job::Preloaded { uid: track.uid.clone(), got, turn }).ok();
                     });
                 }
                 Job::Ready { uid, got, turn } => {
                     if turn != self.current_turn(guild) {
                         if let Ok(Source::File(f)) = got {
-                            leftovers.push(f);
+                            leftovers.lock().unwrap_or_else(|p| p.into_inner()).push(f);
                         }
                         continue;
                     }
-                    let (Some(d), Ok(source)) = (driver.as_mut(), got.as_ref().map_err(Clone::clone)) else {
+                    let (Some(h), Ok(source)) = (howl.as_mut(), got.as_ref().map_err(Clone::clone)) else {
                         self.tell(
                             guild,
                             Heard::Failed(uid, got.err().unwrap_or_else(|| "I'm not in a voice channel.".into())),
                         );
                         continue;
                     };
-                    let input: Input = match source {
-                        Source::File(f) => {
-                            leftovers.push(f.clone());
-                            FileInput::new(f.clone()).into()
+                    let (input, file) = self.input(source);
+                    h.play(uid, input, file);
+                }
+                Job::Preloaded { uid, got, turn } => {
+                    let fresh = turn == self.current_turn(guild);
+                    match (howl.as_mut(), got) {
+                        (Some(h), Ok(source)) if fresh => {
+                            let (input, file) = self.input(&source);
+                            h.preload(uid, input, file);
                         }
-                        Source::Url(url, headers) => {
-                            let mut map = reqwest::header::HeaderMap::new();
-                            for (k, v) in headers {
-                                if let (Ok(k), Ok(v)) = (
-                                    reqwest::header::HeaderName::from_bytes(k.as_bytes()),
-                                    reqwest::header::HeaderValue::from_str(v),
-                                ) {
-                                    map.insert(k, v);
-                                }
-                            }
-                            HttpRequest::new_with_headers(self.web.clone(), url.clone(), map).into()
-                        }
-                    };
-                    let h = d.play_only_input(input);
-                    let _ = h.set_volume(volume);
-                    let report = Report { guild, uid: uid.clone(), voice: self.clone() };
-                    let _ = h.add_event(Event::Track(TrackEvent::Playable), Started(report.clone()));
-                    let _ = h.add_event(Event::Track(TrackEvent::End), report.clone());
-                    let _ = h.add_event(Event::Track(TrackEvent::Error), report);
-                    playing = Some(h);
+                        // a song that can't be got ready is tried again when it's its turn, and says why then
+                        (_, Ok(Source::File(f))) => leftovers.lock().unwrap_or_else(|p| p.into_inner()).push(f),
+                        _ => {}
+                    }
                 }
                 Job::Cmd(MusicCmd::Move { voice }, _) => {
                     // only a bot that is in voice moves; an idle one just joins the new channel on the next song
@@ -363,8 +385,8 @@ impl Voice {
                     }
                 }
                 Job::Cmd(MusicCmd::Seek(secs), _) => {
-                    if let Some(h) = &playing {
-                        let _ = h.seek(Duration::from_secs(secs));
+                    if let Some(h) = &howl {
+                        h.player.seek(secs as f64);
                     }
                 }
                 Job::Cmd(MusicCmd::Join { voice }, _) => {
@@ -373,29 +395,29 @@ impl Voice {
                     }
                 }
                 Job::Cmd(MusicCmd::Pause, _) => {
-                    if let Some(h) = &playing {
-                        let _ = h.pause();
+                    if let Some(h) = &howl {
+                        h.player.pause(true);
                     }
                 }
                 Job::Cmd(MusicCmd::Resume, _) => {
-                    if let Some(h) = &playing {
-                        let _ = h.play();
+                    if let Some(h) = &howl {
+                        h.player.pause(false);
                     }
                 }
                 Job::Cmd(MusicCmd::Volume(v), _) => {
-                    volume = f32::from(v) / 100.0;
-                    if let Some(h) = &playing {
-                        let _ = h.set_volume(volume);
+                    if let Some(h) = &howl {
+                        h.player.volume(f32::from(v) / 100.0);
                     }
                 }
                 Job::Cmd(MusicCmd::Stop, _) => {
-                    if let Some(h) = playing.take() {
-                        let _ = h.stop();
+                    if let Some(h) = &howl {
+                        h.forget_next();
+                        h.player.stop();
                     }
                 }
                 Job::Cmd(MusicCmd::Leave, _) => {
-                    if let Some(h) = playing.take() {
-                        let _ = h.stop();
+                    if let Some(h) = howl.take() {
+                        h.end();
                     }
                     if let Some(mut d) = driver.take() {
                         d.leave();
@@ -452,7 +474,7 @@ impl Voice {
                         );
                         continue;
                     };
-                    leftovers.push(file.clone());
+                    leftovers.lock().unwrap_or_else(|p| p.into_inner()).push(file.clone());
                     // spoken over any music (the driver mixes them), so music's own player is left alone
                     let h = d.play_input(FileInput::new(file.clone()).into());
                     let _ = h.set_volume(volume);
@@ -470,8 +492,8 @@ impl Voice {
                     if let Some(h) = speaking.take() {
                         let _ = h.stop();
                     }
-                    if let Some(h) = playing.take() {
-                        let _ = h.stop();
+                    if let Some(h) = howl.take() {
+                        h.end();
                     }
                     if let Some(mut d) = driver.take() {
                         d.leave();
@@ -490,8 +512,8 @@ impl Voice {
                     {
                         continue;
                     }
-                    if let Some(h) = playing.take() {
-                        let _ = h.stop();
+                    if let Some(h) = howl.take() {
+                        h.end();
                     }
                     if let Some(mut d) = driver.take() {
                         d.leave();
@@ -595,18 +617,66 @@ impl Voice {
         }
     }
 
-    /// Gets a song ready: a file on disk (smooth) or an address to stream from.
-    async fn prepare(&self, t: &Track, smooth: bool) -> Result<Source, String> {
-        match t.source.as_str() {
-            "radio" => {
-                t.url.clone().map(|u| Source::Url(u, Vec::new())).ok_or_else(|| "That station has no link.".into())
+    /// Gets a song ready to play: downloaded (and filtered) or an address to stream from. A song's page and cover,
+    /// when found on the way and the song didn't have them, are told to the music module.
+    async fn get_ready(
+        &self,
+        guild: Id<GuildMarker>,
+        track: &Track,
+        smooth: bool,
+        filter: &str,
+    ) -> Result<Source, String> {
+        let mut found = Found::default();
+        let got = self.prepare(track, smooth, &mut found).await;
+        let new_page = found.page.as_ref().filter(|_| track.page.is_none());
+        let new_art = found.art.as_ref().filter(|_| track.cover().is_none());
+        if (new_page.is_some() || new_art.is_some()) && track.cover().is_none() {
+            self.tell(guild, Heard::Found { uid: track.uid.clone(), page: new_page.cloned(), art: new_art.cloned() });
+        }
+        // a downloaded song can be filtered; if that does not work, it plays as it is
+        match (got, crate::dsp::Filter::parse(filter)) {
+            (Ok(Source::File(f)), fl) if fl != crate::dsp::Filter::Off => Ok(Source::File(self.filtered(f, fl).await)),
+            (other, _) => other,
+        }
+    }
+    /// What AudioHowl reads a song from, and the downloaded file to delete once it's done.
+    fn input(&self, source: &Source) -> (audiohowl::Input, Option<PathBuf>) {
+        match source {
+            Source::File(f) => (audiohowl::Input::File(f.clone()), Some(f.clone())),
+            Source::Url(url, headers, live) => {
+                let mut map = reqwest::header::HeaderMap::new();
+                for (k, v) in headers {
+                    if let (Ok(k), Ok(v)) = (
+                        reqwest::header::HeaderName::from_bytes(k.as_bytes()),
+                        reqwest::header::HeaderValue::from_str(v),
+                    ) {
+                        map.insert(k, v);
+                    }
+                }
+                let reader = crate::stream::HttpReader::open(self.web.clone(), url.clone(), map, *live);
+                (audiohowl::Input::Stream { reader: Box::new(reader), ext: crate::stream::kind_of(url) }, None)
             }
+        }
+    }
+
+    /// Gets a song ready: a file on disk (smooth) or an address to stream from.
+    async fn prepare(&self, t: &Track, smooth: bool, found: &mut Found) -> Result<Source, String> {
+        match t.source.as_str() {
+            "radio" => t
+                .url
+                .clone()
+                .map(|u| Source::Url(u, Vec::new(), true))
+                .ok_or_else(|| "That station has no link.".into()),
             "link" => {
                 let url = t.url.clone().ok_or("That song has no link.")?;
-                if smooth {
+                // .m4a songs (BandLab's are) often keep the part that says how to play them at the end of the file,
+                // so they can't play while they stream in: they are downloaded first
+                let path = url.split(['?', '#']).next().unwrap_or(&url).to_lowercase();
+                let whole = t.site.as_deref() == Some("BandLab") || path.ends_with(".m4a") || path.ends_with(".mp4");
+                if smooth || whole {
                     self.download_link(&url).await.map(Source::File)
                 } else {
-                    Ok(Source::Url(url, Vec::new()))
+                    Ok(Source::Url(url, Vec::new(), false))
                 }
             }
             "media" => {
@@ -624,7 +694,7 @@ impl Voice {
                 if smooth {
                     for round in 0..2 {
                         let began = std::time::Instant::now();
-                        match self.download_media(&bin, &js, &page).await {
+                        match self.download_media(&bin, &js, &page, found).await {
                             Ok(f) => return Ok(Source::File(f)),
                             Err(e) if !worth_retrying(&e) => return Err(e),
                             Err(e) => why = e,
@@ -639,7 +709,7 @@ impl Voice {
                     }
                 }
                 for round in 0..2 {
-                    match self.direct_audio(&bin, &js, &page).await {
+                    match self.direct_audio(&bin, &js, &page, found).await {
                         Ok(src) => return Ok(src),
                         Err(e) if !worth_retrying(&e) => return Err(e),
                         Err(e) => {
@@ -729,7 +799,7 @@ impl Voice {
     async fn ytdlp(&self) -> Result<String, String> {
         crate::lookup::find_ytdlp(&self.web, &self.tools).await
     }
-    async fn download_media(&self, bin: &str, js: &[String], page: &str) -> Result<PathBuf, String> {
+    async fn download_media(&self, bin: &str, js: &[String], page: &str, found: &mut Found) -> Result<PathBuf, String> {
         let base = self.new_file()?;
         let pattern = format!("{}.%(ext)s", base.display());
         let max = format!("{MAX_MB}M");
@@ -753,6 +823,8 @@ impl Voice {
             &pattern,
             "--no-simulate",
             "--print",
+            "after_move:GBFOUND %(webpage_url)s %(thumbnail)s",
+            "--print",
             "after_move:filepath",
             page,
         ]);
@@ -769,7 +841,18 @@ impl Voice {
         };
         match r {
             Ok((0, out, _)) => {
-                let file = out.lines().map(str::trim).rfind(|l| !l.is_empty()).map(PathBuf::from);
+                if let Some(line) = out.lines().find_map(|l| l.trim().strip_prefix("GBFOUND ")) {
+                    let mut parts = line.split_whitespace();
+                    let real = |s: Option<&str>| s.filter(|s| s.starts_with("https://")).map(str::to_string);
+                    found.page = real(parts.next());
+                    found.art = real(parts.next());
+                }
+                let file = out
+                    .lines()
+                    .map(str::trim)
+                    .filter(|l| !l.starts_with("GBFOUND "))
+                    .rfind(|l| !l.is_empty())
+                    .map(PathBuf::from);
                 match file.filter(|f| f.exists() && f.starts_with(&self.cache)) {
                     Some(f) => Ok(f),
                     None => {
@@ -794,7 +877,7 @@ impl Voice {
         }
     }
     /// The audio's own address for a page (asked for when the song starts, because these addresses expire).
-    async fn direct_audio(&self, bin: &str, js: &[String], page: &str) -> Result<Source, String> {
+    async fn direct_audio(&self, bin: &str, js: &[String], page: &str, found: &mut Found) -> Result<Source, String> {
         let mut args: Vec<&str> = js.iter().map(String::as_str).collect();
         args.extend([
             "-J",
@@ -817,6 +900,9 @@ impl Voice {
         if let Some(first) = j["entries"].as_array().and_then(|e| e.iter().find(|x| !x.is_null())).cloned() {
             j = first;
         }
+        let real = |k: &str| j[k].as_str().filter(|s| s.starts_with("https://")).map(str::to_string);
+        found.page = real("webpage_url");
+        found.art = real("thumbnail");
         let url = j["url"].as_str().filter(|u| u.starts_with("https://") || u.starts_with("http://")).ok_or(
             "That site only gives audio I can't open by its address. Turn on smooth playback in Music settings.",
         )?;
@@ -831,7 +917,7 @@ impl Voice {
                     .collect()
             })
             .unwrap_or_default();
-        Ok(Source::Url(url.to_string(), headers))
+        Ok(Source::Url(url.to_string(), headers, false))
     }
 
     /// Looks a song up: a link, a playlist link, or a search by name. Songs come back in the order found.
@@ -848,25 +934,25 @@ impl Voice {
             }
             v["plainLyrics"].as_str().filter(|s| !s.trim().is_empty()).map(str::to_string)
         };
-        // a video's title often carries the artist ("Artist - Song (Official Video)"); tidy that up first
-        let clean: String = {
-            let t = title.split(['(', '[']).next().unwrap_or(title).trim();
-            t.to_string()
+        // a video's title carries a lot besides the song, and the artist given is often the uploading channel: each
+        // likely (artist, song) is tried, exact first, then searched, keeping only a result whose name fits
+        let tries = gb_core::music::lyric_searches(title, artist);
+        let same = |a: &str, b: &str| {
+            let n = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+            let (a, b) = (n(a), n(b));
+            !a.is_empty() && (a == b || a.contains(&b) || b.contains(&a))
         };
-        let (artist, track) = match (artist, clean.split_once(" - ")) {
-            (_, Some((a, s))) => (Some(a.trim().to_string()), s.trim().to_string()),
-            (Some(a), None) => (Some(a.trim_end_matches(" - Topic").to_string()), clean.clone()),
-            (None, None) => (None, clean.clone()),
-        };
-        if let Some(a) = &artist {
+        let mut reached = false;
+        for (artist, track) in tries.iter().filter(|(a, _)| a.is_some()) {
             let r = self
                 .web
                 .get("https://lrclib.net/api/get")
-                .query(&[("track_name", track.as_str()), ("artist_name", a.as_str())])
+                .query(&[("track_name", track.as_str()), ("artist_name", artist.as_deref().unwrap_or(""))])
                 .timeout(Duration::from_secs(15))
                 .send()
                 .await;
             if let Ok(r) = r {
+                reached = true;
                 if r.status().is_success() {
                     if let Some(w) = r.json::<serde_json::Value>().await.ok().as_ref().and_then(words) {
                         return Ok(w);
@@ -874,20 +960,35 @@ impl Voice {
                 }
             }
         }
-        let q = match &artist {
-            Some(a) => format!("{a} {track}"),
-            None => track.clone(),
-        };
-        let r = self
-            .web
-            .get("https://lrclib.net/api/search")
-            .query(&[("q", q.as_str())])
-            .timeout(Duration::from_secs(15))
-            .send()
-            .await
-            .map_err(|_| "Lyrics could not be reached right now. Try again in a minute.".to_string())?;
-        let list: serde_json::Value = r.json().await.map_err(|_| none())?;
-        list.as_array().and_then(|l| l.iter().find_map(words)).ok_or_else(none)
+        for (artist, track) in tries.iter().take(4) {
+            let q = match artist {
+                Some(a) => format!("{a} {track}"),
+                None => track.clone(),
+            };
+            let Ok(r) = self
+                .web
+                .get("https://lrclib.net/api/search")
+                .query(&[("q", q.as_str())])
+                .timeout(Duration::from_secs(15))
+                .send()
+                .await
+            else {
+                continue;
+            };
+            reached = true;
+            let Ok(list) = r.json::<serde_json::Value>().await else { continue };
+            let found = list.as_array().and_then(|l| {
+                l.iter().filter(|v| v["trackName"].as_str().is_some_and(|n| same(n, track))).find_map(words)
+            });
+            if let Some(w) = found {
+                return Ok(w);
+            }
+        }
+        if reached {
+            Err(none())
+        } else {
+            Err("Lyrics could not be reached right now. Try again in a minute.".to_string())
+        }
     }
 }
 
@@ -909,25 +1010,173 @@ pub(crate) async fn run(bin: &str, args: &[&str], seconds: u64) -> Result<(i32, 
     }
 }
 
-/// Tells the music module when a song ends or fails.
-#[derive(Clone)]
-struct Report {
-    guild: Id<GuildMarker>,
-    uid: String,
+/// One server's music through AudioHowl. The call gets one track that never ends: AudioHowl's sound, which is
+/// silence between songs. Songs are decoded ahead on their own threads, so a slow download or a busy moment can't
+/// break up the sound, and the next song is got ready while one plays, so it follows with no gap.
+struct Howl {
+    player: audiohowl::Player,
+    track: TrackHandle,
+    songs: Arc<Mutex<HashMap<u64, HowlSong>>>,
+    next_id: u64,
+    leftovers: Arc<Mutex<Vec<PathBuf>>>,
     voice: Arc<Voice>,
+    guild: Id<GuildMarker>,
+    alive: Arc<std::sync::atomic::AtomicBool>,
 }
-#[async_trait::async_trait]
-impl EventHandler for Report {
-    async fn act(&self, ctx: &EventContext<'_>) -> Option<Event> {
-        let EventContext::Track(list) = ctx else { return None };
-        for (state, _) in list.iter() {
-            let what = match &state.playing {
-                PlayMode::End | PlayMode::Stop => Heard::Ended(self.uid.clone()),
-                PlayMode::Errored(e) => Heard::Failed(self.uid.clone(), plain_error(&e.to_string())),
-                _ => continue,
-            };
-            self.voice.tell(self.guild, what);
+struct HowlSong {
+    uid: String,
+    /// Got ready ahead, and not yet asked for by the music module.
+    ahead: bool,
+    started: bool,
+    file: Option<PathBuf>,
+}
+impl Howl {
+    fn start(voice: Arc<Voice>, guild: Id<GuildMarker>, d: &mut Driver, leftovers: Arc<Mutex<Vec<PathBuf>>>) -> Howl {
+        let (player, output, events) = audiohowl::Player::new(audiohowl::Settings::default());
+        // mixed with spoken messages, which play over the music
+        let track = d.play_input(RawAdapter::new(Endless(output), audiohowl::RATE, 2).into());
+        let songs: Arc<Mutex<HashMap<u64, HowlSong>>> = Arc::default();
+        let (map, files, teller) = (songs.clone(), leftovers.clone(), voice.clone());
+        // tells the music module what happened; ends by itself once the player and the track are gone
+        let _ = std::thread::Builder::new().name("audiohowl-events".into()).spawn(move || {
+            for e in events {
+                let mut all = map.lock().unwrap_or_else(|p| p.into_inner());
+                let what = match e {
+                    audiohowl::Event::Started(id) => match all.get_mut(&id) {
+                        Some(s) => {
+                            s.started = true;
+                            (!s.ahead).then(|| Heard::Started(s.uid.clone()))
+                        }
+                        None => None,
+                    },
+                    audiohowl::Event::Ended(id) | audiohowl::Event::Failed(id, _) => {
+                        let Some(s) = all.remove(&id) else { continue };
+                        files.lock().unwrap_or_else(|p| p.into_inner()).extend(s.file);
+                        match e {
+                            audiohowl::Event::Ended(_) => Some(Heard::Ended(s.uid)),
+                            // a song got ready ahead that fails before it's asked for is simply tried again then
+                            audiohowl::Event::Failed(_, why) if !s.ahead => {
+                                Some(Heard::Failed(s.uid, plain_error(&why)))
+                            }
+                            _ => None,
+                        }
+                    }
+                };
+                drop(all);
+                if let Some(what) = what {
+                    teller.tell(guild, what);
+                }
+            }
+        });
+        // a note in the bot's log when the sound broke up, so a problem on someone's PC can be seen and fixed
+        let alive = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let (watch, still) = (player.clone(), alive.clone());
+        tokio::spawn(async move {
+            let mut seen = 0u64;
+            let mut since = tokio::time::Instant::now();
+            while still.load(std::sync::atomic::Ordering::Acquire) {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                if since.elapsed() < Duration::from_secs(300) {
+                    continue;
+                }
+                since = tokio::time::Instant::now();
+                let st = watch.stats();
+                if st.gaps > seen {
+                    eprintln!(
+                        "music ({guild}): the sound broke up {} time(s) in the last 5 minutes, because the song arrived too slowly ({:.1} s ready ahead now)",
+                        st.gaps - seen,
+                        st.buffered_secs
+                    );
+                    seen = st.gaps;
+                }
+            }
+        });
+        Howl { player, track, songs, next_id: 0, leftovers, voice, guild, alive }
+    }
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<u64, HowlSong>> {
+        self.songs.lock().unwrap_or_else(|p| p.into_inner())
+    }
+    /// The server's sound settings, for this song on.
+    fn sound(&self, sound: &gb_core::music::Sound, volume: u8) {
+        self.player.volume(f32::from(volume) / 100.0);
+        self.player.eq(audiohowl::Eq::parse(&sound.eq));
+        self.player.crossfade(f32::from(sound.crossfade));
+        self.player.even_loudness(sound.even);
+    }
+    /// The music module asks for a song that is already playing (it followed the last one by itself) or that is
+    /// ready to go (a skip to the next song): it carries on, or starts at once. False when it has to be got ready.
+    fn claim(&mut self, uid: &str) -> bool {
+        let now = self.player.position().map(|p| p.0);
+        let next = self.player.next_id();
+        let mut all = self.lock();
+        if let Some(id) = now.filter(|id| all.get(id).is_some_and(|s| s.ahead && s.uid == uid)) {
+            let s = all.get_mut(&id).expect("checked");
+            s.ahead = false;
+            let started = s.started.then(|| s.uid.clone());
+            drop(all);
+            if let Some(uid) = started {
+                self.tell_started(uid);
+            }
+            return true;
         }
+        if let Some(id) = next.filter(|id| all.get(id).is_some_and(|s| s.uid == uid)) {
+            // started from here on, so its start is told as usual
+            all.get_mut(&id).expect("checked").ahead = false;
+            drop(all);
+            return self.player.advance();
+        }
+        false
+    }
+    fn tell_started(&self, uid: String) {
+        self.voice.tell(self.guild, Heard::Started(uid));
+    }
+    fn play(&mut self, uid: String, input: audiohowl::Input, file: Option<PathBuf>) {
+        self.next_id += 1;
+        self.lock().insert(self.next_id, HowlSong { uid, ahead: false, started: false, file });
+        self.player.play(self.next_id, input);
+    }
+    fn preload(&mut self, uid: String, input: audiohowl::Input, file: Option<PathBuf>) {
+        self.forget_next();
+        self.next_id += 1;
+        self.lock().insert(self.next_id, HowlSong { uid, ahead: true, started: false, file });
+        self.player.preload(self.next_id, input);
+    }
+    /// Forgets the song got ready ahead (the queue changed).
+    fn forget_next(&self) {
+        if let Some(id) = self.player.next_id() {
+            self.player.forget_next();
+            if let Some(s) = self.lock().remove(&id) {
+                self.leftovers.lock().unwrap_or_else(|p| p.into_inner()).extend(s.file);
+            }
+        }
+    }
+    /// The music stops and its track leaves the call.
+    fn end(self) {
+        self.alive.store(false, std::sync::atomic::Ordering::Release);
+        self.forget_next();
+        self.player.stop();
+        let _ = self.track.stop();
+        let mut files = self.leftovers.lock().unwrap_or_else(|p| p.into_inner());
+        files.extend(self.lock().drain().filter_map(|(_, s)| s.file));
+    }
+}
+/// AudioHowl's sound as the never-ending stream the call plays.
+struct Endless(audiohowl::Output);
+impl std::io::Read for Endless {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        Ok(self.0.read_bytes(buf))
+    }
+}
+impl std::io::Seek for Endless {
+    fn seek(&mut self, _: std::io::SeekFrom) -> std::io::Result<u64> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
+}
+impl songbird::input::core::io::MediaSource for Endless {
+    fn is_seekable(&self) -> bool {
+        false
+    }
+    fn byte_len(&self) -> Option<u64> {
         None
     }
 }
@@ -951,15 +1200,6 @@ impl EventHandler for SpeechEnd {
             self.voice.tell(self.guild, what);
         }
         None
-    }
-}
-/// Tells the music module once, when the song actually starts (not again after a pause).
-struct Started(Report);
-#[async_trait::async_trait]
-impl EventHandler for Started {
-    async fn act(&self, _: &EventContext<'_>) -> Option<Event> {
-        self.0.voice.tell(self.0.guild, Heard::Started(self.0.uid.clone()));
-        Some(Event::Cancel)
     }
 }
 /// The voice connection was lost and could not come back.
@@ -1039,7 +1279,7 @@ fn plain_error(e: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use songbird::input::{codecs, LiveInput};
+    use songbird::input::{codecs, Input, LiveInput};
 
     /// Opens a song file the way a song is played, and decodes its first sound.
     async fn decodes(path: &Path) -> Result<(), String> {
@@ -1120,6 +1360,60 @@ mod tests {
             }
             decodes(&f).await.unwrap_or_else(|e| panic!("{ext}: {e}"));
         }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    /// AudioHowl's endless sound opens in the call's mixer like any song, at 48 kHz stereo, and carries the music.
+    #[tokio::test]
+    async fn audiohowl_plays_through_the_call() {
+        let dir = tempfile_dir().join("howl");
+        std::fs::create_dir_all(&dir).unwrap();
+        let wav = dir.join("tone.wav");
+        let ok = std::process::Command::new("ffmpeg")
+            .args([
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=3",
+                "-ac",
+                "2",
+                "-ar",
+                "44100",
+            ])
+            .arg(&wav)
+            .status()
+            .is_ok_and(|s| s.success());
+        if !ok {
+            return;
+        }
+        let (player, output, events) = audiohowl::Player::new(audiohowl::Settings::default());
+        player.play(1, audiohowl::Input::File(wav));
+        let input: Input = RawAdapter::new(Endless(output), audiohowl::RATE, 2).into();
+        let input = input
+            .make_playable_async(codecs::get_codec_registry(), codecs::get_probe())
+            .await
+            .map_err(|e| e.to_string())
+            .unwrap();
+        let Input::Live(LiveInput::Parsed(mut p), _) = input else { panic!("not parsed") };
+        let params = p.decoder.codec_params().clone();
+        assert_eq!(params.sample_rate, Some(48_000));
+        assert_eq!(params.channels.map(|c| c.count()), Some(2));
+        let began = std::time::Instant::now();
+        let mut loud = 0usize;
+        while began.elapsed() < Duration::from_secs(5) && loud < 48_000 {
+            let packet = p.format.next_packet().unwrap();
+            let buf = p.decoder.decode(&packet).unwrap();
+            let mut s = songbird::input::core::audio::SampleBuffer::<f32>::new(buf.capacity() as u64, *buf.spec());
+            s.copy_interleaved_ref(buf);
+            loud += s.samples().chunks(2).filter(|f| f[0].abs() > 0.05).count();
+            if loud == 0 {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+        assert!(loud >= 48_000, "only {loud} frames of sound");
+        assert_eq!(events.try_recv(), Ok(audiohowl::Event::Started(1)));
         let _ = std::fs::remove_dir_all(dir);
     }
     fn tempfile_dir() -> PathBuf {

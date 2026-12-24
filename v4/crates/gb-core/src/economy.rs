@@ -424,7 +424,7 @@ impl Economy<'_> {
         let w = self.wallet(who);
         let rank = self.db.get().coin_rank(self.guild, w.coins).ok().flatten();
         let ready = w.last_daily == 0 || now - w.last_daily >= CLAIM_EVERY;
-        Card::new(Area::Money)
+        let card = Card::new(Area::Money)
             .title(who.name.clone())
             .picture(who.avatar.clone())
             .line(format!(
@@ -437,7 +437,61 @@ impl Economy<'_> {
                 "**Next daily** {}  ·  **Earned in total** {}",
                 if ready { "✅ Ready now".to_string() } else { ts(w.last_daily + CLAIM_EVERY) },
                 self.money(w.earned)
-            ))
+            ));
+        match self.family_line(&who.id, now) {
+            Some(line) => card.line(line),
+            None => card,
+        }
+    }
+    /// "Family wallet 1,200 coins, shared with 2 others" for a married member.
+    fn family_line(&self, who: &str, now: i64) -> Option<String> {
+        let fw = crate::famwallet::wallet(self.db, self.guild, who, now)?;
+        let others = fw.members.len() - 1;
+        Some(format!(
+            "**{}** {}  ·  shared with {others} other{}",
+            if fw.members.len() > 2 { "Harem wallet" } else { "Family wallet" },
+            self.money(fw.coins),
+            if others == 1 { "" } else { "s" }
+        ))
+    }
+    /// The family wallet: what is in it, who shares it, recent moves, and buttons to put coins in or take them out.
+    pub fn family_card(&self, me: &Member, note: Option<String>, now: i64) -> Card {
+        let Some(fw) = crate::famwallet::wallet(self.db, self.guild, &me.id, now) else {
+            return Card::new(Area::Money)
+                .title("👪 Family wallet")
+                .line("Married members share a family wallet. Get married with `/marry`, and it opens by itself.")
+                .private();
+        };
+        let harem = fw.members.len() > 2;
+        let mut card = Card::new(Area::Money).title(if harem { "💞 Harem wallet" } else { "👪 Family wallet" });
+        if let Some(n) = note {
+            card = card.line(n);
+        }
+        card = card.line(format!("**In the wallet** {}", self.money(fw.coins))).line(format!(
+            "**Shared by** {}",
+            fw.members.iter().map(|m| format!("<@{m}>")).collect::<Vec<_>>().join(" ")
+        ));
+        if !fw.log.is_empty() {
+            let rows: Vec<String> = fw
+                .log
+                .iter()
+                .take(5)
+                .map(|(who, n, at)| {
+                    if *n >= 0 {
+                        format!("📥 <@{who}> put in {} {}", group(*n), ts(*at))
+                    } else {
+                        format!("📤 <@{who}> took out {} {}", group(-n), ts(*at))
+                    }
+                })
+                .collect();
+            card = card.line(rows.join("\n"));
+        }
+        card.line(
+            "-# Everyone who shares it can put coins in or take them out. If someone divorces, they take their share.",
+        )
+        .button_with(format!("mpx:famin:{}:-", me.id), "Put in", ButtonStyle::Good, Some("📥".into()))
+        .button_with(format!("mpx:famout:{}:-", me.id), "Take out", ButtonStyle::Primary, Some("📤".into()))
+        .private()
     }
     fn gems_line(&self, card: Card, who: &str) -> Card {
         if !self.on("gemsEnabled") {
@@ -950,14 +1004,25 @@ impl Economy<'_> {
         if !top.is_empty() {
             card = card.line(top.join("\n"));
         }
-        card.line(format!(
-            "**Wallet** {}  ·  **Bank** {}  ·  **Interest** {rate_text}",
-            self.money(w.coins),
-            self.money(w.bank)
-        ))
-        .line("-# Bets and purchases use your wallet, so coins in the bank are safe from them.")
-        .button_with(format!("mpx:deposit:{}:-", me.id), "Deposit", ButtonStyle::Good, Some("📥".into()))
-        .button_with(format!("mpx:withdraw:{}:-", me.id), "Withdraw", ButtonStyle::Primary, Some("📤".into()))
+        let card = card
+            .line(format!(
+                "**Wallet** {}  ·  **Bank** {}  ·  **Interest** {rate_text}",
+                self.money(w.coins),
+                self.money(w.bank)
+            ))
+            .line("-# Bets and purchases use your wallet, so coins in the bank are safe from them.")
+            .button_with(format!("mpx:deposit:{}:-", me.id), "Deposit", ButtonStyle::Good, Some("📥".into()))
+            .button_with(format!("mpx:withdraw:{}:-", me.id), "Withdraw", ButtonStyle::Primary, Some("📤".into()));
+        // married members also see their family wallet, one press away
+        match self.family_line(&me.id, now) {
+            Some(line) => card.line(line).button_with(
+                format!("econ:fam:{}", me.id),
+                "Family wallet",
+                ButtonStyle::Plain,
+                Some("👪".into()),
+            ),
+            None => card,
+        }
         .private()
     }
     fn pet_card(&self, p: &Pet, note: Option<String>, now: i64) -> Card {
@@ -1403,6 +1468,12 @@ impl Economy<'_> {
             "quests" => vec![Action::Reply { card: self.quests_card(me, now) }],
             "top" => vec![Action::Reply { card: self.board_card(&me.id, "coins", "server", 0).private() }],
             "ev" => self.event_press(me, owner),
+            "fam" => {
+                if owner != me.id {
+                    return not_yours();
+                }
+                vec![Action::Reply { card: self.family_card(me, None, now) }]
+            }
             "buy" => {
                 if owner != me.id {
                     return not_yours();
@@ -1862,6 +1933,8 @@ impl Economy<'_> {
                 ("Give or sell an item", f)
             }
             "deposit" => ("Put coins in the bank", vec![amount()]),
+            "famin" => ("Put coins in the family wallet", vec![amount()]),
+            "famout" => ("Take coins from the family wallet", vec![amount()]),
             "goal" => match self.goal() {
                 Some((name, _)) => (
                     "Chip in",
@@ -2203,6 +2276,32 @@ impl Economy<'_> {
                     )),
                     Ok(Err(Short::Only(have))) => private(format!("You only have {}.", self.gem(have))),
                     Err(_) => private("The wallet could not be changed just now. Try again in a moment."),
+                }
+            }
+            "famin" | "famout" => {
+                let Some(fw) = crate::famwallet::wallet(self.db, self.guild, &me.id, now) else {
+                    return private("You're not married any more, so there is no family wallet.");
+                };
+                let have = if form == "famin" { self.wallet(me).coins } else { fw.coins };
+                let amount = match parse_amount(&v("amount"), Some(have), 1, i64::MAX) {
+                    Ok(n) => n,
+                    Err(no) => return private(no),
+                };
+                let signed = if form == "famin" { amount } else { -amount };
+                match crate::famwallet::put(self.db, self.guild, &me.id, signed, now) {
+                    Ok(_) => {
+                        let said = if form == "famin" {
+                            format!("📥 Put {} in the family wallet.", self.money(amount))
+                        } else {
+                            format!("📤 Took {} from the family wallet.", self.money(amount))
+                        };
+                        vec![Action::Reply { card: self.family_card(me, Some(said), now) }]
+                    }
+                    Err(crate::famwallet::No::Short(n)) => private(format!("There is only {} there.", self.money(n))),
+                    Err(crate::famwallet::No::NotMarried) => {
+                        private("You're not married any more, so there is no family wallet.")
+                    }
+                    Err(crate::famwallet::No::Failed) => private("The wallet could not be changed just now."),
                 }
             }
             "deposit" => {

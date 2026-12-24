@@ -54,6 +54,12 @@
   "group": "community"
  },
  {
+  "key": "automations.manage",
+  "label": "Turn the server's own modules on and off",
+  "default": "admin",
+  "group": "automations"
+ },
+ {
   "key": "confessions.manage",
   "label": "Approve or turn down confessions and block senders",
   "default": "moderator",
@@ -246,8 +252,14 @@
   "group": "moderation"
  },
  {
+  "key": "moderation.security",
+  "label": "Run the security check-up and fix what it finds (/security check)",
+  "default": "admin",
+  "group": "moderation"
+ },
+ {
   "key": "moderation.lockdown",
-  "label": "Lock and unlock channels (/lockdown)",
+  "label": "Lock and unlock channels, and the panic button (/lockdown, /security panic)",
   "default": "moderator",
   "group": "moderation"
  },

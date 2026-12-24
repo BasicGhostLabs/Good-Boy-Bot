@@ -37,13 +37,20 @@ window.GBHelp = {
     'Shares what is new for members in the announcements channel. Updates with nothing new for members are never announced.',
   'botnews.reviewAnnouncements':
     'Sends each member announcement to the admin channel first, so staff can read it, reword it or skip it before it goes out.',
-  'botnews.announceStyle': 'Plain text, or the same words inside a colored box.',
+  'botnews.announceStyle':
+    'How member news looks: a gold box with a title and a short list (the default), or a plain message with the title as a heading.',
   'botnews.communityModules':
     'When a module members can use is turned on for the first time, posts a short introduction to it in the announcements channel.',
   // games
+  'core.language':
+    "The language Good Boy writes in on this server: English, Polski (Polish), Español (Spanish), Português (Brasil) (Brazilian Portuguese), Français (French) or Deutsch (German). It switches replies, buttons, pop-ups and menus. \"Each member's Discord language\" (auto) answers each member in the language their Discord is set to, and English for anyone whose language isn't one of these. Text that isn't translated yet stays in English.",
   'games.slotsEnabled': 'Turns the slots game on or off for this server.',
   'games.blackjackEnabled': 'Turns blackjack on or off for this server.',
   'games.coinflipEnabled': 'Turns coin flip on or off for this server.',
+  'games.pokerEnabled':
+    "Turns poker on or off for this server. Members open a Texas Hold'em table with /poker, and up to 8 can sit down. It uses economy coins as play money, and Good Boy takes no cut of the pot.",
+  'games.pokerTurnSeconds':
+    "How long each player has to act before Good Boy acts for them. They check when they can, and fold when they can't.",
   'games.towerEnabled':
     'Treasure Climb: members climb a tower and cash out before they hit a trap. Turns it on or off.',
   'games.wiresEnabled': 'Bomb Squad: members cut wires and try not to pick the wrong one. Turns it on or off.',
@@ -61,6 +68,10 @@ window.GBHelp = {
   'games.minBet': 'The smallest number of coins a member can bet on a game.',
   'games.maxBet':
     'The largest number of coins a member can bet on one game. Keeps one lucky streak from breaking your economy.',
+  'games.skillWinCap':
+    'The most coins one game of trivia, Memory or Balloon Rescue can win, on top of the bet coming back. Good players win these games often, so a limit keeps coins worth something. Set it to 0 for no limit.',
+  'games.skillDayCap':
+    'The most coins one member can win from trivia, Memory and Balloon Rescue in a day (the day starts at midnight UTC). After that, their bets still come back but they win nothing more until tomorrow. Set it to 0 for no limit.',
   'games.gamePictures': 'Shows the games as pictures. Turn it off for plain text, which is faster on slow connections.',
   'games.gameAnimations': 'Animates the game pictures (spinning reels, dealt cards). Turn it off if they feel slow.',
   'games.privateGames': 'Only the player sees their game, so the channel is not filled with game windows.',
@@ -93,7 +104,10 @@ window.GBHelp = {
   'deadchat.role': 'The role that gets pinged. Members join it with a button, so only people who want the ping get it.',
   'deadchat.quietMinutes': 'How long the channel must be silent before the ping.',
   'deadchat.cooldownMinutes': 'The shortest time between two pings, so the role is never spammed.',
-  'deadchat.starters': 'Questions or prompts the bot picks from when it pings. Add one per line.',
+  'deadchat.starters':
+    'Your own questions or prompts. When you add some, they take every other ping and the built-in questions fill the rest.',
+  'deadchat.topics':
+    'Good Boy has over 11,000 built-in questions. Tick the topics you want, or leave them all unticked for every topic. Each question is asked once before any comes back.',
   // eclipse id
   'eclipseid.autoDetect':
     'Fills in the games members play from their Discord status. Each member can turn this off for themselves.',
@@ -203,6 +217,18 @@ window.GBHelp = {
   'moderation.raidAction': 'What happens to raiders: staff are alerted, raiders are timed out, or raiders are kicked.',
   'moderation.minAccountAgeDays': 'Flags new members whose Discord account is younger than this. Set 0 to turn off.',
   'moderation.newAccountAction': 'What happens to a flagged young account: staff are alerted, or it is kicked.',
+  'moderation.keepMessages':
+    "Good Boy keeps a copy of the newest messages in each channel (on this computer), so chat can be put back if channels are deleted or emptied. A lockdown also saves older ones from each channel's history and makes a server backup. 0 keeps none.",
+  'moderation.hackedAction':
+    'Stolen accounts post the same scam link or picture in channel after channel. Good Boy removes those posts, warns the channel and tells staff (in the raid and anti-nuke log). Locking also times the account out and takes its roles with dangerous permissions until staff press "It\'s safe". The server owner and roles above Good Boy can\'t be locked; their posts are still removed.',
+  'moderation.hackedChannels':
+    'How many channels the same post has to appear in (within about a minute and a half) to count. Plain chat never counts, only links, files and @everyone. Staff accounts need a scam link or twice as many channels.',
+  'moderation.permAlerts':
+    'Tells staff (in the raid and anti-nuke log) when someone gives a role or a member dangerous permissions, such as Administrator, or adds a bot. Staff can undo it with one button. "Undo it at once" puts it back straight away unless the owner or a trusted role did it.',
+  'moderation.autoLockdown':
+    "Locks every text and voice channel by itself when raid protection or anti-nuke goes off, and saves a backup with every channel's messages. Staff are told and can open it early with /lockdown off.",
+  'moderation.autoLockdownMinutes':
+    'How long an automatic lockdown lasts before every channel opens again by itself. 0 keeps it locked until staff open it.',
   'moderation.antiNuke':
     'Stops a staff account (or a hacked one) that suddenly deletes channels, roles or bans many people.',
   'moderation.nukeThreshold': 'How many destructive actions count as an attack. Works with the next setting.',
@@ -260,6 +286,8 @@ window.GBHelp = {
   'moderation.automodAction':
     'What AutoMod does when a rule has no action of its own: delete the message, delete and warn, or delete and time out.',
   'moderation.automodTimeoutMinutes': 'How long AutoMod timeouts last.',
+  'moderation.automodSkipStaff':
+    "Off by default: moderators are checked and punished by AutoMod like everyone else. Turn it on to let anyone with moderator permissions skip AutoMod. Roles given the Skips AutoMod permission always skip it. Discord never lets a bot time out the owner, administrators or anyone above Good Boy's role, so for them AutoMod only removes the message and says so in the log.",
   'moderation.automodScams': 'Removes known scam, phishing and fake-giveaway links.',
   'moderation.automodSpam': 'Catches members who send many messages very fast.',
   'moderation.spamMaxMessages':
@@ -330,6 +358,14 @@ window.GBHelp = {
   'counting.saveEvery':
     'Every time a member counts this many right numbers they earn a save. A save stops them breaking the count once: the wrong number is ignored and the count carries on. 0 turns saves off.',
   'counting.maxSaves': 'The most saves one member can hold at a time, so nobody stockpiles them.',
+  'counting.mathMode':
+    'When a counting channel is busy (three or more people counting within a couple of minutes), a 2-minute math round can start at random. Counting pauses, the bot asks math problems, and the first right answer earns double XP. Harder and science problems are worth more, and wrong answers never break the count.',
+  'counting.mathEveryMinutes': 'The shortest wait between two math rounds in the same channel.',
+  'counting.ruinTimeout':
+    "Members who break the count or word chain again and again within 10 minutes get a warning, then a Discord timeout. While it lasts, their numbers are removed. Two people sending the same number at once, and wrong answers in math mode, never count. Admins can't be timed out by any bot, so they're only kept out of the game.",
+  'counting.ruinLimit': 'How many breaks within 10 minutes lead to a timeout. The warning comes one break before.',
+  'counting.ruinMinutes':
+    'How long the first timeout lasts. Each one after it on the same day is twice as long, up to a day.',
   'engagement.suggestionDoneChannel':
     'When staff approve, finish or deny a suggestion, a copy is posted here so members can see what was decided. Leave empty to skip.',
   'tempvoice.rememberRooms':
@@ -371,10 +407,17 @@ window.GBHelp = {
   'music.stations':
     'Internet radio stations members can play, one per line as "Name | stream link". Only add stations that allow it.',
   'music.filter': 'A sound effect on downloaded songs: bass boost, nightcore (faster and higher) or slowed.',
+  'music.eq':
+    'How the music is shaped: flat (as it was made), bass (more low end), vocal (clearer voices), treble (brighter), party (more bass and sparkle) or night (softer highs and lows, easy on the ears late at night). Starts with the next song.',
+  'music.crossfade':
+    'Each song fades into the next over this many seconds, like a DJ mix. 0 plays them back to back with no gap.',
+  'music.evenLoudness':
+    "Quiet songs are turned up and loud ones down, so you don't have to keep changing the volume between songs.",
   'music.stay': 'The bot stays in voice even when nothing plays (24/7).',
   'music.voteSkip': 'Listeners can vote to skip a song someone else added.',
   'music.voteSkipPercent': 'How many of the people in voice must vote before the song is skipped.',
-  'music.allowUploads': 'Members can upload their own audio files to play.',
+  'music.allowUploads':
+    'Members can upload their own songs (MP3, OGG, WAV, FLAC or M4A, up to 25 MB) with `/music play` or the Add button, and keep them in playlists. Each server can keep up to 50 uploaded songs in its playlists.',
   'music.requestChannel':
     'Anything typed in this channel is treated as a song request and added to the queue. Good for a #song-requests channel.',
   'music.resumeAfterRestart':

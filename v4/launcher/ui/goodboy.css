@@ -59,6 +59,9 @@
   --good: #62f0b4;
   --warn: #ffb057;
   --bad: #ff6b7d;
+  --hover: rgba(170, 160, 255, 0.08);
+  --side: linear-gradient(180deg, rgba(7, 5, 26, 0.72), rgba(7, 5, 26, 0.5));
+  --side-phone: rgba(7, 5, 26, 0.9);
   /* type */
   --display: 'Bowlby One', 'Arial Black', Impact, system-ui, sans-serif;
   --text: Figtree, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
@@ -200,7 +203,7 @@
 
 /* 3. the menu down the side */
 :root[data-look='goodboy'] .side {
-  background: linear-gradient(180deg, rgba(7, 5, 26, 0.72), rgba(7, 5, 26, 0.5));
+  background: var(--side);
   border-right: var(--edge) solid var(--line);
   padding: var(--sp-4) var(--sp-3);
   gap: 2px;
@@ -235,7 +238,7 @@
     color var(--fast);
 }
 :root[data-look='goodboy'] .nav:hover {
-  background: rgba(170, 160, 255, 0.08);
+  background: var(--hover);
   color: var(--ink);
   transform: translateX(2px);
 }
@@ -491,7 +494,7 @@
   transition: background var(--fast);
 }
 :root[data-look='goodboy'] .group > summary:hover {
-  background: rgba(170, 160, 255, 0.06);
+  background: var(--hover);
 }
 :root[data-look='goodboy'] .group > summary::before {
   border-color: var(--accent);
@@ -520,7 +523,7 @@
 :root[data-look='goodboy'] .logrow:hover,
 :root[data-look='goodboy'] .logrow.open,
 :root[data-look='goodboy'] .rankrow:hover {
-  background: rgba(170, 160, 255, 0.08);
+  background: var(--hover);
 }
 :root[data-look='goodboy'] .casedetail {
   border-left-color: var(--accent);
@@ -999,7 +1002,7 @@
   transition: background var(--fast);
 }
 :root[data-look='goodboy'] .chanrow:hover {
-  background: rgba(170, 160, 255, 0.07);
+  background: var(--hover);
 }
 /* the switch: the knob springs across */
 :root[data-look='goodboy'] .toggle {
@@ -1089,7 +1092,7 @@
 :root[data-look='goodboy'] .segs .seg:hover,
 :root[data-look='goodboy'] .seg button:hover {
   color: var(--ink);
-  background: rgba(170, 160, 255, 0.08);
+  background: var(--hover);
 }
 :root[data-look='goodboy'] .segs .seg:active,
 :root[data-look='goodboy'] .seg button:active {
@@ -1163,7 +1166,7 @@
     color var(--fast);
 }
 :root[data-look='goodboy'] .topics button:hover {
-  background: rgba(170, 160, 255, 0.07);
+  background: var(--hover);
 }
 :root[data-look='goodboy'] .topics button[aria-current='true'] {
   background: var(--accent-soft);
@@ -1474,7 +1477,7 @@
 /* 13. phones */
 @media (max-width: 760px) {
   :root[data-look='goodboy'] .side {
-    background: rgba(7, 5, 26, 0.9);
+    background: var(--side-phone);
     border-right: 0;
     border-top: var(--edge) solid var(--line);
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));

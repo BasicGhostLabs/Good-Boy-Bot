@@ -1354,8 +1354,37 @@ fn automod_in_a_server() {
     assert!(caught
         .iter()
         .any(|a| matches!(a, Action::Dm { .. }) && text(a).contains("removed by AutoMod (scam link)")));
-    // moderators are never checked
+    // moderators are punished like everyone else
+    let staff = say(&modr, "free nitro https://discord-gift.ru/x", NOW);
+    assert!(
+        matches!(&staff[0], Action::Delete { .. }) && staff.iter().any(|a| matches!(a, Action::Timeout { .. })),
+        "{staff:?}"
+    );
+    // Discord won't let a bot time out an admin: the message still goes, and staff are told why it stopped there
+    bot.settings.set(G, "moderation", "logChannel", &json!("800000000000000077")).unwrap();
+    let boss = say(&admin, "free nitro https://discord-gift.ru/x", NOW);
+    assert!(matches!(&boss[0], Action::Delete { .. }) && !boss.iter().any(|a| matches!(a, Action::Timeout { .. })));
+    assert!(boss.iter().any(|a| matches!(a, Action::Send { .. }) && text(a).contains("an administrator")), "{boss:?}");
+    // quoting a bad message in a log channel is fine
+    let quoted = bot.on_message(
+        &MessageEvent {
+            guild: G.into(),
+            place: Place::channel("800000000000000077"),
+            author: modr.clone(),
+            id: "7999".into(),
+            text: "they posted https://discord-gift.ru/x".into(),
+            at_ms: NOW,
+            ..Default::default()
+        },
+        &mut |lo, _| lo,
+    );
+    assert!(quoted.is_empty(), "{quoted:?}");
+    bot.settings.set(G, "moderation", "logChannel", &Value::Null).unwrap();
+    // a server can still let its moderators skip AutoMod
+    bot.settings.set(G, "moderation", "automodSkipStaff", &json!(true)).unwrap();
     assert!(say(&modr, "free nitro https://discord-gift.ru/x", NOW).is_empty());
+    assert!(!say(&kai, "free nitro https://discord-gift.ru/x", NOW).is_empty());
+    bot.settings.set(G, "moderation", "automodSkipStaff", &json!(false)).unwrap();
     assert!(say(&kai, "hello there", NOW).is_empty());
 
     // switching rules on with /automod (admins only), and the word filter
@@ -4215,7 +4244,7 @@ fn bot_news_like_good_boy_3() {
     // an update later posts its notes and a draft for members
     let first = news.started("4.0.0", log, &mods, NOW);
     assert!(
-        matches!(first.as_slice(), [Action::Send { card, .. }] if card.title.as_deref() == Some("Good Boy updated to 4.0.0")),
+        matches!(first.as_slice(), [Action::Send { card, .. }] if card.title.as_deref() == Some("Good Boy 4.0.0")),
         "{first:?}"
     );
     let out = news.started("4.0.1", log, &[("levels", "Levels"), ("clips", "Clips channel")], NOW);
@@ -4228,11 +4257,11 @@ fn bot_news_like_good_boy_3() {
             other => format!("{other:?}"),
         })
         .collect();
-    assert!(says[0].starts_with("800000000000000091 Good Boy updated to 4.0.1 __**Big one**__"), "{says:?}");
+    assert!(says[0].starts_with("800000000000000091 Good Boy 4.0.1 - **Big one**"), "{says:?}");
     assert!(says[1].contains("Draft for the announcements channel: What's new in Good Boy 4.0.1"), "{says:?}");
     assert!(says[2].contains("A new module is available") && says[2].contains("**clips** · Clips channel"), "{says:?}");
     assert!(news.started("4.0.1", log, &mods, NOW).is_empty(), "nothing twice");
-    // the draft: Post as it is sends it as a plain message
+    // the draft: Post as it is sends it as a card with a title
     let admin = member("900000000000000093", "Ada", ADMINISTRATOR);
     let Action::Send { card, .. } = &out[1] else { panic!() };
     let press = |id: &str| {
@@ -4252,7 +4281,9 @@ fn bot_news_like_good_boy_3() {
     let posted = press(&card.buttons[1].id);
     assert!(
         text(&posted[0]).contains("Posted by")
-            && matches!(&posted[1], Action::SendText { channel, text, .. } if channel == "800000000000000092" && text == "new stuff for you"),
+            && matches!(&posted[1], Action::Send { channel, card, .. } if channel == "800000000000000092"
+                && card.title.as_deref() == Some("What's new in Good Boy 4.0.1")
+                && card.lines[0] == "new stuff for you" && card.lines.last().unwrap() == "-# Good Boy 4.0.1"),
         "{posted:?}"
     );
     assert!(text(&press(&card.buttons[1].id)[0]).contains("That draft was already posted."));
@@ -5835,9 +5866,9 @@ fn the_arcade_games_play_through_with_real_wallets() {
     assert!(text(&wrong[0]).contains("No Z.") && moving(&wrong[0]), "a balloon pops: {}", text(&wrong[0]));
     assert!(text(&fill(&format!("arh:{}", kai.id), &[("guess", "p")], base + 3)[0]).contains("Yes, there are 3 P!"));
     let won = fill(&format!("arh:{}", kai.id), &[("guess", "Puppy")], base + 4);
-    // one balloon popped: 1.3 + 5 x 0.15, plus 0.2 for the two letters still hidden = 2.25x
+    // one balloon popped: 1.05 + 5 x 0.04, plus 0.04 for the two letters still hidden = 1.29x
     assert!(text(&won[0]).contains("It was **PUPPY**") && text(&won[0]).contains("Play again"), "{}", text(&won[0]));
-    assert_eq!(coins(), 900 + 225);
+    assert_eq!(coins(), 900 + 129);
     // without pictures the blanks are written out
     bot.settings.set(G, "games", "gamePictures", &json!(false)).unwrap();
     let plain = text(&play("hangman", base + 10)[0]);
@@ -5850,7 +5881,7 @@ fn the_arcade_games_play_through_with_real_wallets() {
     assert!(text(&fill(&format!("arh:{}", kai.id), &[("guess", "a")], base + 30)[0]).contains("finished"));
     bot.settings.set(G, "games", "gamePictures", &json!(true)).unwrap();
     let after_hangman = coins();
-    assert_eq!(after_hangman, 1125 - 100);
+    assert_eq!(after_hangman, 1029 - 100);
 
     // Treasure Climb: four floors, then the golden door skips one, then cash out at 1.45^6
     let out = play("tower", base + 100);
@@ -5919,7 +5950,7 @@ fn the_arcade_games_play_through_with_real_wallets() {
     assert_eq!(coins(), bank - 100);
     let bank = coins();
 
-    // Trivia: the timer is a moving picture; a fast right answer pays 1.8x and starts a streak
+    // Trivia: the timer is a moving picture; a fast right answer pays 1.25x and starts a streak
     bot.settings.set(G, "games", "gameAnimations", &json!(false)).unwrap();
     let out = bot.on_command(
         &cmd(&kai, "trivia", None, None, &[("bet", "100"), ("category", "general")], base + 500),
@@ -5929,15 +5960,15 @@ fn the_arcade_games_play_through_with_real_wallets() {
     assert!(text(&out[0]).contains("D · 366") && still(&out[0]), "{}", text(&out[0]));
     let right = press(&id("trivia", "a3"), base + 3500);
     assert!(
-        text(&right[0]).contains("Right in 3.0 seconds: **1.8x**") && text(&right[0]).contains("Next question"),
+        text(&right[0]).contains("Right in 3.0 seconds: **1.25x**") && text(&right[0]).contains("Next question"),
         "{}",
         text(&right[0])
     );
-    assert_eq!(coins(), bank - 100 + 180);
+    assert_eq!(coins(), bank - 100 + 125);
     let next = press(&id("trivia", "again:100:general"), base + 4000);
     assert!(matches!(&next[0], Action::Update { .. }));
-    // the streak adds 0.05x; a slow answer still counts until 20 seconds
-    assert!(text(&press(&id("trivia", "a3"), base + 14_000)[0]).contains("**1.65x**"));
+    // the streak adds 0.02x; a slow answer still counts until 15 seconds
+    assert!(text(&press(&id("trivia", "a3"), base + 14_000)[0]).contains("**1.17x**"));
     press(&id("trivia", "again:100:general"), base + 20_000);
     assert!(text(&press(&id("trivia", "a3"), base + 50_000)[0]).contains("Too slow"));
     // a question left alone is closed by the clock
@@ -7181,4 +7212,144 @@ fn going_afk_in_voice_moves_or_deafens_and_talking_again_brings_them_back() {
     run(&bot, cmd(&kai, "afk", None, None, &[], NOW + 100_000));
     assert!(!bot.on_voice(G, &kai, None, false).iter().any(|a| matches!(a, Action::Deafen { .. })));
     assert!(bot.on_voice(G, &kai, Some(lounge), false).iter().any(|a| matches!(a, Action::Deafen { deaf: false, .. })));
+}
+
+#[test]
+fn role_menus_are_made_changed_and_moved_from_the_dashboard() {
+    use gb_core::bot::RoleFacts;
+    let (_tmp, bot) = bot();
+    let role = |name: &str, position: i64, perms: u64| RoleFacts {
+        name: name.into(),
+        position,
+        managed: false,
+        perms,
+        mentionable: true,
+        color: 0,
+    };
+    let mut facts = std::collections::HashMap::new();
+    facts.insert("600000000000000001".to_string(), role("Red", 2, 0));
+    facts.insert("600000000000000002".to_string(), role("Blue", 3, 0));
+    facts.insert("600000000000000003".to_string(), role("Mods", 4, 1 << 13));
+    bot.directory.set_role_facts(G, facts, Some(10));
+    let named = |id: &str, name: &str| gb_core::bot::Named {
+        id: id.into(),
+        name: name.into(),
+        kind: "text",
+        parent: String::new(),
+    };
+    bot.directory.set_channels(G, vec![named("800000000000000301", "roles"), named("800000000000000302", "colors")]);
+    bot.set_module(G, "roles", true, NOW).unwrap();
+    let spec = |roles: &[&str], channel: &str| {
+        serde_json::json!({ "title": "Colors", "description": "Pick one", "roleIds": roles, "emojis": { "600000000000000001": "🔴" },
+            "type": "buttons", "mode": "unique", "channel": channel })
+    };
+    // the same safety rules as in Discord
+    let no = bot.role_menu_save(G, None, &spec(&["600000000000000003"], "800000000000000301")).unwrap_err();
+    assert!(no.contains("powerful permissions"), "{no}");
+    assert!(bot.role_menu_save(G, None, &spec(&[], "800000000000000301")).unwrap_err().contains("at least one role"));
+    assert!(bot.role_menu_save(G, None, &spec(&["600000000000000001"], "")).unwrap_err().contains("channel"));
+    // the preview is the card Discord will get
+    let p = bot.role_menu_preview(G, &spec(&["600000000000000001", "600000000000000002"], "")).unwrap().to_string();
+    assert!(p.contains("Colors") && p.contains("rolemenu:btn:600000000000000002") && p.contains("🔴"), "{p}");
+    // made: posted in the channel, kept once Discord says where the message is
+    let (said, out) = bot
+        .role_menu_save(G, None, &spec(&["600000000000000001", "600000000000000002"], "800000000000000301"))
+        .unwrap();
+    assert_eq!(said, "Posted.");
+    let Action::Post { channel, note, .. } = &out[0] else { panic!("{out:?}") };
+    assert_eq!(channel, "800000000000000301");
+    bot.on_posted(G, note, "990000000000000001");
+    let list = bot.role_menus(G);
+    assert_eq!(list["menus"][0]["message"], "990000000000000001");
+    assert_eq!(list["menus"][0]["mode"], "unique");
+    assert_eq!(list["menus"][0]["description"], "Pick one");
+    // changed in place: the message is edited
+    let mut changed = spec(&["600000000000000002"], "800000000000000301");
+    changed["title"] = serde_json::json!("Just blue");
+    let (_, out) = bot.role_menu_save(G, Some("990000000000000001"), &changed).unwrap();
+    assert!(matches!(&out[0], Action::Edit { message, .. } if message == "990000000000000001"), "{out:?}");
+    assert_eq!(bot.role_menus(G)["menus"][0]["title"], "Just blue");
+    // moved: posted in the new channel, the old message taken down
+    let (said, out) = bot
+        .role_menu_save(G, Some("990000000000000001"), &spec(&["600000000000000002"], "800000000000000302"))
+        .unwrap();
+    assert!(said.starts_with("Moved"));
+    assert!(matches!(&out[0], Action::Delete { message, .. } if message == "990000000000000001"), "{out:?}");
+    let Action::Post { channel, note, .. } = &out[1] else { panic!("{out:?}") };
+    assert_eq!(channel, "800000000000000302");
+    bot.on_posted(G, note, "990000000000000002");
+    let menus = bot.role_menus(G);
+    assert_eq!(menus["menus"].as_array().unwrap().len(), 1);
+    assert_eq!(menus["menus"][0]["message"], "990000000000000002");
+}
+
+#[test]
+fn skill_games_win_within_the_servers_limits_and_trivia_does_not_repeat() {
+    let (_tmp, bot) = bot();
+    bot.db.get().set_module_enabled(G, "economy", true).unwrap();
+    bot.db.get().set_module_enabled(G, "games", true).unwrap();
+    let kai = member("900000000000000601", "Kai", 0);
+    bot.db.get().wallet(G, &kai.id, Some("Kai"), 100_000).unwrap();
+    // without pictures the question is written out
+    bot.settings.set(G, "games", "gamePictures", &json!(false)).unwrap();
+    let coins = || bot.db.get().wallet(G, &kai.id, None, 0).unwrap().coins;
+    let base = 1_794_441_600_000i64;
+    let ask = |at: i64| {
+        let out = bot.on_command(
+            &cmd(&kai, "trivia", None, None, &[("bet", "10000"), ("category", "general")], at),
+            &|_| None,
+            &mut |lo, _| lo,
+        );
+        let Action::Reply { card } = &out[0] else { panic!("{out:?}") };
+        let saved = bot.db.get().data_get(G, "games", &format!("ar:trivia:{}", kai.id)).unwrap().unwrap();
+        assert!(card.lines.join(" ").contains(saved["q"].as_str().unwrap()));
+        (saved["q"].as_str().unwrap().to_string(), format!("ar:trivia:{}:a{}", kai.id, saved["right"]))
+    };
+    let press = |id: &str, at: i64| {
+        bot.on_button(
+            &gb_core::ButtonEvent {
+                guild: G.into(),
+                place: Place::channel(CH),
+                member: kai.clone(),
+                id: id.into(),
+                message: "m".into(),
+                values: vec![],
+                at_ms: at,
+            },
+            &|_| None,
+            &mut |lo, _| lo,
+        )
+    };
+    // answer every question right: each question is a new one, and the win from
+    // a 10,000 bet stops at 500 a game and 2,500 a day
+    let mut asked = std::collections::HashSet::new();
+    let mut at = base;
+    let start = coins();
+    let mut limited = false;
+    for _ in 0..40 {
+        let (q, right) = ask(at);
+        assert!(asked.insert(q.clone()), "asked again: {q}");
+        let before = coins();
+        let out = press(&right, at + 1000);
+        let said = format!("{out:?}");
+        if said.contains("limit") || said.contains("at most") {
+            limited = true;
+        }
+        assert!(coins() - before <= 10_000 + 500);
+        at += 2000;
+    }
+    assert!(limited);
+    assert!(coins() - start <= 2_500, "won {} in a day", coins() - start);
+    // admins can change both limits; 0 means no limit
+    bot.settings.set(G, "games", "skillWinCap", &json!(0)).unwrap();
+    bot.settings.set(G, "games", "skillDayCap", &json!(0)).unwrap();
+    let mut won_big = false;
+    for _ in 0..12 {
+        let (_, right) = ask(at);
+        let before = coins();
+        press(&right, at + 1000);
+        won_big |= coins() - before > 10_000 + 500;
+        at += 2000;
+    }
+    assert!(won_big);
 }

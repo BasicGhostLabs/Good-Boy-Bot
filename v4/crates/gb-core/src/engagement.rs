@@ -166,7 +166,13 @@ pub const COMMANDS: &[CommandSpec] = &[
                     },
                     Opt {
                         name: "picture",
-                        about: "Optional picture link shown on the poll (https://...)",
+                        about: "Optional: upload a picture to show on the poll",
+                        takes: Takes::Picture,
+                        required: false,
+                    },
+                    Opt {
+                        name: "picture_link",
+                        about: "Or a link to a picture (https://...)",
                         takes: Takes::Text,
                         required: false,
                     },
@@ -764,6 +770,16 @@ impl Engagement<'_> {
         let p = json!({ "question": question, "options": options, "votes": {}, "author": by, "channelId": channel, "endsAt": dur.flatten().map(|d| now + d), "closed": false, "multi": multi, "picture": picture });
         self.data().set(&format!("pollpending:{token}"), &p);
         let mut out = private("Poll started.");
+        // an uploaded picture is kept first (its own link stops working), then the poll goes up with it
+        if picture.is_some_and(crate::forms::is_upload) {
+            out.push(Action::HostPicture {
+                user: by.to_string(),
+                url: picture.unwrap_or_default().to_string(),
+                label: "your poll".into(),
+                note: format!("pollpic:{token}"),
+            });
+            return out;
+        }
         out.push(Action::Post {
             channel: channel.into(),
             card: Self::poll_card(&p, "new", false),
@@ -772,6 +788,24 @@ impl Engagement<'_> {
             roles: Vec::new(),
         });
         out
+    }
+    /// A poll's uploaded picture was kept (or could not be: the poll goes up with the upload as it is, which Discord
+    /// keeps with the message).
+    pub fn poll_picture_kept(&self, note: &str, kept: Result<String, String>) -> Vec<Action> {
+        let Some(token) = note.strip_prefix("pollpic:") else { return Vec::new() };
+        let key = format!("pollpending:{token}");
+        let Some(mut p) = self.data().get(&key) else { return Vec::new() };
+        if let Ok(url) = kept {
+            p["picture"] = json!(url);
+            self.data().set(&key, &p);
+        }
+        vec![Action::Post {
+            channel: p["channelId"].as_str().unwrap_or("").to_string(),
+            card: Self::poll_card(&p, "new", false),
+            note: format!("poll:{token}"),
+            ping: Vec::new(),
+            roles: Vec::new(),
+        }]
     }
     fn poll_form() -> Action {
         Action::Form {
@@ -802,8 +836,16 @@ impl Engagement<'_> {
                 },
                 Field {
                     id: "multiple".into(),
-                    label: "Allow several choices? yes / no".into(),
-                    max: 3,
+                    label: "Can people pick more than one?".into(),
+                    kind: FieldKind::Select(vec![("No, one each".into(), "no".into()), ("Yes".into(), "yes".into())]),
+                    value: Some("no".into()),
+                    ..Default::default()
+                },
+                Field {
+                    id: "picture".into(),
+                    label: "Picture (optional)".into(),
+                    desc: Some("Shown on the poll.".into()),
+                    kind: FieldKind::Files { most: 1 },
                     ..Default::default()
                 },
             ],
@@ -928,7 +970,7 @@ impl Engagement<'_> {
     fn cooldown(&self, user: &str, now: i64) -> Option<i64> {
         let cooldown = self.settings.int(self.guild, MODULE, "suggestionCooldownSeconds") * 1000;
         let last = self.data().get(&format!("cool:{user}")).and_then(|v| v.as_i64()).unwrap_or(0);
-        (now - last < cooldown).then(|| (cooldown - (now - last) + 999) / 1000)
+        (now - last < cooldown).then_some((cooldown - (now - last) + 999) / 1000)
     }
     fn submit_suggestion(&self, who: &crate::Member, idea: &str, anonymous: bool, now: i64) -> Vec<Action> {
         let Some(channel) = self.text("suggestionChannel") else {
@@ -1026,7 +1068,7 @@ impl Engagement<'_> {
                         &options,
                         arg("duration").as_deref(),
                         yes("multiple"),
-                        arg("picture").as_deref(),
+                        arg("picture").or(arg("picture_link")).as_deref(),
                         ev.at_ms,
                     ),
                     _ => vec![Self::poll_form()],
@@ -1523,7 +1565,7 @@ impl Engagement<'_> {
                     &options,
                     v("duration").as_deref(),
                     multi,
-                    None,
+                    ev.files.get("picture").and_then(|f| f.first()).map(|f| f.1.as_str()),
                     ev.at_ms,
                 )
             }

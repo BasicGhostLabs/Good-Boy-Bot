@@ -35,6 +35,7 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
             options: &[],
         },
         Sub { name: "history", about: "The last settings changes, with an Undo button", options: &[] },
+        Sub { name: "messages", about: "Put back this channel's saved messages after it was wiped", options: &[] },
     ],
 }];
 /// Category, text, voice, announcement, stage, forum.
@@ -215,6 +216,16 @@ pub fn command(db: &Db, settings: &Settings, ev: &CommandEvent) -> Vec<Action> {
         Some("settings") => return vec![Action::Reply { card: Card::new(Area::General).line("Every Good Boy setting for this server. Load it here or in another server with `/backup load-settings`.").file("good-boy-settings.json", settings_file(settings, &ev.guild, ev.at_ms)).private() }],
         Some("load-settings") => return vec![load_form()],
         Some("history") => return vec![Action::Reply { card: history_card(settings, &ev.guild) }],
+        Some("messages") => {
+            let saved = db.get().saved_messages(&ev.guild, &ev.place.channel).map(|l| l.len()).unwrap_or(0);
+            if saved == 0 {
+                let (all, channels) = db.get().saved_message_count(&ev.guild).unwrap_or((0, 0));
+                return private(if all == 0 { "No messages are saved yet. Good Boy keeps copies of each channel's newest messages from now on (Moderation > Messages to keep a copy of).".to_string() } else { format!("No messages are saved for this channel. {all} are saved across {channels} other channels: run this in the channel to put back.") });
+            }
+            let mut out = private(format!("♻️ Putting back up to {saved} saved messages here, oldest first. Messages that are still here are skipped. This takes about a second per message."));
+            out.push(Action::Repost { channel: ev.place.channel.clone(), by: ev.member.id.clone() });
+            return out;
+        }
         _ => {}
     }
     let id = ev.args.get("id").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);

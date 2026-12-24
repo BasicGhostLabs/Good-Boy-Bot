@@ -22,6 +22,8 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "slotsEnabled", label: "Slots", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "blackjackEnabled", label: "Blackjack", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "coinflipEnabled", label: "Coin flip", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "pokerEnabled", label: "Poker", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "pokerTurnSeconds", label: "Seconds each poker player has to act", kind: Kind::Number { min: 15, max: 600 }, default: Fallback::Int(60) },
     Def { key: "towerEnabled", label: "Treasure Climb", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "wiresEnabled", label: "Bomb Squad", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "bingoEnabled", label: "Bingo", kind: Kind::Toggle, default: Fallback::Bool(true) },
@@ -65,6 +67,18 @@ pub static SETTINGS: &[Def] = &[
         label: "Biggest bet",
         kind: Kind::Number { min: 1, max: 100_000_000 },
         default: Fallback::Int(50_000),
+    },
+    Def {
+        key: "skillWinCap",
+        label: "Most one trivia, Memory or Balloon Rescue game can win",
+        kind: Kind::Number { min: 0, max: 100_000_000 },
+        default: Fallback::Int(500),
+    },
+    Def {
+        key: "skillDayCap",
+        label: "Most a member can win from those games in a day",
+        kind: Kind::Number { min: 0, max: 100_000_000 },
+        default: Fallback::Int(2_500),
     },
     Def {
         key: "gamePictures",
@@ -127,6 +141,18 @@ pub const COMMANDS: &[CommandSpec] = &[
                 required: true,
             },
         ],
+        subs: &[],
+    },
+    CommandSpec {
+        name: "poker",
+        about: "Open a Texas Hold'em table for up to 8 players",
+        module: MODULE,
+        options: &[Opt {
+            name: "buyin",
+            about: "Coins each player brings to the table (1,000 if left empty)",
+            takes: Takes::Text,
+            required: false,
+        }],
         subs: &[],
     },
 ];

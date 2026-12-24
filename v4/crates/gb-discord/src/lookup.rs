@@ -176,6 +176,35 @@ fn unpack_one(zip: &[u8], to: &Path) -> Result<(), String> {
 }
 
 /// Looks a song up: a link, a playlist link, or a search by name. Songs come back in the order found.
+/// A BandLab song or post, from BandLab's own answer (see `gb_core::bandlab`). Also used to get a fresh address for
+/// a BandLab song just before it plays.
+pub async fn bandlab(web: &reqwest::Client, link: &str) -> Result<Track, String> {
+    let mut busy = false;
+    for t in gb_core::bandlab::targets(link) {
+        let r = web
+            .get(&t)
+            .header("User-Agent", "Mozilla/5.0 (compatible; GoodBoyBot)")
+            .header("Accept", "application/json")
+            .timeout(std::time::Duration::from_secs(10))
+            .send()
+            .await;
+        let Ok(r) = r else { continue };
+        if matches!(r.status().as_u16(), 406 | 429) {
+            busy = true;
+        }
+        if !r.status().is_success() {
+            continue;
+        }
+        if let Some(song) = r.json::<serde_json::Value>().await.ok().and_then(|v| gb_core::bandlab::song(&v, link)) {
+            return Ok(song);
+        }
+    }
+    Err(if busy {
+        "BandLab is busy right now. Try again in a minute.".into()
+    } else {
+        "Couldn't find a song in that BandLab link. Check that it's public and that it's a song, not a video or text post.".into()
+    })
+}
 pub async fn resolve(web: &reqwest::Client, tools: &Path, query: &str) -> Result<Vec<Track>, String> {
     lookup(web, tools, query, 1).await.map(|(songs, _)| songs)
 }
@@ -198,6 +227,9 @@ async fn lookup(
         return Err("Type a link or a song's name.".into());
     }
     let link = q.starts_with("https://") || q.starts_with("http://");
+    if link && !gb_core::bandlab::targets(&q).is_empty() {
+        return bandlab(web, &q).await.map(|t| (vec![t], None));
+    }
     if link {
         if let Some(found) = crate::links::read(web, &q).await? {
             return Ok(found);

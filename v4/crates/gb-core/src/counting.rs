@@ -29,7 +29,43 @@ pub static SETTINGS: &[Def] = &[
         kind: Kind::Number { min: 1, max: 10 },
         default: Fallback::Int(2),
     },
+    Def {
+        key: "mathMode",
+        label: "Math mode when the channel is busy",
+        kind: Kind::Toggle,
+        default: Fallback::Bool(true),
+    },
+    Def {
+        key: "mathEveryMinutes",
+        label: "Minutes between math rounds, at least",
+        kind: Kind::Number { min: 5, max: 1440 },
+        default: Fallback::Int(30),
+    },
+    Def {
+        key: "ruinTimeout",
+        label: "Time out members who keep breaking the game",
+        kind: Kind::Toggle,
+        default: Fallback::Bool(true),
+    },
+    Def {
+        key: "ruinLimit",
+        label: "Breaks within 10 minutes before a timeout",
+        kind: Kind::Number { min: 2, max: 10 },
+        default: Fallback::Int(3),
+    },
+    Def {
+        key: "ruinMinutes",
+        label: "Timeout length in minutes (doubles each time that day)",
+        kind: Kind::Number { min: 1, max: 1440 },
+        default: Fallback::Int(10),
+    },
 ];
+/// Breaks are only counted against someone inside this window.
+const RUIN_WINDOW_MS: i64 = 10 * 60_000;
+/// Two people sending the same number this close together is a race, not a break.
+const RACE_MS: i64 = 3_000;
+/// The longest timeout this gives (Discord's own limit is 28 days).
+const RUIN_MOST_MS: i64 = 24 * 60 * 60_000;
 pub const MANAGE: Perm = Perm { key: "counting.manage", level: Level::Admin };
 pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
     name: "counting",
@@ -214,7 +250,105 @@ pub fn on_deleted(db: &Db, guild: &str, channel: &str, message: &str) -> Vec<Act
         roles: Vec::new(),
     }]
 }
-pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent) -> Vec<Action> {
+/// "10 minutes", "1 hour and 20 minutes", "1 day".
+fn how_long(ms: i64) -> String {
+    let m = ms / 60_000;
+    let part = |n: i64, one: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") };
+    match (m / 1440, (m % 1440) / 60, m % 60) {
+        (d, 0, 0) if d > 0 => part(d, "day"),
+        (0, h, 0) if h > 0 => part(h, "hour"),
+        (0, 0, m) => part(m, "minute"),
+        (0, h, m) => format!("{} and {}", part(h, "hour"), part(m, "minute")),
+        (d, h, _) => format!("{} and {}", part(d, "day"), part(h, "hour")),
+    }
+}
+/// Someone is kept out of the game (timed out for breaking it on purpose): until when, if still.
+fn held_until(d: &Data, user: &str, now: i64) -> Option<i64> {
+    d.get(&format!("ruin:{user}")).and_then(|v| v["heldUntil"].as_i64()).filter(|&t| t > now)
+}
+/// A member broke the game (no save used). Breaking it again and again within 10 minutes gets a warning, then a
+/// Discord timeout that doubles each time that day. Good Boy keeps them out of the game for that long either way,
+/// so it still works for admins (Discord never lets a bot time them out) or when Good Boy's role is too low.
+/// Returns a line to add to the break message, and any actions.
+fn ruined(d: &Data, settings: &Settings, ev: &MessageEvent, game: &str) -> (Option<String>, Vec<Action>) {
+    let guild = ev.guild.as_str();
+    if !settings.bool(guild, MODULE, "ruinTimeout") {
+        return (None, Vec::new());
+    }
+    let (user, now) = (ev.author.id.as_str(), ev.at_ms);
+    let key = format!("ruin:{user}");
+    let mut st = d.get(&key).unwrap_or_else(|| json!({}));
+    let mut times: Vec<i64> = st["times"]
+        .as_array()
+        .map(|a| a.iter().filter_map(Value::as_i64).filter(|&t| now - t < RUIN_WINDOW_MS).collect())
+        .unwrap_or_default();
+    times.push(now);
+    let limit = settings.int(guild, MODULE, "ruinLimit").clamp(2, 10) as usize;
+    let day = now / 86_400_000;
+    let earlier = if st["day"].as_i64() == Some(day) { st["today"].as_i64().unwrap_or(0) } else { 0 };
+    if times.len() + 1 == limit {
+        st["times"] = json!(times);
+        d.set(&key, &st);
+        let minutes = settings.int(guild, MODULE, "ruinMinutes").clamp(1, 1440);
+        let long = ((minutes * 60_000) << earlier.min(10)).min(RUIN_MOST_MS);
+        return (
+            Some(format!(
+                "⚠️ <@{user}>, that's {} breaks in a few minutes. One more and you'll be timed out for {}.",
+                times.len(),
+                how_long(long)
+            )),
+            Vec::new(),
+        );
+    }
+    if times.len() < limit {
+        st["times"] = json!(times);
+        d.set(&key, &st);
+        return (None, Vec::new());
+    }
+    let minutes = settings.int(guild, MODULE, "ruinMinutes").clamp(1, 1440);
+    let long = ((minutes * 60_000) << earlier.min(10)).min(RUIN_MOST_MS);
+    let until = now + long;
+    d.set(&key, &json!({ "times": [], "day": day, "today": earlier + 1, "heldUntil": until }));
+    let how_long = how_long(long);
+    let can_time_out = ev.author.perms & crate::perms::ADMINISTRATOR == 0;
+    let mut out = Vec::new();
+    let reason = format!("Kept breaking the {game} on purpose ({} times in 10 minutes)", times.len());
+    if can_time_out {
+        out.push(Action::Timeout { user: user.to_string(), until_ms: Some(until), reason: reason.clone(), case: 0 });
+    }
+    let card = Card::new(Area::Games)
+        .title(format!("⏳ Timed out for breaking the {game}"))
+        .line(format!("<@{user}> broke the {game} in <#{}> {} times in 10 minutes.", ev.place.channel, times.len()))
+        .line(if can_time_out {
+            format!(
+                "Good Boy timed them out for {how_long}. If Discord refused (their highest role is above Good Boy's), \
+                 they still can't play the {game} until then."
+            )
+        } else {
+            format!(
+                "Discord doesn't let any bot time out an administrator, so Good Boy only keeps them out of the {game} \
+                 for {how_long}."
+            )
+        })
+        .line("-# Change or turn this off under Counting in the dashboard.");
+    if let Some(a) = crate::logs::to_log(settings, guild, "timeouts", card) {
+        out.push(a);
+    }
+    let line = if can_time_out {
+        format!("⏳ <@{user}> keeps breaking the {game}, so they're timed out for {how_long}.")
+    } else {
+        format!("⏳ <@{user}> keeps breaking the {game}, so they can't play for {how_long}.")
+    };
+    (Some(line), out)
+}
+/// A message in a game channel. `xp_on`: math mode's XP can be given here (levels are on and allowed here).
+pub fn on_message(
+    db: &Db,
+    settings: &Settings,
+    ev: &MessageEvent,
+    xp_on: bool,
+    roll: &mut dyn FnMut(i64, i64) -> i64,
+) -> Vec<Action> {
     if ev.author.bot || ev.text.is_empty() {
         return Vec::new();
     }
@@ -225,16 +359,46 @@ pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent) -> Vec<Action
     let react =
         |emoji: &str| Action::React { channel: ch.to_string(), message: ev.id.clone(), emoji: emoji.to_string() };
     let user = ev.author.id.as_str();
+    if held_until(&d, user, ev.at_ms).is_some() {
+        // kept out for breaking it on purpose: their moves are taken away and change nothing
+        let is_move = if kind == "count" {
+            read_number(&ev.text).is_some()
+        } else {
+            matches!(check_word(None, None, &[], user, &ev.text, false), Turn::Right(_))
+        };
+        return if is_move {
+            vec![Action::Delete { channel: ch.to_string(), message: ev.id.clone() }]
+        } else {
+            Vec::new()
+        };
+    }
     if kind == "count" {
+        // a math round: answers instead of numbers until it is over, then counting carries on
+        let mut ended = crate::countmath::end_if_over(db, &ev.guild, ch, ev.at_ms);
+        if let Some(out) = crate::countmath::during(db, settings, ev, xp_on, roll) {
+            return out;
+        }
         let key = format!("count:{ch}");
         let st = d.get(&key).unwrap_or_else(|| json!({}));
         let (n, record) = (st["n"].as_i64().unwrap_or(0), st["record"].as_i64().unwrap_or(0));
-        return match check_count(n, st["last"].as_str(), user, &ev.text, one) {
+        // two people sent the same number at once: the slower one isn't breaking anything
+        let raced = n > 0
+            && read_number(&ev.text) == Some(n as f64)
+            && st["last"].as_str().is_some_and(|l| l != user)
+            && st["at"].as_i64().is_some_and(|t| (0..=RACE_MS).contains(&(ev.at_ms - t)));
+        if raced {
+            ended.push(react("⏱️"));
+            return ended;
+        }
+        let out = match check_count(n, st["last"].as_str(), user, &ev.text, one) {
             Turn::Skip => Vec::new(),
             Turn::Right(value) => {
                 d.set(
                     &key,
-                    &json!({ "n": value, "last": user, "record": record.max(value), "msg": ev.id, "lastValue": value }),
+                    &json!({
+                        "n": value, "last": user, "record": record.max(value), "msg": ev.id, "lastValue": value,
+                        "at": ev.at_ms,
+                    }),
                 );
                 let total = d.add(&format!("cu:{user}"), 1);
                 let every = settings.int(&ev.guild, MODULE, "saveEvery");
@@ -250,6 +414,7 @@ pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent) -> Vec<Action
                 if settings.bool(&ev.guild, MODULE, "reactions") {
                     out.insert(0, react(if value > record && value % 100 == 0 { "🎉" } else { "✅" }));
                 }
+                out.extend(crate::countmath::after_count(db, settings, ev, value, xp_on, roll));
                 out
             }
             Turn::Wrong(why)
@@ -269,12 +434,23 @@ pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent) -> Vec<Action
                 } else {
                     format!(" Best: **{record}**.")
                 };
-                vec![
-                    react("❌"),
-                    say(ch, format!("💥 <@{user}> broke the count at **{n}**: {why}. Start again from **1**!{tail}")),
-                ]
+                let mut out = vec![react("❌")];
+                let mut text = format!("💥 <@{user}> broke the count at **{n}**: {why}. Start again from **1**!{tail}");
+                if n > 0 {
+                    let (line, more) = ruined(&d, settings, ev, "count");
+                    if let Some(line) = line {
+                        text = format!("{text}\n{line}");
+                    }
+                    out.push(say(ch, text));
+                    out.extend(more);
+                } else {
+                    out.push(say(ch, text));
+                }
+                out
             }
         };
+        ended.extend(out);
+        return ended;
     }
     let key = format!("chain:{ch}");
     let st = d.get(&key).unwrap_or_else(|| json!({}));
@@ -304,13 +480,19 @@ pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent) -> Vec<Action
         }
         Turn::Wrong(why) => {
             d.set(&key, &json!({ "word": null, "lastUser": null, "used": [], "record": record }));
-            vec![
-                react("❌"),
-                say(
-                    ch,
-                    format!("💥 <@{user}> broke the chain after **{}** words: {why}. New chain: any word!", used.len()),
-                ),
-            ]
+            let mut text =
+                format!("💥 <@{user}> broke the chain after **{}** words: {why}. New chain: any word!", used.len());
+            let mut more = Vec::new();
+            if !used.is_empty() {
+                let (line, extra) = ruined(&d, settings, ev, "word chain");
+                if let Some(line) = line {
+                    text = format!("{text}\n{line}");
+                }
+                more = extra;
+            }
+            let mut out = vec![react("❌"), say(ch, text)];
+            out.extend(more);
+            out
         }
     }
 }

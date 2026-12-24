@@ -2090,6 +2090,38 @@ impl Desk {
         Ok(v)
     }
     // List pages
+    /// The server's custom commands for the Commands page: how each is used and what it replies.
+    pub fn custom_commands(&self, guild: &str) -> Result<Value, String> {
+        let bot = self.bot()?;
+        let prefix = gb_core::tags::prefixes(&bot.settings, guild).into_iter().next().unwrap_or_else(|| "?".into());
+        let d = gb_core::store::Data { db: &bot.db, guild, module: gb_core::tags::MODULE };
+        let mut list: Vec<Value> = d
+            .list("cc:")
+            .into_iter()
+            .map(|(_, c)| {
+                let name = c["name"].as_str().unwrap_or("").to_string();
+                let trigger = c["trigger"].as_str().unwrap_or("command").to_string();
+                let phrase = c["phrase"].as_str().map(str::to_string).unwrap_or_else(|| name.clone());
+                let replies: Vec<Value> = gb_core::tags::replies(c["response"].as_str().unwrap_or(""))
+                    .into_iter()
+                    .map(|r| Value::from(r.chars().take(400).collect::<String>()))
+                    .collect();
+                json!({
+                    "name": name,
+                    "trigger": trigger,
+                    "phrase": phrase,
+                    "title": c["title"],
+                    "replies": replies,
+                    "image": c["image"],
+                    "buttons": c["buttons"].as_array().map(|b| b.len()).unwrap_or(0),
+                    "cooldown": c["cooldown"].as_i64().unwrap_or(0),
+                    "uses": c["uses"].as_i64().unwrap_or(0),
+                })
+            })
+            .collect();
+        list.sort_by_key(|c| c["name"].as_str().unwrap_or("").to_lowercase());
+        Ok(json!({ "prefix": prefix, "commands": list }))
+    }
     pub fn panel(&self, guild: &str, panel: &str) -> Result<Value, String> {
         self.bot()?.panel_view(guild, panel)
     }
@@ -2114,9 +2146,73 @@ impl Desk {
     pub fn permission_set(&self, guild: &str, key: &str, roles: &[String]) -> Result<(), String> {
         self.bot()?.permission_set(guild, key, roles)
     }
+    // The member list. `user`: who is signed in on the web dashboard (None: the person running the bot).
+    pub fn members_list(
+        &self,
+        guild: &str,
+        q: &str,
+        rank: &str,
+        cursor: usize,
+        user: Option<&str>,
+    ) -> Result<Value, String> {
+        self.bot()?.members_list(guild, q, rank, cursor, caller(user))
+    }
+    /// One change to a member: "nick", "role", "timeout", "kick" or "ban". Gives the sentence to show.
+    #[allow(clippy::too_many_arguments)]
+    pub fn member_change(
+        &self,
+        guild: &str,
+        user: Option<&str>,
+        what: &str,
+        target: &str,
+        text: &str,
+        role: &str,
+        add: bool,
+        minutes: i64,
+        delete_days: i64,
+    ) -> Result<Value, String> {
+        if !self.runner.is_running() {
+            return Err("Start the bot first: changes to members are made in Discord.".into());
+        }
+        let bot = self.bot()?;
+        let who = caller(user);
+        let (actions, said) = match what {
+            "nick" => bot.member_nick(guild, who, target, text)?,
+            "role" => bot.member_role(guild, who, target, role, add)?,
+            other => bot.member_punish(guild, who, target, other, minutes, text, delete_days)?,
+        };
+        self.runner.act(guild, actions)?;
+        Ok(serde_json::json!({ "said": said }))
+    }
+    // Your own modules (the Build page)
+    pub fn automations(&self, guild: &str) -> Result<Value, String> {
+        Ok(self.bot()?.automations_view(guild))
+    }
+    pub fn automation_save(&self, guild: &str, id: Option<i64>, module: &Value) -> Result<Value, String> {
+        Ok(serde_json::json!({ "id": self.bot()?.automation_save(guild, id, module)? }))
+    }
+    pub fn automation_delete(&self, guild: &str, id: i64) -> Result<(), String> {
+        self.bot()?.automation_delete(guild, id)
+    }
+    pub fn automation_on(&self, guild: &str, id: i64, on: bool) -> Result<(), String> {
+        self.bot()?.automation_on(guild, id, on)
+    }
     // Role menus
     pub fn role_menus(&self, guild: &str) -> Result<Value, String> {
         Ok(self.bot()?.role_menus(guild))
+    }
+    /// Makes a role menu, or changes or moves one that is posted, from the dashboard.
+    pub fn role_menu_save(&self, guild: &str, message: Option<&str>, menu: &Value) -> Result<Value, String> {
+        if !self.runner.is_running() {
+            return Err("Start the bot first: the menu is a message in Discord.".into());
+        }
+        let (said, actions) = self.bot()?.role_menu_save(guild, message, menu)?;
+        self.runner.act(guild, actions)?;
+        Ok(serde_json::json!({ "said": said }))
+    }
+    /// How a role menu from the builder will look in Discord.
+    pub fn role_menu_preview(&self, guild: &str, menu: &Value) -> Result<Value, String> {
+        self.bot()?.role_menu_preview(guild, menu)
     }
     pub fn role_menu_delete(&self, guild: &str, message: &str) -> Result<(), String> {
         if !self.runner.is_running() {
@@ -2235,6 +2331,13 @@ fn not_a_token(t: &str) -> String {
         "That looks like a client secret, not a bot token. The token is on the Bot page: press Reset Token and copy what appears.".into()
     } else {
         "That does not look like a bot token (it has three parts separated by dots). Press Reset Token on the Bot page and copy it again.".into()
+    }
+}
+
+fn caller(user: Option<&str>) -> gb_core::members::Caller<'_> {
+    match user {
+        Some(u) => gb_core::members::Caller::User(u),
+        None => gb_core::members::Caller::Owner,
     }
 }
 

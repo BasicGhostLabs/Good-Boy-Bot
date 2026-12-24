@@ -794,10 +794,10 @@
               {
                 type: 'button',
                 class: 'plain gbm-btn gbm-ghost small',
-                onclick: () => call('control', { do: 'shuffle' }, 'Shuffled'),
+                onclick: () => call('control', { do: 'mix' }, 'Mixed up'),
               },
               icon('shuffle', 16),
-              ' Shuffle',
+              ' Mix up',
             )
           : null,
         rows.length
@@ -1396,10 +1396,16 @@
       h(
         'div',
         { class: 'gbm-controls' },
-        btn('shuffle', 'Shuffle the queue', () => call('control', { do: 'shuffle' }, 'Shuffled'), {
-          disabled: !d.connected || (d.queueLength ?? 0) < 2,
-          cls: 'gbm-toggle',
-        }),
+        btn(
+          'shuffle',
+          d.shuffle ? 'Shuffle: on' : 'Shuffle: off',
+          () => call('control', { do: 'shuffle' }, d.shuffle ? 'Shuffle off' : 'Shuffle on'),
+          {
+            disabled: !d.connected,
+            cls: `gbm-toggle${d.shuffle ? ' on' : ''}`,
+            pressed: !!d.shuffle,
+          },
+        ),
         btn('prev', 'Back', () => call('control', { do: 'back' }), { disabled: !d.hasBack }),
         h(
           'button',

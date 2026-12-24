@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Good Boy release notes from v4/CHANGELOG.md: python3 v4-notes.py 4.1.0 > notes.md
-# The version's own notes, with the topic notes that came with it (## Topic -> ### Topic), the members-only summary left out.
+# The version's own notes in the update log layout (docs/WHATS-NEW-LAYOUT.md), the members-only summary left out.
 import re, sys
 
 version = sys.argv[1].lstrip('v')
@@ -26,10 +26,16 @@ for raw in text.splitlines():
         cur.append(raw.rstrip())
 
 body = '\n'.join(sections.get(version, [])).split('\nPrototype, not for distribution.')[0].strip()
-body = re.sub(r'\n{3,}', '\n\n', body)
-intro = ('Installed copies of version 3 offer to update to it by themselves: your settings, levels, coins and license come with you, '
-         'and version 3 is put back if anything goes wrong.')
+# the update's name and tagline (comment lines) go under the version heading; sections become ## headings
+name = re.search(r'<!--\s*name:\s*(.+?)\s*-->', body)
+tagline = re.search(r'<!--\s*tagline:\s*(.+?)\s*-->', body)
+body = re.sub(r'^<!--.*?-->\s*$', '', body, flags=re.M)
+body = re.sub(r'^### ', '## ', body, flags=re.M)
+body = re.sub(r'\n{3,}', '\n\n', body).strip()
 files = ('**Download:** Good-Boy-4-Setup.exe installs Good Boy. Good-Boy-4.exe is the same program without an installer '
-         '(used by the update from version 3 and by web hosts), and Good-Boy-4-no-window.exe is for web hosts.')
-out = [f'# Good Boy {version}', '', intro, '', '## What changed', '', body or 'See v4/CHANGELOG.md.', '', files]
+         '(for web hosts), and Good-Boy-4-no-window.exe is for web hosts.')
+out = [f'# {version}' + (f': {name.group(1)}' if name else '')]
+if tagline:
+    out += ['', tagline.group(1)]
+out += ['', body or 'See v4/CHANGELOG.md.', '', files]
 print('\n'.join(out))

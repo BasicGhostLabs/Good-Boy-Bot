@@ -140,7 +140,7 @@ pub fn to_log(settings: &Settings, guild: &str, kind: &str, card: Card) -> Optio
     Some(Action::Send { channel: log_channel(settings, guild, kind)?, card, ping: Vec::new(), roles: Vec::new() })
 }
 /// Is this one of the log channels? (Deleting or editing messages there is not logged again.)
-fn is_log_channel(settings: &Settings, guild: &str, channel: &str) -> bool {
+pub(crate) fn is_log_channel(settings: &Settings, guild: &str, channel: &str) -> bool {
     ["logChannel", "serverLogChannel"]
         .iter()
         .chain(KINDS.iter().map(|k| &k.key))

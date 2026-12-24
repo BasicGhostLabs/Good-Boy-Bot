@@ -220,12 +220,124 @@ async fn kick(web: &reqwest::Client, slug: &str) -> Result<Vec<FeedItem>, String
         author: ls["categories"][0]["name"].as_str().unwrap_or(user).to_string(),
     }])
 }
+/// A browser's way of asking, for sites that turn away anything else.
+const BROWSER: &str =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+async fn page(web: &reqwest::Client, url: &str, extra: &[(&str, &str)], site: &str) -> Result<(u16, String), String> {
+    let mut rq = web
+        .get(url)
+        .header("User-Agent", BROWSER)
+        .header("Accept-Language", "en-US,en;q=0.9")
+        .timeout(std::time::Duration::from_secs(15));
+    for (k, v) in extra {
+        rq = rq.header(*k, *v);
+    }
+    let r = rq.send().await.map_err(|_| format!("{site} didn't answer. It will be tried again."))?;
+    let status = r.status().as_u16();
+    let b = r.bytes().await.map_err(|_| format!("{site} didn't answer. It will be tried again."))?;
+    if b.len() > 6_000_000 {
+        return Err(format!("{site} sent too much. It will be tried again."));
+    }
+    Ok((status, String::from_utf8_lossy(&b).into_owned()))
+}
+/// TikTok: the creator's latest videos, plus a live when they are live. A live check that fails doesn't stop the
+/// videos from being checked.
+async fn tiktok(web: &reqwest::Client, name: &str) -> Result<Vec<FeedItem>, String> {
+    let (status, html) = page(web, &format!("https://www.tiktok.com/embed/@{name}"), &[], "TikTok").await?;
+    if status == 404 {
+        return Err("That TikTok account doesn't exist.".into());
+    }
+    if !(200..300).contains(&status) {
+        return Err("TikTok didn't answer. It will be tried again.".into());
+    }
+    let mut items = gb_core::social::tiktok_videos(&html, name)?;
+    let live = format!(
+        "https://www.tiktok.com/api-live/user/room/?aid=1988&app_name=tiktok_web&device_platform=web_pc&sourceType=54&uniqueId={name}"
+    );
+    if let Ok((200, body)) = page(web, &live, &[("Accept", "application/json")], "TikTok").await {
+        if let Some(item) = gb_core::social::tiktok_live(&body, name) {
+            items.insert(0, item);
+        }
+    }
+    Ok(items)
+}
+/// Instagram: the account's latest posts, from the answer Instagram's own web app uses.
+async fn instagram(web: &reqwest::Client, name: &str) -> Result<Vec<FeedItem>, String> {
+    let url = format!("https://i.instagram.com/api/v1/users/web_profile_info/?username={name}");
+    let (status, body) =
+        page(web, &url, &[("x-ig-app-id", "936619743392459"), ("Accept", "application/json")], "Instagram").await?;
+    if status == 404 {
+        return Err("That Instagram account doesn't exist.".into());
+    }
+    if status == 429 || status == 401 || status == 403 {
+        return Err("Instagram is asking Good Boy to slow down. It will be tried again.".into());
+    }
+    if !(200..300).contains(&status) {
+        return Err("Instagram didn't answer. It will be tried again.".into());
+    }
+    gb_core::social::instagram_posts(&body, name)
+}
+/// Where X posts are read from. X charges for its own API, so Good Boy uses FxTwitter's free public one (the same
+/// people who run fxtwitter.com), with no X account or key on our side. Another service with the same answers can be
+/// used by setting GOODBOY_X_SOURCE to its address.
+fn x_source() -> String {
+    std::env::var("GOODBOY_X_SOURCE")
+        .ok()
+        .map(|s| s.trim().trim_end_matches('/').to_string())
+        .filter(|s| s.starts_with("https://"))
+        .unwrap_or_else(|| "https://api.fxtwitter.com".into())
+}
+/// X: the account's latest posts. The full list is asked for first; when that fails, the list of posts with
+/// pictures and videos (a separate answer that keeps working when the other one doesn't).
+async fn x(web: &reqwest::Client, name: &str) -> Result<Vec<FeedItem>, String> {
+    let base = x_source();
+    let mut why = "X didn't answer. It will be tried again.".to_string();
+    for path in ["statuses?count=20&with_replies=1", "media?count=20"] {
+        let url = format!("{base}/2/profile/{name}/{path}");
+        let sent = web
+            .get(&url)
+            .header("User-Agent", "GoodBoy (Discord bot; https://www.basicghostlabs.com/goodboy)")
+            .header("Accept", "application/json")
+            .timeout(std::time::Duration::from_secs(20))
+            .send()
+            .await;
+        let Ok(r) = sent else { continue };
+        let status = r.status().as_u16();
+        let Ok(b) = r.bytes().await else { continue };
+        if b.len() > 4_000_000 {
+            continue;
+        }
+        let body = String::from_utf8_lossy(&b);
+        if status == 404 && body.contains("NOT_FOUND") && path.starts_with("statuses") {
+            return Err("That X account doesn't exist, or it has no posts.".into());
+        }
+        if status == 429 {
+            why = "X is asking Good Boy to slow down. It will be tried again.".into();
+            continue;
+        }
+        if !(200..300).contains(&status) {
+            continue;
+        }
+        if status == 204 {
+            return Ok(Vec::new());
+        }
+        match gb_core::social::x_posts(&body, name) {
+            Ok(items) => return Ok(items),
+            Err(e) if e.contains("doesn't exist") || e.contains("private") => return Err(e),
+            Err(e) => why = e,
+        }
+    }
+    Err(why)
+}
 /// A provider's items right now.
 pub async fn items(web: &reqwest::Client, provider: &str, target: &str) -> Result<Vec<FeedItem>, String> {
     match provider {
         "twitch" => twitch_live(web, target).await,
         "bluesky" => bluesky(web, target).await,
         "kick" => kick(web, target).await,
+        "tiktok" => tiktok(web, target).await,
+        "instagram" => instagram(web, target).await,
+        "x" => x(web, target).await,
         "freegames" => {
             let body = text(web, &free_games_url(target), 2_000_000).await?;
             // an empty list comes back as an object with a status message, which just means nothing is free right now
@@ -259,6 +371,11 @@ pub async fn resolve(web: &reqwest::Client, provider: &str, lookup: &str) -> Res
             bluesky(web, lookup).await?;
             Ok(lookup.to_string())
         }
+        // a name X says isn't there is refused now; X being slow is not a reason to refuse the feed
+        "x" => match x(web, lookup).await {
+            Err(e) if e.contains("doesn't exist") => Err(e),
+            _ => Ok(lookup.to_string()),
+        },
         _ => Ok(lookup.to_string()),
     }
 }
