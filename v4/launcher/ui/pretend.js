@@ -2022,15 +2022,42 @@
     whatsnew: async () => {
       await wait(100);
       return {
-        version: '4.1.1',
+        version: '4.5.0',
         sections: [
           {
-            title: '4.1.1',
-            body: '**`/rank` works again.** It stopped with "something went wrong".\n\n**The phone dashboard uses the whole screen again.**',
+            title: '4.5.0',
+            body: [
+              "<!-- name: The New Year's Update -->",
+              '<!-- tagline: Safer servers, an easier dashboard and a lot more to play with. -->',
+              '',
+              '**🚨 Hacked accounts are stopped.** When an account starts posting the same scam everywhere, Good Boy removes the posts and locks it until staff check.',
+              '',
+              '**🛡️ Security check-up.** `/security check` scores your server out of 100 and fixes most problems with one button.',
+              '',
+              '### The dashboard',
+              '',
+              '**🧭 Easy setup for every module.** Each module shows only the few settings it needs, as steps that tick off. Everything else is under Advanced settings.',
+              '',
+              '**🔍 One search for everything.** Press Ctrl+K and type to find any module or setting.',
+              '',
+              '**👥 A real member list.** See staff first, with roles and IDs, and change nicknames, roles, time outs, kicks and bans if your role allows it.',
+              '',
+              '**⌨️ A Commands page that keeps itself up to date.** New commands show up on their own, and your custom commands show what they reply.',
+              '',
+              '### Smaller fixes',
+              '',
+              '- Light colors no longer leave the side menu dark.',
+              '- Dropdowns show plain words instead of codes.',
+              '- Modules are sorted by what needs setup first, then A to Z.',
+            ].join('\n'),
           },
           {
-            title: '4.0.0',
-            body: '**Good Boy, rebuilt.** The same bot, written again for speed.\n\n### Color pickers\n- A real color picker in the dashboard.\n- Swatches in Discord.',
+            title: '4.4.2',
+            body: '**Automatic updates work again.** Versions 4.4.0 and 4.4.1 were built without the key that lets Good Boy trust new versions. Install 4.4.2 once by hand.',
+          },
+          {
+            title: '4.4.0',
+            body: '**Text-to-speech sounds like a person.** Natural voices now read the chat aloud.\n\n**One music player for all your music bots.** Whoever presses play gets a free music bot.\n\n**Levels.** `/xp import` brings levels over from MEE6.\n\n**Money and games.** Trading, quests and new games.',
           },
         ],
       };

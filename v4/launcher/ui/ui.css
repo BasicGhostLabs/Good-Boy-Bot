@@ -4275,3 +4275,255 @@ div.navgroup {
     margin-left: 0;
   }
 }
+
+/* What's new: a banner for the newest update, a card per feature, folded fixes and the earlier updates */
+.nbanner {
+  --nb: var(--accent);
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 34px 32px 28px;
+  color: #fff;
+  background:
+    radial-gradient(70% 120% at 95% 10%, color-mix(in srgb, var(--nb) 55%, transparent), transparent 65%),
+    radial-gradient(70% 120% at 5% 100%, rgba(74, 150, 255, 0.55), transparent 65%),
+    linear-gradient(135deg, #2a1f78, #120e3a 60%, #1a1456);
+  background-size: 160% 160%;
+  animation: nbshift 12s ease-in-out infinite alternate;
+  box-shadow: 0 20px 50px -24px color-mix(in srgb, var(--nb) 60%, transparent);
+}
+@keyframes nbshift {
+  from {
+    background-position: 0% 0%;
+  }
+  to {
+    background-position: 100% 100%;
+  }
+}
+.nbanner > * {
+  position: relative;
+}
+:root[data-look] .nbanner h2,
+:root .nbanner h2 {
+  margin: 8px 0 8px;
+  font: 400 clamp(30px, 4.4vw, 48px) / 1.08 var(--display, inherit);
+  letter-spacing: 0.005em;
+  color: #fff;
+  text-shadow: -3px 3px 0 rgba(10, 8, 40, 0.55);
+}
+.nbanner p {
+  margin: 0;
+  max-width: 640px;
+  font-size: 17px;
+  opacity: 0.92;
+}
+.nver {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #1a1300;
+  background: var(--nb);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+.nstats {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.nstats span {
+  font-size: 13px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+/* gold paw prints and sparkles drifting up behind the banner */
+.nconfetti {
+  position: absolute !important;
+  inset: 0;
+  pointer-events: none;
+}
+.nconfetti i {
+  position: absolute;
+  bottom: -30px;
+  left: calc(var(--k) * 7.3%);
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  background: var(--nb);
+  -webkit-mask:
+    radial-gradient(circle at 50% 70%, #000 34%, transparent 36%),
+    radial-gradient(circle at 20% 30%, #000 14%, transparent 16%),
+    radial-gradient(circle at 50% 18%, #000 14%, transparent 16%),
+    radial-gradient(circle at 80% 30%, #000 14%, transparent 16%);
+  mask:
+    radial-gradient(circle at 50% 70%, #000 34%, transparent 36%),
+    radial-gradient(circle at 20% 30%, #000 14%, transparent 16%),
+    radial-gradient(circle at 50% 18%, #000 14%, transparent 16%),
+    radial-gradient(circle at 80% 30%, #000 14%, transparent 16%);
+  animation: nfloat 7s linear infinite;
+  animation-delay: calc(var(--k) * -0.53s);
+}
+.nconfetti i:nth-child(3n) {
+  background: #7cc4ff;
+  width: 10px;
+  height: 10px;
+}
+@keyframes nfloat {
+  0% {
+    transform: translateY(0) rotate(-15deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(-260px) rotate(20deg);
+    opacity: 0;
+  }
+}
+.nintro {
+  margin: 0;
+  font-size: 16px;
+}
+.ntopic {
+  margin: 10px 0 0;
+  font-size: 19px;
+}
+.ncards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+.ncard {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  animation: nin 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 70ms);
+  transition:
+    transform 0.2s,
+    border-color 0.2s;
+}
+.ncard:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+}
+.ncard:hover .nicon {
+  transform: scale(1.12) rotate(-6deg);
+}
+@keyframes nin {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.nicon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.ntext h3 {
+  margin: 2px 0 4px;
+  font-size: 16px;
+}
+.ntext p,
+.ntext ul {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.npic {
+  grid-column: 1 / -1;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.ncards.small .ncard {
+  padding: 14px;
+  animation: none;
+}
+.ncards.small .nicon {
+  width: 38px;
+  height: 38px;
+  font-size: 19px;
+}
+.nfixes {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 18px;
+  background: var(--panel);
+}
+.nfixes summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.nfixes ul {
+  margin: 10px 0 0;
+  color: var(--ink-2);
+}
+.nold summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  cursor: pointer;
+}
+.nchips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.nchips span {
+  font-size: 12px;
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nbanner,
+  .nconfetti i,
+  .ncard {
+    animation: none;
+  }
+  .nconfetti {
+    display: none;
+  }
+}
+html[data-motion='less'] .nbanner,
+html[data-motion='less'] .ncard {
+  animation: none;
+}
+html[data-motion='less'] .nconfetti {
+  display: none;
+}
+@media (max-width: 760px) {
+  .nbanner {
+    padding: 26px 20px 22px;
+  }
+  .ncards {
+    grid-template-columns: 1fr;
+  }
+}

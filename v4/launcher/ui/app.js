@@ -12124,19 +12124,191 @@
     }
     return out.length ? out : [h('p', { class: 'muted' }, 'No notes for this version.')];
   }
+  // What's new. Each update's notes in CHANGELOG.md follow one layout (docs/WHATS-NEW-LAYOUT.md), and this page turns
+  // them into a banner, a card per feature and a folded list of smaller fixes.
+  const NEWS_ICONS = [
+    [/hack|secur|lock|raid|nuke|panic|alert|protect/i, '🛡️'],
+    [/music|song|playlist|player/i, '🎵'],
+    [/voice|speech|tts|call/i, '🔊'],
+    [/ticket/i, '🎫'],
+    [/level|xp|rank|prestige|season/i, '📈'],
+    [/money|coin|econom|shop|trade|item/i, '💰'],
+    [/game|poker|fish|count|puzzle/i, '🎲'],
+    [/welcome|greet|member/i, '👋'],
+    [/update|install|version/i, '🔄'],
+    [/backup|restore|chat can be put back/i, '💾'],
+    [/remind|event|calendar/i, '⏰'],
+    [/setting|dashboard|page|look|color|theme/i, '🎨'],
+    [/command|menu|button/i, '⌨️'],
+    [/minecraft/i, '⛏️'],
+  ];
+  const EMOJI_START = /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u;
+  /** One update's notes as parts: its name and tagline, intro lines, feature cards, topics and folded fixes. */
+  function newsParts(body) {
+    const p = { name: null, tagline: null, color: null, intro: [], groups: [{ title: null, cards: [] }], fixes: [] };
+    let card = null,
+      fixes = false,
+      summary = false;
+    for (const raw of String(body || '').split('\n')) {
+      const t = raw.trim();
+      const meta = /^<!--\s*(name|tagline|color):\s*(.+?)\s*-->$/i.exec(t);
+      if (meta) {
+        p[meta[1].toLowerCase()] = meta[2];
+        continue;
+      }
+      if (t.startsWith('<!--')) {
+        if (/^<!--\s*members\s*-->$/i.test(t)) summary = true;
+        if (/^<!--\s*\/members\s*-->$/i.test(t)) summary = false;
+        continue;
+      }
+      if (summary || !t) continue;
+      const head = /^#{2,4} (.*)$/.exec(t);
+      if (head) {
+        card = null;
+        fixes = /fix|small|other|tweak/i.test(head[1]);
+        if (!fixes) p.groups.push({ title: head[1], cards: [] });
+        continue;
+      }
+      if (fixes) {
+        p.fixes.push(t.replace(/^[-*] /, ''));
+        continue;
+      }
+      const pic = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(t);
+      if (pic && card) {
+        card.pic = { alt: pic[1], src: pic[2] };
+        continue;
+      }
+      const feat = /^\*\*(.+?)\*\*\s*(.*)$/.exec(t);
+      if (feat) {
+        let title = feat[1].replace(/[.:]$/, '');
+        const e = EMOJI_START.exec(title);
+        let icon = e ? e[1] : null;
+        if (e) title = title.slice(e[0].length);
+        icon ||= (NEWS_ICONS.find(([re]) => re.test(title)) || [null, '✨'])[1];
+        card = { icon, title, text: feat[2] ? [feat[2]] : [], list: [] };
+        p.groups.at(-1).cards.push(card);
+        continue;
+      }
+      if (/^[-*] /.test(t) && card) card.list.push(t.slice(2));
+      else if (card) card.text.push(t);
+      else p.intro.push(t);
+    }
+    p.groups = p.groups.filter((g) => g.cards.length);
+    return p;
+  }
+  function newsCard(c, i) {
+    return h(
+      'article',
+      { class: 'ncard', style: `--i:${i}` },
+      h('span', { class: 'nicon', 'aria-hidden': 'true' }, c.icon),
+      h(
+        'div',
+        { class: 'ntext' },
+        h('h3', {}, c.title),
+        c.text.map((t) => h('p', {}, noteInline(t))),
+        c.list.length
+          ? h(
+              'ul',
+              {},
+              c.list.map((t) => h('li', {}, noteInline(t))),
+            )
+          : null,
+      ),
+      c.pic ? h('img', { class: 'npic', src: c.pic.src, alt: c.pic.alt, loading: 'lazy' }) : null,
+    );
+  }
+  function newsFixes(list) {
+    return list.length
+      ? h(
+          'details',
+          { class: 'nfixes' },
+          h('summary', {}, `Smaller fixes (${list.length})`),
+          h(
+            'ul',
+            {},
+            list.map((t) => h('li', {}, noteInline(t))),
+          ),
+        )
+      : null;
+  }
   function pageWhatsNew() {
-    const box = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading…'));
+    const box = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
     call('whatsnew').then(
       (r) => {
-        box.replaceChildren(
-          ...r.sections.map((s, i) =>
+        const [latest, ...older] = r.sections;
+        if (!latest) return box.replaceChildren(h('p', { class: 'muted' }, 'No notes yet.'));
+        const p = newsParts(latest.body);
+        let n = 0;
+        const banner = h(
+          'section',
+          { class: 'nbanner', style: p.color ? `--nb:${p.color}` : null },
+          h(
+            'div',
+            { class: 'nconfetti', 'aria-hidden': 'true' },
+            Array.from({ length: 14 }, (_, k) => h('i', { style: `--k:${k}` })),
+          ),
+          h('span', { class: 'nver' }, `Version ${latest.title}`),
+          h('h2', {}, p.name || `Good Boy ${latest.title}`),
+          p.tagline || p.intro[0] ? h('p', {}, noteInline(p.tagline || p.intro[0])) : null,
+          h(
+            'div',
+            { class: 'nstats' },
             h(
-              'details',
-              { class: 'card news', open: i < 2 },
-              h('summary', {}, h('b', {}, s.title)),
-              noteBlocks(s.body),
+              'span',
+              {},
+              plural(
+                p.groups.reduce((a, g) => a + g.cards.length, 0),
+                'new thing',
+                'new things',
+              ),
+            ),
+            p.fixes.length ? h('span', {}, plural(p.fixes.length, 'fix', 'fixes')) : null,
+          ),
+        );
+        box.replaceChildren(
+          banner,
+          ...(p.tagline ? p.intro : p.intro.slice(1)).map((t) => h('p', { class: 'nintro' }, noteInline(t))),
+          ...p.groups.map((g) =>
+            h(
+              'div',
+              { class: 'ngroup' },
+              g.title ? h('h2', { class: 'ntopic' }, g.title) : null,
+              h(
+                'div',
+                { class: 'ncards' },
+                g.cards.map((c) => newsCard(c, n++)),
+              ),
             ),
           ),
+          newsFixes(p.fixes),
+          older.length ? h('h2', { class: 'ntopic' }, 'Earlier updates') : null,
+          ...older.map((s) => {
+            const q = newsParts(s.body);
+            const cards = q.groups.flatMap((g) => g.cards);
+            return h(
+              'details',
+              { class: 'card nold' },
+              h(
+                'summary',
+                {},
+                h('b', {}, q.name ? `${s.title} · ${q.name}` : s.title),
+                h(
+                  'span',
+                  { class: 'nchips' },
+                  cards.slice(0, 4).map((c) => h('span', {}, `${c.icon} ${c.title}`)),
+                ),
+              ),
+              q.intro.map((t) => h('p', {}, noteInline(t))),
+              cards.length
+                ? h(
+                    'div',
+                    { class: 'ncards small' },
+                    cards.map((c, k) => newsCard(c, k)),
+                  )
+                : null,
+              newsFixes(q.fixes),
+            );
+          }),
         );
       },
       (e) => box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e))),
@@ -12146,7 +12318,11 @@
         'div',
         { class: 'head' },
         h('h1', {}, "What's new"),
-        h('p', { class: 'muted' }, `Good Boy ${(S.o && S.o.version) || ''} and what came with each update`),
+        h(
+          'p',
+          { class: 'muted' },
+          `You're on Good Boy ${(S.o && S.o.version) || ''}. Here's what came with each update.`,
+        ),
       ),
       box,
     ];
