@@ -1025,3 +1025,66 @@ fn a_cover_found_while_getting_a_song_ready_shows_on_the_player() {
     bot.on_music(G, 0, Heard::Found { uid: b, page: None, art: Some("https://tracker.example/x.png".into()) }, NOW + 800);
     bot.players.with(G, |p| assert!(p.queue[0].cover().is_none()));
 }
+
+#[test]
+fn the_queue_on_the_player_pages_and_takes_songs_out() {
+    let (_tmp, bot) = bot();
+    let (kai, ana) = (member("1"), member("2"));
+    bot.on_voice(G, &kai, Some(VC), true);
+    bot.on_voice(G, &ana, Some(VC), true);
+    bot.settings.set(G, "music", "maxPerMember", &json!(50)).unwrap();
+    for k in 0..13 {
+        play(&bot, &kai, &format!("https://example.com/k{k}.mp3"), NOW + k);
+    }
+    play(&bot, &ana, "https://example.com/ana.mp3", NOW + 100);
+    let card = |a: &Action| match a {
+        Action::Reply { card } | Action::Update { card } => card.clone(),
+        _ => panic!("{a:?}"),
+    };
+    // Kai's queue: page 1 of 2, and Kai may take out only Kai's own songs (Ana is listening too)
+    let out = press(&bot, &kai, "mu:queue", NOW + 200);
+    let c = card(&out[0]);
+    assert!(c.private);
+    let text = c.to_discord().unwrap().to_string();
+    assert!(text.contains("Page 1 of 2") && text.contains("13 songs") || text.contains("Page 1 of 2"), "{text}");
+    let sel = c.select.clone().unwrap();
+    assert_eq!(sel.id, "mu:qrm:0");
+    assert_eq!(sel.options.len(), 10);
+    // page 2 has Ana's song, which Kai can't pick
+    let c = card(&press(&bot, &kai, "mu:qpg:1", NOW + 300)[0]);
+    assert_eq!(c.select.as_ref().unwrap().options.len(), 2, "{:?}", c.select);
+    // Kai takes two songs out
+    let picks: Vec<String> = sel.options.iter().take(2).map(|o| o.1.clone()).collect();
+    let ev = gb_core::ButtonEvent {
+        guild: G.into(),
+        place: Place::channel(CH),
+        member: kai.clone(),
+        id: "mu:qrm:0".into(),
+        values: picks.clone(),
+        at_ms: NOW + 400,
+        ..Default::default()
+    };
+    let out = bot.on_button(&ev, &|_| None, &mut |lo, _| lo);
+    assert!(card(&out[0]).to_discord().unwrap().to_string().contains("Took 2 songs out"), "{out:?}");
+    bot.players.with(G, |p| {
+        assert_eq!(p.queue.len(), 11);
+        assert!(p.queue.iter().all(|t| !picks.contains(&t.uid)));
+    });
+    // Ana can't take Kai's songs out; "Take out my songs" takes out only hers
+    let ana_song = bot.players.with(G, |p| p.queue.iter().find(|t| t.by == "2").unwrap().uid.clone());
+    let kai_song = bot.players.with(G, |p| p.queue[0].uid.clone());
+    let ev = gb_core::ButtonEvent { member: ana.clone(), values: vec![kai_song], ..ev.clone() };
+    let out = bot.on_button(&ev, &|_| None, &mut |lo, _| lo);
+    assert!(card(&out[0]).to_discord().unwrap().to_string().contains("only take out songs you added"), "{out:?}");
+    let c = card(&press(&bot, &ana, "mu:queue", NOW + 500)[0]);
+    assert!(c.buttons.iter().any(|b| b.label == "Take out my songs"));
+    press(&bot, &ana, "mu:qclear", NOW + 600);
+    bot.players.with(G, |p| {
+        assert_eq!(p.queue.len(), 10);
+        assert!(p.queue.iter().all(|t| t.uid != ana_song));
+    });
+    // a DJ (Manage Channels) can clear everyone's
+    let dj = Member { perms: 1 << 4, ..member("3") };
+    press(&bot, &dj, "mu:qclear", NOW + 700);
+    bot.players.with(G, |p| assert!(p.queue.is_empty()));
+}

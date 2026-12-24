@@ -1081,7 +1081,136 @@ impl Music<'_> {
             }
             return self.play_playlist(&ev.member, r, Some(picked), false, ev.at_ms);
         }
+        if let Some(page) = rest.strip_prefix("qpg:") {
+            return vec![Action::Update { card: self.queue_card(&ev.member, page.parse().unwrap_or(0), None) }];
+        }
+        if let Some(page) = rest.strip_prefix("qrm:") {
+            let page = page.parse().unwrap_or(0);
+            // who may take out which song is worked out first (it looks at the player too)
+            let picked: Vec<Track> = self.players.with(&self.key(), |p| p.queue.iter().filter(|t| ev.values.contains(&t.uid)).cloned().collect());
+            let allowed: Vec<String> = picked.iter().filter(|t| self.can_control(&ev.member, Some(t))).map(|t| t.uid.clone()).collect();
+            let kept = picked.len() - allowed.len();
+            let gone = self.players.with(&self.key(), |p| {
+                let before = p.queue.len();
+                p.queue.retain(|t| !allowed.contains(&t.uid));
+                before - p.queue.len()
+            });
+            let note = match (gone, kept) {
+                (0, 0) => "Those songs had already left the queue.".to_string(),
+                (0, _) => "You can only take out songs you added. Someone with the DJ role can take out any song.".to_string(),
+                (n, 0) => format!("🗑️ Took {} out of the queue.", plural(n, "song")),
+                (n, k) => format!("🗑️ Took {} out. {} were added by someone else, so they stay.", plural(n, "song"), k),
+            };
+            let mut out = vec![Action::Update { card: self.queue_card(&ev.member, page, Some(note)) }];
+            out.extend(self.refresh(ev.at_ms));
+            return out;
+        }
+        if rest == "qclear" {
+            let mine_only = !self.can_control(&ev.member, None);
+            let n = self.players.with(&self.key(), |p| {
+                let before = p.queue.len();
+                p.queue.retain(|t| mine_only && t.by != ev.member.id);
+                before - p.queue.len()
+            });
+            let note = match (n, mine_only) {
+                (0, _) => "There was nothing to take out.".to_string(),
+                (n, true) => format!("🗑️ Took out your {}.", plural(n, "song")),
+                (n, false) => format!("🗑️ Cleared the queue ({}).", plural(n, "song")),
+            };
+            let mut out = vec![Action::Update { card: self.queue_card(&ev.member, 0, Some(note)) }];
+            out.extend(self.refresh(ev.at_ms));
+            return out;
+        }
+        if rest == "qmix" {
+            let n = self.players.with(&self.key(), |p| {
+                spread_shuffle(&mut p.queue);
+                p.queue.len()
+            });
+            let note = if n < 2 { "There's nothing to mix up yet.".to_string() } else { format!("🔀 Mixed up {n} songs.") };
+            let mut out = vec![Action::Update { card: self.queue_card(&ev.member, 0, Some(note)) }];
+            out.extend(self.refresh(ev.at_ms));
+            return out;
+        }
         self.press(&ev.member, rest, ev.at_ms, true)
+    }
+
+    /// The queue, a page at a time, for one member: what's playing, what's next, and a list to pick songs to take
+    /// out (their own, or any with the DJ role).
+    fn queue_card(&self, m: &Member, page: usize, note: Option<String>) -> Card {
+        const PER: usize = 10;
+        let (now, queue, shuffle) = self.players.with(&self.key(), |p| (p.now.clone(), p.queue.clone(), p.shuffle));
+        let pages = queue.len().div_ceil(PER).max(1);
+        let page = page.min(pages - 1);
+        let mut c = Card::new(Area::Music).title("📜 Queue").private();
+        if let Some(n) = note {
+            c = c.line(n);
+        }
+        match &now {
+            Some(t) => c = c.line(format!("**Now playing:** {}", t.label())),
+            None => c = c.line("Nothing is playing right now."),
+        }
+        let shown: Vec<(usize, &Track)> = queue.iter().enumerate().skip(page * PER).take(PER).collect();
+        if shown.is_empty() {
+            c = c.line("The queue is empty. Press **Add** on the player to add songs.");
+        } else {
+            let lines: Vec<String> = shown
+                .iter()
+                .map(|(k, t)| {
+                    let time = t.seconds.filter(|s| *s > 0).map(|s| format!(" · {}", clock(s))).unwrap_or_default();
+                    format!("{}. {} · <@{}>{time}", k + 1, t.label(), t.by)
+                })
+                .collect();
+            c = c.line("---").line(short(&lines.join("\n"), 3500));
+        }
+        let total: i64 = queue.iter().filter_map(|t| t.seconds).filter(|s| *s > 0).sum();
+        let mut foot = vec![plural(queue.len(), "song")];
+        if total > 0 {
+            foot.push(format!("{} in all", clock(total)));
+        }
+        if shuffle {
+            foot.push("🔀 Shuffle on".into());
+        }
+        if pages > 1 {
+            foot.push(format!("Page {} of {pages}", page + 1));
+        }
+        c = c.line(format!("-# {}", foot.join(" · ")));
+        // the songs on this page this member may take out
+        let options: Vec<(String, String, Option<String>)> = shown
+            .iter()
+            .filter(|(_, t)| self.can_control(m, Some(t)))
+            .map(|(k, t)| {
+                let name = match &t.artist {
+                    Some(a) if !a.is_empty() => format!("{}. {} · {}", k + 1, t.title, a),
+                    _ => format!("{}. {}", k + 1, t.title),
+                };
+                (short(&name, 100), t.uid.clone(), Some("🗑️".to_string()))
+            })
+            .collect();
+        if !options.is_empty() {
+            c = c.select(crate::card::Select {
+                id: self.mu(&format!("qrm:{page}")),
+                placeholder: "Pick songs to take out of the queue".into(),
+                min: 1,
+                max: options.len() as u8,
+                options,
+            });
+        }
+        if page > 0 {
+            c = c.button_with(self.mu(&format!("qpg:{}", page - 1)), "Back", ButtonStyle::Plain, Some("◀️".into()));
+        }
+        if page + 1 < pages {
+            c = c.button_with(self.mu(&format!("qpg:{}", page + 1)), "Next page", ButtonStyle::Plain, Some("▶️".into()));
+        }
+        if queue.len() > 1 {
+            c = c.button_with(self.mu("qmix"), "Mix up", ButtonStyle::Plain, Some("🔀".into()));
+        }
+        if !queue.is_empty() {
+            let all = self.can_control(m, None);
+            if all || queue.iter().any(|t| t.by == m.id) {
+                c = c.button_with(self.mu("qclear"), if all { "Clear the queue" } else { "Take out my songs" }, ButtonStyle::Danger, Some("🗑️".into()));
+            }
+        }
+        c
     }
 
     /// The player's buttons (and the commands that do the same).
@@ -1127,34 +1256,7 @@ impl Music<'_> {
                 }
                 vec![add_form(self.mu("add"), "Add music")]
             }
-            "queue" => {
-                let text = self.players.with(&self.key(), |p| {
-                    let mut lines = Vec::new();
-                    if let Some(t) = &p.now {
-                        lines.push(format!("**Now:** {}", t.label()));
-                    }
-                    lines.extend(p.queue.iter().take(20).enumerate().map(|(k, t)| {
-                        format!(
-                            "{}. {} · <@{}>{}",
-                            k + 1,
-                            t.label(),
-                            t.by,
-                            t.seconds.map(|s| format!(" · {}", clock(s))).unwrap_or_default()
-                        )
-                    }));
-                    if p.queue.len() > 20 {
-                        lines.push(format!("…and {} more", p.queue.len() - 20));
-                    }
-                    if lines.is_empty() {
-                        "The queue is empty.".to_string()
-                    } else {
-                        lines.join("\n")
-                    }
-                });
-                vec![Action::Reply {
-                    card: Card::new(Area::Music).title("📜 Queue").line(short(&text, 3800)).private(),
-                }]
-            }
+            "queue" => vec![Action::Reply { card: self.queue_card(m, 0, None) }],
             "lyrics" => match now_track {
                 Some(t) => {
                     let mut out = private(format!("🎤 Finding the words to {}…", t.label()));
@@ -2385,6 +2487,9 @@ pub fn ytdlp_refusal(err: &str) -> String {
 }
 
 /// A fast, good-enough random number for ids and shuffling.
+fn plural(n: usize, one: &str) -> String {
+    format!("{n} {one}{}", if n == 1 { "" } else { "s" })
+}
 /// A random number from the computer's own source of randomness (what passwords use), so every shuffle is new.
 pub(crate) fn fastrand_u64() -> u64 {
     let mut b = [0u8; 8];
