@@ -1038,7 +1038,6 @@ const FILES: &[(&str, &str, &[u8])] = &[
     ("/tour.css", "text/css; charset=utf-8", include_bytes!("../../../launcher/ui/tour.css")),
     ("/mascot.png", "image/png", include_bytes!("../../../launcher/ui/mascot.png")),
     ("/wordmark.png", "image/png", include_bytes!("../../../launcher/ui/wordmark.png")),
-    ("/bgl.css", "text/css; charset=utf-8", include_bytes!("../../../launcher/ui/bgl.css")),
     ("/ctxmenu.css", "text/css; charset=utf-8", include_bytes!("../../../launcher/ui/ctxmenu.css")),
     ("/ctxmenu.js", "text/javascript; charset=utf-8", include_bytes!("../../../launcher/ui/ctxmenu.js")),
     ("/menu.js", "text/javascript; charset=utf-8", include_bytes!("../../../launcher/ui/menu.js")),
