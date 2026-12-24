@@ -52,6 +52,21 @@ pub fn is_upload(url: &str) -> bool {
     matches!(host, "cdn.discordapp.com" | "media.discordapp.net")
         && (path.starts_with("attachments/") || path.starts_with("ephemeral-attachments/"))
 }
+/// Commands whose boxes are all optional but that open their popup when run with nothing filled in: run bare they
+/// could only say "pick something" (or, for `/verify reset`, "run it again with confirm:true"). Values typed in
+/// Discord's command bar still run them straight away.
+const POPUP_WHEN_EMPTY: &[(&str, Option<&str>)] = &[
+    ("ticket", Some("watch add")),
+    ("verify", Some("reset")),
+    ("profile", Some("edit")),
+    ("tts", Some("voice")),
+    ("starboard", Some("options")),
+    ("xp", Some("boost remove")),
+    ("report", None),
+];
+pub fn popup_when_empty(name: &str, sub: Option<&str>) -> bool {
+    POPUP_WHEN_EMPTY.iter().any(|(n, s)| *n == name && *s == sub)
+}
 pub fn owns_popup(name: &str, sub: Option<&str>) -> bool {
     OWN_POPUP.iter().any(|(n, s)| *n == name && (*s == "*" || Some(*s) == sub))
 }
@@ -311,7 +326,7 @@ pub fn ask(ev: &CommandEvent) -> Option<Action> {
     let opts = leaf_options(spec, ev.sub.as_deref());
     // nothing to ask, or only optional boxes: those are offered in Discord's command bar, and left empty the command
     // runs as it is (`/rank` shows your own level, `/help` lists everything)
-    if opts.is_empty() || opts.iter().all(|o| !o.required) {
+    if opts.is_empty() || opts.iter().all(|o| !o.required) && !popup_when_empty(&ev.name, ev.sub.as_deref()) {
         return None;
     }
     Some(popup(spec, ev.sub.as_deref(), &ev.member.id, 0, "-"))

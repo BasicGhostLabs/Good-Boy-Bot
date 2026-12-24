@@ -51,6 +51,8 @@ the new year's update is here 🎆 good boy now catches hacked accounts, checks 
 
 **🔁 Switch who's talking.** Plural systems can use `/plural switch` (or the button under `/plural list`) to pick who is talking from a pop-up. The pick holds across the whole server until you switch again, and tags still work for a single message.
 
+**📝 More pop-ups where they help.** Commands that could only say "pick something" when run on their own now open a pop-up instead: `/ticket watch add`, `/verify reset`, `/profile edit`, `/tts voice`, `/starboard options`, `/xp boost remove` and `/report`. Poll pop-ups ask "more than one?" from a list and take a picture. Quick commands like `/lockdown on` still run straight away.
+
 ### The dashboard
 
 **🧭 Easy setup for every module.** Each module shows only the few settings it needs, as steps that tick off. Everything else is under **Advanced settings**.
