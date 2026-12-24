@@ -265,7 +265,17 @@
       { key: 'xpCooldownSeconds', label: 'Seconds between XP gains', kind: 'number', min: 5, max: 3600, default: 60 },
       { key: 'noXpChannels', label: 'No XP in these channels or categories', kind: 'list', default: [] },
       { key: 'levelUpEnabled', label: 'Announce level-ups', kind: 'toggle', default: true },
+      {
+        key: 'levelUpStyle',
+        label: 'Level-up message style',
+        kind: 'select',
+        options: ['ping', 'quiet', 'card'],
+        default: 'ping',
+      },
       { key: 'levelUpChannel', label: 'Level-up channel', kind: 'channel', default: null },
+      { key: 'reactionXp', label: 'XP for reacting to messages', kind: 'toggle', default: true },
+      { key: 'voiceXp', label: 'Voice XP: members earn XP while talking in voice', kind: 'toggle', default: true },
+      { key: 'repEnabled', label: 'Reputation on', kind: 'toggle', default: true },
       {
         key: 'levelUpMessage',
         label: 'Level-up message',
@@ -275,7 +285,7 @@
       },
       {
         key: 'rankCards',
-        label: '/rank shows a picture card (text if pictures are off)',
+        label: '/rank shows a picture card',
         kind: 'toggle',
         default: true,
       },

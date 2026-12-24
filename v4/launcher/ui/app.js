@@ -6764,7 +6764,14 @@
     lock: 'Remove the messages and lock the account until staff check',
     clean: 'Only remove the messages and tell staff',
     off: 'Off',
+    ping: 'A message that pings them',
+    quiet: 'A message with no ping',
+    card: 'A picture card',
+    plain: 'Plain text',
   };
+  // a choice with no words of its own still reads like a sentence: "auto-detect" shows as "Auto detect"
+  const choiceWords = (x) =>
+    CHOICE_WORDS[x] ?? String(x).charAt(0).toUpperCase() + String(x).slice(1).replace(/[-_]/g, ' ');
   // Settings that turn a module's only feature on or off: the module's own switch does that, so they only show when they
   // were switched off (paused) in Discord, to switch back on.
   const PAUSE_ONLY = ['altwatch.enabled', 'deadchat.enabled'];
@@ -7116,7 +7123,7 @@
       input = h(
         'select',
         { id, onchange: (e) => save(e.target.value) },
-        d.options.map((x) => h('option', { value: x, selected: x === d.value }, CHOICE_WORDS[x] ?? x)),
+        d.options.map((x) => h('option', { value: x, selected: x === d.value }, choiceWords(x))),
       );
     } else if (d.kind === 'list' && PICK_LISTS[full] && (lists.channels || []).length) {
       const what = PICK_LISTS[full];
@@ -9469,6 +9476,153 @@
       body,
     );
   }
+  // The few settings each module needs to get going, in the order to do them. Everything else is in Advanced settings.
+  // A module not listed here shows its channels, roles and first switches as its steps.
+  const ESSENTIALS = {
+    community: ['levelUpChannel', 'levelUpStyle', 'rankCards', 'voiceXp', 'reactionXp', 'repEnabled'],
+    moderation: ['logChannel', 'dmOnAction', 'raidProtection', 'antiNuke', 'hackedAction'],
+    support: ['ticketCategory', 'staffRole', 'logChannel', 'askRating'],
+    'member-management': ['welcomeChannel', 'goodbyeChannel', 'verificationRole', 'restoreRoles', 'birthdayChannel'],
+    music: ['djRole', 'requestChannel', 'autoplay', 'resumeAfterRestart'],
+    economy: ['currencyName', 'currencyEmoji', 'dailyBase', 'robbing'],
+    engagement: ['starboardChannel', 'suggestionChannel'],
+    voice: ['naturalVoice', 'noMicChannel', 'readVoiceChat'],
+    tempvoice: ['nameTemplate', 'defaultLimit'],
+    stats: ['recapChannel', 'reviewChannel', 'inactiveDays'],
+    deadchat: ['channel', 'role', 'quietMinutes'],
+    altwatch: ['channel', 'threshold', 'action'],
+    giveaways: ['bonusRole'],
+    counting: ['oneAtATime', 'saveEvery'],
+    reminders: ['timezoneOffset'],
+  };
+  function essentialKeys(m, r) {
+    const shown = r.settings.filter((d) => !DESIGNER_ONLY.includes(`${m.id}.${d.key}`));
+    if (ESSENTIALS[m.id]) return ESSENTIALS[m.id].filter((k) => shown.some((d) => d.key === k));
+    const pick = shown.filter((d) => TAB_OF(d.kind) === 'setup');
+    for (const d of shown) if (pick.length < 5 && TAB_OF(d.kind) === 'settings' && !pick.includes(d)) pick.push(d);
+    return pick.slice(0, 6).map((d) => d.key);
+  }
+  const isDone = (d) =>
+    d.kind === 'toggle' || d.kind === 'select' || d.kind === 'colour' || d.kind === 'number'
+      ? true
+      : Array.isArray(d.value)
+        ? d.value.length > 0
+        : d.value !== null && d.value !== undefined && String(d.value).trim() !== '';
+  /** The Set up tab: numbered steps, each with its control, ticked off once filled in. */
+  function setupSteps(g, m, r) {
+    const keys = essentialKeys(m, r);
+    const steps = keys.map((k) => r.settings.find((d) => d.key === k)).filter(Boolean);
+    const count = h('span', { class: 'stepcount' });
+    const bar = h('i');
+    const items = steps.map((d, i) => {
+      const row = settingRow(g.id, m.id, d, r);
+      if (!row) return null;
+      const li = h(
+        'li',
+        { class: 'mstep' + (isDone(d) ? ' done' : '') },
+        h('span', { class: 'stepnum', 'aria-hidden': 'true' }, String(i + 1)),
+        h('div', { class: 'stepbody' }, row),
+      );
+      // a step ticks itself off as soon as it is saved
+      row.addEventListener('change', () =>
+        setTimeout(() => {
+          li.classList.toggle('done', isDone(d));
+          tally();
+        }, 600),
+      );
+      return li;
+    });
+    function tally() {
+      const done = steps.filter(isDone).length;
+      count.textContent = steps.length ? `${done} of ${steps.length} done` : '';
+      bar.style.width = steps.length ? `${Math.round((done / steps.length) * 100)}%` : '0';
+    }
+    tally();
+    const advanced = r.settings.length - steps.length;
+    return h(
+      'div',
+      { class: 'card setupcard' },
+      h(
+        'div',
+        { class: 'setuphead' },
+        h(
+          'div',
+          {},
+          h('h2', {}, `Get ${m.name} going`),
+          h('p', { class: 'muted' }, 'Just these. Everything else already works.'),
+        ),
+        count,
+      ),
+      h('div', { class: 'stepbar', 'aria-hidden': 'true' }, bar),
+      steps.length
+        ? h('ol', { class: 'msteps' }, items.filter(Boolean))
+        : h('p', { class: 'muted' }, `${m.name} works as soon as it is on. Nothing to set up.`),
+      advanced > 0
+        ? h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn quiet advlink',
+              onclick: () => {
+                S.modTab = 'advanced';
+                draw();
+              },
+            },
+            `Advanced settings (${advanced}) ›`,
+          )
+        : null,
+    );
+  }
+  /** The Advanced settings tab: every other setting, in tidy groups, with a box to find one. */
+  function advancedCard(g, m, r) {
+    const keys = new Set(essentialKeys(m, r));
+    // settings that a card on the Set up tab already shows (the welcome designer, the Eclipse ID card) stay there
+    const inCard = (d) =>
+      (m.id === 'member-management' && /^(welcome|goodbye)(Look|Message|Image|Card[A-Za-z]*)$/.test(d.key)) ||
+      (m.id === 'eclipseid' && /^(autoDetect|robloxLookup)$/.test(d.key));
+    const rest = r.settings.filter((d) => !keys.has(d.key) && !inCard(d));
+    const holder = h('div', { class: 'advgroups' });
+    const find = h('input', {
+      type: 'search',
+      placeholder: `Find a ${m.name} setting`,
+      'aria-label': `Find a ${m.name} setting`,
+      value: S.advq || '',
+      oninput: (e) => {
+        S.advq = e.target.value;
+        paint();
+      },
+    });
+    function paint() {
+      const q = (S.advq || '').toLowerCase().trim();
+      const hit = (d) =>
+        !q ||
+        `${d.label} ${d.group || ''} ${(window.GBHelp || {})[`${m.id}.${d.key}`] || ''}`.toLowerCase().includes(q);
+      const list = rest.filter(hit);
+      if (q) for (const d of list) (S.groupOpen ??= {})[`${m.id}:${d.group || ''}`] = true;
+      holder.replaceChildren(
+        ...(list.length
+          ? grouped(g.id, m.id, { ...r, settings: list })
+          : [h('p', { class: 'muted' }, q ? 'No setting matches that. Try another word.' : 'No advanced settings.')]),
+      );
+    }
+    paint();
+    return h(
+      'div',
+      { class: 'card advcard' },
+      h(
+        'div',
+        { class: 'advhead' },
+        h(
+          'div',
+          {},
+          h('h2', {}, 'Advanced settings'),
+          h('p', { class: 'muted' }, 'Fine-tune how it works. The defaults are fine for most servers.'),
+        ),
+        h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), find),
+      ),
+      holder,
+    );
+  }
   function modulePage(g, m) {
     const body = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading…'));
     const bar = h('div', { class: 'seg modtabs', role: 'tablist' });
@@ -9483,21 +9637,13 @@
     call('settings', { guild: g.id, module: m.id }).then(
       (r) => {
         const tabs = [
-          ['setup', 'Setup'],
+          ['setup', 'Set up'],
           ...(PANELS[m.id] ? [['panels', 'Panels']] : []),
-          ['settings', 'Settings'],
-          ['advanced', 'Advanced'],
-          ['where', 'Where it works'],
-          ['who', 'Who can use it'],
+          ['advanced', 'Advanced settings'],
+          ['access', 'Where and who'],
           ['commands', m.commands.length ? 'Commands' : 'About'],
           ['history', 'History'],
-        ].filter(
-          ([k]) =>
-            k === 'commands' ||
-            k === 'where' ||
-            k === 'history' ||
-            (k === 'who' ? (r.permissions || []).length : r.settings.some((d) => TAB_OF(d.kind) === k)),
-        );
+        ].filter(([k]) => k !== 'advanced' || r.settings.length > essentialKeys(m, r).length);
         S.modTab = tabs.some(([k]) => k === S.modTab) ? S.modTab : tabs[0][0];
         bar.replaceChildren(
           ...tabs.map(([k, l]) =>
@@ -9522,12 +9668,12 @@
             body.replaceChildren(panelCard(g, m, r));
             return;
           }
-          if (S.modTab === 'where') {
-            body.replaceChildren(whereCard(g, m, r));
+          if (S.modTab === 'access') {
+            body.replaceChildren(whereCard(g, m, r), ...((r.permissions || []).length ? [whoCard(g, m, r)] : []));
             return;
           }
-          if (S.modTab === 'who') {
-            body.replaceChildren(whoCard(g, m, r));
+          if (S.modTab === 'advanced') {
+            body.replaceChildren(advancedCard(g, m, r));
             return;
           }
           if (S.modTab === 'history') {
@@ -9558,28 +9704,12 @@
             );
             return;
           }
-          const intro = {
-            setup: 'The channels and roles this module uses.',
-            settings: 'Switches and choices.',
-            advanced: 'Numbers, lists and text you can fine-tune.',
-          }[S.modTab];
-          const part = {
-            ...r,
-            settings: r.settings.filter(
-              (d) =>
-                TAB_OF(d.kind) === S.modTab &&
-                !(
-                  m.id === 'member-management' && /^(welcome|goodbye)(Look|Message|Image|Card[A-Za-z]*)$/.test(d.key)
-                ) &&
-                !(m.id === 'eclipseid' && /^(autoDetect|robloxLookup)$/.test(d.key)),
-            ),
-          };
           body.replaceChildren(
-            ...(S.modTab === 'setup' && m.id === 'member-management' ? [greetingPicturesCard(g, r)] : []),
-            ...(S.modTab === 'setup' && m.id === 'critters' ? [crittersCard(g)] : []),
-            ...((S.modTab === 'setup' || S.modTab === 'settings') && m.id === 'eclipseid' ? [eclipseCard(g, r)] : []),
-            ...(m.id === 'economy' && S.modTab === 'settings' ? [resetZone(g)] : []),
-            h('div', { class: 'card' }, h('p', { class: 'muted' }, intro), ...grouped(g.id, m.id, part)),
+            setupSteps(g, m, r),
+            ...(m.id === 'member-management' ? [greetingPicturesCard(g, r)] : []),
+            ...(m.id === 'critters' ? [crittersCard(g)] : []),
+            ...(m.id === 'eclipseid' ? [eclipseCard(g, r)] : []),
+            ...(m.id === 'economy' ? [resetZone(g)] : []),
           );
         }
         tab();
