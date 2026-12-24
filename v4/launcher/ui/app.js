@@ -7344,7 +7344,7 @@
     );
   }
 
-  // Modules as Good Boy version 3's dashboard shows them: a grid of app tiles in groups, each opening its own page.
+  // Modules as a grid of app tiles, each opening its own page. The type is a filter and a sort, not a heading.
   const MOD_CATS = [
     'Safety & support',
     'Welcome & members',
@@ -7620,10 +7620,55 @@
       ),
     );
   }
+  // Favorite modules sit at the top of the grid. Kept on this device.
+  const favMods = () => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem('gb-fav-mods') || '[]'));
+    } catch {
+      return new Set();
+    }
+  };
+  function toggleFav(id) {
+    const f = favMods();
+    if (f.has(id)) f.delete(id);
+    else f.add(id);
+    try {
+      localStorage.setItem('gb-fav-mods', JSON.stringify([...f]));
+    } catch {
+      /* not kept */
+    }
+  }
+  const MOD_SORTS = [
+    ['setup', 'Needs setup first'],
+    ['az', 'A to Z'],
+    ['on', 'Turned on first'],
+    ['type', 'By type'],
+  ];
+  function sortMods(list, how) {
+    const fav = favMods(),
+      byName = (a, b) => a.name.localeCompare(b.name);
+    const rank =
+      {
+        setup: (m) => (m.needs_setup ? 0 : m.on ? 1 : 2),
+        az: () => 0,
+        on: (m) => (m.on ? 0 : 1),
+        type: (m) => MOD_CAT[m.id] ?? 9,
+      }[how] || (() => 0);
+    return [...list].sort(
+      (a, b) => (fav.has(b.id) ? 1 : 0) - (fav.has(a.id) ? 1 : 0) || rank(a) - rank(b) || byName(a, b),
+    );
+  }
   function moduleGrid(g, picker, invite, move) {
     S.modq = S.modq || '';
     S.modf = S.modf || 'all';
     S.modc = S.modc ?? -1;
+    if (!S.mods) {
+      try {
+        S.mods = localStorage.getItem('gb-mod-sort') || 'setup';
+      } catch {
+        S.mods = 'setup';
+      }
+    }
     const list = h('div', { class: 'modlist' });
     const search = h('input', {
       type: 'search',
@@ -7677,8 +7722,30 @@
         ),
       ),
     );
+    const sorter = h(
+      'label',
+      { class: 'mcat' },
+      h('span', { class: 'sr-only' }, 'Sort'),
+      h(
+        'select',
+        {
+          'aria-label': 'Sort modules',
+          onchange: (e) => {
+            S.mods = e.target.value;
+            try {
+              localStorage.setItem('gb-mod-sort', S.mods);
+            } catch {
+              /* not kept */
+            }
+            paint();
+          },
+        },
+        MOD_SORTS.map(([k, label]) => h('option', { value: k, selected: S.mods === k }, label)),
+      ),
+    );
     function paint() {
-      const shown = g.modules.filter(
+      const fav = favMods();
+      const filtered = g.modules.filter(
         (m) =>
           (!S.modq || `${m.name} ${m.id} ${m.about}`.toLowerCase().includes(S.modq)) &&
           (S.modc < 0 || (MOD_CAT[m.id] ?? 9) === S.modc) &&
@@ -7687,56 +7754,69 @@
             (S.modf === 'off' && !m.on) ||
             (S.modf === 'setup' && m.needs_setup)),
       );
-      const groups = MOD_CATS.map((c, ci) => [c, shown.filter((m) => (MOD_CAT[m.id] ?? 9) === ci)]).filter(
-        ([, ms]) => ms.length,
-      );
+      const shown = sortMods(filtered, S.mods);
       list.replaceChildren(
-        ...(groups.length
+        ...(shown.length
           ? [
               h(
                 'div',
                 { class: 'tiles' },
-                groups
-                  .flatMap(([, ms]) => ms)
-                  .map((m) =>
-                    h(
-                      'div',
-                      {
-                        class: 'tile',
-                        role: 'button',
-                        tabindex: '0',
-                        onclick: () => {
+                shown.map((m) =>
+                  h(
+                    'div',
+                    {
+                      class: 'tile',
+                      role: 'button',
+                      tabindex: '0',
+                      onclick: () => {
+                        S.open = m.id;
+                        S.modTab = null;
+                        draw();
+                      },
+                      onkeydown: (e) => {
+                        if (e.key === 'Enter') {
                           S.open = m.id;
                           S.modTab = null;
                           draw();
-                        },
-                        onkeydown: (e) => {
-                          if (e.key === 'Enter') {
-                            S.open = m.id;
-                            S.modTab = null;
-                            draw();
-                          }
-                        },
+                        }
                       },
+                    },
+                    h(
+                      'div',
+                      { class: 'ttop' },
                       h(
-                        'div',
-                        { class: 'ttop' },
-                        h(
-                          'span',
-                          { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
-                          modIcon(m.id),
-                        ),
-                        h(
-                          'span',
-                          { class: 'tname' },
-                          h('strong', {}, m.name),
-                          h('small', { class: 'tcat' }, MOD_CATS[MOD_CAT[m.id] ?? 9] || ''),
-                        ),
+                        'span',
+                        { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
+                        modIcon(m.id),
                       ),
-                      h('p', { class: 'tdesc' }, m.about),
-                      h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
+                      h(
+                        'span',
+                        { class: 'tname' },
+                        h('strong', {}, m.name),
+                        h('small', { class: 'tcat' }, MOD_CATS[MOD_CAT[m.id] ?? 9] || ''),
+                      ),
+                      h(
+                        'button',
+                        {
+                          class: 'favbtn',
+                          type: 'button',
+                          'aria-pressed': String(fav.has(m.id)),
+                          'aria-label': fav.has(m.id) ? `Unpin ${m.name}` : `Pin ${m.name} to the top`,
+                          title: fav.has(m.id) ? 'Pinned to the top' : 'Pin to the top',
+                          onclick: (e) => {
+                            e.stopPropagation();
+                            toggleFav(m.id);
+                            paint();
+                          },
+                          onkeydown: (e) => e.stopPropagation(),
+                        },
+                        fav.has(m.id) ? '★' : '☆',
+                      ),
                     ),
+                    h('p', { class: 'tdesc' }, m.about),
+                    h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
                   ),
+                ),
               ),
             ]
           : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]),
@@ -7758,6 +7838,7 @@
           { class: 'modtools' },
           picker,
           h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), search),
+          sorter,
           cats,
           seg,
           invite,

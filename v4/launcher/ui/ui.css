@@ -3654,3 +3654,33 @@ div.navgroup {
   min-height: 36px;
   cursor: pointer;
 }
+
+/* pin a module to the top of the grid */
+.ttop {
+  position: relative;
+}
+.favbtn {
+  margin-left: auto;
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  padding: 2px 4px;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--ink-3);
+  cursor: pointer;
+  border-radius: 6px;
+  transition:
+    color 0.14s,
+    transform 0.14s;
+}
+.favbtn:hover {
+  color: var(--accent);
+  transform: scale(1.15);
+}
+.favbtn[aria-pressed='true'] {
+  color: var(--accent);
+}
+.favbtn:focus-visible {
+  outline: 2px solid var(--accent);
+}
