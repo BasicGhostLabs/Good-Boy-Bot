@@ -53,6 +53,12 @@ enum Job {
         volume: f32,
     },
 }
+/// A song's page and cover, found while getting it ready.
+#[derive(Default)]
+struct Found {
+    page: Option<String>,
+    art: Option<String>,
+}
 enum Source {
     File(PathBuf),
     /// An address, the headers it needs, and whether it's live radio (it never ends).
@@ -275,7 +281,7 @@ impl Voice {
                     let me = self.clone();
                     let own = own.clone();
                     tokio::spawn(async move {
-                        let got = me.get_ready(&track, smooth, &filter).await;
+                        let got = me.get_ready(guild, &track, smooth, &filter).await;
                         own.send(Job::Ready { uid: track.uid.clone(), got, turn }).ok();
                     });
                 }
@@ -286,7 +292,7 @@ impl Voice {
                     let me = self.clone();
                     let own = own.clone();
                     tokio::spawn(async move {
-                        let got = me.get_ready(&track, smooth, &filter).await;
+                        let got = me.get_ready(guild, &track, smooth, &filter).await;
                         own.send(Job::Preloaded { uid: track.uid.clone(), got, turn }).ok();
                     });
                 }
@@ -608,9 +614,16 @@ impl Voice {
         }
     }
 
-    /// Gets a song ready to play: downloaded (and filtered) or an address to stream from.
-    async fn get_ready(&self, track: &Track, smooth: bool, filter: &str) -> Result<Source, String> {
-        let got = self.prepare(track, smooth).await;
+    /// Gets a song ready to play: downloaded (and filtered) or an address to stream from. A song's page and cover,
+    /// when found on the way and the song didn't have them, are told to the music module.
+    async fn get_ready(&self, guild: Id<GuildMarker>, track: &Track, smooth: bool, filter: &str) -> Result<Source, String> {
+        let mut found = Found::default();
+        let got = self.prepare(track, smooth, &mut found).await;
+        let new_page = found.page.as_ref().filter(|_| track.page.is_none());
+        let new_art = found.art.as_ref().filter(|_| track.cover().is_none());
+        if (new_page.is_some() || new_art.is_some()) && track.cover().is_none() {
+            self.tell(guild, Heard::Found { uid: track.uid.clone(), page: new_page.cloned(), art: new_art.cloned() });
+        }
         // a downloaded song can be filtered; if that does not work, it plays as it is
         match (got, crate::dsp::Filter::parse(filter)) {
             (Ok(Source::File(f)), fl) if fl != crate::dsp::Filter::Off => Ok(Source::File(self.filtered(f, fl).await)),
@@ -637,7 +650,7 @@ impl Voice {
     }
 
     /// Gets a song ready: a file on disk (smooth) or an address to stream from.
-    async fn prepare(&self, t: &Track, smooth: bool) -> Result<Source, String> {
+    async fn prepare(&self, t: &Track, smooth: bool, found: &mut Found) -> Result<Source, String> {
         match t.source.as_str() {
             "radio" => {
                 t.url.clone().map(|u| Source::Url(u, Vec::new(), true)).ok_or_else(|| "That station has no link.".into())
@@ -665,7 +678,7 @@ impl Voice {
                 if smooth {
                     for round in 0..2 {
                         let began = std::time::Instant::now();
-                        match self.download_media(&bin, &js, &page).await {
+                        match self.download_media(&bin, &js, &page, found).await {
                             Ok(f) => return Ok(Source::File(f)),
                             Err(e) if !worth_retrying(&e) => return Err(e),
                             Err(e) => why = e,
@@ -680,7 +693,7 @@ impl Voice {
                     }
                 }
                 for round in 0..2 {
-                    match self.direct_audio(&bin, &js, &page).await {
+                    match self.direct_audio(&bin, &js, &page, found).await {
                         Ok(src) => return Ok(src),
                         Err(e) if !worth_retrying(&e) => return Err(e),
                         Err(e) => {
@@ -770,7 +783,7 @@ impl Voice {
     async fn ytdlp(&self) -> Result<String, String> {
         crate::lookup::find_ytdlp(&self.web, &self.tools).await
     }
-    async fn download_media(&self, bin: &str, js: &[String], page: &str) -> Result<PathBuf, String> {
+    async fn download_media(&self, bin: &str, js: &[String], page: &str, found: &mut Found) -> Result<PathBuf, String> {
         let base = self.new_file()?;
         let pattern = format!("{}.%(ext)s", base.display());
         let max = format!("{MAX_MB}M");
@@ -794,6 +807,8 @@ impl Voice {
             &pattern,
             "--no-simulate",
             "--print",
+            "after_move:GBFOUND %(webpage_url)s %(thumbnail)s",
+            "--print",
             "after_move:filepath",
             page,
         ]);
@@ -810,7 +825,13 @@ impl Voice {
         };
         match r {
             Ok((0, out, _)) => {
-                let file = out.lines().map(str::trim).rfind(|l| !l.is_empty()).map(PathBuf::from);
+                if let Some(line) = out.lines().find_map(|l| l.trim().strip_prefix("GBFOUND ")) {
+                    let mut parts = line.split_whitespace();
+                    let real = |s: Option<&str>| s.filter(|s| s.starts_with("https://")).map(str::to_string);
+                    found.page = real(parts.next());
+                    found.art = real(parts.next());
+                }
+                let file = out.lines().map(str::trim).filter(|l| !l.starts_with("GBFOUND ")).rfind(|l| !l.is_empty()).map(PathBuf::from);
                 match file.filter(|f| f.exists() && f.starts_with(&self.cache)) {
                     Some(f) => Ok(f),
                     None => {
@@ -835,7 +856,7 @@ impl Voice {
         }
     }
     /// The audio's own address for a page (asked for when the song starts, because these addresses expire).
-    async fn direct_audio(&self, bin: &str, js: &[String], page: &str) -> Result<Source, String> {
+    async fn direct_audio(&self, bin: &str, js: &[String], page: &str, found: &mut Found) -> Result<Source, String> {
         let mut args: Vec<&str> = js.iter().map(String::as_str).collect();
         args.extend([
             "-J",
@@ -858,6 +879,9 @@ impl Voice {
         if let Some(first) = j["entries"].as_array().and_then(|e| e.iter().find(|x| !x.is_null())).cloned() {
             j = first;
         }
+        let real = |k: &str| j[k].as_str().filter(|s| s.starts_with("https://")).map(str::to_string);
+        found.page = real("webpage_url");
+        found.art = real("thumbnail");
         let url = j["url"].as_str().filter(|u| u.starts_with("https://") || u.starts_with("http://")).ok_or(
             "That site only gives audio I can't open by its address. Turn on smooth playback in Music settings.",
         )?;

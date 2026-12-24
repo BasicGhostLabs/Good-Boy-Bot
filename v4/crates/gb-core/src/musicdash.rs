@@ -36,7 +36,7 @@ impl Music<'_> {
     /// A song as the page shows it: no file names, no stream addresses.
     fn public(&self, t: &Track) -> Value {
         json!({ "uid": if t.uid.is_empty() { Value::Null } else { json!(t.uid) }, "title": t.title, "artist": t.artist, "seconds": t.seconds.filter(|s| *s > 0), "source": t.source, "site": t.site, "credit": t.credit,
-            "page": t.page.as_deref().filter(|p| p.starts_with("https://")), "art": t.art.as_deref().and_then(safe_art), "by": if t.by.is_empty() { Value::Null } else { json!(t.by) }, "byName": Value::Null, "canSave": t.savable().is_some() })
+            "page": t.page.as_deref().filter(|p| p.starts_with("https://")), "art": t.cover(), "by": if t.by.is_empty() { Value::Null } else { json!(t.by) }, "byName": Value::Null, "canSave": t.savable().is_some() })
     }
     fn saved_playlist(&self, id: &str) -> Result<Value, String> {
         self.data()
@@ -56,7 +56,7 @@ impl Music<'_> {
     fn playlist_summary(&self, pl: &Value) -> Value {
         let tracks = Self::playlist_tracks(pl);
         let mut art: Vec<String> = Vec::new();
-        for a in tracks.iter().filter_map(|t| t.art.as_deref().and_then(safe_art)) {
+        for a in tracks.iter().filter_map(Track::cover) {
             if !art.contains(&a) {
                 art.push(a);
             }

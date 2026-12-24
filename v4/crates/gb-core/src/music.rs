@@ -343,6 +343,15 @@ impl Track {
         t.uid.clear();
         serde_json::to_value(t).ok()
     }
+    /// The song's cover picture, when there is one Discord can show. A YouTube song always uses YouTube's own
+    /// always-there cover (songs saved before this used one that many videos don't have).
+    pub fn cover(&self) -> Option<String> {
+        let yt = self.page.as_deref().and_then(youtube_id).filter(|_| self.art.as_deref().is_none_or(|a| a.contains("ytimg.com")));
+        match yt {
+            Some(id) => safe_art(&format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")),
+            None => self.art.as_deref().and_then(safe_art),
+        }
+    }
     fn label(&self) -> String {
         match &self.artist {
             Some(a) if !a.is_empty() => format!("**{}** · {}", short(&self.title, 80), short(a, 50)),
@@ -361,6 +370,9 @@ pub enum Heard {
     Left,
     /// The bot was moved to another voice channel (by a moderator, or by `/music move`).
     Moved(String),
+    /// While getting a song ready, its page and cover were found (a song found by searching, or one queued before
+    /// covers were kept): the player shows the cover from now on.
+    Found { uid: String, page: Option<String>, art: Option<String> },
     /// A spoken message ended, or could not be said (text-to-speech).
     TtsEnded(u64),
     TtsFailed(u64, String),
@@ -730,7 +742,7 @@ impl Music<'_> {
                     c = c.line(facts.join(" · "));
                     if let Some(credit) = &t.credit { c = c.line(format!("-# {}", short(credit, 200))); }
                     // the album cover, big, like a music app
-                    if let Some(art) = t.art.as_deref().and_then(safe_art) { c = c.image(art); }
+                    if let Some(art) = t.cover() { c = c.image(art); }
                 }
                 None => c = c.title("🎵 Music").line(if p.queue.is_empty() { "Nothing is playing yet. Join a voice channel, then press **Add** and type a song name or paste a link. `/music play` works too." } else { "Starting…" }),
             }
@@ -1665,7 +1677,7 @@ impl Music<'_> {
     // The launcher's view and controls
     /// The player as the launcher shows it: what is playing, how far in, the queue and the switches.
     pub fn view(&self, now: i64) -> Value {
-        let track = |t: &Track| json!({ "title": t.title, "artist": t.artist, "seconds": t.seconds, "by": t.by, "source": t.source, "art": t.art.as_deref().and_then(safe_art) });
+        let track = |t: &Track| json!({ "title": t.title, "artist": t.artist, "seconds": t.seconds, "by": t.by, "source": t.source, "art": t.cover() });
         let mut v = self.players.with(&self.key(), |p| {
             let gone = p.paused_ms + p.paused_at.map(|at| now - at).unwrap_or(0);
             // the clock starts when the voice layer says the song began
@@ -1976,6 +1988,20 @@ impl Music<'_> {
             self.players.with(&self.key(), |p| p.voice = Some(ch.clone()));
             return self.refresh(now);
         }
+        if let Heard::Found { uid, page, art } = &what {
+            let changed = self.players.with(&self.key(), |p| {
+                let Some(t) = p.now.iter_mut().chain(p.queue.iter_mut()).find(|t| &t.uid == uid) else { return false };
+                let before = t.cover();
+                if t.page.is_none() {
+                    t.page = page.clone().filter(|pg| pg.starts_with("https://"));
+                }
+                if t.cover().is_none() {
+                    t.art = art.as_deref().and_then(safe_art);
+                }
+                t.cover() != before
+            });
+            return if changed { self.refresh(now) } else { Vec::new() };
+        }
         let mut resume_seek = None;
         let next = self.players.with(&self.key(), |p| {
             let current = p.now.as_ref().map(|t| t.uid.clone());
@@ -2237,6 +2263,25 @@ pub fn safe_art(raw: &str) -> Option<String> {
     let host = rest.split(['/', '?', '#']).next().unwrap_or("");
     (ART_HOSTS.contains(&host) && !raw.contains(char::is_whitespace)).then(|| raw.chars().take(500).collect())
 }
+/// A YouTube video's id from its address (watch?v=, youtu.be/, shorts/ or music.youtube.com).
+pub fn youtube_id(url: &str) -> Option<String> {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = host.trim_start_matches("www.").trim_start_matches("m.");
+    let id = match host {
+        "youtu.be" => path.split(['?', '#', '/']).next(),
+        "youtube.com" | "music.youtube.com" => {
+            if let Some(after) = path.strip_prefix("shorts/").or_else(|| path.strip_prefix("embed/")) {
+                after.split(['?', '#', '/']).next()
+            } else {
+                path.split_once('?').and_then(|(_, q)| q.split('&').find_map(|kv| kv.strip_prefix("v=")))
+            }
+        }
+        _ => None,
+    }?;
+    let ok = (1..=32).contains(&id.len()) && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    ok.then(|| id.to_string())
+}
 /// The longest song that can be queued.
 pub const MAX_SECONDS: i64 = 3 * 3600;
 
@@ -2274,9 +2319,12 @@ pub fn tracks_from_ytdlp(j: &Value, most: usize) -> Result<Vec<Track>, String> {
             .map(|s| s.split(':').next().unwrap_or("").to_string())
             .map(|s| if youtube(&s) { "Youtube".to_string() } else { s })
             .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("generic"));
-        let art = e["thumbnail"]
-            .as_str()
-            .and_then(safe_art)
+        // A YouTube video's own cover is asked for by its id: the "best" one yt-dlp lists (maxresdefault) is
+        // missing for many music uploads, and Discord then shows no picture at all. hqdefault is always there.
+        let yt_id = id.map(str::to_string).or_else(|| youtube_id(&page)).filter(|_| site.as_deref().is_some_and(youtube));
+        let art = yt_id
+            .and_then(|id| safe_art(&format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")))
+            .or_else(|| e["thumbnail"].as_str().and_then(safe_art))
             .or_else(|| {
                 e["thumbnails"].as_array().and_then(|list| {
                     let mut l: Vec<&Value> = list.iter().collect();
@@ -2284,10 +2332,7 @@ pub fn tracks_from_ytdlp(j: &Value, most: usize) -> Result<Vec<Track>, String> {
                     l.into_iter().find_map(|t| t["url"].as_str().and_then(safe_art))
                 })
             })
-            .or_else(|| {
-                id.filter(|_| site.as_deref().is_some_and(youtube))
-                    .and_then(|id| safe_art(&format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")))
-            });
+;
         Some(Track {
             title: short(&text(e, &["track", "title"]).unwrap_or_else(|| "Song".into()), 200),
             artist: text(e, &["artist", "uploader", "channel"]).map(|a| short(&a, 100)),

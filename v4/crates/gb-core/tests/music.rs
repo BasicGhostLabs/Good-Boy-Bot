@@ -134,7 +134,18 @@ fn reading_what_yt_dlp_says() {
     );
     assert_eq!(t.page.as_deref(), Some("https://www.youtube.com/watch?v=abc"));
     assert_eq!(t.site.as_deref(), Some("Youtube"));
-    assert_eq!(t.art.as_deref(), Some("https://i.ytimg.com/vi/abc/maxresdefault.jpg"));
+    // YouTube's own always-there cover, not the "best" one yt-dlp lists, which many music uploads don't have
+    assert_eq!(t.art.as_deref(), Some("https://i.ytimg.com/vi/abc/hqdefault.jpg"));
+    for (url, id) in [
+        ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=x", Some("dQw4w9WgXcQ")),
+        ("https://youtu.be/dQw4w9WgXcQ?t=3", Some("dQw4w9WgXcQ")),
+        ("https://music.youtube.com/watch?v=dQw4w9WgXcQ", Some("dQw4w9WgXcQ")),
+        ("https://m.youtube.com/shorts/dQw4w9WgXcQ", Some("dQw4w9WgXcQ")),
+        ("https://example.com/watch?v=dQw4w9WgXcQ", None),
+        ("https://www.youtube.com/watch?v=<script>", None),
+    ] {
+        assert_eq!(gb_core::music::youtube_id(url).as_deref(), id, "{url}");
+    }
     // live streams and very long videos are turned down in words
     assert!(tracks_from_ytdlp(&json!({ "title": "Live", "is_live": true, "webpage_url": "https://x.example/1" }), 100)
         .unwrap_err()
@@ -985,4 +996,32 @@ fn shuffle_is_a_real_shuffle_that_stays_on_and_spreads_artists_out() {
     assert!(last < 12, "new songs kept landing at the end ({last} of 30)");
     let out = press(&bot, &kai, "mu:shuffle", NOW + 300);
     assert!(out.iter().any(|a| matches!(a, Action::FollowUp { .. }) && said(a).contains("Shuffle is off")), "{out:?}");
+}
+
+#[test]
+fn a_cover_found_while_getting_a_song_ready_shows_on_the_player() {
+    let (_tmp, bot) = bot();
+    let kai = member("1");
+    bot.on_voice(G, &kai, Some(VC), true);
+    // a song with no cover yet (found by a search when its turn comes, say)
+    play(&bot, &kai, "https://example.com/a.mp3", NOW);
+    let uid = uid_playing(&bot);
+    bot.players.with(G, |p| assert!(p.now.as_ref().unwrap().cover().is_none()));
+    let out = bot.on_music(
+        G,
+        0,
+        Heard::Found { uid: uid.clone(), page: Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ".into()), art: None },
+        NOW + 500,
+    );
+    bot.players.with(G, |p| {
+        assert_eq!(p.now.as_ref().unwrap().cover().as_deref(), Some("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"))
+    });
+    // the player card is updated with it (when there is one posted); news about another song changes nothing
+    let _ = out;
+    assert!(bot.on_music(G, 0, Heard::Found { uid: "nope".into(), page: None, art: Some("https://i.ytimg.com/x.jpg".into()) }, NOW + 600).is_empty());
+    // a cover from a site Discord can't be trusted with is not used
+    play(&bot, &kai, "https://example.com/b.mp3", NOW + 700);
+    let b = bot.players.with(G, |p| p.queue[0].uid.clone());
+    bot.on_music(G, 0, Heard::Found { uid: b, page: None, art: Some("https://tracker.example/x.png".into()) }, NOW + 800);
+    bot.players.with(G, |p| assert!(p.queue[0].cover().is_none()));
 }
