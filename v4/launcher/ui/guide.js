@@ -717,6 +717,7 @@ window.GBGroups = {
     'config',
     'channel',
     'health',
+    'why',
     'logs',
     'botnews',
     'verify',

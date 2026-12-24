@@ -43,6 +43,7 @@ pub mod guide;
 pub mod info;
 pub mod integrations;
 pub mod guard;
+pub mod why;
 pub mod hacked;
 pub mod msgbackup;
 pub mod invites;

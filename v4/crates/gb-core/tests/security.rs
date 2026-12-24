@@ -214,3 +214,49 @@ fn the_panic_button_locks_everything_and_calm_undoes_it() {
     assert!(out.iter().any(|a| matches!(a, Action::PauseInvites { hours: 0, .. })));
     assert!(text(&command(&bot, &admin(), "calm", &[])).contains("Nothing to calm"));
 }
+
+fn why(bot: &Bot, who: &Member, args: &[(&str, &str)], target: Option<Member>) -> String {
+    let out = bot.on_command(
+        &CommandEvent {
+            guild: G.into(),
+            place: Place::channel("800000000000000009"),
+            member: who.clone(),
+            name: "server".into(),
+            sub: Some("why".into()),
+            target,
+            args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            at_ms: NOW,
+            ..Default::default()
+        },
+        &|_| None,
+        &mut |lo, _| lo,
+    );
+    text(&out)
+}
+
+#[test]
+fn why_says_what_is_stopping_a_command() {
+    let (_tmp, bot) = bot(1 << 10);
+    let kai = Member { id: "900000000000000001".into(), name: "Kai".into(), ..Default::default() };
+    // a module that is off
+    bot.db.get().set_module_enabled(G, "member-management", false).unwrap();
+    let t = why(&bot, &kai, &[("what", "/me birthday")], None);
+    assert!(t.contains("Most likely") && t.contains("turned off in this server"), "{t}");
+    // on, but switched off in this channel
+    bot.db.get().set_module_enabled(G, "member-management", true).unwrap();
+    bot.settings.set_off_channels(G, "member-management", &["800000000000000009".into()]).unwrap();
+    let t = why(&bot, &kai, &[("what", "birthday")], None);
+    assert!(t.contains("switched off in <#800000000000000009>"), "{t}");
+    // in another channel it's fine
+    let t = why(&bot, &kai, &[("what", "birthday"), ("channel", "800000000000000001")], None);
+    assert!(t.contains("Everything Good Boy can check looks fine"), "{t}");
+    // a permission the member lacks
+    let t = why(&bot, &kai, &[("what", "/mod ban")], None);
+    assert!(t.contains("can't") && t.contains("Access page"), "{t}");
+    // members can't check others; staff can
+    assert!(why(&bot, &kai, &[("what", "ban")], Some(admin())).contains("Only staff"));
+    let t = why(&bot, &admin(), &[("what", "ban")], Some(kai.clone()));
+    assert!(t.contains("<@900000000000000001> can't"), "{t}");
+    // unknown things
+    assert!(why(&bot, &kai, &[("what", "flibber")], None).contains("couldn't find"));
+}

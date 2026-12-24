@@ -23,6 +23,8 @@ good boy now spots hacked accounts 🚨 when an account starts posting the same 
 
 **Panic button.** `/security panic` does everything at once: locks every text and voice channel, moves everyone who isn't staff out of voice, pauses invites and DMs between members for 24 hours, and saves a backup with every channel's messages. `/security calm` undoes all of it.
 
+**"Why isn't this working?"** `/server why` checks a command or feature step by step, for you or (staff) for a member, in this channel or another one: is the feature on, is it switched off in that channel, does the person have the permission, does it use a channel or role that was deleted or sits above Good Boy's role, and does Good Boy have the Discord permissions it needs. It leads with the most likely cause. When something is turned off or switched off in a channel, Good Boy now also says who can change it and where.
+
 ## 4.4.2
 
 **Automatic updates work again.** Versions 4.4.0 and 4.4.1 were built without the key that lets Good Boy trust new versions, so they never offered an update. Install 4.4.2 once by hand; from then on, updates come by themselves again.

@@ -118,6 +118,7 @@ pub const GROUPS: &[(&str, &str, &[&str])] = &[
             "config",
             "channel",
             "health",
+            "why",
             "logs",
             "botnews",
             "verify",

@@ -643,6 +643,7 @@ pub fn commands() -> impl Iterator<Item = &'static CommandSpec> {
         .chain(moderation::COMMANDS)
         .chain(modplus::COMMANDS)
         .chain(crate::guard::COMMANDS)
+        .chain(crate::why::COMMANDS)
         .chain(logs::COMMANDS)
         .chain(music::COMMANDS)
         .chain(timezones::COMMANDS)
@@ -879,8 +880,17 @@ impl Bot {
             // an admin can switch it on right here instead of going to the dashboard
             let admin = member.perms & (crate::perms::ADMINISTRATOR | crate::perms::MANAGE_GUILD) != 0;
             let name = MODULES.iter().find(|m| m.id == module).map(|m| m.name).unwrap_or(module);
-            let card =
-                Card::new(Area::General).line(format!("{} turned off in this server.", friendly(module))).private();
+            let card = Card::new(Area::General)
+                .line(format!(
+                    "{} turned off in this server. {}",
+                    friendly(module),
+                    if admin {
+                        "You can turn it on here, or on the dashboard's Modules page."
+                    } else {
+                        "Only an admin (someone with Manage Server) can turn it on, on the dashboard's Modules page."
+                    }
+                ))
+                .private();
             return Some(Action::Reply {
                 card: if admin && MODULES.iter().any(|m| m.id == module) {
                     card.button(format!("modon:{module}"), format!("Turn on {name}"), crate::ButtonStyle::Good)
@@ -892,7 +902,10 @@ impl Bot {
         // admins can always use a module, even in a channel it is switched off in (as in Good Boy 3)
         let admin = member.perms & (crate::perms::ADMINISTRATOR | crate::perms::MANAGE_GUILD) != 0;
         if !admin && place.is_in(&self.settings.off_channels(guild, module)) {
-            return Some(private("That is switched off in this channel. Try it in another one."));
+            let name = MODULES.iter().find(|m| m.id == module).map(|m| m.name).unwrap_or(module);
+            return Some(private(format!(
+                "**{name}** is switched off in this channel, so it works everywhere else. Only an admin can change that, on the dashboard: {name} > Switched off in these channels."
+            )));
         }
         None
     }
@@ -3249,6 +3262,7 @@ impl Bot {
                 return self.modplus(&ev.guild).command(ev);
             }
             ("security", _) => return self.guard(&ev.guild).command(ev),
+            ("why", _) => return self.why(ev),
             ("stats" | "Message stats" | "counter", _) => {
                 let server = self.server_name(&ev.guild);
                 return self.stats(&ev.guild, &server).command(ev, name_of);
