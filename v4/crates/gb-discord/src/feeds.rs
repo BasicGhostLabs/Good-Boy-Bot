@@ -220,12 +220,71 @@ async fn kick(web: &reqwest::Client, slug: &str) -> Result<Vec<FeedItem>, String
         author: ls["categories"][0]["name"].as_str().unwrap_or(user).to_string(),
     }])
 }
+/// A browser's way of asking, for sites that turn away anything else.
+const BROWSER: &str =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+async fn page(web: &reqwest::Client, url: &str, extra: &[(&str, &str)], site: &str) -> Result<(u16, String), String> {
+    let mut rq = web
+        .get(url)
+        .header("User-Agent", BROWSER)
+        .header("Accept-Language", "en-US,en;q=0.9")
+        .timeout(std::time::Duration::from_secs(15));
+    for (k, v) in extra {
+        rq = rq.header(*k, *v);
+    }
+    let r = rq.send().await.map_err(|_| format!("{site} didn't answer. It will be tried again."))?;
+    let status = r.status().as_u16();
+    let b = r.bytes().await.map_err(|_| format!("{site} didn't answer. It will be tried again."))?;
+    if b.len() > 6_000_000 {
+        return Err(format!("{site} sent too much. It will be tried again."));
+    }
+    Ok((status, String::from_utf8_lossy(&b).into_owned()))
+}
+/// TikTok: the creator's latest videos, plus a live when they are live. A live check that fails doesn't stop the
+/// videos from being checked.
+async fn tiktok(web: &reqwest::Client, name: &str) -> Result<Vec<FeedItem>, String> {
+    let (status, html) = page(web, &format!("https://www.tiktok.com/embed/@{name}"), &[], "TikTok").await?;
+    if status == 404 {
+        return Err("That TikTok account doesn't exist.".into());
+    }
+    if !(200..300).contains(&status) {
+        return Err("TikTok didn't answer. It will be tried again.".into());
+    }
+    let mut items = gb_core::social::tiktok_videos(&html, name)?;
+    let live = format!(
+        "https://www.tiktok.com/api-live/user/room/?aid=1988&app_name=tiktok_web&device_platform=web_pc&sourceType=54&uniqueId={name}"
+    );
+    if let Ok((200, body)) = page(web, &live, &[("Accept", "application/json")], "TikTok").await {
+        if let Some(item) = gb_core::social::tiktok_live(&body, name) {
+            items.insert(0, item);
+        }
+    }
+    Ok(items)
+}
+/// Instagram: the account's latest posts, from the answer Instagram's own web app uses.
+async fn instagram(web: &reqwest::Client, name: &str) -> Result<Vec<FeedItem>, String> {
+    let url = format!("https://i.instagram.com/api/v1/users/web_profile_info/?username={name}");
+    let (status, body) =
+        page(web, &url, &[("x-ig-app-id", "936619743392459"), ("Accept", "application/json")], "Instagram").await?;
+    if status == 404 {
+        return Err("That Instagram account doesn't exist.".into());
+    }
+    if status == 429 || status == 401 || status == 403 {
+        return Err("Instagram is asking Good Boy to slow down. It will be tried again.".into());
+    }
+    if !(200..300).contains(&status) {
+        return Err("Instagram didn't answer. It will be tried again.".into());
+    }
+    gb_core::social::instagram_posts(&body, name)
+}
 /// A provider's items right now.
 pub async fn items(web: &reqwest::Client, provider: &str, target: &str) -> Result<Vec<FeedItem>, String> {
     match provider {
         "twitch" => twitch_live(web, target).await,
         "bluesky" => bluesky(web, target).await,
         "kick" => kick(web, target).await,
+        "tiktok" => tiktok(web, target).await,
+        "instagram" => instagram(web, target).await,
         "freegames" => {
             let body = text(web, &free_games_url(target), 2_000_000).await?;
             // an empty list comes back as an object with a status message, which just means nothing is free right now

@@ -63,6 +63,10 @@ the new year's update is here 🎆 good boy now catches hacked accounts, checks 
 
 **🇵🇱 Good Boy speaks Polish.** Pick **Polski** under the server's Language setting, and Good Boy's replies, buttons, pop-ups and menus switch to Polish, with numbers written the Polish way and the right word endings for each number. Or pick **Each member's Discord language**, and every member gets Good Boy in the language their Discord is set to. Members whose Discord is in Polish also see Polish descriptions in the command list, on any server. Spanish, Brazilian Portuguese, French and German are next.
 
+### Social alerts
+
+**📱 TikTok and Instagram alerts.** `/feed add` can now follow a TikTok account, posting each new video and each time they go live, and an Instagram account, posting each new post and reel. Type the name, the @name or a link to the profile. Neither site has an open feed, so Good Boy reads the same public pages a browser sees. If one of them changes its pages or slows Good Boy down, the check is simply tried again later, and nothing is posted twice.
+
 ### Poker
 
 **🃏 Multiplayer poker.** `/poker` opens a Texas Hold'em table in the channel for 2 to 8 players. Press **Join** to sit down with the buy-in, then **Deal**. Your two cards stay private under **My cards**, which also tells you your best hand so far. Fold, check, call, raise or go all in, with side pots handled for you. It's play money only, and Good Boy takes no cut of the pot. A player who runs out of time checks if they can and folds if they can't. **Cash out** puts your chips back in your wallet, and a table left quiet for 30 minutes closes and pays everyone back.

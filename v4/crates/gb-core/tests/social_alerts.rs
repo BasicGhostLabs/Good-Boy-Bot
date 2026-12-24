@@ -1,0 +1,70 @@
+//! Social alerts: TikTok and Instagram accounts are followed like any feed, and each new video, live or post is
+//! posted once.
+
+use gb_core::integrations::resolve_local;
+use gb_core::social::{instagram_posts, tiktok_live, tiktok_videos};
+use gb_core::{Action, Bot};
+use gb_data::Store;
+
+const G: &str = "700000000000000001";
+const CH: &str = "800000000000000001";
+const NOW: i64 = 1_800_000_000_000;
+
+fn embed(ids: &[&str]) -> String {
+    let list: Vec<String> = ids.iter().map(|i| format!(r#"{{"id":"{i}","desc":"Video {i}"}}"#)).collect();
+    format!(
+        r#"<script id="__FRONTITY_CONNECT_STATE__" type="application/json">{{"source":{{"data":{{"/embed/@chef":{{"userInfo":{{"nickname":"Chef Max"}},"videoList":[{}]}}}}}}}}</script>"#,
+        list.join(",")
+    )
+}
+fn posted(actions: &[Action]) -> Vec<String> {
+    actions
+        .iter()
+        .filter_map(|a| match a {
+            Action::SendText { channel, text, .. } if channel == CH => Some(text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn accounts_are_named_any_way_members_type_them() {
+    assert_eq!(resolve_local("tiktok", "https://www.tiktok.com/@Chef/video/1").unwrap_err(), "@lookup:chef");
+    assert_eq!(resolve_local("instagram", "@nasa").unwrap_err(), "@lookup:nasa");
+    assert!(!resolve_local("tiktok", "two words").unwrap_err().starts_with("@lookup:"));
+}
+
+#[test]
+fn new_tiktok_videos_and_lives_are_posted_once() {
+    let tmp = tempfile::tempdir().unwrap();
+    let bot = Bot::new(Store::create(tmp.path().join("eclipse.db")).unwrap());
+    bot.on_server(G, "Ghost Town");
+    bot.db.get().set_module_enabled(G, "integrations", true).unwrap();
+    let old = "7440000000000000001";
+    let card = bot.feed_added(G, "tiktok", "chef", CH, None, "1", tiktok_videos(&embed(&[old]), "chef"), NOW);
+    assert!(card.lines.join(" ").contains("Following **tiktok** `chef`"));
+    let key = "sub:1";
+    // nothing new: nothing posted
+    assert!(posted(&bot.feed_polled(G, key, tiktok_videos(&embed(&[old]), "chef"), NOW + 1)).is_empty());
+    // a new video and a live
+    let new = "7451234567890123456";
+    let mut items = tiktok_videos(&embed(&[new, old]), "chef").unwrap();
+    let live = r#"{"data":{"user":{"roomId":"555","status":2,"nickname":"Chef Max"},"liveRoom":{"title":"Dinner","status":2}}}"#;
+    items.insert(0, tiktok_live(live, "chef").unwrap());
+    let out = posted(&bot.feed_polled(G, key, Ok(items.clone()), NOW + 2));
+    assert_eq!(out.len(), 2);
+    assert!(out.iter().any(|t| t.contains("Chef Max posted a new TikTok: Video 7451234567890123456")
+        && t.contains("https://www.tiktok.com/@chef/video/7451234567890123456")));
+    assert!(out.iter().any(|t| t.contains("🔴 Chef Max is live on TikTok: Dinner")));
+    // the same again: nothing twice
+    assert!(posted(&bot.feed_polled(G, key, Ok(items), NOW + 3)).is_empty());
+    // a failed check posts nothing
+    assert!(posted(&bot.feed_polled(G, key, Err("TikTok didn't answer.".into()), NOW + 4)).is_empty());
+}
+
+#[test]
+fn instagram_posts_become_items() {
+    let body = r#"{"data":{"user":{"full_name":"NASA","edge_owner_to_timeline_media":{"edges":[{"node":{"shortcode":"X1","is_video":false}}]}}}}"#;
+    let items = instagram_posts(body, "nasa").unwrap();
+    assert_eq!(items[0].url, "https://www.instagram.com/p/X1/");
+}

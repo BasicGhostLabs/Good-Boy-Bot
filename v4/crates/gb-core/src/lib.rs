@@ -81,6 +81,7 @@ mod servermove;
 pub mod settings;
 pub mod setup;
 pub mod shield;
+pub mod social;
 pub mod stats;
 pub mod store;
 pub mod streaming;

@@ -57,7 +57,7 @@ Counts messages, voice time and reactions (never message text) for member stats,
 Announcements (also scheduled and repeating), polls and suggestions on one voting engine, and a configurable starboard. /announce, /poll, /suggest, /suggestion, /starboard.	Ogłoszenia (także zaplanowane i powtarzane), ankiety i sugestie na jednym systemie głosowania oraz konfigurowalna tablica gwiazd. /announce, /poll, /suggest, /suggestion, /starboard.
 Join-to-create voice rooms with full controls, plus event hubs that sort players into teams with their own voice rooms. /room, /voicehub.	Kanały głosowe tworzone po dołączeniu, z pełną kontrolą, oraz centra wydarzeń, które dzielą graczy na drużyny z własnymi kanałami głosowymi. /room, /voicehub.
 Speaks messages in voice channels with a queue, per-member voices, a no-mic channel read aloud, auto-leave and diagnostics. /tts.	Czyta wiadomości na kanałach głosowych, z kolejką, głosami dla każdego członka, kanałem bez mikrofonu czytanym na głos, automatycznym wychodzeniem i diagnostyką. /tts.
-Follow RSS, YouTube, GitHub, Reddit, Twitch, Bluesky, Kick and Mastodon in a channel; Minecraft status; inbound webhooks. /feed, /minecraft, /webhook.	Śledź RSS, YouTube, GitHub, Reddit, Twitch, Bluesky, Kick i Mastodon na kanale; status serwera Minecraft; przychodzące webhooki. /feed, /minecraft, /webhook.
+Follow YouTube, Twitch, TikTok, Instagram, Kick, Bluesky, Mastodon, Reddit, GitHub and RSS in a channel; Minecraft status; inbound webhooks. /feed, /minecraft, /webhook.	Śledź YouTube, Twitch, TikTok, Instagram, Kick, Bluesky, Mastodon, Reddit, GitHub i RSS na kanale; status serwera Minecraft; przychodzące webhooki. /feed, /minecraft, /webhook.
 Turn any message into a shareable image quote (right-click a message > Apps, or /quote).	Zamień dowolną wiadomość w obrazek z cytatem do udostępnienia (prawy klik na wiadomości > Aplikacje lub /quote).
 Looking-for-group posts with Join/Leave buttons, slots, start times, optional voice channels, and opt-in reminders. /party.	Ogłoszenia szukania drużyny z przyciskami Dołącz/Wyjdź, miejscami, godzinami startu, opcjonalnymi kanałami głosowymi i przypomnieniami na życzenie. /party.
 Posts bot updates and new modules: everything to the admin channel, member news to announcements. /botnews.	Publikuje nowości o bocie i nowe moduły: wszystko na kanał adminów, wiadomości dla członków w ogłoszeniach. /botnews.
@@ -359,7 +359,6 @@ The setting to change (empty: show them all)	Ustawienie do zmiany (puste: pokaż
 Its new value (on/off, a number, a #channel, a @role, text; "none" to clear)	Nowa wartość (on/off, liczba, #kanał, @rola, tekst; "none", żeby wyczyścić)
 Follow feeds in a channel	Śledź kanały informacyjne na kanale
 Follow something	Śledź coś
-rss, youtube, github, reddit, twitch, bluesky, kick, mastodon…	rss, youtube, github, reddit, twitch, bluesky, kick, mastodon…
 URL, channel, owner/repo or r/subreddit	URL, kanał, właściciel/repo lub r/subreddit
 Template: {title} {url} {author}	Szablon: {title} {url} {author}
 Stop following	Przestań śledzić
@@ -3534,3 +3533,26 @@ You won {} ({}x)	Wygrałeś {} ({}x)
 Players of {}	Gracze {}
 **{}** · {} each · Luck {}{} · You have {}	**{}** · {} za sztukę · Szczęście {}{} · Masz {}
 Your critters · {}	Twoje stworki · {}
+
+# Social alerts (TikTok and Instagram)
+{} posted a new TikTok: {}	{} opublikował(a) nowego TikToka: {}
+{} posted a new TikTok	{} opublikował(a) nowego TikToka
+{} is live on TikTok: {}	{} nadaje na żywo na TikToku: {}
+{} shared a new post: {}	{} udostępnił(a) nowy post: {}
+{} shared a new reel: {}	{} udostępnił(a) nową rolkę: {}
+{} shared a new post	{} udostępnił(a) nowy post
+{} shared a new reel	{} udostępnił(a) nową rolkę
+That TikTok account doesn't exist.	To konto TikTok nie istnieje.
+That TikTok account is private, so its videos can't be shown.	To konto TikTok jest prywatne, więc jego filmów nie da się pokazać.
+TikTok sent a page I couldn't read. It will be tried again.	TikTok wysłał stronę, której nie umiem odczytać. Spróbuję ponownie.
+TikTok didn't answer. It will be tried again.	TikTok nie odpowiedział. Spróbuję ponownie.
+That Instagram account doesn't exist.	To konto Instagram nie istnieje.
+That Instagram account is private, so its posts can't be shown.	To konto Instagram jest prywatne, więc jego postów nie da się pokazać.
+Instagram sent an answer I couldn't read. It will be tried again.	Instagram wysłał odpowiedź, której nie umiem odczytać. Spróbuję ponownie.
+Instagram is asking Good Boy to slow down. It will be tried again.	Instagram prosi Good Boya o zwolnienie tempa. Spróbuję ponownie.
+Instagram didn't answer. It will be tried again.	Instagram nie odpowiedział. Spróbuję ponownie.
+Use a TikTok name like `@creator` or a tiktok.com link.	Użyj nazwy TikTok, np. `@creator`, albo linku tiktok.com.
+Use an Instagram name like `@creator` or an instagram.com link.	Użyj nazwy Instagram, np. `@creator`, albo linku instagram.com.
+tiktok - TikTok videos and lives	tiktok - Filmy i transmisje na TikToku
+instagram - Instagram posts and reels	instagram - Posty i rolki na Instagramie
+youtube, twitch, tiktok, instagram, kick, bluesky, reddit, rss…	youtube, twitch, tiktok, instagram, kick, bluesky, reddit, rss…

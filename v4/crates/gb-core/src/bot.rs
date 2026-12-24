@@ -489,7 +489,7 @@ pub const MODULES: &[ModuleInfo] = &[
     ModuleInfo { id: engagement::MODULE, name: "Announcements, polls and suggestions", about: "Announcements (also scheduled and repeating), polls and suggestions on one voting engine, and a configurable starboard. /announce, /poll, /suggest, /suggestion, /starboard." },
     ModuleInfo { id: tempvoice::MODULE, name: "Temporary voice rooms", about: "Join-to-create voice rooms with full controls, plus event hubs that sort players into teams with their own voice rooms. /room, /voicehub." },
     ModuleInfo { id: tts::MODULE, name: "Voice (text-to-speech)", about: "Speaks messages in voice channels with a queue, per-member voices, a no-mic channel read aloud, auto-leave and diagnostics. /tts." },
-    ModuleInfo { id: integrations::MODULE, name: "Integrations", about: "Follow RSS, YouTube, GitHub, Reddit, Twitch, Bluesky, Kick and Mastodon in a channel; Minecraft status; inbound webhooks. /feed, /minecraft, /webhook." },
+    ModuleInfo { id: integrations::MODULE, name: "Integrations", about: "Follow YouTube, Twitch, TikTok, Instagram, Kick, Bluesky, Mastodon, Reddit, GitHub and RSS in a channel; Minecraft status; inbound webhooks. /feed, /minecraft, /webhook." },
     ModuleInfo { id: quotes::MODULE, name: "Quotes", about: "Turn any message into a shareable image quote (right-click a message > Apps, or /quote)." },
     ModuleInfo { id: partyfinder::MODULE, name: "Party finder", about: "Looking-for-group posts with Join/Leave buttons, slots, start times, optional voice channels, and opt-in reminders. /party." },
     ModuleInfo { id: botnews::MODULE, name: "Bot news", about: "Posts bot updates and new modules: everything to the admin channel, member news to announcements. /botnews." },

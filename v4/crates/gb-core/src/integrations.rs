@@ -65,6 +65,8 @@ pub const PROVIDERS: &[(&str, &str)] = &[
     ("kick", "Kick channel: name or kick.com link (live alerts)"),
     ("mastodon", "Mastodon account: @name@server"),
     ("freegames", "Free games: all, epic, steam or gog"),
+    ("tiktok", "TikTok account: @name or tiktok.com link (new videos and lives)"),
+    ("instagram", "Instagram account: @name or instagram.com link (new posts and reels)"),
 ];
 const PROVIDER_CHOICES: &[(&str, &str)] = &[
     ("rss - RSS / Atom feed", "rss"),
@@ -76,6 +78,8 @@ const PROVIDER_CHOICES: &[(&str, &str)] = &[
     ("kick - Kick live alerts", "kick"),
     ("mastodon - Mastodon account", "mastodon"),
     ("freegames - Free game alerts (Epic, Steam, GOG)", "freegames"),
+    ("tiktok - TikTok videos and lives", "tiktok"),
+    ("instagram - Instagram posts and reels", "instagram"),
 ];
 const NUM: Takes = Takes::Whole { min: 1, max: 1_000_000 };
 pub const COMMANDS: &[CommandSpec] = &[
@@ -91,7 +95,7 @@ pub const COMMANDS: &[CommandSpec] = &[
                 options: &[
                     Opt {
                         name: "provider",
-                        about: "rss, youtube, github, reddit, twitch, bluesky, kick, mastodon…",
+                        about: "youtube, twitch, tiktok, instagram, kick, bluesky, reddit, rss…",
                         takes: Takes::Choice(PROVIDER_CHOICES),
                         required: true,
                     },
@@ -430,6 +434,12 @@ pub fn resolve_local(provider: &str, raw: &str) -> Result<String, String> {
                 Err("Use a Mastodon address like `@name@mastodon.social`.".into())
             }
         }
+        "tiktok" => crate::social::tiktok_name(raw)
+            .map(|n| Err(format!("@lookup:{n}")))
+            .unwrap_or_else(|| Err("Use a TikTok name like `@creator` or a tiktok.com link.".into())),
+        "instagram" => crate::social::instagram_name(raw)
+            .map(|n| Err(format!("@lookup:{n}")))
+            .unwrap_or_else(|| Err("Use an Instagram name like `@creator` or an instagram.com link.".into())),
         "freegames" => {
             let t = raw.trim().to_lowercase();
             let t = if t.is_empty() { "all".to_string() } else { t };
