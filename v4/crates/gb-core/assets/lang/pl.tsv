@@ -783,3 +783,1481 @@ Songs you saved	Zapisane piosenki
 Where the bot sits in voice	Gdzie bot siedzi na głosowym
 Role rewards	Nagrody w rolach
 More options	Więcej opcji
+# Replies, buttons, titles and settings
+Pick a member.	Wybierz członka.
+That form belongs to someone else. Run the command yourself to get your own.	Ten formularz należy do kogoś innego. Uruchom komendę sam, żeby dostać własny.
+Cancel	Anuluj
+That button is no longer active.	Ten przycisk już nie działa.
+Nothing is playing.	Nic nie gra.
+Pick a text channel.	Wybierz kanał tekstowy.
+-# Only you can see this. The button works for 15 minutes.	-# Widzisz to tylko Ty. Przycisk działa przez 15 minut.
+Games need the **economy** module. An admin can turn it on.	Gry wymagają modułu **economy**. Admin może go włączyć.
+Server time zone	Strefa czasowa serwera
+The wallet could not be changed just now. Try again in a moment.	Nie udało się teraz zmienić portfela. Spróbuj ponownie za chwilę.
+This server has no second currency.	Ten serwer nie ma drugiej waluty.
+Unknown button.	Nieznany przycisk.
+I don't know that feature. `/server features` lists them all.	Nie znam tej funkcji. `/server features` pokazuje wszystkie.
+No suggestion with that number.	Nie ma sugestii o tym numerze.
+No thanks	Nie, dzięki
+This ticket is already closed.	To zgłoszenie jest już zamknięte.
+No watch-log entry with that number.	Nie ma wpisu w dzienniku obserwacji o tym numerze.
+Note (optional)	Notatka (opcjonalnie)
+Only staff can change priority.	Tylko ekipa może zmieniać priorytet.
+Only staff can send replies.	Tylko ekipa może wysyłać odpowiedzi.
+Only the person who runs this bot can set up Tenor.	Tylko osoba, która uruchamia tego bota, może ustawić Tenor.
+Post it in	Opublikuj na
+Removed.	Usunięto.
+Repeat	Powtarzaj
+That button is from an older message.	Ten przycisk pochodzi ze starszej wiadomości.
+That code ran out. Press **Verify me** again for a new one.	Ten kod wygasł. Naciśnij **Zweryfikuj mnie** jeszcze raz, żeby dostać nowy.
+That role can't be used.	Tej roli nie da się użyć.
+Ticket closed	Zgłoszenie zamknięte
+Write the prize.	Wpisz nagrodę.
+You don't have permission for that (`giveaways.manage`).	Nie masz do tego uprawnień (`giveaways.manage`).
+Your system has no members yet. Add one with `/plural add`.	Twój system nie ma jeszcze członków. Dodaj kogoś przez `/plural add`.
+A decision has already been made.	Decyzja już zapadła.
+A reason is required.	Powód jest wymagany.
+A suggestion cannot be empty.	Sugestia nie może być pusta.
+Accept	Akceptuj
+Already closed.	Już zamknięte.
+Amount	Kwota
+Approve	Zatwierdź
+AutoMod	AutoMod
+Back	Wróć
+Bots cannot be warned.	Botów nie można ostrzegać.
+Buy something...	Kup coś...
+Canceled. Nothing was changed.	Anulowano. Nic nie zostało zmienione.
+Cash out	Wypłać
+Cast	Zarzuć
+Catch	Złap
+Channel to watch	Kanał do obserwowania
+Choose…	Wybierz…
+Closing…	Zamykanie…
+Daily	Codziennie
+Decline	Odrzuć
+Delete	Usuń
+Deny	Odmów
+Details (optional)	Szczegóły (opcjonalnie)
+Done.	Gotowe.
+Edit	Edytuj
+Give the event a name.	Nadaj wydarzeniu nazwę.
+Hint	Podpowiedź
+I couldn't post in the announcements channel. Check that I can send messages there.	Nie mogłem opublikować na kanale ogłoszeń. Sprawdź, czy mogę tam wysyłać wiadomości.
+Member	Członek
+Message	Wiadomość
+Only people who manage bot news can do that.	Tylko osoby zarządzające nowościami bota mogą to zrobić.
+Only server admins (Manage Server) can use /migrate.	Tylko admini serwera (Manage Server) mogą używać /migrate.
+Only staff can change a suggestion's status (`engagement.suggestions`).	Tylko ekipa może zmieniać status sugestii (`engagement.suggestions`).
+Only staff can change the shop.	Tylko ekipa może zmieniać sklep.
+Only staff can close tickets.	Tylko ekipa może zamykać zgłoszenia.
+Only staff can decide appeals and applications.	Tylko ekipa może rozpatrywać odwołania i podania.
+Only staff can post events (`events.manage`).	Tylko ekipa może publikować wydarzenia (`events.manage`).
+Only staff or the ticket owner can close this.	Zamknąć to może tylko ekipa albo właściciel zgłoszenia.
+Only the bot's owner can turn media links on or off.	Tylko właściciel bota może włączać i wyłączać linki do mediów.
+Only the host can ping a role for this party.	Tylko gospodarz może pingować rolę dla tej drużyny.
+Only the person who added this song, a DJ, or someone with Manage Channels can do that.	Może to zrobić tylko osoba, która dodała tę piosenkę, DJ albo ktoś z Manage Channels.
+Only the person who runs this bot can set the Twitch keys.	Tylko osoba, która uruchamia tego bota, może ustawić klucze Twitcha.
+Only the server owner and admins can add coins to the treasury.	Tylko właściciel serwera i admini mogą dodawać monety do skarbca.
+Pick a lobby.	Wybierz poczekalnię.
+Pick a person.	Wybierz osobę.
+Pick a reply	Wybierz odpowiedź
+Pick another member (not a bot, not yourself).	Wybierz innego członka (nie bota i nie siebie).
+Pull	Losuj
+Restoring a backup needs the Administrator permission in Discord.	Przywrócenie kopii wymaga uprawnienia Administrator na Discordzie.
+Role to ping	Rola do pingowania
+Skip	Pomiń
+Something went wrong. Nothing was moved.	Coś poszło nie tak. Nic nie zostało przeniesione.
+Stop	Stop
+Suggestions are not set up here yet. An admin can run `/suggestion setup channel:#suggestions`.	Sugestie nie są tu jeszcze ustawione. Admin może uruchomić `/suggestion setup channel:#suggestions`.
+That button is gone.	Tego przycisku już nie ma.
+That command is not here.	Tej komendy tu nie ma.
+That draft is gone.	Tego szkicu już nie ma.
+That event is gone.	Tego wydarzenia już nie ma.
+That form belongs to someone else.	Ten formularz należy do kogoś innego.
+That form is from an older message.	Ten formularz pochodzi ze starszej wiadomości.
+That game has finished. Start a new one with `/hangman`.	Ta gra się skończyła. Zacznij nową przez `/hangman`.
+That game has finished. Start a new one!	Ta gra się skończyła. Zacznij nową!
+That game is turned off in this server.	Ta gra jest wyłączona na tym serwerze.
+That kind of ticket is not available any more.	Ten rodzaj zgłoszenia nie jest już dostępny.
+That menu belongs to someone else. Run `/fish` for your own.	To menu należy do kogoś innego. Uruchom `/fish`, żeby mieć własne.
+That offer ran out.	Ta oferta wygasła.
+That party is gone.	Tej drużyny już nie ma.
+That playlist was deleted.	Ta playlista została usunięta.
+That suggestion is closed.	Ta sugestia jest zamknięta.
+That's someone else's game. Start your own!	To czyjaś gra. Zacznij własną!
+The clock is not set.	Zegar nie jest ustawiony.
+The picture must be an https:// link.	Obrazek musi być linkiem https://.
+There are no characters yet. Add some with `/critters add`.	Nie ma jeszcze żadnych postaci. Dodaj je przez `/critters add`.
+There is no picture with that number. Run `/images list` to see them.	Nie ma obrazka o tym numerze. Uruchom `/images list`, żeby je zobaczyć.
+There's no song at that place in the queue.	Na tym miejscu w kolejce nie ma piosenki.
+This game is over.	Ta gra się skończyła.
+This isn't a ticket channel anymore.	To już nie jest kanał zgłoszenia.
+This server has no goal right now.	Ten serwer nie ma teraz celu.
+Title	Tytuł
+Too late, that critter is gone.	Za późno, ten stworek uciekł.
+Unknown option.	Nieznana opcja.
+Use letters or numbers in the name.	Użyj liter lub cyfr w nazwie.
+Verification is not set up right now. Tell an admin to run `/verify status`.	Weryfikacja nie jest teraz ustawiona. Poproś admina o uruchomienie `/verify status`.
+Volume	Głośność
+Write something first.	Najpierw coś napisz.
+Yes, reset	Tak, wyzeruj
+You already have a member with that name.	Masz już członka o tym imieniu.
+You can have up to 10 buttons of your own.	Możesz mieć do 10 własnych przycisków.
+You can only edit your own suggestions.	Możesz edytować tylko własne sugestie.
+You cannot warn yourself.	Nie możesz ostrzec samego siebie.
+You don't have a favorite with that number. See `/music favorite list`.	Nie masz ulubionej piosenki o tym numerze. Zobacz `/music favorite list`.
+You don't have a member with that name.	Nie masz członka o tym imieniu.
+You don't have a member with that name. See `/plural list`.	Nie masz członka o tym imieniu. Zobacz `/plural list`.
+You need the `community.rep-admin` permission for that.	Potrzebujesz do tego uprawnienia `community.rep-admin`.
+You're not at this table.	Nie siedzisz przy tym stole.
+You're not at this table. Press **Join** to sit down.	Nie siedzisz przy tym stole. Naciśnij **Dołącz**, żeby usiąść.
+You're not married any more, so there is no family wallet.	Nie jesteś już w związku małżeńskim, więc nie ma rodzinnego portfela.
+⚠️ Dangerous permissions given	⚠️ Nadano niebezpieczne uprawnienia
+✅ Sent.	✅ Wysłano.
+🃏 Poker table	🃏 Stół pokerowy
+📄 Making the transcript…	📄 Tworzę zapis…
+📬 Modmail	📬 Modmail
+**At most once every N minutes** must be at least 30 and at most 10080.	**Najwyżej raz na N minut** musi wynosić od 30 do 10080.
+**Fully upgraded**	**W pełni ulepszone**
+**How did the report turn out?** This is recorded on the staff watch log.	**Jak skończyło się zgłoszenie?** Zostanie to zapisane w dzienniku obserwacji ekipy.
+**Looks good**	**Wygląda dobrze**
+**Quiet for how many minutes?** must be at least 10 and at most 10080.	**Cisza przez ile minut?** musi wynosić od 10 do 10080.
+**Staff tools**	**Narzędzia ekipy**
+**To fix**	**Do naprawy**
+**What do you need?** Pick one and a short form opens.	**Czego potrzebujesz?** Wybierz jedną opcję, a otworzy się krótki formularz.
+*This member has not shared their card in this server.*	*Ten członek nie udostępnił swojej karty na tym serwerze.*
+-# /help shows what you can use here · /whatsnew shows what changed	-# /help pokazuje, czego możesz tu używać · /whatsnew pokazuje, co się zmieniło
+-# 6 or fewer mistakes: 2x · 10 or fewer: 1.4x · 14 or fewer: your bet back	-# 6 lub mniej błędów: 2x · 10 lub mniej: 1.4x · 14 lub mniej: zwrot zakładu
+-# A line by ball 4 pays 20x, 5: 8x, 6: 5x, 7: 3.5x, 8: 2.5x, 9: 2.1x, 10: 1.4x.	-# Linia do 4. kuli płaci 20x, 5.: 8x, 6.: 5x, 7.: 3.5x, 8.: 2.5x, 9.: 2.1x, 10.: 1.4x.
+-# A matching name is only a hint. Look at the account before doing anything.	-# Pasująca nazwa to tylko wskazówka. Obejrzyj konto, zanim cokolwiek zrobisz.
+-# A report is an accusation, not proof.	-# Zgłoszenie to oskarżenie, a nie dowód.
+-# Another staff member with the same permission has to approve. The request lasts a day.	-# Musi to zatwierdzić inna osoba z ekipy z tym samym uprawnieniem. Prośba jest ważna przez dzień.
+-# Bets and purchases use your wallet, so coins in the bank are safe from them.	-# Zakłady i zakupy idą z portfela, więc monety w banku są przed nimi bezpieczne.
+-# Cast opens a form to pick where to fish, your rod, bait and tackle.	-# Zarzuć otwiera formularz, w którym wybierasz łowisko, wędkę, przynętę i sprzęt.
+-# Change a rule with /automod rule. Staff with the bypass permission are never checked.	-# Zmień zasadę przez /automod rule. Ekipa z uprawnieniem do omijania nigdy nie jest sprawdzana.
+-# Change anything later on the dashboard. Roles and channels are yours: rename, move or delete them freely.	-# Wszystko możesz później zmienić w panelu. Role i kanały są Twoje: zmieniaj nazwy, przenoś i usuwaj je swobodnie.
+-# Change with /notifications set	-# Zmień przez /notifications set
+-# Check everything works, then you can remove the old bots.	-# Sprawdź, czy wszystko działa, potem możesz usunąć stare boty.
+-# Commands that need details (like `/mod ban`) open a short form. For one command, type `/help` and its name, like `/help command:ban`.	-# Komendy, które potrzebują szczegółów (np. `/mod ban`), otwierają krótki formularz. Dla jednej komendy wpisz `/help` i jej nazwę, np. `/help command:ban`.
+-# Counts only: message text is not stored. Members can opt out with /stats optout.	-# Tylko liczby: treść wiadomości nie jest zapisywana. Członkowie mogą zrezygnować przez /stats optout.
+-# Don't open links or files this account sent. Pick a log channel on the dashboard (Moderation > Logs) to get alerts like this there instead.	-# Nie otwieraj linków ani plików wysłanych z tego konta. Wybierz kanał logów w panelu (Moderation > Logs), żeby dostawać takie alerty tam.
+-# Every rod has a perk and home places where it is stronger. Upgrade your favorites to ★5 with coins and fish.	-# Każda wędka ma atut i swoje łowiska, gdzie jest mocniejsza. Ulepszaj ulubione do ★5 za monety i ryby.
+-# Everyone who shares it can put coins in or take them out. If someone divorces, they take their share.	-# Każdy, kto go współdzieli, może wpłacać i wypłacać monety. Kto się rozwiedzie, zabiera swoją część.
+-# Feed (50 coins) and play every 30 minutes. A fed, happy pet helps more.	-# Karm (50 monet) i baw się co 30 minut. Najedzony, szczęśliwy zwierzak pomaga bardziej.
+-# Fix buttons need the Manage Server permission.	-# Przyciski naprawy wymagają uprawnienia Manage Server.
+-# It runs away in 3 minutes.	-# Ucieknie za 3 minuty.
+-# Leave records are kept for a while. See them in the launcher under Members > Leavers.	-# Zapisy o wyjściach są przechowywane przez jakiś czas. Zobacz je w aplikacji w Members > Leavers.
+-# Level roles are given the next time each member levels up. Check anyone with `/rank`.	-# Role za poziomy są nadawane przy następnym awansie każdego członka. Sprawdź kogokolwiek przez `/rank`.
+-# Nothing is posted until someone picks a button. Edit lets you say it in your own words.	-# Nic nie zostanie opublikowane, dopóki ktoś nie wybierze przycisku. Edytuj pozwala powiedzieć to własnymi słowami.
+-# Only members who use Eclipse ID in this server and share their card are listed. Start a group with `/party create`.	-# Na liście są tylko członkowie, którzy używają Eclipse ID na tym serwerze i udostępniają kartę. Zbierz drużynę przez `/party create`.
+-# Only you can see this.	-# Widzisz to tylko Ty.
+-# Play money only. Coins cannot be bought or cashed out.	-# Tylko wirtualne pieniądze. Monet nie da się kupić ani wypłacić.
+-# Queue one with `/music playfavorite`, remove one with `/music unfavorite`.	-# Dodaj jedną do kolejki przez `/music playfavorite`, usuń przez `/music unfavorite`.
+-# See /stats coverage for what these numbers include.	-# Zobacz /stats coverage, żeby sprawdzić, co obejmują te liczby.
+-# Taxes and fees from the economy collect here. Admins pay it out as prizes and rewards.	-# Tu trafiają podatki i opłaty z ekonomii. Admini wypłacają je jako nagrody.
+-# The code works once, for an hour. Only you can see it. Once your new bot has the data, I delete my copy and leave the server by myself.	-# Kod działa raz, przez godzinę. Widzisz go tylko Ty. Gdy nowy bot dostanie dane, usunę swoją kopię i sam wyjdę z serwera.
+-# The first right answer wins.	-# Wygrywa pierwsza dobra odpowiedź.
+-# The offer lasts a day. Coins and the item swap only when it is accepted.	-# Oferta jest ważna przez dzień. Monety i przedmiot zamienią się dopiero po akceptacji.
+-# They now share a family wallet. Open it from `/bank`.	-# Mają teraz wspólny rodzinny portfel. Otwórz go z `/bank`.
+-# This is a guess from what is public, not proof. Look before you act.	-# To przypuszczenie na podstawie publicznych informacji, a nie dowód. Sprawdź, zanim coś zrobisz.
+-# This proposal ends in 10 minutes.	-# Te oświadczyny wygasają za 10 minut.
+-# This request ends in 10 minutes.	-# Ta prośba wygasa za 10 minut.
+-# Turn missing intents on in the Discord Developer Portal → your bot → Bot, then restart it.	-# Włącz brakujące intencje w Discord Developer Portal → Twój bot → Bot, potem go uruchom ponownie.
+-# Turn one on or off with `/server features`, change its settings with `/server config`, or use the dashboard.	-# Włącz lub wyłącz funkcję przez `/server features`, zmień ustawienia przez `/server config` albo użyj panelu.
+-# Turn them on with /module or /modules.	-# Włącz je przez /module lub /modules.
+-# Type one of these in the box for the details, for example `/help command:images`.	-# Wpisz jedno z nich w polu, żeby zobaczyć szczegóły, np. `/help command:images`.
+-# Voice time = connected time. See /stats coverage.	-# Czas na głosowym = czas połączenia. Zobacz /stats coverage.
+-# When you're happy, remove the old bots. Custom commands they never answered in chat can be pasted with `/migrate tags`.	-# Gdy wszystko gra, usuń stare boty. Własne komendy, na które nigdy nie odpowiadały na czacie, możesz wkleić przez `/migrate tags`.
+-# Write here to answer them. Start a line with // for a note only staff see.	-# Pisz tutaj, żeby im odpowiedzieć. Zacznij linię od //, żeby zostawić notatkę widoczną tylko dla ekipy.
+-# You opted out: progress is not being counted.	-# Zrezygnowałeś: postęp nie jest liczony.
+-# You still had a hand open, so here it is. Finish it first.	-# Miałeś jeszcze otwarte rozdanie, więc oto ono. Najpierw je dokończ.
+/rank shows a picture card	/rank pokazuje kartę z obrazkiem
+/work pays at least	/work płaci co najmniej
+/work pays at most	/work płaci najwyżej
+1 hour	1 godzina
+1. Add your own Good Boy to this server (hosting, or the app on your PC).\n2. Run **`/server move`** on the new bot and put this code in the **code** box.\n3. Everything comes across: settings, levels, coins, warnings, tickets and the rest.	1. Dodaj własnego Good Boya do tego serwera (hosting albo aplikacja na Twoim PC).\n2. Uruchom **`/server move`** na nowym bocie i wpisz ten kod w polu **code**.\n3. Wszystko zostanie przeniesione: ustawienia, poziomy, monety, ostrzeżenia, zgłoszenia i reszta.
+A fun fact	Ciekawostka
+A letter, or the whole word	Litera albo całe słowo
+A live stream can't be skipped through.	Transmisji na żywo nie da się przewijać.
+A modular community bot by **Basic Ghost Labs**. Server owners switch on only the features they want.	Modułowy bot dla społeczności od **Basic Ghost Labs**. Właściciele serwerów włączają tylko te funkcje, których chcą.
+A picture must be an https address.	Obrazek musi mieć adres https.
+A poll needs a question.	Ankieta potrzebuje pytania.
+A reason is required for an appeal decision.	Decyzja w sprawie odwołania wymaga powodu.
+A role is given when an application is accepted, so turn on `application` too.	Po przyjęciu podania nadawana jest rola, więc włącz też `application`.
+A roster holds up to 200 characters. Remove one first.	Lista mieści do 200 postaci. Najpierw usuń jedną.
+A second staff member must approve	Musi zatwierdzić druga osoba z ekipy
+A type with that name already exists.	Rodzaj o tej nazwie już istnieje.
+AFK is turned off here.	AFK jest tu wyłączone.
+AFK status	Status AFK
+About how many messages between coin events	Mniej więcej co ile wiadomości wydarzenie z monetami
+About how many messages between critters	Mniej więcej co ile wiadomości stworek
+About you	O Tobie
+Action	Działanie
+Active-member protection: message count	Ochrona aktywnych członków: liczba wiadomości
+Add	Dodaj
+Add a button	Dodaj przycisk
+Add a picture	Dodaj obrazek
+Add the settings file.	Dodaj plik ustawień.
+Admin channel	Kanał adminów
+Admin channel: new modules and modules turned on/off	Kanał adminów: nowe moduły i włączanie/wyłączanie modułów
+Admin channel: post every update with its full notes	Kanał adminów: publikuj każdą aktualizację z pełnymi notatkami
+After a ban from the strike ladder, strikes start again from	Po banie z drabinki ostrzeżeń liczenie zaczyna się od
+All in	All in
+Allow anonymous suggestions	Zezwalaj na anonimowe sugestie
+Allow messages from NSFW channels	Zezwalaj na wiadomości z kanałów NSFW
+Allowed colors	Dozwolone kolory
+Allowed link domains	Dozwolone domeny linków
+Alt detection on	Wykrywanie multikont włączone
+An account younger than this many days adds to the score	Konto młodsze niż tyle dni podnosi wynik
+An achievement with that name already exists.	Osiągnięcie o tej nazwie już istnieje.
+An admin needs to set the introductions channel first.	Admin musi najpierw ustawić kanał przedstawień.
+An automatic lockdown opens again after this many minutes (0 = when staff open it)	Automatyczna blokada otwiera się po tylu minutach (0 = gdy ekipa ją otworzy)
+Animate the pictures	Animuj obrazki
+Animated quotes for members with an animated profile picture	Animowane cytaty dla członków z animowanym zdjęciem profilowym
+Announce big wins publicly	Ogłaszaj publicznie duże wygrane
+Announce level-ups	Ogłaszaj awanse
+Announce the weekly lottery winner here	Ogłaszaj tu zwycięzcę cotygodniowej loterii
+Announcement title	Tytuł ogłoszenia
+Announcements channel	Kanał ogłoszeń
+Announcements look like	Wygląd ogłoszeń
+Announcements: what is new for members in each update	Ogłoszenia: co nowego dla członków w każdej aktualizacji
+Another	Kolejny
+Another question	Kolejne pytanie
+Anti-nuke	Ochrona przed zniszczeniem
+Anti-nuke response	Reakcja ochrony przed zniszczeniem
+Anti-nuke: counted over this many seconds	Ochrona przed zniszczeniem: liczone w ciągu tylu sekund
+Anti-nuke: destructive actions by one person that set it off	Ochrona przed zniszczeniem: niszczące działania jednej osoby, które ją uruchamiają
+Ask for a star rating when a ticket closes	Proś o ocenę w gwiazdkach po zamknięciu zgłoszenia
+At most once every N minutes	Najwyżej raz na N minut
+At most one ping every N minutes	Najwyżej jeden ping na N minut
+Auto-ban at this many warnings	Automatyczny ban przy tylu ostrzeżeniach
+Auto-close tickets after this many quiet hours	Automatycznie zamykaj zgłoszenia po tylu godzinach ciszy
+Auto-kick at this many warnings	Automatyczne wyrzucenie przy tylu ostrzeżeniach
+Auto-timeout every this many warnings	Automatyczne wyciszenie co tyle ostrzeżeń
+Auto-timeout length	Długość automatycznego wyciszenia
+AutoMod action	Działanie AutoMod
+AutoMod catches go to	Wyłapane przez AutoMod trafiają do
+AutoMod has not removed anything yet.	AutoMod jeszcze niczego nie usunął.
+AutoMod timeout	Wyciszenie AutoMod
+Autoplay when the queue runs out	Odtwarzaj dalej, gdy kolejka się skończy
+Background picture (optional)	Obrazek tła (opcjonalnie)
+Bag	Torba
+Balloon Rescue	Ratunek balonów
+Ban length: use something like 1h, 7d or 30d (up to a year), or leave it empty to ban for good.	Długość bana: użyj np. 1h, 7d albo 30d (do roku) albo zostaw puste, żeby zbanować na zawsze.
+Ban them all	Zbanuj wszystkich
+Bank interest per day	Odsetki bankowe dziennie
+Bank withdrawal fee (%)	Opłata za wypłatę z banku (%)
+Bans and unbans go to	Bany i odbanowania trafiają do
+Best clips channel	Kanał najlepszych klipów
+Biggest bet	Największy zakład
+Bingo	Bingo
+Birthday announcements channel	Kanał ogłoszeń urodzin
+Birthday message	Wiadomość urodzinowa
+Blackjack	Blackjack
+Blackjack is turned off in this server.	Blackjack jest wyłączony na tym serwerze.
+Blend each song into the next (seconds)	Płynne przejście między piosenkami (sekundy)
+Block sender	Zablokuj nadawcę
+Bomb Squad	Saperzy
+Bonus role for extra entries	Rola bonusowa za dodatkowe losy
+Both of you need a buddy critter (`/critters buddy`).	Oboje potrzebujecie kompana (`/critters buddy`).
+Bots can't be watched.	Botów nie można obserwować.
+Bots can't enter.	Boty nie mogą brać udziału.
+Bots can't grab drops.	Boty nie mogą łapać zrzutów.
+Bots can't hold items.	Boty nie mogą mieć przedmiotów.
+Bots can't play. Leave the opponent empty to play Good Boy.	Boty nie mogą grać. Zostaw przeciwnika pustego, żeby grać z Good Boyem.
+Bots do not have an Eclipse ID.	Boty nie mają Eclipse ID.
+Bots do not have wallets.	Boty nie mają portfeli.
+Bots do not need coins.	Boty nie potrzebują monet.
+Bots don't earn XP.	Boty nie zdobywają XP.
+Bots don't take part in reputation.	Boty nie biorą udziału w reputacji.
+Bots have no XP.	Boty nie mają XP.
+Bring everything over	Przenieś wszystko
+Buddy critters gain XP when their owner chats	Kompani zdobywają XP, gdy ich właściciel pisze
+Busiest hours	Najbardziej ruchliwe godziny
+Buttons inside tickets	Przyciski w zgłoszeniach
+Buttons left out inside tickets	Przyciski pominięte w zgłoszeniach
+Buttons the old bot posted only work while it's here. Post these again from me if you use them: role menus (`/roles rolemenu`), the verify button (`/server verify`), giveaways still running (`/staff giveaway`), and voice room panels (`/server voicehub`). You can delete the old ones.	Przyciski wstawione przez starego bota działają tylko, dopóki on tu jest. Wstaw je jeszcze raz ode mnie, jeśli ich używasz: menu ról (`/roles rolemenu`), przycisk weryfikacji (`/server verify`), trwające konkursy (`/staff giveaway`) i panele kanałów głosowych (`/server voicehub`). Stare możesz usunąć.
+Can people pick more than one?	Czy można wybrać więcej niż jedną?
+Cancel one...	Anuluj jedno...
+Canceled.	Anulowano.
+Canceled. Nobody was banned.	Anulowano. Nikt nie został zbanowany.
+Capital-letters filter	Filtr wielkich liter
+Caps: ignore messages with fewer letters than	Wielkie litery: pomijaj wiadomości z mniejszą liczbą liter niż
+Caps: percent of letters in capitals	Wielkie litery: procent liter pisanych wielkimi
+Captcha on verify	Captcha przy weryfikacji
+Carry on playing after a restart	Graj dalej po ponownym uruchomieniu
+Cast again	Zarzuć jeszcze raz
+Category	Kategoria
+Category for party voice channels	Kategoria dla kanałów głosowych drużyn
+Category for team rooms (optional)	Kategoria dla kanałów drużyn (opcjonalnie)
+Category for ticket channels	Kategoria dla kanałów zgłoszeń
+Change setup	Zmień ustawienie
+Channel	Kanał
+Channel for big-win announcements	Kanał ogłoszeń dużych wygranych
+Channel for party posts	Kanał dla ogłoszeń drużyn
+Channel for the Verify button	Kanał dla przycisku Zweryfikuj
+Channel for the panel	Kanał dla panelu
+Channel for unlock announcements	Kanał ogłoszeń odblokowań
+Channel holding the verification panel	Kanał z panelem weryfikacji
+Channel staff are told in	Kanał, na którym informowana jest ekipa
+Channel that hears when the goal is reached	Kanał, który dostaje wiadomość, gdy cel zostanie osiągnięty
+Channel where appeals are sent	Kanał, na który trafiają odwołania
+Channel where image quotes are posted	Kanał, na którym publikowane są cytaty z obrazkiem
+Channel where reported messages are sent	Kanał, na który trafiają zgłoszone wiadomości
+Channels or categories that are not counted	Kanały lub kategorie, które nie są liczone
+Channels the starboard ignores	Kanały pomijane przez tablicę gwiazd
+Check again	Sprawdź jeszcze raz
+Check feeds every N minutes	Sprawdzaj źródła co N minut
+Check member announcements in the admin channel first	Najpierw sprawdzaj ogłoszenia dla członków na kanale adminów
+Check that Roblox usernames exist	Sprawdzaj, czy nazwy użytkowników Roblox istnieją
+Choices - one per line (2 to 5)	Opcje - jedna na linię (od 2 do 5)
+Choose a leaderboard	Wybierz ranking
+Choose a playlist	Wybierz playlistę
+Choose at least one option to change.	Wybierz co najmniej jedną opcję do zmiany.
+Choose at least one role.	Wybierz co najmniej jedną rolę.
+Choose fish to sell...	Wybierz ryby do sprzedania...
+Choose on, off or forget.	Wybierz on, off albo forget.
+Choose public, locked or hidden.	Wybierz public, locked albo hidden.
+Choose the role members get after verifying.	Wybierz rolę, którą członkowie dostają po weryfikacji.
+Choose where to show your card.	Wybierz, gdzie pokazywać Twoją kartę.
+Choose your roles	Wybierz swoje role
+Cleared your highlight words.	Usunięto Twoje słowa do powiadomień.
+Client ID	ID klienta
+Client secret	Sekret klienta
+Clips channel	Kanał klipów
+Clips per member per day that earn coins	Klipy na członka dziennie, które dają monety
+Close	Zamknij
+Close this ticket?	Zamknąć to zgłoszenie?
+Closes after (optional) e.g. 2h, 3d	Zamknij po (opcjonalnie), np. 2h, 3d
+Coin events now and then while people chat	Wydarzenia z monetami od czasu do czasu, gdy ludzie piszą
+Coin flip	Rzut monetą
+Coin flip is turned off in this server.	Rzut monetą jest wyłączony na tym serwerze.
+Coins a new member starts with	Monety na start dla nowego członka
+Coins for clip of the week	Monety za klip tygodnia
+Coins for each daily quest	Monety za każde codzienne zadanie
+Coins for each person someone invites	Monety za każdą zaproszoną osobę
+Coins for sharing a clip	Monety za udostępnienie klipu
+Coins the server goal needs	Ile monet potrzebuje cel serwera
+Coins to spend	Monety do wydania
+Color	Kolor
+Color, or a picture link (optional)	Kolor albo link do obrazka (opcjonalnie)
+Colors look like `#FF69B4`.	Kolory wyglądają tak: `#FF69B4`.
+Command prefixes	Prefiksy komend
+Common	Pospolita
+Compare with kicked members too	Porównuj też z wyrzuconymi członkami
+Confess	Wyznaj
+Count accounts younger than this many days as new	Traktuj konta młodsze niż tyle dni jako nowe
+Count time connected to voice channels	Licz czas połączenia z kanałami głosowymi
+Currency emoji	Emoji waluty
+Currency name	Nazwa waluty
+Custom profile roles	Własne role profilowe
+Custom profiles are turned off in this server.	Własne profile są wyłączone na tym serwerze.
+Custom quote: accent color	Własny cytat: kolor akcentu
+Custom quote: background color	Własny cytat: kolor tła
+Custom quote: font	Własny cytat: czcionka
+Custom quote: text color	Własny cytat: kolor tekstu
+Cut	Przetnij
+Cut line	Przetnij żyłkę
+DJ role: can skip and stop anyone's songs	Rola DJ: może pomijać i zatrzymywać piosenki każdego
+DM the transcript to the ticket owner	Wyślij zapis na DM właścicielowi zgłoszenia
+Daily quests are switched off on this server.	Codzienne zadania są wyłączone na tym serwerze.
+Daily reward	Codzienna nagroda
+Dare	Wyzwanie
+Days in the server before a member can give reputation	Dni na serwerze, zanim członek może dawać reputację
+Days of messages to delete must be a whole number from 0 to 7.	Dni wiadomości do usunięcia muszą być liczbą całkowitą od 0 do 7.
+Days someone must have had since the "we miss you" message before they can be removed by itself	Ile dni musi minąć od wiadomości „tęsknimy”, zanim ktoś może zostać usunięty automatycznie
+Days to keep leave records	Ile dni przechowywać zapisy o wyjściach
+Dead chat ping	Ping martwego czatu
+Dead chat ping on	Ping martwego czatu włączony
+Default member limit	Domyślny limit członków
+Default rank card background	Domyślne tło karty poziomu
+Delete the original message once the proxied one is up	Usuń oryginalną wiadomość, gdy pojawi się ta przez proxy
+Delete their messages from the last N days (0-7)	Usuń ich wiadomości z ostatnich N dni (0-7)
+Delete unfounded entries after this many days	Usuwaj bezpodstawne wpisy po tylu dniach
+Deleted messages go to	Usunięte wiadomości trafiają do
+Description, or what using the item says	Opis albo to, co mówi użycie przedmiotu
+Details	Szczegóły
+Details (shown in the log and to the member)	Szczegóły (widoczne w logu i dla członka)
+Discord limits timeouts to 28 days.	Discord ogranicza wyciszenia do 28 dni.
+Divorced.	Rozwiedzeni.
+Double	Podwój
+Down	W dół
+Download each song before it plays	Pobierz każdą piosenkę, zanim zagra
+Draw profile pictures as pixel art on rank cards	Rysuj zdjęcia profilowe na kartach poziomu jako pixel art
+Draw profile pictures in family trees as pixel art	Rysuj zdjęcia profilowe w drzewach rodzinnych jako pixel art
+Drop a ball	Upuść kulę
+Drop them all	Upuść wszystkie
+Duration / severity notes	Uwagi o długości / wadze
+Each choice can be at most 100 characters.	Każda opcja może mieć najwyżej 100 znaków.
+Each option must be different.	Każda opcja musi być inna.
+Easy - one moment between clicks.	Łatwy - chwila przerwy między kliknięciami.
+Easy - wait a few seconds between quotes.	Łatwy - kilka sekund przerwy między cytatami.
+Economy resets go to	Wyzerowania ekonomii trafiają do
+Edit and post	Edytuj i opublikuj
+Edited messages go to	Edytowane wiadomości trafiają do
+Emoji	Emoji
+Emoji filter	Filtr emoji
+Emoji: most allowed in one message	Emoji: najwięcej dozwolonych w jednej wiadomości
+Empty spots	Wolne miejsca
+End the season	Zakończ sezon
+Entries a bonus-role member gets	Losy, które dostaje członek z rolą bonusową
+Epic	Epicka
+Even out loud and quiet songs	Wyrównaj głośne i ciche piosenki
+Event hubs: seconds a new team room waits for its team	Centra wydarzeń: ile sekund nowy kanał drużyny czeka na drużynę
+Event name	Nazwa wydarzenia
+Every Good Boy setting for this server. Load it here or in another server with `/backup load-settings`.	Wszystkie ustawienia Good Boya dla tego serwera. Wczytaj je tutaj albo na innym serwerze przez `/backup load-settings`.
+Every ticket button is switched off. Turn some on with `/staff ticket buttons` first.	Wszystkie przyciski zgłoszeń są wyłączone. Najpierw włącz kilka przez `/staff ticket buttons`.
+Everyone cashed out. This table is closed.	Wszyscy wypłacili. Ten stół jest zamknięty.
+Everything in this layout is already in your server, so there is nothing to add. Use **Check my server** (`/setup scan`) to connect what you have to the bot.	Wszystko z tego układu już jest na Twoim serwerze, więc nie ma czego dodać. Użyj **Sprawdź mój serwer** (`/setup scan`), żeby połączyć to, co masz, z botem.
+Everything that was picked up about you is erased.	Wszystko, co zostało o Tobie zebrane, jest usunięte.
+Exchange fee (%)	Opłata za wymianę (%)
+Exchange rate: coins for one of the second currency	Kurs wymiany: monety za jedną jednostkę drugiej waluty
+Export	Eksport
+Export file (only for a file import)	Plik eksportu (tylko przy imporcie z pliku)
+Features	Funkcje
+Fill in **Game**.	Uzupełnij **Grę**.
+Fill in `game` and `slots`, or leave everything empty to use the popup.	Uzupełnij `game` i `slots` albo zostaw wszystko puste, żeby użyć formularza.
+Fill in a title and at least one role, or leave everything empty to use the popup.	Wpisz tytuł i co najmniej jedną rolę albo zostaw wszystko puste, żeby użyć formularza.
+Fill in both numbers.	Uzupełnij obie liczby.
+Finish today's word first.	Najpierw dokończ dzisiejsze słowo.
+First reply members get	Pierwsza odpowiedź, którą dostają członkowie
+Fishing	Wędkowanie
+Fishing challenges	Wyzwania wędkarskie
+Fix it	Napraw
+Flag accounts younger than this many days	Oznaczaj konta młodsze niż tyle dni
+Fold	Pas
+GIF style	Styl GIF-a
+Game	Gra
+Give a message link (right-click > Copy Message Link) or a message ID from this channel.	Podaj link do wiadomości (prawy klik > Kopiuj link do wiadomości) albo ID wiadomości z tego kanału.
+Give at least two choices, one per line.	Podaj co najmniej dwie opcje, jedną na linię.
+Give it a name with at least two letters or numbers.	Nadaj nazwę z co najmniej dwiema literami lub cyframi.
+Give it a name with letters or numbers.	Nadaj nazwę z literami lub cyframi.
+Give roles back to members who rejoin	Oddawaj role członkom, którzy wracają
+Give the button a name.	Nadaj przyciskowi nazwę.
+Give the item a name with letters or numbers.	Nadaj przedmiotowi nazwę z literami lub cyframi.
+Give the last question a minute first!	Daj poprzedniemu pytaniu najpierw minutę!
+Give the playlist a name.	Nadaj playliście nazwę.
+Give up	Poddaj się
+Good Boy	Good Boy
+Goodbye card: colors behind your picture	Karta pożegnania: kolory za Twoim obrazkiem
+Goodbye card: ring and bar color	Karta pożegnania: kolor pierścienia i paska
+Goodbye card: second line	Karta pożegnania: druga linia
+Goodbye card: title	Karta pożegnania: tytuł
+Goodbye channel	Kanał pożegnań
+Goodbye message	Wiadomość pożegnalna
+Goodbye message look: plain or card	Wygląd pożegnania: zwykły tekst lub karta
+Goodbye picture	Obrazek pożegnania
+Grab it	Łap
+Grabbed	Złapane
+Guess	Zgadnij
+Guess a letter or the word	Zgadnij literę lub słowo
+Hacked accounts: channels with the same message that count	Przejęte konta: ile kanałów z tą samą wiadomością się liczy
+Handled	Załatwione
+Health	Zdrowie
+Here comes one!	Nadchodzi!
+Highlights on (members get a DM when someone says their words)	Powiadomienia włączone (członkowie dostają DM, gdy ktoś napisze ich słowa)
+Hint (pops a balloon)	Podpowiedź (przebija balon)
+Hit	Dobierz
+Hours before rating the same member again	Godziny, zanim można znowu ocenić tego samego członka
+Hours between giving reputation	Godziny między dawaniem reputacji
+Hours must be a whole number (or empty).	Godziny muszą być liczbą całkowitą (albo puste).
+Hours | stock | emoji (all optional)	Godziny | zapas | emoji (wszystko opcjonalne)
+How did we do?	Jak nam poszło?
+How long? (e.g. 30m, 6h, 2d)	Jak długo? (np. 30m, 6h, 2d)
+How long? e.g. 10m, 2h, 1d (max 28d)	Jak długo? np. 10m, 2h, 1d (maks. 28d)
+How many	Ile
+How many can each person have	Ile może mieć każda osoba
+How many children one person can adopt	Ile dzieci może adoptować jedna osoba
+How many partners one person can have	Ilu partnerów może mieć jedna osoba
+How many to sell	Ile sprzedać
+How many winners?	Ilu zwycięzców?
+How much	Ile
+How unlocks are announced	Jak ogłaszane są odblokowania
+I couldn't find any commands in that. Put the name on the first line and the reply under it, with `---` on its own line between commands.	Nie znalazłem tam żadnych komend. Wpisz nazwę w pierwszej linii, a odpowiedź pod nią, z `---` w osobnej linii między komendami.
+I couldn't find that message.	Nie mogłem znaleźć tej wiadomości.
+I couldn't tell when it should start. Try `tomorrow 6pm`, `friday 8pm` or `in 3 hours`.	Nie wiem, kiedy ma się zacząć. Spróbuj `jutro 18:00`, `piątek 20:00` albo `za 3 godziny`.
+I couldn't tell when that is. Try `friday 8pm`, `dec 31 11pm` or `in 3 days`.	Nie wiem, kiedy to jest. Spróbuj `piątek 20:00`, `31 gru 23:00` albo `za 3 dni`.
+I couldn't work that time out.	Nie udało mi się odczytać tej godziny.
+I don't know that message (only recent proxied ones are remembered).	Nie znam tej wiadomości (pamiętam tylko ostatnie wiadomości przez proxy).
+I don't know that place. Try a city (London, New York), a zone name (America/Chicago), EST, or an offset such as UTC+2.	Nie znam tego miejsca. Spróbuj miasta (Warszawa, Londyn), nazwy strefy (Europe/Warsaw), CET albo przesunięcia, np. UTC+1.
+I don't know that voice. See `/voice tts voices`.	Nie znam tego głosu. Zobacz `/voice tts voices`.
+I have	Zdarzyło mi się
+I never	Nigdy
+I undid it straight away, as this server asked. If it was meant, a staff member can put it back.	Od razu to cofnąłem, tak jak chciał ten serwer. Jeśli to było zamierzone, ktoś z ekipy może to przywrócić.
+I'm not in a voice channel.	Nie jestem na kanale głosowym.
+If a command doesn't show up at all, check Server Settings > Integrations > Good Boy: a command, role or channel may be blocked there. If Good Boy doesn't answer at all, it may be offline or restarting.	Jeśli komenda w ogóle się nie pokazuje, sprawdź Ustawienia serwera > Integracje > Good Boy: komenda, rola lub kanał mogą być tam zablokowane. Jeśli Good Boy w ogóle nie odpowiada, może być offline albo się uruchamiać.
+If a member already has XP here	Jeśli członek ma już tutaj XP
+Image quote look	Wygląd cytatu z obrazkiem
+Inactive members: no activity for this many days	Nieaktywni członkowie: brak aktywności przez tyle dni
+Inactive members: send a "we miss you" message a week before the monthly review	Nieaktywni członkowie: wyślij wiadomość „tęsknimy” tydzień przed comiesięcznym przeglądem
+Inactive members: send a message before kicking	Nieaktywni członkowie: wyślij wiadomość przed wyrzuceniem
+Interests	Zainteresowania
+Introduce member features when they are first turned on	Przedstawiaj funkcje dla członków, gdy zostaną włączone po raz pierwszy
+Introductions are not set up.	Przedstawienia nie są ustawione.
+Introductions channel	Kanał przedstawień
+Invalid option.	Nieprawidłowa opcja.
+Invite filter	Filtr zaproszeń
+Invites always allowed	Zaproszenia zawsze dozwolone
+Invites still here needed for the reward role	Zaproszenia, które wciąż są, potrzebne do roli nagrody
+It is already locked down.	Już jest zablokowany.
+It was the server owner. If they didn't mean to, their account may be stolen: undo it and tell them to change their password.	To był właściciel serwera. Jeśli tego nie chciał, jego konto może być przejęte: cofnij to i powiedz mu, żeby zmienił hasło.
+It's fine	Wszystko w porządku
+It's not your turn.	To nie Twoja kolej.
+Item	Przedmiot
+Jackpot pool starts at	Pula jackpota zaczyna się od
+Join	Dołącz
+Join a voice channel first, or pick one.	Najpierw dołącz do kanału głosowego albo wybierz jeden.
+Join a voice channel first, then add a song.	Najpierw dołącz do kanału głosowego, potem dodaj piosenkę.
+Join a voice channel first, then pick a playlist.	Najpierw dołącz do kanału głosowego, potem wybierz playlistę.
+Join a voice channel first.	Najpierw dołącz do kanału głosowego.
+Join the voice channel the music is playing in to vote.	Dołącz do kanału głosowego, na którym gra muzyka, żeby zagłosować.
+Joins and leaves go to	Dołączenia i wyjścia trafiają do
+Keep a record of who leaves	Zapisuj, kto wychodzi
+Keep a short preview of removed messages	Zachowuj krótki podgląd usuniętych wiadomości
+Keep an archive of every ticket	Przechowuj archiwum wszystkich zgłoszeń
+Keep at least one button on, or members can't open tickets.	Zostaw włączony co najmniej jeden przycisk, inaczej członkowie nie otworzą zgłoszeń.
+Keep earlier level rewards	Zachowuj wcześniejsze nagrody za poziomy
+Keep watch-log entries for this many days	Przechowuj wpisy dziennika obserwacji przez tyle dni
+Kicks go to	Wyrzucenia trafiają do
+Language	Język
+Least XP per message	Najmniej XP za wiadomość
+Leave after N idle minutes	Wyjdź po N minutach bezczynności
+Leave voice after this many minutes with nothing playing	Wyjdź z głosowego po tylu minutach, gdy nic nie gra
+Legendary	Legendarna
+Let hosts ask for a voice channel	Pozwól gospodarzom prosić o kanał głosowy
+Let members quote their own messages	Pozwól członkom cytować własne wiadomości
+Let players go all in	Pozwól graczom iść all in
+Let this server's own invites through	Przepuszczaj zaproszenia na ten serwer
+Level-up channel	Kanał awansów
+Level-up message	Wiadomość o awansie
+Level-up message style	Styl wiadomości o awansie
+Link & invite filter	Filtr linków i zaproszeń
+Link buttons, one per line (optional)	Przyciski z linkami, jeden na linię (opcjonalnie)
+Links and invites: action	Linki i zaproszenia: działanie
+List members still unverified after this many days	Pokaż członków wciąż niezweryfikowanych po tylu dniach
+List members who never posted after this many days	Pokaż członków, którzy nic nie napisali po tylu dniach
+Live leaderboard channel	Kanał rankingu na żywo
+Live leaderboard ranks by	Ranking na żywo według
+Live leaderboard size	Rozmiar rankingu na żywo
+Lock the server by itself when	Zablokuj serwer automatycznie, gdy
+Lockdowns go to	Blokady trafiają do
+Log members joining and leaving	Zapisuj dołączanie i wychodzenie członków
+Log message edits & deletes	Zapisuj edycje i usunięcia wiadomości
+Log nickname changes	Zapisuj zmiany pseudonimów
+Log role changes	Zapisuj zmiany ról
+Log voice joins, leaves and moves	Zapisuj wejścia, wyjścia i przenosiny na głosowych
+Look	Wygląd
+Look at a rod or upgrade it...	Obejrzyj wędkę albo ją ulepsz...
+Louder	Głośniej
+Lyrics	Tekst piosenki
+Main body text	Główny tekst
+Make Trash Bait	Zrób przynętę ze śmieci
+Make a backup automatically once a week	Rób kopię zapasową automatycznie raz w tygodniu
+Make a ticket	Utwórz zgłoszenie
+Make every quote a GIF	Rób z każdego cytatu GIF-a
+Married members share a family wallet. Get married with `/marry`, and it opens by itself.	Małżonkowie dzielą rodzinny portfel. Weź ślub przez `/marry`, a otworzy się sam.
+Mass mentions: action	Masowe wzmianki: działanie
+Math mode when the channel is busy	Tryb matematyczny, gdy na kanale jest ruch
+Max characters per message	Maks. znaków w wiadomości
+Max mentions per message	Maks. wzmianek w wiadomości
+Max negative votes one member can receive per day	Maks. negatywnych głosów, które jeden członek może dostać dziennie
+Max open tickets per member	Maks. otwartych zgłoszeń na członka
+Max reputation gifts per member per day	Maks. reputacji, którą członek może dać dziennie
+Media links	Linki do mediów
+Member counter name	Nazwa licznika członków
+Member to warn	Członek do ostrzeżenia
+Members can /rob each other	Członkowie mogą się nawzajem okradać (/rob)
+Members can only ping roles that are set to "Allow anyone to @mention this role" in the server's role settings. Ask an admin, or pick another role.	Członkowie mogą pingować tylko role z włączoną opcją „Zezwalaj każdemu na @wzmiankowanie tej roli” w ustawieniach ról serwera. Poproś admina albo wybierz inną rolę.
+Members can put their own picture behind their rank card	Członkowie mogą dać własny obrazek za swoją kartą poziomu
+Members can upload songs to play	Członkowie mogą wgrywać piosenki do odtworzenia
+Members may give negative reputation	Członkowie mogą dawać negatywną reputację
+Members may set a color	Członkowie mogą ustawić kolor
+Members may set a name	Członkowie mogą ustawić nazwę
+Memory	Memory
+Menu removed.	Menu usunięte.
+Message (optional)	Wiadomość (opcjonalnie)
+Message deleted	Wiadomość usunięta
+Message edited	Wiadomość edytowana
+Message members when action is taken	Wysyłaj wiadomość członkom, gdy zostaną ukarani
+Message sent to members who were removed	Wiadomość wysyłana członkom, którzy zostali usunięci
+Message to the member (optional)	Wiadomość do członka (opcjonalnie)
+Messages to keep a copy of in each channel, to put back after a wipe (0 = off)	Ile wiadomości kopiować na każdym kanale, żeby przywrócić je po wyczyszczeniu (0 = wyłączone)
+Minecraft chat channel	Kanał czatu Minecraft
+Minecraft server RCON address, like play.example.com:25575	Adres RCON serwera Minecraft, np. play.example.com:25575
+Minutes a party without a start time stays open	Ile minut drużyna bez godziny startu jest otwarta
+Minutes between /work	Minuty między /work
+Minutes between a member's confessions	Minuty między wyznaniami członka
+Minutes between live leaderboard refreshes	Minuty między odświeżeniami rankingu na żywo
+Minutes between math rounds, at least	Minuty między rundami matematycznymi, co najmniej
+Mix up	Wymieszaj
+Mod log channel	Kanał logu moderacji
+Modmail is not set up in this server yet.	Modmail nie jest jeszcze ustawiony na tym serwerze.
+Monthly review: remove quiet members by itself (only ones already sent the "we miss you" message, never staff or kept members)	Comiesięczny przegląd: automatycznie usuwaj cichych członków (tylko tych, którzy dostali już wiadomość „tęsknimy”, nigdy ekipy ani chronionych członków)
+More goodbye pictures, picked at random	Więcej obrazków pożegnania, wybieranych losowo
+More welcome messages	Więcej wiadomości powitalnych
+More welcome pictures, picked at random	Więcej obrazków powitania, wybieranych losowo
+Most XP per message	Najwięcej XP za wiadomość
+Most coins in one payment	Najwięcej monet w jednej płatności
+Most coins one robbery can take	Najwięcej monet, które może zabrać jedna kradzież
+Most interest one member earns per day	Najwięcej odsetek, które członek zarabia dziennie
+Most members one system may have	Najwięcej członków w jednym systemie
+Most members the monthly review may remove by itself	Najwięcej członków, których comiesięczny przegląd może usunąć automatycznie
+Most saves a member can hold	Najwięcej ratunków, które członek może mieć
+Most songs in the queue	Najwięcej piosenek w kolejce
+Most songs one member can queue	Najwięcej piosenek, które jeden członek może dodać do kolejki
+Most starred	Najwięcej gwiazdek
+Most teams (optional)	Najwięcej drużyn (opcjonalnie)
+Most temporary rooms at once	Najwięcej tymczasowych kanałów naraz
+Move fish back to your bag...	Przenieś ryby z powrotem do torby...
+Move my role above that role first.	Najpierw przesuń moją rolę nad tę rolę.
+My cards	Moje karty
+Mythical	Mityczna
+New account joined	Dołączyło nowe konto
+New priority?	Nowy priorytet?
+New season, when everyone's XP starts over	Nowy sezon, gdy XP wszystkich zaczyna się od nowa
+New-member checklist role	Rola z listą zadań dla nowych członków
+Next	Dalej
+Nickname changes go to	Zmiany pseudonimów trafiają do
+No XP in these channels or categories	Bez XP na tych kanałach lub w tych kategoriach
+No custom achievement with that id. Built-in ones are earned automatically and cannot be granted by hand.	Nie ma własnego osiągnięcia o tym ID. Wbudowane zdobywa się automatycznie i nie można ich nadać ręcznie.
+No features are turned on yet. An admin can turn them on from the dashboard, or with `/server modules`.	Żadna funkcja nie jest jeszcze włączona. Admin może je włączyć w panelu albo przez `/server modules`.
+No feed with that number.	Nie ma źródła o tym numerze.
+No giveaways yet. Start one with `/giveaway start`.	Nie ma jeszcze konkursów. Zacznij pierwszy przez `/giveaway start`.
+No hint this time: you need a balloon to spare.	Tym razem bez podpowiedzi: potrzebujesz zapasowego balonu.
+No members with XP were found, so nothing changed.	Nie znaleziono członków z XP, więc nic się nie zmieniło.
+No menu with that message ID.	Nie ma menu z tym ID wiadomości.
+No music is playing in your voice channel, so there is nothing here for that button to change. Press **Add** and a free music bot will come to your call.	Na Twoim kanale głosowym nie gra muzyka, więc ten przycisk nie ma tu nic do zmienienia. Naciśnij **Dodaj**, a wolny bot muzyczny przyjdzie na Twoją rozmowę.
+No numbers yet.	Jeszcze nie ma liczb.
+No open party with that number.	Nie ma otwartej drużyny o tym numerze.
+No open poll with that message ID.	Nie ma otwartej ankiety z tym ID wiadomości.
+No reaction role matches that.	Żadna rola za reakcję do tego nie pasuje.
+No reminder with that number.	Nie ma przypomnienia o tym numerze.
+No saved replies yet. Add them in the dashboard under Support (they are shared with tickets).	Nie ma jeszcze zapisanych odpowiedzi. Dodaj je w panelu w Support (są wspólne ze zgłoszeniami).
+No such type.	Nie ma takiego rodzaju.
+No webhook with that number.	Nie ma webhooka o tym numerze.
+No-mic channel	Kanał bez mikrofonu
+No-mic: do not read messages that start like a bot command	Bez mikrofonu: nie czytaj wiadomości, które zaczynają się jak komenda bota
+No-mic: only read members who are in the bot's voice channel	Bez mikrofonu: czytaj tylko członków, którzy są na kanale głosowym bota
+No-mic: say who wrote each message ("Alex says ...")	Bez mikrofonu: mów, kto napisał każdą wiadomość („Alex mówi...”)
+Nobody can go twice in a row	Nikt nie może iść dwa razy z rzędu
+Nobody has shared a time zone yet. Use `/timezone set`.	Nikt jeszcze nie podał strefy czasowej. Użyj `/timezone set`.
+Nobody is on the watchlist.	Nikt nie jest na liście obserwowanych.
+Nobody to kick.	Nie ma kogo wyrzucić.
+Nobody's invites have been tracked yet. They count from when invite tracking was turned on.	Niczyje zaproszenia nie były jeszcze śledzone. Liczą się od włączenia śledzenia zaproszeń.
+Not enough to say	Za mało do powiedzenia
+Not yet	Jeszcze nie
+Note for everyone (optional)	Notatka dla wszystkich (opcjonalnie)
+Nothing by that name	Nic o tej nazwie
+Nothing in that playlist can play here (its songs need media links, which are off).	Nic z tej playlisty nie może tu zagrać (jej piosenki wymagają linków do mediów, które są wyłączone).
+Nothing is in that group.	W tej grupie nic nie ma.
+Nothing is playing right now.	Teraz nic nie gra.
+Nothing to calm: the server isn't locked and invites aren't paused by Good Boy.	Nie ma czego uspokajać: serwer nie jest zablokowany, a zaproszenia nie są wstrzymane przez Good Boya.
+Nothing to fix. 🎉	Nie ma nic do naprawy. 🎉
+Nothing was found for that.	Nic nie znaleziono.
+Nothing was spun.	Nic nie zostało zakręcone.
+Okay, nothing was changed.	Dobrze, nic nie zostało zmienione.
+One reason per line (up to 25)	Jeden powód na linię (do 25)
+Only a DJ, or someone with Manage Channels, can change that.	Zmienić to może tylko DJ albo ktoś z Manage Channels.
+Only a DJ, or someone with Manage Channels, can change the sound while others are listening.	Tylko DJ albo ktoś z Manage Channels może zmieniać brzmienie, gdy inni słuchają.
+Only a DJ, or someone with Manage Channels, can change the volume while others are listening.	Tylko DJ albo ktoś z Manage Channels może zmieniać głośność, gdy inni słuchają.
+Only a DJ, someone with Manage Channels, or the person who started it can move the bot while music is playing.	Tylko DJ, ktoś z Manage Channels albo osoba, która to włączyła, może przenosić bota, gdy gra muzyka.
+Only a server admin can ping everyone.	Tylko admin serwera może pingować wszystkich.
+Only a warning, timeout, kick or ban can be appealed.	Odwołać się można tylko od ostrzeżenia, wyciszenia, wyrzucenia lub bana.
+Only admins can turn features on.	Tylko admini mogą włączać funkcje.
+Only members with this role can win (optional)	Wygrać mogą tylko członkowie z tą rolą (opcjonalnie)
+Only players at the table can deal. Press **Join** to sit down.	Rozdawać mogą tylko gracze przy stole. Naciśnij **Dołącz**, żeby usiąść.
+Only proxy in these channels	Proxy tylko na tych kanałach
+Only server admins (Administrator) can move the server's data.	Tylko admini serwera (Administrator) mogą przenosić dane serwera.
+Only server admins (Manage Server) can use that.	Tylko admini serwera (Manage Server) mogą tego używać.
+Only server admins can change server defaults.	Tylko admini serwera mogą zmieniać domyślne ustawienia serwera.
+Only server admins can post the arcade panel.	Tylko admini serwera mogą wstawić panel salonu gier.
+Only staff can check this for someone else. Leave out the member to check it for yourself.	Tylko ekipa może sprawdzić to komuś innemu. Pomiń członka, żeby sprawdzić to dla siebie.
+Only staff can claim tickets.	Tylko ekipa może przejmować zgłoszenia.
+Only staff can delete tickets.	Tylko ekipa może usuwać zgłoszenia.
+Only staff can do that (`confessions.manage`).	Tylko ekipa może to zrobić (`confessions.manage`).
+Only staff can do that (`engagement.suggestions`).	Tylko ekipa może to zrobić (`engagement.suggestions`).
+Only staff can do that.	Tylko ekipa może to zrobić.
+Only staff can pull transcripts.	Tylko ekipa może pobierać zapisy.
+Only staff or the ticket owner can reopen this.	Ponownie otworzyć to może tylko ekipa albo właściciel zgłoszenia.
+Only the event host or staff can do that.	Tylko gospodarz wydarzenia albo ekipa może to zrobić.
+Only the host (or a moderator) can close this party.	Tylko gospodarz (albo moderator) może zamknąć tę drużynę.
+Only the member sees /daily, /balance and /top	Tylko członek widzi /daily, /balance i /top
+Only the person it was offered to can accept it.	Zaakceptować może tylko osoba, której to zaoferowano.
+Only the person who added it, a DJ, or someone with Manage Channels can take it out.	Usunąć ją może tylko osoba, która ją dodała, DJ albo ktoś z Manage Channels.
+Only the person who asked can confirm.	Potwierdzić może tylko osoba, która prosiła.
+Only the person who queued it (or a moderator) can skip.	Pominąć może tylko osoba, która ją dodała (albo moderator).
+Only the player sees their game	Tylko gracz widzi swoją grę
+Only the poll creator or an announcer can end it.	Zakończyć ją może tylko autor ankiety albo ogłaszający.
+Only they can press that. Open your own card with `/rank`.	Tylko oni mogą to nacisnąć. Otwórz własną kartę przez `/rank`.
+Open a discussion thread for each suggestion	Otwieraj wątek dyskusji dla każdej sugestii
+Open form	Otwórz formularz
+Open parties on the server	Otwarte drużyny na serwerze
+Open parties per member	Otwarte drużyny na członka
+Or paste a link to one	Albo wklej link do niego
+Or type a member's name	Albo wpisz imię członka
+Paddle Duel	Pojedynek paletek
+Paddle Duel is turned off in this server.	Pojedynek paletek jest wyłączony na tym serwerze.
+Parties can be planned up to two weeks ahead.	Drużyny można planować najwyżej dwa tygodnie naprzód.
+Party closed.	Drużyna zamknięta.
+Paste a link to a message in this server (right-click the message → Copy Message Link).	Wklej link do wiadomości z tego serwera (prawy klik na wiadomości → Kopiuj link do wiadomości).
+Paste the user ids to ban (separated by spaces, commas or new lines).	Wklej ID użytkowników do zbanowania (rozdzielone spacjami, przecinkami lub nowymi liniami).
+Pay someone	Zapłać komuś
+Personal reminders each member can keep	Osobiste przypomnienia, które może mieć każdy członek
+Pick 0 (no limit) to 99.	Wybierz od 0 (bez limitu) do 99.
+Pick a buddy first with `/critters buddy`.	Najpierw wybierz kompana przez `/critters buddy`.
+Pick a button to change	Wybierz przycisk do zmiany
+Pick a channel and write its name.	Wybierz kanał i wpisz jego nazwę.
+Pick a channel or a category.	Wybierz kanał lub kategorię.
+Pick a channel to watch.	Wybierz kanał do obserwowania.
+Pick a channel.	Wybierz kanał.
+Pick a field and who may see it.	Wybierz pole i kto może je widzieć.
+Pick a game. Each button opens a private popup just for you.	Wybierz grę. Każdy przycisk otwiera prywatny formularz tylko dla Ciebie.
+Pick a layout. I will show you exactly what it would add before anything is made. Nothing that already exists is touched.	Wybierz układ. Zanim cokolwiek powstanie, pokażę Ci dokładnie, co zostanie dodane. Niczego, co już istnieje, nie dotknę.
+Pick a member to check.	Wybierz członka do sprawdzenia.
+Pick a member to warn.	Wybierz członka do ostrzeżenia.
+Pick a member, not a bot.	Wybierz członka, nie bota.
+Pick a pet from the list.	Wybierz zwierzaka z listy.
+Pick a place...	Wybierz łowisko...
+Pick a playlist.	Wybierz playlistę.
+Pick a quarantine role first (dashboard: Moderation > Quarantine role). Give it a channel only it can see, so quarantined members can still talk to staff.	Najpierw wybierz rolę kwarantanny (panel: Moderation > Quarantine role). Daj jej kanał, który tylko ona widzi, żeby członkowie w kwarantannie mogli wciąż pisać do ekipy.
+Pick a reply to send them.	Wybierz odpowiedź, którą im wyślesz.
+Pick a role or a channel (one of them).	Wybierz rolę albo kanał (jedno z nich).
+Pick a role or a channel.	Wybierz rolę albo kanał.
+Pick a role to ping.	Wybierz rolę do pingowania.
+Pick a role.	Wybierz rolę.
+Pick a start time in the next 60 days.	Wybierz godzinę startu w ciągu następnych 60 dni.
+Pick a text channel for the sign-up panel.	Wybierz kanał tekstowy na panel zapisów.
+Pick a time between 1 minute and 30 days, like 30m, 6h or 2d.	Wybierz czas od 1 minuty do 30 dni, np. 30m, 6h albo 2d.
+Pick a time in the next year.	Wybierz termin w ciągu następnego roku.
+Pick a type and a rarity from the lists.	Wybierz typ i rzadkość z list.
+Pick a voice, a speed, a language or a Windows voice name.	Wybierz głos, szybkość, język albo nazwę głosu Windows.
+Pick an action from the list.	Wybierz działanie z listy.
+Pick an item to remove	Wybierz przedmiot do usunięcia
+Pick another member.	Wybierz innego członka.
+Pick at least one friend.	Wybierz co najmniej jednego znajomego.
+Pick at least one song.	Wybierz co najmniej jedną piosenkę.
+Pick at least one thing to bring over.	Wybierz co najmniej jedną rzecz do przeniesienia.
+Pick how long it runs, between 1 minute and 30 days, like 30m, 6h or 2d.	Wybierz, jak długo trwa, od 1 minuty do 30 dni, np. 30m, 6h albo 2d.
+Pick members to kick (asks first)	Wybierz członków do wyrzucenia (najpierw zapyta)
+Pick one of the layouts.	Wybierz jeden z układów.
+Pick one to see its songs.	Wybierz jedną, żeby zobaczyć jej piosenki.
+Pick people, not bots.	Wybieraj ludzi, nie boty.
+Pick someone else, or leave it empty to play Good Boy.	Wybierz kogoś innego albo zostaw puste, żeby grać z Good Boyem.
+Pick someone from the list.	Wybierz kogoś z listy.
+Pick someone other than yourself.	Wybierz kogoś innego niż siebie.
+Pick someone to ship.	Wybierz kogoś do shipowania.
+Pick someone.	Wybierz kogoś.
+Pick songs to play	Wybierz piosenki do odtworzenia
+Pick songs to take out of the queue	Wybierz piosenki do usunięcia z kolejki
+Pick the child to disown.	Wybierz dziecko do wydziedziczenia.
+Pick the prize, how long it runs, how many win and where it goes. Write a prize like **5000 coins** and the coins are paid automatically.	Wybierz nagrodę, jak długo trwa, ilu wygrywa i gdzie trafi. Wpisz nagrodę jak **5000 monet**, a monety zostaną wypłacone automatycznie.
+Pick up games from members' Discord status	Odczytuj gry ze statusu Discorda członków
+Pick what to bring over	Wybierz, co przenieść
+Pick what you need	Wybierz, czego potrzebujesz
+Pick which log to send.	Wybierz, który log wysłać.
+Pick which one.	Wybierz który.
+Pick who gets it.	Wybierz, kto to dostanie.
+Pick who to pay.	Wybierz, komu zapłacić.
+Pick yours with `/voice tts voice`. Each voice is fetched once, the first time someone uses it, so its first message may come in a backup voice.	Wybierz swój przez `/voice tts voice`. Każdy głos jest pobierany raz, gdy ktoś użyje go pierwszy raz, więc pierwsza wiadomość może przyjść w głosie zapasowym.
+Picture (leave empty to remove it)	Obrazek (zostaw puste, żeby go usunąć)
+Picture (optional)	Obrazek (opcjonalnie)
+Picture gallery	Galeria obrazków
+Pictures	Obrazki
+Pictures for the games	Obrazki w grach
+Ping (optional)	Ping (opcjonalnie)
+Ping after this many quiet minutes	Pinguj po tylu minutach ciszy
+Ping me when chat dies / stop	Pinguj mnie, gdy czat umiera / przestań
+Ping staff after a member waits this many minutes	Pinguj ekipę, gdy członek czeka tyle minut
+Ping the clip of the week winner	Pinguj zwycięzcę klipu tygodnia
+Ping the member who receives the action	Pinguj członka, który dostaje akcję
+Ping this role when a new conversation starts	Pinguj tę rolę, gdy zaczyna się nowa rozmowa
+Pixel-art profile pictures on cards	Zdjęcia profilowe w pixel arcie na kartach
+Place profile roles just below this role	Umieszczaj role profilowe tuż pod tą rolą
+Play	Graj
+Play today's word	Zagraj w dzisiejsze słowo
+Players per team	Graczy na drużynę
+Players, including you	Gracze, łącznie z Tobą
+Playing music from YouTube, SoundCloud and similar sites, and searching by name, uses a free program called **yt-dlp**, which Good Boy downloads the first time.	Odtwarzanie muzyki z YouTube, SoundCloud i podobnych stron oraz wyszukiwanie po nazwie korzysta z darmowego programu **yt-dlp**, który Good Boy pobiera za pierwszym razem.
+Playlists	Playlisty
+Please give a reason - it goes in the log.	Podaj powód - trafi do logu.
+Poker	Poker
+Poker is turned off in this server.	Poker jest wyłączony na tym serwerze.
+Poll ended.	Ankieta zakończona.
+Poll started.	Ankieta rozpoczęta.
+Polls can have up to 5 choices.	Ankieta może mieć do 5 opcji.
+Post "joined, invited by…" here (optional)	Publikuj tutaj „dołączył, zaprosił…” (opcjonalnie)
+Post as it is	Opublikuj bez zmian
+Post in	Opublikuj na
+Post it	Opublikuj
+Post the sign-up panel in	Wstaw panel zapisów na
+Posted.	Opublikowano.
+Press one to turn it on or off. **Close** always stays, so tickets can be closed.	Naciśnij jeden, żeby go włączyć lub wyłączyć. **Zamknij** zostaje zawsze, żeby dało się zamykać zgłoszenia.
+Press the button to enter your Tenor key. It is checked, kept safe and never shown again.\n-# Only you can see this.	Naciśnij przycisk, żeby wpisać swój klucz Tenor. Zostanie sprawdzony, bezpiecznie zapisany i już nigdy nie pokazany.\n-# Widzisz to tylko Ty.
+Press the button to fill in the form.	Naciśnij przycisk, żeby wypełnić formularz.
+Prestige	Prestiż
+Prestige is switched off on this server.	Prestiż jest wyłączony na tym serwerze.
+Prestige level	Poziom prestiżu
+Price	Cena
+Price in coins (empty for a gift)	Cena w monetach (puste = prezent)
+Priority	Priorytet
+Prize	Nagroda
+Pronunciations	Wymowa
+Purge	Wyczyść
+Purge all (channel recreated)	Wyczyść wszystko (kanał utworzony od nowa)
+Purges go to	Czyszczenia trafiają do
+Put every ticket button back the way Good Boy starts? Your own buttons stay, but names, emoji, colors, order and switched-off buttons go back to normal.	Przywrócić wszystkie przyciski zgłoszeń do ustawień startowych Good Boya? Twoje własne przyciski zostaną, ale nazwy, emoji, kolory, kolejność i wyłączone przyciski wrócą do normy.
+Put fish from your bag in the aquarium...	Włóż ryby z torby do akwarium...
+Put it back	Przywróć
+Put them back	Przywróć je
+Quarantine role	Rola kwarantanny
+Question	Pytanie
+Question topics (empty means all)	Tematy pytań (puste oznacza wszystkie)
+Questions people answer	Pytania, na które ludzie odpowiadają
+Quests	Zadania
+Queue	Kolejka
+Quiet for how many minutes?	Cisza przez ile minut?
+Quieter	Ciszej
+RCON password	Hasło RCON
+Radio stations	Stacje radiowe
+Raid action	Działanie przy rajdzie
+Raid alarm: counted over this many seconds	Alarm rajdu: liczone w ciągu tylu sekund
+Raid alarm: number of joins that sets it off	Alarm rajdu: liczba dołączeń, która go uruchamia
+Raid and anti-nuke alerts go to	Alerty rajdów i ochrony przed zniszczeniem trafiają do
+Raid protection	Ochrona przed rajdami
+Raise	Podbij
+Raise to how much in all?	Podbić do ilu w sumie?
+Random	Losowo
+Rare	Rzadka
+React ✅ to every right answer	Reaguj ✅ na każdą dobrą odpowiedź
+Reaction XP per reaction	XP za każdą reakcję
+Reaction XP: seconds between XP gains	XP za reakcje: sekundy między zdobyciem XP
+Read another version's notes…	Przeczytaj notatki innej wersji…
+Read the voice channel's chat aloud	Czytaj na głos czat kanału głosowego
+Reason	Powód
+Reason (kept in the ledger)	Powód (zapisany w księdze)
+Reason (kept in the record)	Powód (zapisany w historii)
+Reasons members pick from when they report someone	Powody, z których członkowie wybierają przy zgłaszaniu kogoś
+Reasons staff can pick from	Powody do wyboru dla ekipy
+Recreate removes everything, so leave amount and user empty (or pick "Delete the messages").	Utworzenie od nowa usuwa wszystko, więc zostaw ilość i użytkownika puste (albo wybierz „Usuń wiadomości”).
+Reel	Zwijaj
+Rematch	Rewanż
+Remember each member's room for next time	Zapamiętaj kanał każdego członka na następny raz
+Remind people going this many minutes before	Przypomnij uczestnikom tyle minut przed
+Remove a game role when the member stops playing	Zabierz rolę za grę, gdy członek przestanie grać
+Removed. Existing panels using it will say the type is gone - repost the panel.	Usunięto. Istniejące panele z tym rodzajem powiedzą, że go nie ma - wstaw panel jeszcze raz.
+Reopen	Otwórz ponownie
+Reopened.	Otwarte ponownie.
+Repeated messages: action	Powtarzane wiadomości: działanie
+Repeated-message filter	Filtr powtarzanych wiadomości
+Repeats: counted over this many seconds	Powtórzenia: liczone w ciągu tylu sekund
+Repeats: most identical messages allowed	Powtórzenia: najwięcej identycznych wiadomości
+Replies sent with the Reply button show the staff member's name (otherwise "Staff")	Odpowiedzi wysłane przyciskiem Odpowiedz pokazują imię osoby z ekipy (inaczej „Ekipa”)
+Reply	Odpowiedz
+Report reasons	Powody zgłoszeń
+Reputation audit-log channel	Kanał dziennika reputacji
+Reputation on	Reputacja włączona
+Reset the economy	Wyzeruj ekonomię
+Reset the economy?	Wyzerować ekonomię?
+Reset to default	Przywróć domyślne
+Reset.	Wyzerowano.
+Reward role for inviting people	Rola nagroda za zapraszanie ludzi
+Right numbers needed to earn a save	Ile dobrych liczb potrzeba do zdobycia ratunku
+Right-click a message > Apps > Save message.	Prawy klik na wiadomości > Aplikacje > Save message.
+Right-click the message > Apps > Report message, or paste the message's link.	Prawy klik na wiadomości > Aplikacje > Report message albo wklej link do wiadomości.
+Robbing is turned off in this server.	Okradanie jest wyłączone na tym serwerze.
+Roblox lookup is turned off on this server.	Sprawdzanie Roblox jest wyłączone na tym serwerze.
+Role changes go to	Zmiany ról trafiają do
+Role for everyone who helped reach the goal	Rola dla wszystkich, którzy pomogli osiągnąć cel
+Role for last season's winners	Rola dla zwycięzców poprzedniego sezonu
+Role for the birthday person	Rola dla solenizanta
+Role given after verifying	Rola nadawana po weryfikacji
+Role it gives (empty for an item)	Rola, którą daje (puste = przedmiot)
+Role members get after verifying	Rola, którą członkowie dostają po weryfikacji
+Role new members get until verified	Rola, którą nowi członkowie mają do weryfikacji
+Role new members hold until then (optional)	Rola, którą nowi członkowie mają do tego czasu (opcjonalnie)
+Role pinged when a party is posted	Rola pingowana, gdy pojawi się szukanie drużyny
+Role to ping (optional)	Rola do pingowania (opcjonalnie)
+Role to ping with member news	Rola do pingowania przy nowościach dla członków
+Roles never listed as inactive	Role nigdy nie pokazywane jako nieaktywne
+Roles people can pick	Role, które ludzie mogą wybrać
+Roles to notify	Role do powiadomienia
+Room name	Nazwa kanału
+Saved for you	Zapisane dla Ciebie
+Saved replies	Zapisane odpowiedzi
+Saved. Run `/starboard status` to review.	Zapisano. Uruchom `/starboard status`, żeby to przejrzeć.
+Saved. This card goes with you to every server this bot is in. See it with `/id show`, change who can see each part with `/id privacy`, and choose which servers show it with `/id share`.	Zapisano. Ta karta idzie z Tobą na każdy serwer, na którym jest ten bot. Zobacz ją przez `/id show`, zmień, kto widzi każdą część, przez `/id privacy`, i wybierz, które serwery ją pokazują, przez `/id share`.
+Say `off`, `latch`, or the name of one of your members.	Wpisz `off`, `latch` albo imię jednego ze swoich członków.
+Say a time like `8pm`, `8:30 pm` or `20:30`.	Podaj godzinę, np. `20:00`, `8pm` albo `20:30`.
+Say a time like `90` or `1:30`, or `+10` and `-10` to skip ahead or back.	Podaj czas, np. `90` albo `1:30`, albo `+10` i `-10`, żeby przewinąć do przodu lub do tyłu.
+Say how many players, including you.	Podaj, ilu graczy, łącznie z Tobą.
+Say it your way	Powiedz to po swojemu
+Say when someone joins or leaves the voice channel I'm in	Mów, gdy ktoś dołącza lub wychodzi z kanału głosowego, na którym jestem
+Say when with the `when` option, or leave everything empty to use the popup.	Podaj termin w opcji `when` albo zostaw wszystko puste, żeby użyć formularza.
+Say which case number you are appealing.	Podaj numer sprawy, od której się odwołujesz.
+Say which game this is for.	Podaj, do jakiej gry to jest.
+Say why it should be taken back.	Napisz, dlaczego powinno zostać cofnięte.
+Scam and phishing link filter	Filtr linków oszustw i phishingu
+Scam and phishing links: action	Linki oszustw i phishingu: działanie
+Schedule within the next year.	Zaplanuj w ciągu następnego roku.
+Searching and links from YouTube, SoundCloud and similar sites are off in this server (those sites' terms forbid it). The bot's owner can turn them on with the 🔗 Media links button on the player. Links straight to an audio file, and the server's radio stations, always work.	Wyszukiwanie i linki z YouTube, SoundCloud i podobnych stron są wyłączone na tym serwerze (regulaminy tych stron tego zabraniają). Właściciel bota może je włączyć przyciskiem 🔗 Media links w odtwarzaczu. Linki prosto do pliku audio i stacje radiowe serwera działają zawsze.
+Season results channel	Kanał wyników sezonu
+Season winners announced	Ogłoszono zwycięzców sezonu
+Seasons	Sezony
+Second currency (gems)	Druga waluta (klejnoty)
+Second currency emoji	Emoji drugiej waluty
+Second currency name	Nazwa drugiej waluty
+Seconds an empty room stays before it is deleted	Ile sekund pusty kanał czeka, zanim zostanie usunięty
+Seconds before a deleted ticket vanishes	Ile sekund, zanim usunięte zgłoszenie zniknie
+Seconds between XP gains	Sekundy między zdobyciem XP
+Seconds between a member's TTS messages	Sekundy między wiadomościami TTS członka
+Seconds between a member's suggestions	Sekundy między sugestiami członka
+Seconds each poker player has to act	Ile sekund ma każdy gracz pokera na ruch
+Send goodbye messages	Wysyłaj wiadomości pożegnalne
+Send welcome messages	Wysyłaj wiadomości powitalne
+Server goal	Cel serwera
+Server invites: action	Zaproszenia na serwery: działanie
+Server log channel	Kanał logu serwera
+Server log file on this computer, like C:\\Servers\\Survival\\logs\\latest.log	Plik logu serwera na tym komputerze, np. C:\\Servers\\Survival\\logs\\latest.log
+Server setup is for admins.	Konfiguracja serwera jest dla adminów.
+Severity	Waga
+Share my result	Udostępnij mój wynik
+Share of each slots bet added to the jackpot (%)	Część każdego zakładu na automacie dodawana do jackpota (%)
+Share of every lost bet added to the jackpot (%)	Część każdego przegranego zakładu dodawana do jackpota (%)
+Share of the people in voice that must vote to skip	Jaka część osób na głosowym musi zagłosować za pominięciem
+Shared!	Udostępniono!
+Shop sales go to the server treasury	Sprzedaż w sklepie trafia do skarbca serwera
+Show GIFs with roleplay actions	Pokazuj GIF-y przy akcjach roleplay
+Show a different group	Pokaż inną grupę
+Show family trees as pictures	Pokazuj drzewa rodzinne jako obrazki
+Show me what a section does…	Pokaż, co robi dana sekcja…
+Show members' local time in /time lists	Pokazuj lokalny czas członków na listach /time
+Show players joining and leaving	Pokazuj graczy dołączających i wychodzących
+Show profile roles separately in the member list	Pokazuj role profilowe osobno na liście członków
+Show staff names on replies (otherwise just "Staff")	Pokazuj imiona ekipy w odpowiedziach (inaczej tylko „Ekipa”)
+Show this server's members on the global leaderboard	Pokazuj członków tego serwera w globalnym rankingu
+Show what is being spoken in chat	Pokazuj na czacie, co jest czytane
+Shuffle	Losowa kolejność
+Slack	Poluzuj
+Slots	Automaty
+Slots are turned off in this server.	Automaty są wyłączone na tym serwerze.
+Slow down a little: one report every 30 seconds.	Zwolnij trochę: jedno zgłoszenie na 30 sekund.
+Smallest bet	Najmniejszy zakład
+Sniff	Węsz
+Snooze 10 min	Drzemka 10 min
+Someone already handled that one.	Ktoś już się tym zajął.
+Someone else on staff has to decide this one, since you made the change.	O tym musi zdecydować ktoś inny z ekipy, bo to Ty wprowadziłeś zmianę.
+Something went wrong drawing that family.	Coś poszło nie tak przy rysowaniu tej rodziny.
+Something went wrong saving that critter.	Coś poszło nie tak przy zapisywaniu tego stworka.
+Song request channel	Kanał próśb o piosenki
+Sorry, the server has too many temporary rooms right now. Try again soon.	Przepraszam, na serwerze jest teraz za dużo tymczasowych kanałów. Spróbuj niedługo.
+Sound filter	Filtr dźwięku
+Sound style	Brzmienie
+Spam protection	Ochrona przed spamem
+Spam: counted over this many seconds	Spam: liczone w ciągu tylu sekund
+Spam: most messages allowed from one person	Spam: najwięcej wiadomości od jednej osoby
+Spam: what to do	Spam: co robić
+Speak slowly	Mów wolno
+Speaking speed	Szybkość mowy
+Speech engine	Silnik mowy
+Split	Rozdziel
+Staff alerts go to	Alerty dla ekipy trafiają do
+Staff approve each confession before it is posted	Ekipa zatwierdza każde wyznanie przed publikacją
+Staff channel for confessions	Kanał ekipy dla wyznań
+Staff channel for the monthly activity review	Kanał ekipy dla comiesięcznego przeglądu aktywności
+Staff channel where modmail threads open	Kanał ekipy, na którym otwierają się wątki modmaila
+Staff only.	Tylko dla ekipy.
+Staff role	Rola ekipy
+Staff votes needed to take a warning back	Ile głosów ekipy potrzeba do cofnięcia ostrzeżenia
+Staff-only channel for watch-log flags	Kanał tylko dla ekipy z oznaczeniami z dziennika obserwacji
+Stand	Pas
+Star emoji	Emoji gwiazdki
+Starboard channel	Kanał tablicy gwiazd
+Starboard on	Tablica gwiazd włączona
+Starboard status	Status tablicy gwiazd
+Start a giveaway	Rozpocznij konkurs
+Start time (optional)	Godzina startu (opcjonalnie)
+Status	Status
+Stay in voice when nothing is playing	Zostań na głosowym, gdy nic nie gra
+Sticky: repost at most once every N seconds	Przyklejona: publikuj ponownie najwyżej raz na N sekund
+Sticky: wait this many seconds of quiet before reposting	Przyklejona: przed ponowną publikacją odczekaj tyle sekund ciszy
+Stock must be a whole number (or empty for unlimited).	Zapas musi być liczbą całkowitą (albo pusty = bez limitu).
+Stopped. Nothing more is picked up about you, and what was picked up is erased.	Zatrzymano. Nic więcej nie jest o Tobie zbierane, a to, co zebrano, zostało usunięte.
+Strike ladder	Drabinka ostrzeżeń
+Strike ladder: one step per line, such as "2 timeout 1d", "4 timeout 1w", "6 ban 30d" or "10 ban" (empty = use the three numbers above)	Drabinka ostrzeżeń: jeden krok na linię, np. „2 timeout 1d”, „4 timeout 1w”, „6 ban 30d” albo „10 ban” (puste = użyj trzech liczb powyżej)
+Suggestions channel	Kanał sugestii
+Surrender	Poddaj się
+Switch who's talking	Zmień, kto mówi
+TTS queue	Kolejka TTS
+Take it back	Cofnij
+Tax on /daily and /work (%)	Podatek od /daily i /work (%)
+Tax on /pay (%)	Podatek od /pay (%)
+Tax on game winnings (%)	Podatek od wygranych w grach (%)
+Team reminders the server can keep	Przypomnienia zespołu, które może mieć serwer
+Tell me what to change: `name` and/or `color`.	Powiedz, co zmienić: `name` i/lub `color`.
+Tell staff at this score	Powiadom ekipę przy takim wyniku
+Tell staff when a new member has the same name as a banned one	Powiadom ekipę, gdy nowy członek ma taką samą nazwę jak zbanowany
+Tell the mod log when someone leaves and something stands out	Powiadom log moderacji, gdy ktoś wychodzi i coś się wyróżnia
+Tenor API key (empty to switch Tenor off)	Klucz API Tenor (puste = Tenor wyłączony)
+Tenor GIFs	GIF-y Tenor
+Text	Tekst
+Text on the panel (optional)	Tekst na panelu (opcjonalnie)
+Text under the title (optional)	Tekst pod tytułem (opcjonalnie)
+That alert is too old to act on.	Ten alert jest za stary, żeby coś z nim zrobić.
+That appeal has already been answered.	To odwołanie już ma odpowiedź.
+That belongs to someone else.	To należy do kogoś innego.
+That belongs to someone else. Run `/migrate scan` yourself.	To należy do kogoś innego. Uruchom `/migrate scan` sam.
+That belongs to someone else. Run `/setup scan` yourself.	To należy do kogoś innego. Uruchom `/setup scan` sam.
+That belongs to someone else. Run `/setup start` yourself.	To należy do kogoś innego. Uruchom `/setup start` sam.
+That board belongs to someone else, so here is your own copy.	Ta plansza należy do kogoś innego, więc oto Twoja własna kopia.
+That button is for someone else.	Ten przycisk jest dla kogoś innego.
+That button is from an earlier game.	Ten przycisk jest z wcześniejszej gry.
+That button is from an earlier shot.	Ten przycisk jest z wcześniejszego strzału.
+That button is from an older game.	Ten przycisk jest ze starszej gry.
+That button is from an older message. Run `/migrate scan` again.	Ten przycisk jest ze starszej wiadomości. Uruchom `/migrate scan` jeszcze raz.
+That button is from an older message. Use `/music player` again.	Ten przycisk jest ze starszej wiadomości. Użyj `/music player` jeszcze raz.
+That button is from an older message. Use `/plural` again.	Ten przycisk jest ze starszej wiadomości. Użyj `/plural` jeszcze raz.
+That button is from an older message. Use the command again.	Ten przycisk jest ze starszej wiadomości. Użyj komendy jeszcze raz.
+That button was changed or removed.	Ten przycisk został zmieniony lub usunięty.
+That case already has an appeal waiting for staff.	W tej sprawie już czeka odwołanie na ekipę.
+That challenge is for someone else.	To wyzwanie jest dla kogoś innego.
+That channel is not a lobby.	Ten kanał nie jest poczekalnią.
+That command is not here yet.	Tej komendy jeszcze tu nie ma.
+That command is not in this version any more.	Tej komendy nie ma już w tej wersji.
+That confession is gone.	Tego wyznania już nie ma.
+That confirmation expired or belongs to someone else. Run `/massban` again.	To potwierdzenie wygasło albo należy do kogoś innego. Uruchom `/massban` jeszcze raz.
+That confirmation expired or belongs to someone else. Run `/rep reset-all` again.	To potwierdzenie wygasło albo należy do kogoś innego. Uruchom `/rep reset-all` jeszcze raz.
+That confirmation expired. Run `/purge` again.	To potwierdzenie wygasło. Uruchom `/purge` jeszcze raz.
+That confirmation expired. Run `/stats inactive` again.	To potwierdzenie wygasło. Uruchom `/stats inactive` jeszcze raz.
+That date doesn't exist.	Taka data nie istnieje.
+That does not look like a server address.	To nie wygląda na adres serwera.
+That doesn't look like a Tenor API key.	To nie wygląda na klucz API Tenor.
+That duel has finished. Start a new one with `/pong`.	Ten pojedynek się skończył. Zacznij nowy przez `/pong`.
+That entry no longer exists.	Tego wpisu już nie ma.
+That event already started.	To wydarzenie już się zaczęło.
+That event was removed.	To wydarzenie zostało usunięte.
+That feature no longer exists.	Tej funkcji już nie ma.
+That file can't be read (it must be a settings file uploaded here, under 2 MB).	Nie da się odczytać tego pliku (musi to być plik ustawień wgrany tutaj, poniżej 2 MB).
+That file isn't a Good Boy settings file.	To nie jest plik ustawień Good Boya.
+That file isn't a Good Boy settings file. Make one with `/backup settings`.	To nie jest plik ustawień Good Boya. Zrób go przez `/backup settings`.
+That form belongs to someone else. Run `/fish` for your own.	Ten formularz należy do kogoś innego. Uruchom `/fish`, żeby mieć własny.
+That form is from an older message. Use the command again.	Ten formularz jest ze starszej wiadomości. Użyj komendy jeszcze raz.
+That form is no longer active.	Ten formularz już nie działa.
+That game has finished. Start a new one with `/bingo`.	Ta gra się skończyła. Zacznij nową przez `/bingo`.
+That game has finished. Start a new one with `/memory`.	Ta gra się skończyła. Zacznij nową przez `/memory`.
+That game has finished. Start a new one with `/tower`.	Ta gra się skończyła. Zacznij nową przez `/tower`.
+That game has finished. Start a new one with `/wires`.	Ta gra się skończyła. Zacznij nową przez `/wires`.
+That giveaway already ended. Use `/giveaway reroll` to pick someone else.	Ten konkurs już się skończył. Użyj `/giveaway reroll`, żeby wybrać kogoś innego.
+That giveaway hasn't ended yet.	Ten konkurs jeszcze się nie skończył.
+That hand has finished. Start a new one with `/blackjack`.	To rozdanie się skończyło. Zacznij nowe przez `/blackjack`.
+That has no boost.	To nie ma bonusu.
+That is not a message ID. Right-click the message > Copy Message ID.	To nie jest ID wiadomości. Prawy klik na wiadomości > Kopiuj ID wiadomości.
+That is not a single emoji (a normal emoji or a custom one like `<:name:123…>`).	To nie jest jedno emoji (zwykłe albo własne, np. `<:name:123…>`).
+That is not a single emoji.	To nie jest jedno emoji.
+That is not a valid user ID.	To nie jest prawidłowe ID użytkownika.
+That is not a voice channel.	To nie jest kanał głosowy.
+That is not your critter.	To nie jest Twój stworek.
+That is someone else's game. Start your own!	To czyjaś gra. Zacznij własną!
+That leaderboard button is broken. Run `/top` again.	Ten przycisk rankingu jest zepsuty. Uruchom `/top` jeszcze raz.
+That list belongs to someone else. Run `/announce list` yourself.	Ta lista należy do kogoś innego. Uruchom `/announce list` sam.
+That list belongs to someone else. Run `/stats inactive` for your own.	Ta lista należy do kogoś innego. Uruchom `/stats inactive`, żeby mieć własną.
+That member already has 50 notes. Remove one first.	Ten członek ma już 50 notatek. Najpierw usuń jedną.
+That member has no note with that number.	Ten członek nie ma notatki o tym numerze.
+That member has received a lot of negative reputation today, so more are paused. A moderator can look into it.	Ten członek dostał dziś dużo negatywnej reputacji, więc kolejne są wstrzymane. Moderator może się temu przyjrzeć.
+That member keeps their achievements private.	Ten członek ukrywa swoje osiągnięcia.
+That member opted out of achievements.	Ten członek zrezygnował z osiągnięć.
+That member opted out of statistics.	Ten członek zrezygnował ze statystyk.
+That menu belongs to someone else. Run the command for your own.	To menu należy do kogoś innego. Uruchom komendę, żeby mieć własne.
+That menu is from an older message. Use the command again.	To menu jest ze starszej wiadomości. Użyj komendy jeszcze raz.
+That menu is no longer active.	To menu już nie działa.
+That message has no text to translate.	Ta wiadomość nie ma tekstu do przetłumaczenia.
+That message is from a different server.	Ta wiadomość jest z innego serwera.
+That move is not on the board.	Tego ruchu nie ma na planszy.
+That name is used by a built-in category.	Ta nazwa jest zajęta przez wbudowaną kategorię.
+That name is used by the built-in Streak Shield.	Ta nazwa jest zajęta przez wbudowaną Tarczę serii.
+That offer is for someone else.	Ta oferta jest dla kogoś innego.
+That party is full or closed, so there is nobody left to look for.	Ta drużyna jest pełna lub zamknięta, więc nie ma kogo szukać.
+That party is full, so there is nobody left to look for.	Ta drużyna jest pełna, więc nie ma kogo szukać.
+That picture is too big. Use one under 8 MB.	Ten obrazek jest za duży. Użyj takiego poniżej 8 MB.
+That playlist is empty.	Ta playlista jest pusta.
+That popup belongs to someone else.	Ten formularz należy do kogoś innego.
+That popup ran out. Run the command again.	Ten formularz wygasł. Uruchom komendę jeszcze raz.
+That question has gone. Ask for a new one with `/trivia`.	Tego pytania już nie ma. Poproś o nowe przez `/trivia`.
+That request has already been answered.	Ta prośba już ma odpowiedź.
+That request ran out (it only lasts a day). Ask again.	Ta prośba wygasła (jest ważna tylko przez dzień). Poproś jeszcze raz.
+That role has powerful permissions - I won't hand it out automatically.	Ta rola ma mocne uprawnienia - nie będę jej rozdawać automatycznie.
+That role is gone.	Tej roli już nie ma.
+That role is not part of this menu.	Ta rola nie należy do tego menu.
+That saved reply was removed.	Ta zapisana odpowiedź została usunięta.
+That saved reply was removed. Press Reply again.	Ta zapisana odpowiedź została usunięta. Naciśnij Odpowiedz jeszcze raz.
+That scan is gone. Run `/migrate scan` again.	Tego skanu już nie ma. Uruchom `/migrate scan` jeszcze raz.
+That scan is more than six hours old. Run `/migrate scan` again so nothing is out of date.	Ten skan ma ponad sześć godzin. Uruchom `/migrate scan` jeszcze raz, żeby nic nie było nieaktualne.
+That song is already in your favorites.	Ta piosenka już jest w Twoich ulubionych.
+That spot is taken.	To miejsce jest zajęte.
+That time is in the past (or too soon). Pick at least a minute ahead.	Ten czas już minął (albo jest za blisko). Wybierz co najmniej minutę naprzód.
+That trade didn't go through.	Ta wymiana nie doszła do skutku.
+That wasn't it, and that was the last try. Press **Verify me** again for a new code.	To nie to, a to była ostatnia próba. Naciśnij **Zweryfikuj mnie** jeszcze raz, żeby dostać nowy kod.
+That's not its name! Try again (the Hint button shows some letters).	To nie jego imię! Spróbuj jeszcze raz (przycisk Podpowiedź pokazuje kilka liter).
+That's the ticket owner.	To jest właściciel zgłoszenia.
+The bank could not be changed just now.	Nie udało się teraz zmienić banku.
+The code from the picture	Kod z obrazka
+The dead chat ping is not set up right now.	Ping martwego czatu nie jest teraz ustawiony.
+The dealer shows an ace. Insurance costs half your bet and pays 2 to 1 if the dealer has blackjack.	Krupier pokazuje asa. Ubezpieczenie kosztuje połowę zakładu i płaci 2 do 1, jeśli krupier ma blackjacka.
+The gallery is empty. Run `/images add` to save pictures, or add them from the dashboard's Images page.	Galeria jest pusta. Uruchom `/images add`, żeby zapisać obrazki, albo dodaj je na stronie Images w panelu.
+The giveaway could not be saved. Try again.	Nie udało się zapisać konkursu. Spróbuj ponownie.
+The host cannot be removed. Close the party instead.	Gospodarza nie można usunąć. Zamiast tego zamknij drużynę.
+The level must be a whole number from 1 to 200.	Poziom musi być liczbą całkowitą od 1 do 200.
+The list is full (200 words). Remove some on the dashboard first.	Lista jest pełna (200 słów). Najpierw usuń kilka w panelu.
+The lobby must be a voice channel.	Poczekalnia musi być kanałem głosowym.
+The message cannot be empty.	Wiadomość nie może być pusta.
+The name can be up to 32 letters, numbers, - or _ (no spaces).	Nazwa może mieć do 32 liter, cyfr, - lub _ (bez spacji).
+The owner is still here.	Właściciel wciąż tu jest.
+The queue is empty, so there's nothing to save.	Kolejka jest pusta, więc nie ma czego zapisać.
+The queue is empty.	Kolejka jest pusta.
+The queue is empty. Press **Add** on the player to add songs.	Kolejka jest pusta. Naciśnij **Dodaj** w odtwarzaczu, żeby dodać piosenki.
+The reminder cannot be empty.	Przypomnienie nie może być puste.
+The report was right	Zgłoszenie było słuszne
+The report was wrong	Zgłoszenie było błędne
+The roster is empty. Add characters with `/critters add`.	Lista jest pusta. Dodaj postacie przez `/critters add`.
+The score must be a whole number between -100000 and 100000.	Wynik musi być liczbą całkowitą od -100000 do 100000.
+The server isn't locked down.	Serwer nie jest zablokowany.
+The settings file (.json)	Plik ustawień (.json)
+The shop and the settings are kept. A backup of all the bot's data is made first, so it can be undone from Bot settings > Your data.	Sklep i ustawienia zostają. Najpierw powstaje kopia wszystkich danych bota, więc da się to cofnąć w Bot settings > Your data.
+The start time is in the past. Use something like `30m`, `2h`, `8pm` or `tomorrow 8pm`.	Godzina startu już minęła. Użyj np. `30m`, `2h`, `20:00` albo `jutro 20:00`.
+The ticket could not be found. Try again.	Nie znaleziono zgłoszenia. Spróbuj ponownie.
+The top members are announced and everyone's XP goes back to 0 (it is kept in their all-time XP). This can't be undone.	Najlepsi członkowie zostaną ogłoszeni, a XP wszystkich wróci do 0 (zostaje w ich XP od zawsze). Tego nie da się cofnąć.
+The treasury could not be changed just now. Try again in a moment.	Nie udało się teraz zmienić skarbca. Spróbuj ponownie za chwilę.
+The wallet could not be changed just now.	Nie udało się teraz zmienić portfela.
+The wallet could not be read just now. Try again in a moment.	Nie udało się teraz odczytać portfela. Spróbuj ponownie za chwilę.
+Theme	Motyw
+There are no characters to collect yet. Staff add them with `/critters add`.	Nie ma jeszcze postaci do zbierania. Ekipa dodaje je przez `/critters add`.
+There is no custom command with that name.	Nie ma własnej komendy o tej nazwie.
+There is no custom command with that name. See `/tags list`.	Nie ma własnej komendy o tej nazwie. Zobacz `/tags list`.
+There is no game in this channel.	Na tym kanale nie ma gry.
+There is no item like that in the shop.	W sklepie nie ma takiego przedmiotu.
+There is nothing speakable in that.	Nie ma tu nic do przeczytania.
+There's already a button with that name.	Przycisk o tej nazwie już istnieje.
+There's already a character with that name.	Postać o tej nazwie już istnieje.
+There's no character with that name on the roster.	Na liście nie ma postaci o tej nazwie.
+There's no song before this one.	Przed tą piosenką nie ma żadnej.
+There's nothing to undo.	Nie ma czego cofać.
+These are in the backup but not in the server, so they would be added back. **Nothing is deleted or changed.**	To jest w kopii, ale nie na serwerze, więc zostanie dodane z powrotem. **Nic nie zostanie usunięte ani zmienione.**
+They already have it.	Już to mają.
+They are not in that party.	Nie ma ich w tej drużynie.
+They are not in your room.	Nie ma ich na Twoim kanale.
+They are not on the watchlist.	Nie ma ich na liście obserwowanych.
+They do not have it.	Nie mają tego.
+They need to be in the room.	Muszą być na kanale.
+They were robbed not long ago. Leave them alone for a while.	Niedawno ich okradziono. Zostaw ich na jakiś czas w spokoju.
+They're not your child.	To nie jest Twoje dziecko.
+This conversation is closed.	Ta rozmowa jest zamknięta.
+This copy of the bot has no change notes, so there is nothing to show.	Ta kopia bota nie ma notatek o zmianach, więc nie ma czego pokazać.
+This giveaway has ended.	Ten konkurs się skończył.
+This is not an appeal or application.	To nie jest odwołanie ani podanie.
+This is not your game. Start your own with `/pong`.	To nie Twoja gra. Zacznij własną przez `/pong`.
+This menu is no longer active.	To menu już nie działa.
+This offer is for someone else.	Ta oferta jest dla kogoś innego.
+This offer is over.	Ta oferta się skończyła.
+This poll has ended.	Ta ankieta się skończyła.
+This removes the verification panel. Run it again with `confirm:true`. Add `settings:true` to also forget the roles and channel.	To usuwa panel weryfikacji. Uruchom ponownie z `confirm:true`. Dodaj `settings:true`, żeby zapomnieć też role i kanał.
+This request has ended.	Ta prośba się skończyła.
+This server has no playlists yet. Queue some songs, then save them with `/music save`.	Ten serwer nie ma jeszcze playlist. Dodaj piosenki do kolejki, a potem zapisz je przez `/music save`.
+This server has no second currency. An admin can turn it on in the launcher under Economy.	Ten serwer nie ma drugiej waluty. Admin może ją włączyć w aplikacji w Economy.
+This server has no staff channel for reports yet. Ask the admins to set a mod log channel.	Ten serwer nie ma jeszcze kanału ekipy na zgłoszenia. Poproś adminów o ustawienie kanału logu moderacji.
+This table closed after 30 quiet minutes. Everyone's chips went back to their wallets.	Ten stół zamknął się po 30 minutach ciszy. Żetony wszystkich wróciły do ich portfeli.
+This table has closed.	Ten stół jest zamknięty.
+This table has closed. Open a new one with `/poker`.	Ten stół jest zamknięty. Otwórz nowy przez `/poker`.
+This ticket is already open.	To zgłoszenie jest już otwarte.
+Ticket closed. Your notes are in the staff log.	Zgłoszenie zamknięte. Twoje notatki są w logu ekipy.
+Ticket kinds hidden from the ticket panel	Rodzaje zgłoszeń ukryte na panelu zgłoszeń
+Ticket log channel	Kanał logu zgłoszeń
+Ticket panel: one "Make a ticket" button with a menu, or a button for each kind of ticket	Panel zgłoszeń: jeden przycisk „Utwórz zgłoszenie” z menu albo osobny przycisk dla każdego rodzaju
+Ticket stats	Statystyki zgłoszeń
+Tickets are switched off on this server right now.	Zgłoszenia są teraz wyłączone na tym serwerze.
+Timeouts go to	Wyciszenia trafiają do
+Title (optional)	Tytuł (opcjonalnie)
+Tomorrow	Jutro
+Too late, that one is over.	Za późno, to już się skończyło.
+Too many capital letters: action	Za dużo wielkich liter: działanie
+Too many emoji: action	Za dużo emoji: działanie
+Transcript	Zapis
+Transcript format	Format zapisu
+Treasure Climb	Wspinaczka po skarb
+Trivia	Quiz
+Truth	Prawda
+Turn it on?	Włączyć?
+Type `/` in Discord and start typing any word below: Discord finds it for you. Pick a section in the menu for what each one does.	Wpisz `/` na Discordzie i zacznij pisać dowolne słowo poniżej: Discord sam je znajdzie. Wybierz sekcję w menu, żeby zobaczyć, co robi każda z nich.
+Type a link, a radio station's name, or a song's name.	Wpisz link, nazwę stacji radiowej albo nazwę piosenki.
+Type how many as a whole number, like 1 or 3.	Wpisz liczbę całkowitą, np. 1 albo 3.
+Type the code	Wpisz kod
+Type the name of a game, at least two letters.	Wpisz nazwę gry, co najmniej dwie litery.
+Type the word.	Wpisz słowo.
+Uncommon	Niepospolita
+Undo it	Cofnij to
+Undo the newest change	Cofnij najnowszą zmianę
+Unknown category.	Nieznana kategoria.
+Unknown command.	Nieznana komenda.
+Unknown part of `/ticket watch`.	Nieznana część `/ticket watch`.
+Unknown part of `/ticket`.	Nieznana część `/ticket`.
+Unknown priority.	Nieznany priorytet.
+Unknown rule. Choose one of: scams, spam, words, links, mentions, repeat, caps, emoji.	Nieznana zasada. Wybierz jedną z: scams, spam, words, links, mentions, repeat, caps, emoji.
+Unknown status.	Nieznany status.
+Unknown subcommand.	Nieznana podkomenda.
+Unlinked.	Odłączono.
+Up	W górę
+Upcoming birthdays	Najbliższe urodziny
+Updated.	Zaktualizowano.
+Upload a picture	Wgraj obrazek
+Use Tenor GIFs when the bot owner has set them up	Używaj GIF-ów Tenor, gdy właściciel bota je ustawi
+Use `/giveaway start`, `drop`, `schedule`, `end`, `reroll` or `list`.	Użyj `/giveaway start`, `drop`, `schedule`, `end`, `reroll` albo `list`.
+Use `/remind me`, `/remind team`, `/remind list` or `/remind cancel`.	Użyj `/remind me`, `/remind team`, `/remind list` albo `/remind cancel`.
+Use `/rolemenu`, `/reactionrole`, `/autorole` or `/gamerole`.	Użyj `/rolemenu`, `/reactionrole`, `/autorole` albo `/gamerole`.
+Use a PNG, JPG, GIF or WebP picture.	Użyj obrazka PNG, JPG, GIF albo WebP.
+Use a duration like `10m`, `2h` or `1d`.	Użyj długości, np. `10m`, `2h` albo `1d`.
+Use a duration like `30m`, `2h` or `3d` (max 30 days).	Użyj długości, np. `30m`, `2h` albo `3d` (maks. 30 dni).
+Use a multiplier from 0.1 to 5 (for example 1.5 for 50% more XP).	Użyj mnożnika od 0.1 do 5 (np. 1.5 dla 50% więcej XP).
+Use an item...	Użyj przedmiotu...
+Use at least 2 characters.	Użyj co najmniej 2 znaków.
+Use letters or numbers.	Użyj liter lub cyfr.
+Use this inside a ticket channel.	Użyj tego na kanale zgłoszenia.
+Verification is misconfigured right now. Tell an admin to run `/verify status`.	Weryfikacja jest teraz źle ustawiona. Poproś admina o uruchomienie `/verify status`.
+Verification panel text	Tekst panelu weryfikacji
+Verification status	Status weryfikacji
+Verify me	Zweryfikuj mnie
+Verify to enter	Zweryfikuj się, żeby wejść
+Voice XP per minute	XP za minutę na głosowym
+Voice XP: members earn XP while talking in voice	XP na głosowym: członkowie zdobywają XP, rozmawiając na głosowym
+Voice XP: most minutes per member per day	XP na głosowym: najwięcej minut na członka dziennie
+Voice XP: muted members earn too	XP na głosowym: wyciszeni członkowie też zdobywają
+Voice channel for the party	Kanał głosowy dla drużyny
+Voice channel to show the member count	Kanał głosowy pokazujący liczbę członków
+Voice channels for parties are turned off on this server.	Kanały głosowe dla drużyn są wyłączone na tym serwerze.
+Voice for members who haven't picked their own	Głos dla członków, którzy nie wybrali własnego
+Voice joins, leaves and moves go to	Wejścia, wyjścia i przenosiny na głosowych trafiają do
+Vote emoji	Emoji do głosowania
+Vote skip	Głosuj za pominięciem
+Voting on this suggestion is closed.	Głosowanie nad tą sugestią jest zamknięte.
+Warn a member	Ostrzeż członka
+Warn author	Ostrzeż autora
+Warning sent to quiet members	Ostrzeżenie wysyłane cichym członkom
+Warnings go to	Ostrzeżenia trafiają do
+Warnings stop counting as strikes after this many days	Ostrzeżenia przestają się liczyć po tylu dniach
+Welcome DM sent to each new member	Powitalny DM wysyłany każdemu nowemu członkowi
+Welcome back: remember roles for this many days	Witaj z powrotem: pamiętaj role przez tyle dni
+Welcome card: colors behind your picture	Karta powitania: kolory za Twoim obrazkiem
+Welcome card: ring and bar color	Karta powitania: kolor pierścienia i paska
+Welcome card: second line	Karta powitania: druga linia
+Welcome card: title	Karta powitania: tytuł
+Welcome channel	Kanał powitań
+Welcome message	Wiadomość powitalna
+Welcome message look	Wygląd powitania
+Welcome picture	Obrazek powitania
+What should the reminder say?	Co ma mówić przypomnienie?
+What to do besides telling staff	Co zrobić poza powiadomieniem ekipy
+What's happening	Co się dzieje
+What's its name?	Jak się nazywa?
+What's new	Co nowego
+When (your time)	Kiedy (Twój czas)
+When an account looks hacked (the same link or picture in many channels at once)	Gdy konto wygląda na przejęte (ten sam link lub obrazek na wielu kanałach naraz)
+When it's over, use `/security calm` to undo all of it.	Gdy to minie, użyj `/security calm`, żeby wszystko cofnąć.
+When members send the most messages, by hour of the day.	Kiedy członkowie piszą najwięcej, według godziny dnia.
+When someone goes AFK in voice	Gdy ktoś jest AFK na głosowym
+When someone is given dangerous permissions	Gdy ktoś dostaje niebezpieczne uprawnienia
+When the owner leaves a room others are in	Gdy właściciel wychodzi z kanału, na którym są inni
+Where confessions are posted	Gdzie publikowane są wyznania
+Where decided suggestions are announced	Gdzie ogłaszane są rozpatrzone sugestie
+Where from	Skąd
+Where new events are posted	Gdzie publikowane są nowe wydarzenia
+Where the weekly recap is posted	Gdzie publikowane jest tygodniowe podsumowanie
+Which item should go?	Który przedmiot ma zniknąć?
+Which message	Która wiadomość
+Which wins are announced	Które wygrane są ogłaszane
+Who is involved	Kogo to dotyczy
+Who is talking?	Kto mówi?
+Who to pay	Komu zapłacić
+Wild critters appear while people chat	Dzikie stworki pojawiają się, gdy ludzie piszą
+Windows voice	Głos Windows
+Word filter	Filtr słów
+Word filter: action	Filtr słów: działanie
+Words I never say out loud	Słowa, których nigdy nie mówię na głos
+Write something to post.	Napisz coś do opublikowania.
+Write the note.	Napisz notatkę.
+Write what the bot should reply.	Napisz, co bot ma odpowiedzieć.
+XP for reacting to messages	XP za reagowanie na wiadomości
+Yes, close it	Tak, zamknij
+Yes, reset everyone	Tak, wyzeruj wszystkich
+You already have a pet. Love the one you have!	Masz już zwierzaka. Kochaj tego, którego masz!
+You already have a profile - use `/profile edit`.	Masz już profil - użyj `/profile edit`.
+You already have that word.	Masz już to słowo.
+You already own this room.	Ten kanał już należy do Ciebie.
+You are already in this event. Press Leave first to change.	Już jesteś w tym wydarzeniu. Najpierw naciśnij Wyjdź, żeby to zmienić.
+You are counted again from now on.	Od teraz znowu jesteś liczony.
+You are no longer counted in statistics or achievements progress here. Your existing numbers stay until you run `/stats forget`.	Nie jesteś już liczony w statystykach ani postępach osiągnięć na tym serwerze. Twoje dotychczasowe liczby zostają, dopóki nie uruchomisz `/stats forget`.
+You asked for this one. Another staff member has to approve it.	To Ty o to prosiłeś. Zatwierdzić musi ktoś inny z ekipy.
+You can have up to 10 custom ticket types.	Możesz mieć do 10 własnych rodzajów zgłoszeń.
+You can have up to 25 boosts.	Możesz mieć do 25 bonusów.
+You can keep up to 50 favorites. Take one off first with `/music unfavorite`.	Możesz mieć do 50 ulubionych. Najpierw usuń jedną przez `/music unfavorite`.
+You can only double on your first two cards.	Podwoić można tylko na pierwszych dwóch kartach.
+You can only give up before your first move.	Poddać się można tylko przed pierwszym ruchem.
+You can only reward roles below your own highest role.	Możesz nagradzać tylko rolami poniżej Twojej najwyższej roli.
+You can only split a pair on your first move.	Rozdzielić parę można tylko w pierwszym ruchu.
+You can send one appeal a day.	Możesz wysłać jedno odwołanie dziennie.
+You can't decide your own appeal.	Nie możesz rozpatrzyć własnego odwołania.
+You can't message the staff of this server through me.	Nie możesz pisać przeze mnie do ekipy tego serwera.
+You cannot pay yourself.	Nie możesz zapłacić samemu sobie.
+You don't have a parent here.	Nie masz tu rodzica.
+You don't have a pet yet. Adopt one with `/pet adopt`.	Nie masz jeszcze zwierzaka. Adoptuj go przez `/pet adopt`.
+You don't have a profile role.	Nie masz roli profilowej.
+You don't have a profile yet - use `/profile setup`.	Nie masz jeszcze profilu - użyj `/profile setup`.
+You don't have permission for that (`backup.manage`).	Nie masz do tego uprawnień (`backup.manage`).
+You don't have permission for that (`clips.manage`).	Nie masz do tego uprawnień (`clips.manage`).
+You don't have permission for that (`counting.manage`).	Nie masz do tego uprawnień (`counting.manage`).
+You don't have permission for that (`economy.admin`).	Nie masz do tego uprawnień (`economy.admin`).
+You don't have permission for that (`moderation.automod`).	Nie masz do tego uprawnień (`moderation.automod`).
+You don't have permission for that (`moderation.history`).	Nie masz do tego uprawnień (`moderation.history`).
+You don't have permission for that (`moderation.logs`).	Nie masz do tego uprawnień (`moderation.logs`).
+You don't have permission for that (`moderation.purge`).	Nie masz do tego uprawnień (`moderation.purge`).
+You don't have permission for that (`music.player`).	Nie masz do tego uprawnień (`music.player`).
+You don't have permission for that (`reminders.manage`).	Nie masz do tego uprawnień (`reminders.manage`).
+You don't have permission for that (`reminders.team`).	Nie masz do tego uprawnień (`reminders.team`).
+You don't have permission for that (`roles.manage`).	Nie masz do tego uprawnień (`roles.manage`).
+You don't have permission for that (`tags.manage`).	Nie masz do tego uprawnień (`tags.manage`).
+You don't have that item.	Nie masz tego przedmiotu.
+You don't have that word.	Nie masz tego słowa.
+You have more than one partner. Say which one: `/family divorce partner:@them`.	Masz więcej niż jednego partnera. Powiedz którego: `/family divorce partner:@them`.
+You have no case with that number.	Nie masz sprawy o tym numerze.
+You have no favorites yet. Press `/music favorite` while a song plays.	Nie masz jeszcze ulubionych. Użyj `/music favorite`, gdy gra piosenka.
+You have nothing linked for that platform.	Nie masz nic połączonego dla tej platformy.
+You have nothing to give or sell yet.	Nie masz jeszcze nic do dania ani sprzedania.
+You haven't caught any critters yet. Keep chatting: wild ones appear now and then!	Nie złapałeś jeszcze żadnych stworków. Pisz dalej: dzikie pojawiają się od czasu do czasu!
+You need at least 250 coins in your wallet to try (you might get fined).	Potrzebujesz co najmniej 250 monet w portfelu, żeby spróbować (możesz dostać karę).
+You need the `community.manage` permission for that.	Potrzebujesz do tego uprawnienia `community.manage`.
+You now own this room.	Ten kanał należy teraz do Ciebie.
+You still have a question open. Answer it first!	Masz jeszcze otwarte pytanie. Najpierw na nie odpowiedz!
+You're already verified.	Już jesteś zweryfikowany.
+You're not in this game. Start your own with `/fun tic-tac-toe` or `/fun connect-four`.	Nie grasz w tę grę. Zacznij własną przez `/fun tic-tac-toe` albo `/fun connect-four`.
+You're not in this hand. You'll get cards when the next one is dealt.	Nie bierzesz udziału w tym rozdaniu. Dostaniesz karty przy następnym.
+You're not married to them.	Nie jesteś z nimi w związku małżeńskim.
+You're not married.	Nie jesteś w związku małżeńskim.
+Young account action	Działanie przy młodym koncie
+Your Eclipse ID card, linked accounts and sharing choices were erased everywhere.	Twoja karta Eclipse ID, połączone konta i wybory udostępniania zostały wszędzie usunięte.
+Your account may be hacked	Twoje konto mogło zostać przejęte
+Your activity counts toward achievements again.	Twoja aktywność znowu liczy się do osiągnięć.
+Your activity no longer counts toward achievements here, and your achievements are hidden. Earned ones are kept. `/achievements optin` turns it back on.	Twoja aktywność nie liczy się już tutaj do osiągnięć, a Twoje osiągnięcia są ukryte. Zdobyte zostają. `/achievements optin` włącza to z powrotem.
+Your activity numbers in this server were erased. (Server-wide channel totals are anonymous counts and stay.) Use `/stats optout` to stop being counted.	Twoje liczby aktywności na tym serwerze zostały usunięte. (Sumy kanałów dla całego serwera są anonimowe i zostają.) Użyj `/stats optout`, żeby przestać być liczonym.
+Your bet	Twój zakład
+Your birthday was removed.	Twoje urodziny zostały usunięte.
+Your call	Twój wybór
+Your card is empty. Fill it in with `/id edit` first.	Twoja karta jest pusta. Najpierw wypełnij ją przez `/id edit`.
+Your current background	Twoje obecne tło
+Your guess (5 letters)	Twoja odpowiedź (5 liter)
+Your guess must be exactly 5 letters.	Odpowiedź musi mieć dokładnie 5 liter.
+Your notifications	Twoje powiadomienia
+Your own conversation starters	Twoje własne tematy do rozmowy
+Your profile role was removed.	Twoja rola profilowa została usunięta.
+Your reply	Twoja odpowiedź
+Your suggestion	Twoja sugestia
+Your system is full.	Twój system jest pełny.
+Your time zone was forgotten.	Twoja strefa czasowa została zapomniana.
+your poll	Twoja ankieta
+⏭️ Skipped.	⏭️ Pominięto.
+⏹️ Cleared the queue.	⏹️ Wyczyszczono kolejkę.
+▶ Play all	▶ Odtwórz wszystko
+⚠️ Those sites' terms of service forbid playing their audio through a bot. Turning this on is your decision, for this server only.	⚠️ Regulaminy tych stron zabraniają odtwarzania ich dźwięku przez bota. Włączenie tego to Twoja decyzja, tylko dla tego serwera.
+✅ I found nothing to tidy. Your channels, roles and bot connections look good.	✅ Nie znalazłem nic do posprzątania. Twoje kanały, role i połączenia bota wyglądają dobrze.
+✅ Message updated.	✅ Wiadomość zaktualizowana.
+✅ You are verified. Welcome!	✅ Jesteś zweryfikowany. Witaj!
+❌⭕ Tic-tac-toe	❌⭕ Kółko i krzyżyk
+⭐ Your favorites	⭐ Twoje ulubione
+🃏 Blackjack	🃏 Blackjack
+🎉 Giveaways	🎉 Konkursy
+🎒 Inventory	🎒 Ekwipunek
+🎒 Your bag	🎒 Twoja torba
+🎣 Fishing	🎣 Wędkowanie
+🎣 Your rods	🎣 Twoje wędki
+🎫 Ticket buttons	🎫 Przyciski zgłoszeń
+🎭 Roles changed	🎭 Zmiana ról
+🎱 Magic 8-ball	🎱 Magiczna kula
+🎵 Music	🎵 Muzyka
+🎶 Music bots	🎶 Boty muzyczne
+🎶 Playlists	🎶 Playlisty
+🏆 Achievements	🏆 Osiągnięcia
+🏓 Paddle Duel	🏓 Pojedynek paletek
+🏛️ The treasury	🏛️ Skarbiec
+🏡 An adoption request	🏡 Prośba o adopcję
+🏡 Welcome to the family!	🏡 Witaj w rodzinie!
+🏦 Bank	🏦 Bank
+🏷️ Nickname changed	🏷️ Zmiana pseudonimu
+🐠 Your aquarium	🐠 Twoje akwarium
+🐶 Good Boy · What you can do here	🐶 Good Boy · Co możesz tu robić
+👁️ Watched member posted	👁️ Obserwowany członek coś napisał
+👁️ Watchlist	👁️ Lista obserwowanych
+👋 A member left, and something stands out	👋 Członek wyszedł i coś się wyróżnia
+👋 I was disconnected from voice, so the queue was cleared.	👋 Rozłączono mnie z głosowym, więc kolejka została wyczyszczona.
+👋 Left the voice channel.	👋 Wyszedłem z kanału głosowego.
+👪 Family wallet	👪 Rodzinny portfel
+💍 A proposal!	💍 Oświadczyny!
+💾 Backups	💾 Kopie zapasowe
+💾 Settings loaded	💾 Ustawienia wczytane
+📅 Coming up	📅 Nadchodzi
+📌 Saved message	📌 Zapisana wiadomość
+📌 Saved. A copy is in your DMs. Want a reminder about it too?	📌 Zapisano. Kopia jest w Twoich DM. Chcesz też o niej przypomnienie?
+📜 Fishing challenges	📜 Wyzwania wędkarskie
+📜 Queue	📜 Kolejka
+📜 Today's quests	📜 Dzisiejsze zadania
+📣 Pinged.	📣 Spingowano.
+📤 Member left	📤 Członek wyszedł
+📥 Member joined	📥 Członek dołączył
+📦 Moving this server	📦 Przenoszenie serwera
+📦 Server moved in	📦 Serwer przeniesiony
+📨 Sent you the song.	📨 Wysłałem Ci piosenkę.
+📨 Sent! Staff check confessions before they're posted.	📨 Wysłano! Ekipa sprawdza wyznania przed publikacją.
+📨 Top inviters	📨 Najlepsi zapraszający
+📭 I tried to send you a private message but your DMs are closed for this server. To get them (reminders, giveaway wins, ticket replies and so on), right-click the server icon, open **Privacy Settings** and turn on **Direct Messages**.	📭 Próbowałem wysłać Ci prywatną wiadomość, ale masz zamknięte DM dla tego serwera. Żeby je dostawać (przypomnienia, wygrane w konkursach, odpowiedzi w zgłoszeniach itd.), kliknij prawym ikonę serwera, otwórz **Ustawienia prywatności** i włącz **Wiadomości bezpośrednie**.
+🔀 Shuffle all	🔀 Wymieszaj wszystko
+🔁 Move to Good Boy	🔁 Przenieś do Good Boya
+🔁 Moved to Good Boy	🔁 Przeniesiono do Good Boya
+🔎 Server check	🔎 Sprawdzenie serwera
+🔐 One quick check	🔐 Jedno szybkie sprawdzenie
+🔒 Lockdown on	🔒 Blokada włączona
+🔓 Lockdown off	🔓 Blokada wyłączona
+🔓 Opening every channel again and letting people join.	🔓 Otwieram znowu wszystkie kanały i wpuszczam ludzi.
+🔓 Opening every channel again, exactly as it was.	🔓 Otwieram znowu wszystkie kanały, dokładnie tak, jak były.
+🔗 Media links	🔗 Linki do mediów
+🔢 Counting and word chain	🔢 Liczenie i łańcuch słów
+🔤 Daily word	🔤 Słowo dnia
+🔴 Offline (or not reachable).	🔴 Offline (albo nieosiągalny).
+🔴 live	🔴 na żywo
+🔴🟡 Connect Four	🔴🟡 Czwórki
+🕒 Busiest hours	🕒 Najbardziej ruchliwe godziny
+🕒 Time around the server	🕒 Godziny na serwerze
+🕘 Settings history	🕘 Historia ustawień
+🕵️ Might be a banned member back	🕵️ Może to wracający zbanowany członek
+🕵️ Possible alt account	🕵️ Możliwe multikonto
+🕹️ Arcade	🕹️ Salon gier
+🗓️ Giveaway scheduled	🗓️ Konkurs zaplanowany
+🗣️ Voices	🗣️ Głosy
+🙋 Never have I ever	🙋 Nigdy przenigdy
+🚨 Hacked account	🚨 Przejęte konto
+🚨 Panic button	🚨 Przycisk paniki
+🚨 Panic button pressed	🚨 Naciśnięto przycisk paniki
+🚨 Possible raid	🚨 Możliwy rajd
+🚨 The owner's account is deleting fast	🚨 Konto właściciela szybko usuwa rzeczy
+🚨 This account looks hacked	🚨 To konto wygląda na przejęte
+🚩 Message reported	🚩 Zgłoszono wiadomość
+🚩 Report handled	🚩 Zgłoszenie załatwione
+🚩 Thanks. Staff have been told.	🚩 Dzięki. Ekipa została powiadomiona.
+🛍️ Shop	🛍️ Sklep
+🛒 Tackle shop	🛒 Sklep wędkarski
+🛡️ Anti-nuke triggered	🛡️ Uruchomiono ochronę przed zniszczeniem
+🛡️ Security check-up	🛡️ Przegląd bezpieczeństwa
+🤔 Would you rather...	🤔 Co wolisz...
+🤝 Trade offer	🤝 Oferta wymiany
+🧮 Math mode is over	🧮 Tryb matematyczny się skończył
+🧰 Buttons inside tickets	🧰 Przyciski w zgłoszeniach
+🧱 Set up this server	🧱 Skonfiguruj ten serwer
+🧹 Deleting…	🧹 Usuwanie…
+🧹 Monthly activity review	🧹 Comiesięczny przegląd aktywności
+🧹 Purging… 0 deleted so far.	🧹 Czyszczenie… na razie usunięto 0.
+🧹 This channel was cleared by a moderator.	🧹 Ten kanał został wyczyszczony przez moderatora.
+🪙 Coin flip	🪙 Rzut monetą
+🪝 You still have a fish on the line from your last cast. Here it is, reel it in!	🪝 Masz jeszcze rybę na haczyku z poprzedniego rzutu. Oto ona, zwiń ją!
