@@ -1,10 +1,10 @@
 # Good Boy changes
 
 ## 4.5.0
-<!-- name: The New Year's Update -->
+<!-- name: The Christmas Update -->
 <!-- tagline: Safer servers, smoother music, an easier dashboard and a lot more to play with. -->
 <!-- members -->
-Happy New Year! This is Good Boy's biggest update yet. Here's what's new for everyone.
+Merry Christmas! This is Good Boy's biggest update yet. Here's what's new for everyone.
 
 ### MUSIC
 - Music now plays on Good Boy's own sound engine, with no gaps between songs, a real shuffle and album covers.

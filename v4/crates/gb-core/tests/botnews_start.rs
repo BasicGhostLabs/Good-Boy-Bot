@@ -19,7 +19,7 @@ fn admin_posts(out: &[(String, Action)]) -> Vec<String> {
         })
         .collect()
 }
-/// The first admin post's title for this build's update ("Good Boy 4.5.0: The New Year's Update").
+/// The first admin post's title for this build's update ("Good Boy 4.5.0: The Christmas Update").
 fn this_version() -> String {
     use gb_core::botnews::*;
     let (v, body) = sections(CHANGELOG).into_iter().find(|(v, _)| v == VERSION).unwrap();

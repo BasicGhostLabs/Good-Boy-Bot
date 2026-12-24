@@ -1880,7 +1880,7 @@ dependencies = [
 
 [[package]]
 name = "gb-art"
-version = "4.4.2"
+version = "4.5.0"
 dependencies = [
  "gif",
  "resvg",
@@ -1889,7 +1889,7 @@ dependencies = [
 
 [[package]]
 name = "gb-cli"
-version = "4.4.2"
+version = "4.5.0"
 dependencies = [
  "gb-core",
  "gb-data",
@@ -1904,7 +1904,7 @@ dependencies = [
 
 [[package]]
 name = "gb-core"
-version = "4.4.2"
+version = "4.5.0"
 dependencies = [
  "gb-art",
  "gb-data",
@@ -1920,7 +1920,7 @@ dependencies = [
 
 [[package]]
 name = "gb-data"
-version = "4.4.2"
+version = "4.5.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -1931,7 +1931,7 @@ dependencies = [
 
 [[package]]
 name = "gb-discord"
-version = "4.4.2"
+version = "4.5.0"
 dependencies = [
  "async-trait",
  "audiohowl",
@@ -1964,7 +1964,7 @@ dependencies = [
 
 [[package]]
 name = "gb-host"
-version = "4.4.2"
+version = "4.5.0"
 dependencies = [
  "axum",
  "base64 0.21.7",
@@ -1990,7 +1990,7 @@ dependencies = [
 
 [[package]]
 name = "gb-launcher"
-version = "4.4.2"
+version = "4.5.0"
 dependencies = [
  "gb-host",
  "serde_json",
