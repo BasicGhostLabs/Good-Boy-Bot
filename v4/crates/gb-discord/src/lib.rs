@@ -5768,6 +5768,56 @@ async fn clear_old_server_commands(http: &Client, app: Id<ApplicationMarker>, gu
     }
 }
 
+/// Registers this bot's commands for every server, only when they changed since the last time (or Discord's list
+/// doesn't match). Each time the list is sent, Discord gives the commands new versions, and anyone whose Discord app
+/// still has the old ones gets "This command is outdated" until their app catches up. So a plain restart sends nothing.
+async fn register_commands(http: &Client, app: Id<ApplicationMarker>, bot: &Bot) -> Result<(), String> {
+    use std::hash::{Hash, Hasher};
+    let list = commands();
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    serde_json::to_string(&list).unwrap_or_default().hash(&mut h);
+    let mark = format!("{app}:{:016x}", h.finish());
+    let file = bot.db.get().path().parent().map(|d| d.join("registered-commands.txt"));
+    let same_as_last = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()).is_some_and(|t| t.trim() == mark);
+    if same_as_last {
+        // still check Discord has them all (someone may have removed them in the developer portal)
+        if let Ok(answer) = http.interaction(app).global_commands().await {
+            if let Ok(now) = answer.models().await {
+                let mut have: Vec<&str> = now.iter().map(|c| c.name.as_str()).collect();
+                let mut want: Vec<&str> = list.iter().map(|c| c.name.as_str()).collect();
+                have.sort_unstable();
+                want.sort_unstable();
+                if have == want {
+                    return Ok(());
+                }
+            }
+        }
+    }
+    http.interaction(app)
+        .set_global_commands(&list)
+        .await
+        .map_err(|e| format!("Could not register the commands: {e}"))?;
+    if let Some(f) = file {
+        let _ = std::fs::write(f, mark);
+    }
+    Ok(())
+}
+
+/// Music bots answer no commands, so any their Discord app still has (from what the app was used for before) are
+/// taken away: they would show up in Discord and answer nothing, or say they are outdated.
+async fn clear_helper_commands(token: String) {
+    let http = Client::new(token);
+    let Ok(answer) = http.current_user_application().await else { return };
+    let Ok(application) = answer.model().await else { return };
+    let Ok(answer) = http.interaction(application.id).global_commands().await else { return };
+    let Ok(old) = answer.models().await else { return };
+    if !old.is_empty() {
+        if let Err(e) = http.interaction(application.id).set_global_commands(&[]).await {
+            eprintln!("Could not clear a music bot's old commands: {e}");
+        }
+    }
+}
+
 /// Connects to Discord and runs until it is told to stop. `bot` already holds the open database.
 pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), String> {
     let _ = rustls::crypto::ring::default_provider().install_default();
@@ -5783,10 +5833,7 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
             .map(|t| t.owner_user_id.to_string())
             .or_else(|| application.owner.as_ref().map(|u| u.id.to_string())),
     );
-    http.interaction(app)
-        .set_global_commands(&commands())
-        .await
-        .map_err(|e| format!("Could not register the commands: {e}"))?;
+    register_commands(&http, app, &bot).await?;
     let me_user = http.current_user().await.map_err(|e| refusal(&e))?.model().await.map_err(|e| e.to_string())?;
     let me = me_user.id;
     let data = bot.db.get().path().parent().map(std::path::Path::to_path_buf).unwrap_or_default();
@@ -5823,6 +5870,7 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
         helper_voices[*slot] = Some(v.clone());
         known.push(gb_core::bot::Helper { slot: *slot, name: who.name.clone(), id: who.id.clone() });
         helper_list.push((*slot, helper_token.clone(), id, v));
+        tokio::spawn(clear_helper_commands(helper_token.clone()));
     }
     bot.directory.set_helpers(known);
     let hub = ctl
