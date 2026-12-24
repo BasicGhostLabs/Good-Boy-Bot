@@ -2090,6 +2090,38 @@ impl Desk {
         Ok(v)
     }
     // List pages
+    /// The server's custom commands for the Commands page: how each is used and what it replies.
+    pub fn custom_commands(&self, guild: &str) -> Result<Value, String> {
+        let bot = self.bot()?;
+        let prefix = gb_core::tags::prefixes(&bot.settings, guild).into_iter().next().unwrap_or_else(|| "?".into());
+        let d = gb_core::store::Data { db: &bot.db, guild, module: gb_core::tags::MODULE };
+        let mut list: Vec<Value> = d
+            .list("cc:")
+            .into_iter()
+            .map(|(_, c)| {
+                let name = c["name"].as_str().unwrap_or("").to_string();
+                let trigger = c["trigger"].as_str().unwrap_or("command").to_string();
+                let phrase = c["phrase"].as_str().map(str::to_string).unwrap_or_else(|| name.clone());
+                let replies: Vec<Value> = gb_core::tags::replies(c["response"].as_str().unwrap_or(""))
+                    .into_iter()
+                    .map(|r| Value::from(r.chars().take(400).collect::<String>()))
+                    .collect();
+                json!({
+                    "name": name,
+                    "trigger": trigger,
+                    "phrase": phrase,
+                    "title": c["title"],
+                    "replies": replies,
+                    "image": c["image"],
+                    "buttons": c["buttons"].as_array().map(|b| b.len()).unwrap_or(0),
+                    "cooldown": c["cooldown"].as_i64().unwrap_or(0),
+                    "uses": c["uses"].as_i64().unwrap_or(0),
+                })
+            })
+            .collect();
+        list.sort_by_key(|c| c["name"].as_str().unwrap_or("").to_lowercase());
+        Ok(json!({ "prefix": prefix, "commands": list }))
+    }
     pub fn panel(&self, guild: &str, panel: &str) -> Result<Value, String> {
         self.bot()?.panel_view(guild, panel)
     }

@@ -1898,10 +1898,11 @@
   /** Members, quiet members and who left are one page with three tabs (they were three menus that repeated each other). */
   const MEMBER_TABS = [
     ['server', 'Overview'],
+    ['people', 'Member list'],
     ['inactive', 'Quiet members'],
     ['leavers', 'Who left'],
   ];
-  const NAV_AS = { inactive: 'server', leavers: 'server' };
+  const NAV_AS = { inactive: 'server', leavers: 'server', people: 'server' };
   function memberTabs() {
     return h(
       'div',
@@ -4764,6 +4765,373 @@
 
   // Leavers: who left, how, and whether anything stood out (kept for a while, then forgotten)
   const HOW = { left: 'Left', kicked: 'Kicked', banned: 'Banned' };
+  // The member list: staff first, then everyone else. Staff can change nicknames and roles, time out, kick or ban.
+  // The bot checks every change against the person's own Discord rights and logs it under their name; the page only
+  // hides what they can't do.
+  const RANKS = [
+    ['owner', 'Owner'],
+    ['admin', 'Admins'],
+    ['mod', 'Moderators'],
+    ['member', 'Members'],
+    ['bot', 'Bots'],
+  ];
+  const TIMEOUTS = [
+    [1, '1 minute'],
+    [5, '5 minutes'],
+    [10, '10 minutes'],
+    [60, '1 hour'],
+    [360, '6 hours'],
+    [1440, '1 day'],
+    [10080, '1 week'],
+    [40320, '4 weeks'],
+  ];
+  const roleDot = (r) =>
+    h('i', { class: 'rdot', style: `--rc:${r.color && r.color !== '#000000' ? r.color : 'var(--ink-2)'}` });
+  function pagePeople() {
+    S.peopleQ ??= '';
+    S.peopleRank ??= 'all';
+    return withServer('Members', 'Everyone in the server, staff first', async (guild) => {
+      const box = h('div', { class: 'stack' });
+      const listBox = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading members…'));
+      let data = null;
+      async function load() {
+        try {
+          data = await call('members_list', { guild, q: S.peopleQ, rank: S.peopleRank, cursor: null });
+        } catch (e) {
+          listBox.replaceChildren(h('p', { class: 'msg bad' }, e.message));
+          return;
+        }
+        paint();
+      }
+      const find = h('input', {
+        type: 'search',
+        placeholder: 'Find a member by name, nickname or ID',
+        'aria-label': 'Find a member',
+        value: S.peopleQ,
+        oninput: (e) => {
+          S.peopleQ = e.target.value;
+          clearTimeout(S.peopleT);
+          S.peopleT = setTimeout(load, 250);
+        },
+      });
+      const seg = h(
+        'div',
+        { class: 'seg', role: 'group', 'aria-label': 'Show' },
+        [
+          ['all', 'Everyone'],
+          ['staff', 'Staff'],
+          ['members', 'Members'],
+          ['bots', 'Bots'],
+        ].map(([k, l]) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              'aria-pressed': String(S.peopleRank === k),
+              onclick: (e) => {
+                S.peopleRank = k;
+                for (const b of seg.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+                load();
+              },
+            },
+            l,
+          ),
+        ),
+      );
+      function paint() {
+        const roleOf = new Map(data.roles.map((r) => [r.id, r]));
+        const groups = RANKS.map(([rank, label]) => [rank, label, data.members.filter((m) => m.rank === rank)]).filter(
+          ([, , list]) => list.length,
+        );
+        listBox.replaceChildren(
+          ...(groups.length
+            ? groups.map(([rank, label, list]) =>
+                h(
+                  'section',
+                  { class: `card pgroup rank-${rank}` },
+                  h('h2', {}, label, h('small', {}, list.length.toLocaleString())),
+                  h(
+                    'ul',
+                    { class: 'plist' },
+                    list.map((m) => personRow(m, roleOf)),
+                  ),
+                ),
+              )
+            : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'Nobody matches that.'))]),
+          data.next
+            ? h('p', { class: 'muted small' }, 'Showing the first part of the list. Search to find anyone else.')
+            : null,
+        );
+      }
+      function personRow(m, roleOf) {
+        const roles = m.roles
+          .map((id) => roleOf.get(id))
+          .filter(Boolean)
+          .sort((a, b) => b.position - a.position);
+        const out = m.timed_out_until && m.timed_out_until > Date.now();
+        const panel = h('div', { class: 'pmanage', hidden: true });
+        const li = h(
+          'li',
+          { class: 'prow' },
+          h(
+            'div',
+            { class: 'pmain' },
+            m.avatar
+              ? h('img', { class: 'pav', src: m.avatar, alt: '', referrerpolicy: 'no-referrer', loading: 'lazy' })
+              : h('span', { class: 'pav pav-none', 'aria-hidden': 'true' }, (m.nick || m.name).charAt(0).toUpperCase()),
+            h(
+              'div',
+              { class: 'pwho' },
+              h('strong', {}, m.nick || m.name),
+              h(
+                'small',
+                {},
+                m.nick ? `${m.name} · ` : '',
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'pid',
+                    title: 'Copy ID',
+                    onclick: async () => {
+                      try {
+                        await navigator.clipboard.writeText(m.id);
+                        toast('ID copied.');
+                      } catch {
+                        toast(m.id);
+                      }
+                    },
+                  },
+                  `ID ${m.id}`,
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { class: 'proles' },
+              out
+                ? h(
+                    'span',
+                    { class: 'ptag bad' },
+                    `Timed out until ${new Date(m.timed_out_until).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`,
+                  )
+                : null,
+              roles.slice(0, 4).map((r) => h('span', { class: 'rchip' }, roleDot(r), r.name)),
+              roles.length > 4 ? h('span', { class: 'rchip more' }, `+${roles.length - 4}`) : null,
+            ),
+            m.rank === 'owner'
+              ? h('span', { class: 'muted small pnote' }, 'The owner')
+              : h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'btn quiet',
+                    'aria-expanded': 'false',
+                    onclick: (e) => {
+                      const open = panel.hidden;
+                      panel.hidden = !open;
+                      e.currentTarget.setAttribute('aria-expanded', String(open));
+                      e.currentTarget.textContent = open ? 'Close' : 'Manage';
+                      if (open) panel.replaceChildren(...manage(m, roles, roleOf));
+                    },
+                  },
+                  'Manage',
+                ),
+          ),
+          panel,
+        );
+        return li;
+      }
+      // what each action did comes back as a sentence; the list reloads so it shows the change
+      async function doAct(name, args) {
+        const r = await call(name, { guild, ...args });
+        toast(r?.said || 'Done.');
+        await load();
+      }
+      const act = (name, args, btn) => busy(btn, () => doAct(name, args));
+      function manage(m, roles, roleOf) {
+        const you = data.you;
+        const cant = (what) => h('p', { class: 'muted small' }, `Your role can't ${what} here.`);
+        const below = (r) => !r.managed && r.position < you.top_position;
+        const nick = h('input', {
+          type: 'text',
+          value: m.nick || '',
+          maxlength: 32,
+          placeholder: m.name,
+          'aria-label': 'Nickname',
+        });
+        const addable = data.roles
+          .filter((r) => below(r) && !m.roles.includes(r.id) && r.name !== '@everyone')
+          .sort((a, b) => b.position - a.position);
+        const addRole = h(
+          'select',
+          { 'aria-label': 'Add a role' },
+          h('option', { value: '' }, 'Add a role…'),
+          addable.map((r) => h('option', { value: r.id }, r.name)),
+        );
+        const length = h(
+          'select',
+          { 'aria-label': 'How long' },
+          TIMEOUTS.map(([v, l]) => h('option', { value: String(v), selected: v === 60 }, l)),
+        );
+        const why = h('input', {
+          type: 'text',
+          placeholder: 'Reason (shown in the mod log)',
+          maxlength: 400,
+          'aria-label': 'Reason',
+        });
+        const wipe = h(
+          'select',
+          { 'aria-label': 'Delete their recent messages' },
+          [
+            [0, 'Keep their messages'],
+            [1, 'Delete the last day of messages'],
+            [7, 'Delete the last week of messages'],
+          ].map(([v, l]) => h('option', { value: String(v) }, l)),
+        );
+        const out = m.timed_out_until && m.timed_out_until > Date.now();
+        const kickBtn = h('button', { type: 'button', class: 'btn danger' }, 'Kick');
+        kickBtn.onclick = () =>
+          confirmInline(kickBtn, `Kick ${m.nick || m.name}? They can join again with an invite.`, 'Kick them', () =>
+            doAct('member_kick', { user: m.id, reason: why.value }),
+          );
+        const banBtn = h('button', { type: 'button', class: 'btn danger' }, 'Ban');
+        banBtn.onclick = () =>
+          confirmInline(
+            banBtn,
+            `Ban ${m.nick || m.name}? They can't come back until someone unbans them.`,
+            'Ban them',
+            () => doAct('member_ban', { user: m.id, reason: why.value, delete_days: Number(wipe.value) }),
+          );
+        return [
+          h(
+            'div',
+            { class: 'pcol' },
+            h('h3', {}, 'Nickname'),
+            you.nick
+              ? h(
+                  'div',
+                  { class: 'prow-form' },
+                  nick,
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'btn',
+                      onclick: (e) => act('member_nick', { user: m.id, nick: nick.value.trim() }, e.currentTarget),
+                    },
+                    'Save',
+                  ),
+                )
+              : cant('change nicknames'),
+            h('h3', {}, 'Roles'),
+            h(
+              'div',
+              { class: 'proles edit' },
+              roles.length
+                ? roles.map((r) =>
+                    h(
+                      'span',
+                      { class: 'rchip' },
+                      roleDot(r),
+                      r.name,
+                      you.roles && below(r)
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              class: 'rx',
+                              'aria-label': `Take away ${r.name}`,
+                              title: `Take away ${r.name}`,
+                              onclick: (e) =>
+                                act('member_role', { user: m.id, role: r.id, add: false }, e.currentTarget),
+                            },
+                            '×',
+                          )
+                        : null,
+                    ),
+                  )
+                : h('span', { class: 'muted small' }, 'No roles yet.'),
+            ),
+            you.roles
+              ? h(
+                  'div',
+                  { class: 'prow-form' },
+                  addRole,
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'btn',
+                      onclick: (e) =>
+                        addRole.value
+                          ? act('member_role', { user: m.id, role: addRole.value, add: true }, e.currentTarget)
+                          : toast('Pick a role first.', true),
+                    },
+                    'Add',
+                  ),
+                )
+              : cant('change roles'),
+          ),
+          h(
+            'div',
+            { class: 'pcol' },
+            h('h3', {}, 'Time out, kick or ban'),
+            you.timeout || you.kick || you.ban ? why : null,
+            you.timeout
+              ? h(
+                  'div',
+                  { class: 'prow-form' },
+                  out
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          class: 'btn',
+                          onclick: (e) =>
+                            act('member_timeout', { user: m.id, minutes: 0, reason: why.value }, e.currentTarget),
+                        },
+                        'End the time out',
+                      )
+                    : [
+                        length,
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            class: 'btn',
+                            onclick: (e) =>
+                              act(
+                                'member_timeout',
+                                { user: m.id, minutes: Number(length.value), reason: why.value },
+                                e.currentTarget,
+                              ),
+                          },
+                          'Time out',
+                        ),
+                      ],
+                )
+              : cant('time out members'),
+            you.kick ? h('div', { class: 'prow-form' }, kickBtn) : null,
+            you.ban ? h('div', { class: 'prow-form' }, wipe, banBtn) : null,
+            !you.kick && !you.ban ? cant('kick or ban') : null,
+            h('p', { class: 'muted small' }, 'Every change is saved in the mod log under your name.'),
+          ),
+        ];
+      }
+      box.append(
+        h(
+          'div',
+          { class: 'card ptools' },
+          h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), find),
+          seg,
+        ),
+        listBox,
+      );
+      load();
+      return [box];
+    });
+  }
   function pageLeavers() {
     S.lvDays = S.lvDays || 30;
     S.lvFind = S.lvFind || '';
@@ -5854,8 +6222,115 @@
         const mods = [...new Map(all.map((c) => [c.module, c.module_name])).entries()].sort((x, y) =>
           x[1].localeCompare(y[1]),
         );
+        // Built-in commands come straight from the bot, so a new command shows here as soon as the bot has it.
+        // Ones the app hasn't shown before get a "New" badge once.
+        let seen;
+        try {
+          seen = JSON.parse(localStorage.getItem('gb-cmds-seen') || 'null');
+        } catch {
+          seen = null;
+        }
+        const fresh = new Set(seen ? all.map((c) => c.name).filter((n) => !seen.includes(n)) : []);
+        try {
+          localStorage.setItem('gb-cmds-seen', JSON.stringify(all.map((c) => c.name)));
+        } catch {
+          /* not kept */
+        }
+        let custom = { prefix: '?', commands: [] };
+        try {
+          custom = await call('custom_commands', { guild });
+        } catch {
+          /* an older bot without the list */
+        }
+        S.cmdTab ??= 'built';
+        const refocus = () => {
+          const i = slot.querySelector('input[type=search]');
+          if (i) {
+            i.focus();
+            i.setSelectionRange(i.value.length, i.value.length);
+          }
+        };
         function listView() {
           const q = S.cmdFind.trim().toLowerCase();
+          const find = h('input', {
+            type: 'search',
+            placeholder: S.cmdTab === 'custom' ? 'Find a custom command' : 'Find a command',
+            'aria-label': 'Find a command',
+            value: S.cmdFind,
+            oninput: (e) => {
+              S.cmdFind = e.target.value;
+              clearTimeout(S.cmdT);
+              S.cmdT = setTimeout(() => {
+                slot.replaceChildren(listView());
+                refocus();
+              }, 150);
+            },
+          });
+          const tabs = h(
+            'div',
+            { class: 'seg', role: 'group', 'aria-label': 'Which commands' },
+            [
+              ['built', `Built-in (${all.length})`],
+              ['custom', `Custom (${custom.commands.length})`],
+            ].map(([k, l]) =>
+              h(
+                'button',
+                {
+                  type: 'button',
+                  'aria-pressed': String(S.cmdTab === k),
+                  onclick: () => {
+                    S.cmdTab = k;
+                    slot.replaceChildren(listView());
+                  },
+                },
+                l,
+              ),
+            ),
+          );
+          const pick =
+            S.cmdTab === 'built'
+              ? h(
+                  'label',
+                  { class: 'mcat' },
+                  h(
+                    'select',
+                    {
+                      'aria-label': 'Show commands of',
+                      onchange: (e) => {
+                        S.cmdMod = e.target.value;
+                        slot.replaceChildren(listView());
+                      },
+                    },
+                    h('option', { value: 'all' }, 'Every module'),
+                    mods.map(([id, name]) => h('option', { value: id, selected: S.cmdMod === id ? true : null }, name)),
+                  ),
+                )
+              : null;
+          return h(
+            'div',
+            { class: 'stack' },
+            h(
+              'div',
+              { class: 'card cmdhead' },
+              h(
+                'div',
+                { class: 'cmdtools' },
+                h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), find),
+                pick,
+                tabs,
+              ),
+              h(
+                'p',
+                { class: 'muted small' },
+                S.cmdTab === 'built'
+                  ? 'This list comes from the bot itself, so new commands appear here on their own after an update.'
+                  : `Commands your staff made with /tags add. Members use them by typing ${custom.prefix}name, or by saying the right words.`,
+              ),
+            ),
+            S.cmdTab === 'built' ? builtView(q) : customView(q),
+          );
+        }
+        function builtView(q) {
           const rows = all.filter(
             (c) =>
               (S.cmdMod === 'all' || c.module === S.cmdMod) &&
@@ -5864,71 +6339,117 @@
                   .toLowerCase()
                   .includes(q)),
           );
-          const find = h('input', {
-            type: 'search',
-            placeholder: 'Find a command',
-            'aria-label': 'Find a command',
-            value: S.cmdFind,
-            oninput: (e) => {
-              S.cmdFind = e.target.value;
-              clearTimeout(S.cmdT);
-              S.cmdT = setTimeout(() => {
-                slot.replaceChildren(listView());
-                const i = slot.querySelector('input[type=search]');
-                if (i) {
-                  i.focus();
-                  i.setSelectionRange(i.value.length, i.value.length);
-                }
-              }, 150);
-            },
-          });
-          const pick = h(
-            'select',
-            {
-              'aria-label': 'Show commands of',
-              onchange: (e) => {
-                S.cmdMod = e.target.value;
-                slot.replaceChildren(listView());
-              },
-            },
-            h('option', { value: 'all' }, 'Everything'),
-            mods.map(([id, name]) => h('option', { value: id, selected: S.cmdMod === id ? true : null }, name)),
-          );
+          if (!rows.length)
+            return h(
+              'div',
+              { class: 'card empty' },
+              h('p', { class: 'muted' }, 'No command matches that. Try another word.'),
+            );
+          const byMod = new Map();
+          for (const c of rows) (byMod.get(c.module) || byMod.set(c.module, []).get(c.module)).push(c);
           return h(
             'div',
-            { class: 'stack' },
-            h('div', { class: 'tools' }, find, pick),
-            h(
-              'div',
-              { class: 'card' },
-              rows.length
-                ? h(
-                    'div',
-                    { class: 'list' },
-                    rows.map((c) =>
+            { class: 'cmdgroups' },
+            [...byMod.entries()]
+              .sort((x, y) => x[1][0].module_name.localeCompare(y[1][0].module_name))
+              .map(([mod, list]) =>
+                h(
+                  'section',
+                  { class: 'card cmdgroup' },
+                  h(
+                    'h2',
+                    {},
+                    h(
+                      'span',
+                      { class: 'ticon', 'data-cat': String(MOD_CAT[mod] ?? 9), 'aria-hidden': 'true' },
+                      modIcon(mod),
+                    ),
+                    list[0].module_name,
+                    h('small', {}, plural(list.length, 'command', 'commands')),
+                  ),
+                  h(
+                    'ul',
+                    { class: 'cmdrows' },
+                    list.map((c) =>
                       h(
-                        'div',
-                        { class: 'case' },
-                        h(
-                          'div',
-                          { class: 'text' },
-                          h('b', {}, `/${c.name}`),
-                          h(
-                            'p',
-                            { class: 'muted small' },
-                            `${c.about} · ${c.module_name}${c.subs.length ? ` · ${c.subs.length} parts` : ''}`,
-                          ),
-                          h('p', { class: 'muted small' }, `In Discord: ${c.discord}`),
-                        ),
+                        'li',
+                        {},
                         h(
                           'button',
-                          { class: 'btn quiet', type: 'button', onclick: () => slot.replaceChildren(formView(c)) },
-                          c.own_popup && !c.subs.length ? 'About' : 'Open',
+                          { type: 'button', class: 'cmdrow', onclick: () => slot.replaceChildren(formView(c)) },
+                          h('code', {}, `/${c.name}`),
+                          fresh.has(c.name) ? h('span', { class: 'newtag' }, 'New') : null,
+                          h('span', { class: 'cmdabout' }, c.about),
+                          c.subs.length
+                            ? h('small', { class: 'cmdparts' }, plural(c.subs.length, 'part', 'parts'))
+                            : null,
+                          h('span', { class: 'shgo', 'aria-hidden': 'true' }, '›'),
                         ),
                       ),
                     ),
-                  )
-                : h('p', { class: 'muted' }, 'No command matches that.'),
+                  ),
+                ),
+              ),
+          );
+        }
+        const HOW = {
+          exact: 'When a message is exactly',
+          starts: 'When a message starts with',
+          contains: 'When a message contains',
+        };
+        function customView(q) {
+          const rows = custom.commands.filter(
+            (c) => !q || `${c.name} ${c.phrase} ${c.title || ''} ${c.replies.join(' ')}`.toLowerCase().includes(q),
+          );
+          if (!custom.commands.length)
+            return h(
+              'div',
+              { class: 'card empty cmdempty' },
+              h('h2', {}, 'No custom commands yet'),
+              h(
+                'p',
+                { class: 'muted' },
+                'Make one in Discord with /tags add. Give it a name and a reply, and it shows here with what it says.',
+              ),
+            );
+          if (!rows.length)
+            return h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No custom command matches that.'));
+          return h(
+            'div',
+            { class: 'cctiles' },
+            rows.map((c) =>
+              h(
+                'article',
+                { class: 'card cctile' },
+                h(
+                  'div',
+                  { class: 'cchow' },
+                  c.trigger === 'command'
+                    ? [h('small', {}, 'Type'), h('code', {}, `${custom.prefix}${c.name}`)]
+                    : [h('small', {}, HOW[c.trigger] || 'When a message says'), h('code', {}, c.phrase)],
+                ),
+                h(
+                  'div',
+                  { class: 'ccreply' },
+                  h('span', { class: 'ccbot', 'aria-hidden': 'true' }, h('img', { src: 'icon-192.png', alt: '' })),
+                  h(
+                    'div',
+                    {},
+                    h('small', { class: 'ccsays' }, 'Good Boy replies'),
+                    c.title ? h('b', {}, c.title) : null,
+                    h('p', {}, c.replies[0] || '(No text, only a picture or buttons.)'),
+                    c.image ? h('img', { class: 'ccpic', src: c.image, alt: '', loading: 'lazy' }) : null,
+                  ),
+                ),
+                h(
+                  'div',
+                  { class: 'cctags' },
+                  c.replies.length > 1 ? h('span', {}, `🎲 One of ${c.replies.length} replies`) : null,
+                  c.buttons ? h('span', {}, `🔘 ${plural(c.buttons, 'button', 'buttons')}`) : null,
+                  c.cooldown ? h('span', {}, `⏱ ${plural(c.cooldown, 'second', 'seconds')} between uses`) : null,
+                  h('span', {}, `Used ${plural(c.uses, 'time', 'times')}`),
+                ),
+              ),
             ),
           );
         }
@@ -7683,8 +8204,9 @@
     const list = h('div', { class: 'modlist' });
     const search = h('input', {
       type: 'search',
-      placeholder: 'Search modules',
-      'aria-label': 'Search modules',
+      placeholder: 'Search modules and settings',
+      'aria-label': 'Search modules and settings',
+      id: 'modsearch',
       value: S.modq,
       oninput: (e) => {
         S.modq = e.target.value.toLowerCase();
@@ -7754,7 +8276,84 @@
         MOD_SORTS.map(([k, label]) => h('option', { value: k, selected: S.mods === k }, label)),
       ),
     );
+    // one search for every setting in every module: the first search loads them all, later ones are instant
+    const hits = h('div', { class: 'sethits-holder' });
+    async function settingIndex() {
+      if (S.setIndex?.guild === g.id) return S.setIndex.list;
+      const all = await Promise.all(
+        g.modules.map((m) =>
+          call('settings', { guild: g.id, module: m.id })
+            .then((r) => (r?.settings || []).map((d) => ({ m, d, r })))
+            .catch(() => []),
+        ),
+      );
+      const list = all
+        .flat()
+        .filter(({ m, d }) => !DESIGNER_ONLY.includes(`${m.id}.${d.key}`) && !/Password$/.test(d.key));
+      S.setIndex = { guild: g.id, list };
+      return list;
+    }
+    async function paintHits() {
+      const q = S.modq.trim();
+      if (q.length < 2) return hits.replaceChildren();
+      const list = await settingIndex();
+      if (S.modq.trim() !== q) return;
+      const words = q.split(/\s+/);
+      const found = list.filter(({ m, d }) => {
+        const text = `${d.label} ${d.group || ''} ${window.GBHelp?.[`${m.id}.${d.key}`] || ''} ${m.name}`.toLowerCase();
+        return words.every((w) => text.includes(w));
+      });
+      if (!found.length) return hits.replaceChildren();
+      const more = found.length - 8;
+      hits.replaceChildren(
+        h(
+          'div',
+          { class: 'card sethits' },
+          h('h2', {}, plural(found.length, 'setting matches', 'settings match')),
+          h(
+            'ul',
+            {},
+            found
+              .slice(0, 8)
+              .map(({ m, d, r }) =>
+                h(
+                  'li',
+                  {},
+                  h(
+                    'button',
+                    { type: 'button', onclick: () => openSetting(m, d, r) },
+                    h(
+                      'span',
+                      { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
+                      modIcon(m.id),
+                    ),
+                    h(
+                      'span',
+                      { class: 'shtext' },
+                      h('strong', {}, d.label),
+                      h('small', {}, d.group ? `${m.name} · ${d.group}` : m.name),
+                    ),
+                    h('span', { class: 'shgo', 'aria-hidden': 'true' }, '›'),
+                  ),
+                ),
+              ),
+          ),
+          more > 0
+            ? h('p', { class: 'muted' }, `And ${plural(more, 'more', 'more')}. Add another word to narrow it down.`)
+            : null,
+        ),
+      );
+    }
+    function openSetting(m, d, r) {
+      const easy = essentialKeys(m, r).includes(d.key);
+      S.open = m.id;
+      S.modTab = easy ? 'setup' : 'advanced';
+      S.advq = easy ? '' : d.label;
+      flashSetting(`s-${m.id}-${d.key}`);
+      draw();
+    }
     function paint() {
+      paintHits();
       const fav = favMods();
       const filtered = g.modules.filter(
         (m) =>
@@ -7782,12 +8381,14 @@
                       onclick: () => {
                         S.open = m.id;
                         S.modTab = null;
+                        S.advq = '';
                         draw();
                       },
                       onkeydown: (e) => {
                         if (e.key === 'Enter') {
                           S.open = m.id;
                           S.modTab = null;
+                          S.advq = '';
                           draw();
                         }
                       },
@@ -7830,7 +8431,9 @@
                 ),
               ),
             ]
-          : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]),
+          : S.modq.trim().length >= 2
+            ? []
+            : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]),
       );
     }
     paint();
@@ -7856,6 +8459,7 @@
           move,
         ),
       ),
+      hits,
       list,
       g.waiting
         ? h(
@@ -9480,6 +10084,29 @@
       body,
     );
   }
+  /** Scrolls to a setting once its page has loaded and makes it glow for a moment. */
+  function flashSetting(id) {
+    let tries = 0;
+    const look = () => {
+      const row = document.getElementById(id)?.closest('.mstep, .setting');
+      if (!row) return ++tries < 30 && setTimeout(look, 100);
+      row.scrollIntoView({ behavior: motionNow() === 'less' ? 'auto' : 'smooth', block: 'center' });
+      row.classList.add('flash');
+      setTimeout(() => row.classList.remove('flash'), 2400);
+    };
+    setTimeout(look, 50);
+  }
+  // Ctrl+K (or Cmd+K) jumps to the search for modules and settings from anywhere
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+      const nav = document.querySelector('button.nav[data-page="servers"]');
+      if (!nav) return;
+      e.preventDefault();
+      S.open = null;
+      nav.click();
+      setTimeout(() => document.getElementById('modsearch')?.focus(), 80);
+    }
+  });
   // The few settings each module needs to get going, in the order to do them. Everything else is in Advanced settings.
   // A module not listed here shows its channels, roles and first switches as its steps.
   const ESSENTIALS = {
@@ -11497,19 +12124,191 @@
     }
     return out.length ? out : [h('p', { class: 'muted' }, 'No notes for this version.')];
   }
+  // What's new. Each update's notes in CHANGELOG.md follow one layout (docs/WHATS-NEW-LAYOUT.md), and this page turns
+  // them into a banner, a card per feature and a folded list of smaller fixes.
+  const NEWS_ICONS = [
+    [/hack|secur|lock|raid|nuke|panic|alert|protect/i, '🛡️'],
+    [/music|song|playlist|player/i, '🎵'],
+    [/voice|speech|tts|call/i, '🔊'],
+    [/ticket/i, '🎫'],
+    [/level|xp|rank|prestige|season/i, '📈'],
+    [/money|coin|econom|shop|trade|item/i, '💰'],
+    [/game|poker|fish|count|puzzle/i, '🎲'],
+    [/welcome|greet|member/i, '👋'],
+    [/update|install|version/i, '🔄'],
+    [/backup|restore|chat can be put back/i, '💾'],
+    [/remind|event|calendar/i, '⏰'],
+    [/setting|dashboard|page|look|color|theme/i, '🎨'],
+    [/command|menu|button/i, '⌨️'],
+    [/minecraft/i, '⛏️'],
+  ];
+  const EMOJI_START = /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u;
+  /** One update's notes as parts: its name and tagline, intro lines, feature cards, topics and folded fixes. */
+  function newsParts(body) {
+    const p = { name: null, tagline: null, color: null, intro: [], groups: [{ title: null, cards: [] }], fixes: [] };
+    let card = null,
+      fixes = false,
+      summary = false;
+    for (const raw of String(body || '').split('\n')) {
+      const t = raw.trim();
+      const meta = /^<!--\s*(name|tagline|color):\s*(.+?)\s*-->$/i.exec(t);
+      if (meta) {
+        p[meta[1].toLowerCase()] = meta[2];
+        continue;
+      }
+      if (t.startsWith('<!--')) {
+        if (/^<!--\s*members\s*-->$/i.test(t)) summary = true;
+        if (/^<!--\s*\/members\s*-->$/i.test(t)) summary = false;
+        continue;
+      }
+      if (summary || !t) continue;
+      const head = /^#{2,4} (.*)$/.exec(t);
+      if (head) {
+        card = null;
+        fixes = /fix|small|other|tweak/i.test(head[1]);
+        if (!fixes) p.groups.push({ title: head[1], cards: [] });
+        continue;
+      }
+      if (fixes) {
+        p.fixes.push(t.replace(/^[-*] /, ''));
+        continue;
+      }
+      const pic = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(t);
+      if (pic && card) {
+        card.pic = { alt: pic[1], src: pic[2] };
+        continue;
+      }
+      const feat = /^\*\*(.+?)\*\*\s*(.*)$/.exec(t);
+      if (feat) {
+        let title = feat[1].replace(/[.:]$/, '');
+        const e = EMOJI_START.exec(title);
+        let icon = e ? e[1] : null;
+        if (e) title = title.slice(e[0].length);
+        icon ||= (NEWS_ICONS.find(([re]) => re.test(title)) || [null, '✨'])[1];
+        card = { icon, title, text: feat[2] ? [feat[2]] : [], list: [] };
+        p.groups.at(-1).cards.push(card);
+        continue;
+      }
+      if (/^[-*] /.test(t) && card) card.list.push(t.slice(2));
+      else if (card) card.text.push(t);
+      else p.intro.push(t);
+    }
+    p.groups = p.groups.filter((g) => g.cards.length);
+    return p;
+  }
+  function newsCard(c, i) {
+    return h(
+      'article',
+      { class: 'ncard', style: `--i:${i}` },
+      h('span', { class: 'nicon', 'aria-hidden': 'true' }, c.icon),
+      h(
+        'div',
+        { class: 'ntext' },
+        h('h3', {}, c.title),
+        c.text.map((t) => h('p', {}, noteInline(t))),
+        c.list.length
+          ? h(
+              'ul',
+              {},
+              c.list.map((t) => h('li', {}, noteInline(t))),
+            )
+          : null,
+      ),
+      c.pic ? h('img', { class: 'npic', src: c.pic.src, alt: c.pic.alt, loading: 'lazy' }) : null,
+    );
+  }
+  function newsFixes(list) {
+    return list.length
+      ? h(
+          'details',
+          { class: 'nfixes' },
+          h('summary', {}, `Smaller fixes (${list.length})`),
+          h(
+            'ul',
+            {},
+            list.map((t) => h('li', {}, noteInline(t))),
+          ),
+        )
+      : null;
+  }
   function pageWhatsNew() {
-    const box = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading…'));
+    const box = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
     call('whatsnew').then(
       (r) => {
-        box.replaceChildren(
-          ...r.sections.map((s, i) =>
+        const [latest, ...older] = r.sections;
+        if (!latest) return box.replaceChildren(h('p', { class: 'muted' }, 'No notes yet.'));
+        const p = newsParts(latest.body);
+        let n = 0;
+        const banner = h(
+          'section',
+          { class: 'nbanner', style: p.color ? `--nb:${p.color}` : null },
+          h(
+            'div',
+            { class: 'nconfetti', 'aria-hidden': 'true' },
+            Array.from({ length: 14 }, (_, k) => h('i', { style: `--k:${k}` })),
+          ),
+          h('span', { class: 'nver' }, `Version ${latest.title}`),
+          h('h2', {}, p.name || `Good Boy ${latest.title}`),
+          p.tagline || p.intro[0] ? h('p', {}, noteInline(p.tagline || p.intro[0])) : null,
+          h(
+            'div',
+            { class: 'nstats' },
             h(
-              'details',
-              { class: 'card news', open: i < 2 },
-              h('summary', {}, h('b', {}, s.title)),
-              noteBlocks(s.body),
+              'span',
+              {},
+              plural(
+                p.groups.reduce((a, g) => a + g.cards.length, 0),
+                'new thing',
+                'new things',
+              ),
+            ),
+            p.fixes.length ? h('span', {}, plural(p.fixes.length, 'fix', 'fixes')) : null,
+          ),
+        );
+        box.replaceChildren(
+          banner,
+          ...(p.tagline ? p.intro : p.intro.slice(1)).map((t) => h('p', { class: 'nintro' }, noteInline(t))),
+          ...p.groups.map((g) =>
+            h(
+              'div',
+              { class: 'ngroup' },
+              g.title ? h('h2', { class: 'ntopic' }, g.title) : null,
+              h(
+                'div',
+                { class: 'ncards' },
+                g.cards.map((c) => newsCard(c, n++)),
+              ),
             ),
           ),
+          newsFixes(p.fixes),
+          older.length ? h('h2', { class: 'ntopic' }, 'Earlier updates') : null,
+          ...older.map((s) => {
+            const q = newsParts(s.body);
+            const cards = q.groups.flatMap((g) => g.cards);
+            return h(
+              'details',
+              { class: 'card nold' },
+              h(
+                'summary',
+                {},
+                h('b', {}, q.name ? `${s.title} · ${q.name}` : s.title),
+                h(
+                  'span',
+                  { class: 'nchips' },
+                  cards.slice(0, 4).map((c) => h('span', {}, `${c.icon} ${c.title}`)),
+                ),
+              ),
+              q.intro.map((t) => h('p', {}, noteInline(t))),
+              cards.length
+                ? h(
+                    'div',
+                    { class: 'ncards small' },
+                    cards.map((c, k) => newsCard(c, k)),
+                  )
+                : null,
+              newsFixes(q.fixes),
+            );
+          }),
         );
       },
       (e) => box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e))),
@@ -11519,7 +12318,11 @@
         'div',
         { class: 'head' },
         h('h1', {}, "What's new"),
-        h('p', { class: 'muted' }, `Good Boy ${(S.o && S.o.version) || ''} and what came with each update`),
+        h(
+          'p',
+          { class: 'muted' },
+          `You're on Good Boy ${(S.o && S.o.version) || ''}. Here's what came with each update.`,
+        ),
       ),
       box,
     ];
@@ -11801,6 +12604,7 @@
     panels: ['Panels', pagePanels, ''],
     tickets: ['Tickets', pageTickets, ''],
     server: ['Members', pageServer, ''],
+    people: ['Member list', pagePeople, ''],
     inactive: ['Quiet members', pageInactive, ''],
     leavers: ['Who left', pageLeavers, ''],
     cases: ['Moderation', pageCases, ''],

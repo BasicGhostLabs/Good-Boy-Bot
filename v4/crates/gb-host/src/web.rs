@@ -282,6 +282,7 @@ const LOOKS: &[&str] = &[
     "leavers",
     "inactive_view",
     "commands_view",
+    "custom_commands",
     "commands_guide",
     "directory",
     "images_view",
@@ -518,6 +519,7 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
         ),
         "pulse" => desk.pulse(&g()?),
         "commands_view" => desk.commands_view(),
+        "custom_commands" => desk.custom_commands(&g()?),
         "directory" => desk.directory_view(&g()?),
         "command_run" => {
             let values: std::collections::BTreeMap<String, String> = a
