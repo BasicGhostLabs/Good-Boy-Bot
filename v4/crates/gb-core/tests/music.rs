@@ -1088,3 +1088,17 @@ fn the_queue_on_the_player_pages_and_takes_songs_out() {
     press(&bot, &dj, "mu:qclear", NOW + 700);
     bot.players.with(G, |p| assert!(p.queue.is_empty()));
 }
+
+#[test]
+fn helper_music_bots_are_named_after_the_main_bot() {
+    use gb_core::music::music_bot_name;
+    assert_eq!(music_bot_name("Good Boy", 1, 1), "Good Boy Music");
+    assert_eq!(music_bot_name("Good Boy", 1, 2), "Good Boy Music 1");
+    assert_eq!(music_bot_name("Good Boy", 2, 2), "Good Boy Music 2");
+    // a custom bot's own name is used
+    assert_eq!(music_bot_name("Sir Barksalot", 3, 3), "Sir Barksalot Music 3");
+    // Discord's 32-character limit
+    let long = music_bot_name("The Very Long Name Of Somebody's Bot", 10, 12);
+    assert!(long.chars().count() <= 32 && long.ends_with(" Music 10"), "{long}");
+    assert_eq!(music_bot_name("  ", 1, 1), "Good Boy Music");
+}

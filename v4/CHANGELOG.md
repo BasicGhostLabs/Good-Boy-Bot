@@ -2,9 +2,9 @@
 
 ## 4.5.0
 <!-- name: The New Year's Update -->
-<!-- tagline: Safer servers, an easier dashboard and a lot more to play with. -->
+<!-- tagline: Safer servers, smoother music, an easier dashboard and a lot more to play with. -->
 <!-- members -->
-the new year's update is here 🎆 good boy now catches hacked accounts, checks your server's security, locks itself during an attack and has a panic button. the dashboard got easier too, with a member list and one search for everything
+the new year's update is here 🎆 good boy now catches hacked accounts, checks your server's security, locks itself during an attack and has a panic button. music runs on our own engine now, with no gaps between songs, a real shuffle and album covers. the dashboard got easier too, with a member list and one search for everything
 <!-- /members -->
 
 **⬇️ Updates work again.** If you're on 4.4.0 or 4.4.1, install this version once by hand. From then on, updates come by themselves again.
@@ -28,6 +28,22 @@ the new year's update is here 🎆 good boy now catches hacked accounts, checks 
 **💾 Chat can be put back after a wipe.** Good Boy keeps a copy of the newest 200 messages in each channel, and a lockdown saves more. If channels are deleted, `/backup restore` makes them again and posts their messages back under each person's name and picture.
 
 **🔎 "Why isn't this working?"** `/server why` checks a command or feature step by step and leads with the most likely cause, such as a feature that's off, a missing permission or a deleted channel.
+
+### Music
+
+**🐺 AudioHowl, our own sound engine.** Music now plays through an engine we built for Good Boy. Each song is got ready up to 15 seconds ahead, so a slow download, a short drop in your internet or a busy PC can't break up the sound, even after the bot has run for days. We played it 24 hours nonstop in testing with no breaks and no slowdown.
+
+**⏭️ No gaps between songs.** The next song is ready before the current one ends, so it follows at once, and **Skip** starts the next song straight away.
+
+**🎚️ Sound style, blending and even volume.** Under Music, pick a **Sound style** (flat, bass, vocal, treble, party or night), blend each song into the next like a DJ, and keep loud and quiet songs at the same volume (on by default).
+
+**🔀 A real shuffle.** Shuffle now stays on until you turn it off, spreads each artist's songs out instead of bunching them, and mixes in songs added later.
+
+**🖼️ Album covers show up.** YouTube songs now use a cover picture that always exists, and songs found by name get their cover once they're found.
+
+**📜 A new queue.** **Queue** on the player now shows pages of songs, and you can pick songs to take out. Everyone can take out their own songs, and DJs can take out any song or clear the queue.
+
+**🏷️ Music bots are named for you.** Extra music bots are renamed after your bot, such as "Good Boy Music", or "Good Boy Music 1" and "Good Boy Music 2" when there are more.
 
 ### The dashboard
 

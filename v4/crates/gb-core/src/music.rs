@@ -2365,6 +2365,19 @@ pub fn safe_art(raw: &str) -> Option<String> {
     let host = rest.split(['/', '?', '#']).next().unwrap_or("");
     (ART_HOSTS.contains(&host) && !raw.contains(char::is_whitespace)).then(|| raw.chars().take(500).collect())
 }
+/// What a helper music bot is called: the main bot's name and "Music" ("Good Boy Music"), and once there is more
+/// than one, numbered by its place ("Good Boy Music 1", "Good Boy Music 2"). Discord names are 2 to 32 characters,
+/// so a long main name is cut to fit.
+pub fn music_bot_name(main: &str, place: usize, helpers: usize) -> String {
+    let tail = if helpers > 1 { format!(" Music {place}") } else { " Music".to_string() };
+    let base: String = main.trim().chars().take(32usize.saturating_sub(tail.chars().count())).collect();
+    let base = base.trim_end();
+    if base.is_empty() {
+        format!("Good Boy{tail}")
+    } else {
+        format!("{base}{tail}")
+    }
+}
 /// A YouTube video's id from its address (watch?v=, youtu.be/, shorts/ or music.youtube.com).
 pub fn youtube_id(url: &str) -> Option<String> {
     let rest = url.split_once("://").map_or(url, |(_, r)| r);

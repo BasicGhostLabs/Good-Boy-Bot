@@ -5220,6 +5220,11 @@ fn refusal(e: &twilight_http::Error) -> String {
     }
 }
 /// Asks Discord whose token this is, without connecting the bot or changing anything.
+/// Changes a bot's own name (Discord allows this a couple of times an hour, so it is only done when it differs).
+async fn rename_bot(token: &str, name: &str) -> Result<(), String> {
+    let http = Client::new(token.to_string());
+    http.update_current_user().username(name).await.map(|_| ()).map_err(|e| refusal(&e))
+}
 pub async fn identify(token: &str) -> Result<Identity, String> {
     let _ = rustls::crypto::ring::default_provider().install_default();
     let http = Client::new(token.to_string());
@@ -5356,7 +5361,8 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
         .set_global_commands(&commands())
         .await
         .map_err(|e| format!("Could not register the commands: {e}"))?;
-    let me = http.current_user().await.map_err(|e| refusal(&e))?.model().await.map_err(|e| e.to_string())?.id;
+    let me_user = http.current_user().await.map_err(|e| refusal(&e))?.model().await.map_err(|e| e.to_string())?;
+    let me = me_user.id;
     let data = bot.db.get().path().parent().map(std::path::Path::to_path_buf).unwrap_or_default();
     let (heard_tx, mut heard) = tokio::sync::mpsc::unbounded_channel();
     let voice = voice::Voice::new(me, 0, &data, heard_tx.clone());
@@ -5364,14 +5370,25 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
     let mut helper_voices: Vec<Option<Arc<voice::Voice>>> = vec![None];
     let mut helper_list: Vec<(usize, String, Id<UserMarker>, Arc<voice::Voice>)> = Vec::new();
     let mut known = Vec::new();
+    let mut in_order: Vec<usize> = ctl.helpers.iter().map(|h| h.0).collect();
+    in_order.sort_unstable();
     for (slot, helper_token) in &ctl.helpers {
-        let who = match identify(helper_token).await {
+        let mut who = match identify(helper_token).await {
             Ok(w) => w,
             Err(why) => {
                 (ctl.report)(Status::Notice(format!("Music bot {slot} could not start: {why}")));
                 continue;
             }
         };
+        // each music bot is named after this bot: "Good Boy Music", or "Good Boy Music 1", "Good Boy Music 2"...
+        let place = in_order.iter().position(|s| s == slot).unwrap_or(0) + 1;
+        let want = gb_core::music::music_bot_name(&me_user.name, place, in_order.len());
+        if who.name != want {
+            match rename_bot(helper_token, &want).await {
+                Ok(()) => who.name = want,
+                Err(why) => eprintln!("Music bot {slot} could not be renamed to {want}: {why}"),
+            }
+        }
         let Some(id) = who.id.parse::<Id<UserMarker>>().ok() else { continue };
         let v = voice::Voice::new(id, *slot, &data, heard_tx.clone());
         while helper_voices.len() <= *slot {
