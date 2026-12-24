@@ -1278,3 +1278,30 @@ fn members_upload_their_own_songs_to_play_or_keep_in_a_playlist() {
     bot.settings.set(G, "music", "allowUploads", &json!(false)).unwrap();
     assert!(said(&cmd("play", &[("file", up)])[0]).contains("turned off"));
 }
+
+#[test]
+fn the_dashboard_gets_album_covers_even_for_songs_saved_without_one() {
+    // live 4.4.x sent only the picture saved with a song, which old playlists and some YouTube songs never had
+    let (_t, bot) = bot();
+    let yt = |id: &str, art: serde_json::Value| json!({ "uid": id, "title": format!("Song {id}"), "source": "youtube", "page": format!("https://www.youtube.com/watch?v={id}"), "art": art });
+    bot.db
+        .get()
+        .data_set(
+            G,
+            "music",
+            "pl:old",
+            &json!({ "id": "old", "name": "Old one", "by": "1", "byName": "Kai", "createdAt": 1, "updatedAt": 2,
+                "tracks": [yt("aaaaaaaaaaa", serde_json::Value::Null), yt("bbbbbbbbbbb", json!("https://i.ytimg.com/vi/bbbbbbbbbbb/maxresdefault.jpg"))] }),
+        )
+        .unwrap();
+    let (v, _) = bot.music_api(G, "view", "player", &json!({}), NOW).unwrap();
+    let pl = v["playlists"].as_array().unwrap().iter().find(|p| p["id"] == "old").unwrap().clone();
+    assert_eq!(
+        pl["art"],
+        json!(["https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg", "https://i.ytimg.com/vi/bbbbbbbbbbb/hqdefault.jpg"])
+    );
+    let (full, _) = bot.music_api(G, "view", "playlist", &json!({ "id": "old" }), NOW).unwrap();
+    let arts: Vec<&str> = full["tracks"].as_array().unwrap().iter().filter_map(|t| t["art"].as_str()).collect();
+    assert_eq!(arts.len(), 2, "{full}");
+    assert!(arts.iter().all(|a| a.ends_with("/hqdefault.jpg")));
+}
