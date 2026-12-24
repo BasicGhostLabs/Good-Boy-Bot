@@ -138,6 +138,21 @@ const QUERY: Opt = Opt {
     takes: Takes::Text,
     required: true,
 };
+/// `/music play`: a song to look up, or a song file to upload (either one).
+const PLAY_SONG: Opt = Opt {
+    name: "song",
+    about: "A link, a radio station's name, or a song to search for",
+    takes: Takes::Text,
+    required: false,
+};
+const PLAY_FILE: Opt = Opt {
+    name: "file",
+    about: "Or upload a song of your own (MP3, OGG, WAV, FLAC or M4A, up to 25 MB)",
+    takes: Takes::Upload,
+    required: false,
+};
+/// The biggest song file a member can upload.
+pub const MAX_UPLOAD_BYTES: u64 = 25 * 1024 * 1024;
 pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
     name: "music",
     about: "Music in voice: the player, the queue, playlists and lyrics",
@@ -145,7 +160,11 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
     options: &[],
     subs: &[
         Sub { name: "player", about: "Post the music player in this channel", options: &[] },
-        Sub { name: "play", about: "Add a song to the queue (you need to be in a voice channel)", options: &[QUERY] },
+        Sub {
+            name: "play",
+            about: "Add a song to the queue, or upload your own (you need to be in a voice channel)",
+            options: &[PLAY_SONG, PLAY_FILE],
+        },
         Sub { name: "queue", about: "What's playing and what's next", options: &[] },
         Sub { name: "skip", about: "Skip the song that's playing", options: &[] },
         Sub { name: "voteskip", about: "Vote to skip the song that's playing", options: &[] },
@@ -176,10 +195,25 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
             }],
         },
         Sub { name: "lyrics", about: "The words to the song that's playing", options: &[] },
-        Sub { name: "playlists", about: "Pick one of the server's playlists to play", options: &[] },
+        Sub { name: "playlist list", about: "The server's playlists: play one, or change your own", options: &[] },
         Sub {
-            name: "save",
-            about: "Save the queue as a playlist",
+            name: "playlist new",
+            about: "Make a playlist of your own",
+            options: &[Opt { name: "name", about: "The playlist's name", takes: Takes::Text, required: true }],
+        },
+        Sub {
+            name: "playlist add",
+            about: "Add a song to one of your playlists (leave it empty for the song that's playing)",
+            options: &[Opt {
+                name: "song",
+                about: "A link or a song to search for (empty = the song that's playing)",
+                takes: Takes::Text,
+                required: false,
+            }],
+        },
+        Sub {
+            name: "playlist save",
+            about: "Save the queue as a new playlist",
             options: &[Opt { name: "name", about: "The playlist's name", takes: Takes::Text, required: true }],
         },
         Sub { name: "pause", about: "Pause the song, or carry on if it's paused", options: &[] },
@@ -303,6 +337,10 @@ pub const AUDIO_EXT: &[&str] = &["mp3", "ogg", "oga", "opus", "wav", "flac", "m4
 #[path = "musicdash.rs"]
 mod dash;
 const MAX_PLAYLISTS: usize = 50;
+/// Playlists one member can make (staff can make more).
+const MAX_OWN_PLAYLISTS: usize = 10;
+/// Uploaded songs one server's playlists can keep (each up to 25 MB).
+const MAX_KEPT_UPLOADS: usize = 50;
 /// How many times a dropped radio stream is picked up again before the player gives up on it.
 const RADIO_RETRIES: u8 = 6;
 const MAX_PLAYLIST_SONGS: usize = 300;
@@ -553,19 +591,34 @@ pub fn next_repeat(r: &str) -> &'static str {
 }
 
 /// The popup that asks for a song, for the bot whose button id prefix is in `id`.
-fn add_form(id: String, title: &str) -> Action {
-    Action::Form {
-        id,
-        title: title.into(),
-        fields: vec![Field {
-            id: "song".into(),
-            label: ADD_LABEL.into(),
-            long: false,
-            required: true,
-            max: 300,
-            placeholder: Some("e.g. never gonna give you up".into()),
+fn add_form(id: String, title: &str, uploads: bool) -> Action {
+    let mut fields = vec![Field {
+        id: "song".into(),
+        label: ADD_LABEL.into(),
+        long: false,
+        required: !uploads,
+        max: 300,
+        placeholder: Some("e.g. never gonna give you up".into()),
+        ..Default::default()
+    }];
+    if uploads {
+        fields.push(Field {
+            id: "file".into(),
+            label: "Or upload a song of your own".into(),
+            desc: Some("MP3, OGG, WAV, FLAC or M4A, up to 25 MB".into()),
+            kind: crate::FieldKind::Files { most: 1 },
+            required: false,
             ..Default::default()
-        }],
+        });
+    }
+    Action::Form { id, title: title.into(), fields }
+}
+/// The player's Add pop-up's boxes, for tests.
+pub fn add_form_for_test(bot: &crate::Bot, guild: &str) -> Vec<Field> {
+    let uploads = bot.settings.bool(guild, MODULE, "allowUploads");
+    match add_form("mu:add".into(), "Add music", uploads) {
+        Action::Form { fields, .. } => fields,
+        _ => Vec::new(),
     }
 }
 /// What a bot's player is called in memory: the server's id, with `~N` on a helper bot.
@@ -634,7 +687,16 @@ pub fn route(dir: &Directory, players: &Players, guild: &str, member: &str, pres
 pub fn starts_music(what: &str) -> bool {
     matches!(
         what,
-        "add" | "start" | "play" | "playnext" | "pl" | "playlists" | "lists" | "favorite play" | "voice join"
+        "add"
+            | "start"
+            | "play"
+            | "playnext"
+            | "pl"
+            | "playlists"
+            | "playlist list"
+            | "lists"
+            | "favorite play"
+            | "voice join"
     ) || ["pls:", "plall:", "plshuf:"].iter().any(|p| what.starts_with(p))
 }
 /// Songs shown at once in a playlist's song picker (Discord allows 25 choices in one dropdown).
@@ -904,7 +966,7 @@ impl Music<'_> {
             }
         });
         if let Some((name, url)) = station {
-            return self.found(
+            return self.queue_found(
                 &member.id,
                 Ok(vec![Track { title: name, source: "radio".into(), url: Some(url), ..Default::default() }]),
                 0,
@@ -914,7 +976,7 @@ impl Music<'_> {
             let name = q.split(['?', '#']).next().unwrap_or(q).rsplit('/').next().unwrap_or("Song");
             let title = name.rsplit_once('.').map(|(a, _)| a).unwrap_or(name).replace("%20", " ");
             let site = q.split("//").nth(1).and_then(|r| r.split('/').next()).map(str::to_string);
-            return self.found(
+            return self.queue_found(
                 &member.id,
                 Ok(vec![Track {
                     title: short(&title, 120),
@@ -931,6 +993,52 @@ impl Music<'_> {
         out
     }
 
+    pub fn uploads_on(&self) -> bool {
+        self.settings.bool(self.guild, MODULE, "allowUploads")
+    }
+    /// A song file someone uploaded: queued like any song, or put in a playlist (`from` = the file's name and the
+    /// playlist, when it came from a popup).
+    fn ask_upload(&self, member: &Member, link: &str, from: Option<(&str, Option<&str>)>, now: i64) -> Vec<Action> {
+        if !self.uploads_on() {
+            return private("Uploading songs is turned off in this server. Staff can turn it on under Music.");
+        }
+        if !crate::forms::is_upload(link) {
+            return private("Upload a song file to play it.");
+        }
+        let file = from.map(|f| f.0.to_string()).unwrap_or_else(|| {
+            link.split(['?', '#']).next().unwrap_or(link).rsplit('/').next().unwrap_or("song").to_string()
+        });
+        let ext = file.rsplit_once('.').map(|(_, e)| e.to_lowercase()).unwrap_or_default();
+        if !AUDIO_EXT.contains(&ext.as_str()) {
+            return private("That file isn't a song. Upload an MP3, OGG, WAV, FLAC or M4A file.");
+        }
+        let title = file.rsplit_once('.').map(|(a, _)| a).unwrap_or(&file).replace(['_'], " ").replace("%20", " ");
+        let track = Track {
+            title: short(title.trim(), 120),
+            source: "link".into(),
+            url: Some(link.to_string()),
+            credit: Some(format!("Uploaded by {}", short(&member.name, 40))),
+            ..Default::default()
+        };
+        if let Some((_, Some(playlist))) = from {
+            if let Err(no) = self.editable_playlist(member, playlist) {
+                return no;
+            }
+            return self.put_in_playlist(&member.id, playlist, &[track], now);
+        }
+        let Some(voice) = self.dir.voice_of(self.guild, &member.id) else {
+            return private("Join a voice channel first, then add a song.");
+        };
+        if let Some(no) = self.busy_elsewhere(member) {
+            return no;
+        }
+        self.players.with(&self.key(), |p| {
+            if p.voice.is_none() || p.now.is_none() {
+                p.voice = Some(voice.clone());
+            }
+        });
+        self.queue_found(&member.id, Ok(vec![track]), now)
+    }
     /// When this bot is playing in another call than the member's (and so no bot is free for them), what to tell them.
     fn busy_elsewhere(&self, member: &Member) -> Option<Vec<Action>> {
         let voice = self.dir.voice_of(self.guild, &member.id)?;
@@ -943,8 +1051,23 @@ impl Music<'_> {
             format!("I'm already playing in <#{busy}>. Join that channel to add songs. For music in two calls at once, the bot's owner can add another music bot under **Music bots** in the Good Boy app.")
         }))
     }
-    /// What a lookup found (or why it found nothing). The first action is for the person who asked.
+    /// What a lookup found (or why it found nothing). The first action is for the person who asked. A lookup asked
+    /// for a playlist (Add a song) goes into that playlist instead of the queue.
     pub fn found(&self, by: &str, result: Result<Vec<Track>, String>, now_ms: i64) -> Vec<Action> {
+        let wait = self.dk(&format!("topl:{by}"));
+        if let Some(w) = self.data().get(&wait) {
+            self.data().delete(&wait);
+            if now_ms - w["at"].as_i64().unwrap_or(0) < 5 * 60_000 {
+                return match result {
+                    Ok(t) if !t.is_empty() => self.put_in_playlist(by, w["id"].as_str().unwrap_or(""), &t[..1], now_ms),
+                    Ok(_) => private("Nothing was found for that, so nothing was added to the playlist."),
+                    Err(why) => private(why),
+                };
+            }
+        }
+        self.queue_found(by, result, now_ms)
+    }
+    fn queue_found(&self, by: &str, result: Result<Vec<Track>, String>, now_ms: i64) -> Vec<Action> {
         let tracks = match result {
             Ok(t) if !t.is_empty() => t,
             Ok(_) => return private("Nothing was found for that."),
@@ -1025,6 +1148,7 @@ impl Music<'_> {
                 self.data().set(&self.dk("player-pending"), &json!(ev.place.channel));
                 out
             }
+            "play" if !arg("file").is_empty() => self.ask_upload(&ev.member, arg("file"), None, ev.at_ms),
             "play" => self.ask(&ev.member, arg("song")),
             "playnext" => {
                 self.data().set(&self.dk("playnext"), &json!(ev.member.id));
@@ -1066,19 +1190,24 @@ impl Music<'_> {
             "voice bots" => self.bots(),
             "sound volume" => self.set_volume(&ev.member, arg("percent").parse().unwrap_or(70), ev.at_ms),
             "sound filter" => self.set_filter(&ev.member, arg("filter"), ev.at_ms),
-            "save" => self.save(&ev.member, arg("name"), ev.at_ms),
-            "playlists" => self.pick_playlist(),
+            "save" | "playlist save" => self.save(&ev.member, arg("name"), ev.at_ms),
+            "playlists" | "playlist list" => self.pick_playlist(&ev.member),
+            "playlist new" => self.new_playlist(&ev.member, arg("name"), ev.at_ms),
+            "playlist add" => self.playlist_add_start(&ev.member, arg("song"), ev.at_ms),
             other => self.press(&ev.member, other, ev.at_ms, false),
         }
     }
     pub fn button(&self, ev: &ButtonEvent, rest: &str) -> Vec<Action> {
         if rest == "pl" {
             let Some(id) = ev.values.first() else { return private("Pick a playlist.") };
-            return self.song_picker(id, 0);
+            return self.song_picker(&ev.member, id, 0);
         }
         if let Some(r) = rest.strip_prefix("plpg:") {
             let (id, page) = r.rsplit_once(':').unwrap_or((r, "0"));
-            return self.song_picker(id, page.parse().unwrap_or(0));
+            return self.song_picker(&ev.member, id, page.parse().unwrap_or(0));
+        }
+        if let Some(out) = self.playlist_press(ev, rest) {
+            return out;
         }
         if let Some(id) = rest.strip_prefix("plall:") {
             return self.play_playlist(&ev.member, id, None, false, ev.at_ms);
@@ -1282,7 +1411,7 @@ impl Music<'_> {
                 if let Some(no) = self.busy_elsewhere(m) {
                     return no;
                 }
-                vec![add_form(self.mu("add"), "Add music")]
+                vec![add_form(self.mu("add"), "Add music", self.uploads_on())]
             }
             "queue" => vec![Action::Reply { card: self.queue_card(m, 0, None) }],
             "lyrics" => match now_track {
@@ -1293,7 +1422,7 @@ impl Music<'_> {
                 }
                 None => private("Nothing is playing."),
             },
-            "lists" => self.pick_playlist(),
+            "lists" => self.pick_playlist(m),
             "media" => self.media_prompt(m),
             "mediaon" | "mediaoff" => self.media_set(m, what == "mediaon", now),
             "pause" => {
@@ -1694,7 +1823,7 @@ impl Music<'_> {
             return private("That song is already in your favorites.");
         }
         if list.len() >= 50 {
-            return private("You can keep up to 50 favorites. Take one off first with `/music unfavorite`.");
+            return private("You can keep up to 50 favorites. Take one off first with `/music favorite remove`.");
         }
         list.push(Track { by: m.id.clone(), ..t.clone() });
         self.data().set(&format!("fav:{}", m.id), &serde_json::to_value(&list).unwrap_or_default());
@@ -1703,14 +1832,14 @@ impl Music<'_> {
     fn favorite_list(&self, m: &Member) -> Vec<Action> {
         let list = self.favorites(m);
         if list.is_empty() {
-            return private("You have no favorites yet. Press `/music favorite` while a song plays.");
+            return private("You have no favorites yet. Use `/music favorite add` while a song plays.");
         }
         let lines: Vec<String> = list.iter().enumerate().map(|(k, t)| format!("{}. {}", k + 1, t.label())).collect();
         vec![Action::Reply {
             card: Card::new(Area::Music)
                 .title("⭐ Your favorites")
                 .line(short(&lines.join("\n"), 3800))
-                .line("-# Queue one with `/music playfavorite`, remove one with `/music unfavorite`.")
+                .line("-# Queue one with `/music favorite play`, remove one with `/music favorite remove`.")
                 .private(),
         }]
     }
@@ -1918,10 +2047,16 @@ impl Music<'_> {
         all.sort_by_key(|p| std::cmp::Reverse(p["updatedAt"].as_i64().unwrap_or(0)));
         all
     }
-    fn pick_playlist(&self) -> Vec<Action> {
+    fn pick_playlist(&self, m: &Member) -> Vec<Action> {
         let lists = self.playlists();
         if lists.is_empty() {
-            return private("This server has no playlists yet. Queue some songs, then save them with `/music save`.");
+            return vec![Action::Reply {
+                card: Card::new(Area::Music)
+                    .title("🎶 Playlists")
+                    .line("This server has no playlists yet. Make one, or queue some songs and save them with `/music playlist save`.")
+                    .button(self.mu("plnewf"), "➕ New playlist", ButtonStyle::Primary)
+                    .private(),
+            }];
         }
         let options = lists
             .iter()
@@ -1930,9 +2065,10 @@ impl Music<'_> {
                 (
                     short(
                         &format!(
-                            "{} · {} songs",
+                            "{} · {}{}",
                             p["name"].as_str().unwrap_or("Playlist"),
-                            p["tracks"].as_array().map_or(0, Vec::len)
+                            crate::card::count(p["tracks"].as_array().map_or(0, Vec::len) as i64, "song"),
+                            if p["by"].as_str() == Some(m.id.as_str()) { " · Yours" } else { "" }
                         ),
                         100,
                     ),
@@ -1944,14 +2080,15 @@ impl Music<'_> {
         vec![Action::Reply {
             card: Card::new(Area::Music)
                 .title("🎶 Playlists")
-                .line("Pick one to see its songs.")
+                .line("Pick one to see its songs. You can change the playlists you made.")
                 .select(Select { id: self.mu("pl"), placeholder: "Choose a playlist".into(), min: 1, max: 1, options })
+                .button(self.mu("plnewf"), "➕ New playlist", ButtonStyle::Primary)
                 .private(),
         }]
     }
     /// A playlist's songs to pick from: one or more from the dropdown, or all of them (in order or shuffled). Long
     /// playlists are shown 25 songs at a time.
-    fn song_picker(&self, id: &str, page: usize) -> Vec<Action> {
+    fn song_picker(&self, m: &Member, id: &str, page: usize) -> Vec<Action> {
         let Some(pl) = self.data().get(&format!("pl:{id}")) else { return private("That playlist was deleted.") };
         let tracks: Vec<Track> = pl["tracks"]
             .as_array()
@@ -1961,7 +2098,17 @@ impl Music<'_> {
             .filter_map(|t| serde_json::from_value::<Track>(t).ok())
             .collect();
         if tracks.is_empty() {
-            return private("That playlist is empty.");
+            let name = short(pl["name"].as_str().unwrap_or("Playlist"), 60);
+            let mut card = Card::new(Area::Music).title(format!("🎶 {name}")).line("This playlist has no songs yet.");
+            if self.can_edit_playlist(m, &pl) {
+                card = self.edit_buttons(
+                    card.line("Add one by name or link, or add the song that's playing."),
+                    id,
+                    0,
+                    false,
+                );
+            }
+            return vec![Action::Update { card: card.private() }];
         }
         let pages = tracks.len().div_ceil(PICK_PAGE);
         let page = page.min(pages - 1);
@@ -2002,7 +2149,402 @@ impl Music<'_> {
         if page + 1 < pages {
             card = card.button(self.mu(&format!("plpg:{id}:{}", page + 1)), "More ▶", ButtonStyle::Plain);
         }
+        if self.can_edit_playlist(m, &pl) {
+            card = self.edit_buttons(card, id, page, true);
+        } else if let Some(who) = pl["byName"].as_str().filter(|n| !n.is_empty()) {
+            card = card.line(format!("-# Made by {}", short(who, 40)));
+        }
         vec![Action::Update { card: card.private() }]
+    }
+    /// The buttons that change a playlist, for the person who made it and for staff.
+    fn edit_buttons(&self, card: Card, id: &str, page: usize, has_songs: bool) -> Card {
+        let mut card = card.button(self.mu(&format!("pladdf:{id}")), "➕ Add a song", ButtonStyle::Good).button(
+            self.mu(&format!("pladdnow:{id}")),
+            "Add what's playing",
+            ButtonStyle::Plain,
+        );
+        if has_songs {
+            card = card.button(self.mu(&format!("plrmv:{id}:{page}")), "Take songs out", ButtonStyle::Plain);
+        }
+        card.button(self.mu(&format!("plrenf:{id}")), "Rename", ButtonStyle::Plain).button(
+            self.mu(&format!("pldel:{id}")),
+            "Delete",
+            ButtonStyle::Danger,
+        )
+    }
+    /// The person who made a playlist can change it, and so can staff (who may post the player) and the DJ role.
+    fn can_edit_playlist(&self, m: &Member, pl: &Value) -> bool {
+        pl["by"].as_str() == Some(m.id.as_str())
+            || self.settings.text(self.guild, MODULE, "djRole").is_some_and(|r| m.roles.contains(&r))
+            || m.perms & (MANAGE_CHANNELS | crate::perms::ADMINISTRATOR) != 0
+            || crate::perms::allowed(
+                self.db,
+                self.guild,
+                m,
+                crate::perms::Perm { key: "music.player", level: crate::perms::Level::Moderator(None) },
+            )
+    }
+    fn editable_playlist(&self, m: &Member, id: &str) -> Result<Value, Vec<Action>> {
+        let Some(pl) = self.data().get(&format!("pl:{id}")).filter(|p| p["tracks"].is_array()) else {
+            return Err(private("That playlist was deleted."));
+        };
+        if !self.can_edit_playlist(m, &pl) {
+            return Err(private("Only the person who made this playlist, or staff, can change it."));
+        }
+        Ok(pl)
+    }
+    fn name_form(&self, id: String, title: &str, value: Option<String>) -> Vec<Action> {
+        vec![Action::Form {
+            id,
+            title: title.into(),
+            fields: vec![Field {
+                id: "name".into(),
+                label: "Playlist name".into(),
+                long: false,
+                required: true,
+                max: 60,
+                value,
+                ..Default::default()
+            }],
+        }]
+    }
+    /// Presses on the playlist cards that change playlists. None when the press is something else.
+    fn playlist_press(&self, ev: &ButtonEvent, rest: &str) -> Option<Vec<Action>> {
+        let m = &ev.member;
+        if rest == "plnewf" {
+            return Some(self.name_form(self.mu("plnew"), "New playlist", None));
+        }
+        if rest == "pladdto" {
+            // `/music playlist add` with more than one playlist: the one picked from the dropdown
+            let id = ev.values.first().cloned().unwrap_or_default();
+            let key = self.dk(&format!("plpending:{}", m.id));
+            let song = self.data().get(&key).and_then(|v| v["song"].as_str().map(str::to_string)).unwrap_or_default();
+            self.data().delete(&key);
+            return Some(self.playlist_add(m, &id, &song, ev.at_ms));
+        }
+        if let Some(id) = rest.strip_prefix("pladdf:") {
+            if let Err(no) = self.editable_playlist(m, id) {
+                return Some(no);
+            }
+            return Some(vec![add_form(
+                self.mu(&format!("pladd:{id}")),
+                "Add a song to the playlist",
+                self.uploads_on(),
+            )]);
+        }
+        if let Some(id) = rest.strip_prefix("pladdnow:") {
+            return Some(self.playlist_add(m, id, "", ev.at_ms));
+        }
+        if let Some(id) = rest.strip_prefix("plrenf:") {
+            return Some(match self.editable_playlist(m, id) {
+                Ok(pl) => self.name_form(
+                    self.mu(&format!("plren:{id}")),
+                    "Rename the playlist",
+                    pl["name"].as_str().map(str::to_string),
+                ),
+                Err(no) => no,
+            });
+        }
+        if let Some(r) = rest.strip_prefix("plrmv:") {
+            let (id, page) = r.rsplit_once(':').unwrap_or((r, "0"));
+            let pl = match self.editable_playlist(m, id) {
+                Ok(pl) => pl,
+                Err(no) => return Some(no),
+            };
+            let tracks: Vec<Track> = pl["tracks"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|t| serde_json::from_value::<Track>(t).ok())
+                .collect();
+            if tracks.is_empty() {
+                return Some(private("That playlist is empty."));
+            }
+            let start = page.parse::<usize>().unwrap_or(0).min((tracks.len() - 1) / PICK_PAGE) * PICK_PAGE;
+            let options: Vec<(String, String, Option<String>)> = tracks
+                .iter()
+                .enumerate()
+                .skip(start)
+                .take(PICK_PAGE)
+                .map(|(i, t)| (short(&format!("{}. {}", i + 1, t.title), 100), i.to_string(), None))
+                .collect();
+            let max = options.len() as u8;
+            return Some(vec![Action::Update {
+                card: Card::new(Area::Music)
+                    .title(format!("🎶 {}", short(pl["name"].as_str().unwrap_or("Playlist"), 60)))
+                    .line("Pick the songs to take out of this playlist.")
+                    .select(Select {
+                        id: self.mu(&format!("plrm:{id}")),
+                        placeholder: "Songs to take out".into(),
+                        min: 1,
+                        max,
+                        options,
+                    })
+                    .button(self.mu(&format!("plpg:{id}:{}", start / PICK_PAGE)), "◀ Back", ButtonStyle::Plain)
+                    .private(),
+            }]);
+        }
+        if let Some(id) = rest.strip_prefix("plrm:") {
+            let mut pl = match self.editable_playlist(m, id) {
+                Ok(pl) => pl,
+                Err(no) => return Some(no),
+            };
+            let picked: Vec<usize> = ev.values.iter().filter_map(|v| v.parse().ok()).collect();
+            if let Some(list) = pl["tracks"].as_array_mut() {
+                let mut k = 0;
+                list.retain(|_| {
+                    k += 1;
+                    !picked.contains(&(k - 1))
+                });
+            }
+            pl["updatedAt"] = json!(ev.at_ms);
+            self.data().set(&format!("pl:{id}"), &pl);
+            let mut out = self.song_picker(m, id, 0);
+            if let Some(Action::Update { card }) = out.first_mut() {
+                card.lines.insert(0, format!("Took out {}.", crate::card::count(picked.len() as i64, "song")));
+            }
+            return Some(out);
+        }
+        if let Some(id) = rest.strip_prefix("pldel:") {
+            let pl = match self.editable_playlist(m, id) {
+                Ok(pl) => pl,
+                Err(no) => return Some(no),
+            };
+            return Some(vec![Action::Update {
+                card: Card::new(Area::Music)
+                    .title("Delete this playlist?")
+                    .line(format!(
+                        "**{}** and its {} will be gone for everyone. This can't be undone.",
+                        short(pl["name"].as_str().unwrap_or("Playlist"), 60),
+                        crate::card::count(pl["tracks"].as_array().map_or(0, Vec::len) as i64, "song")
+                    ))
+                    .button(self.mu(&format!("pldelok:{id}")), "Yes, delete it", ButtonStyle::Danger)
+                    .button(self.mu(&format!("plpg:{id}:0")), "Keep it", ButtonStyle::Plain)
+                    .private(),
+            }]);
+        }
+        if let Some(id) = rest.strip_prefix("pldelok:") {
+            let pl = match self.editable_playlist(m, id) {
+                Ok(pl) => pl,
+                Err(no) => return Some(no),
+            };
+            self.data().delete(&format!("pl:{id}"));
+            return Some(vec![Action::Update {
+                card: Card::new(Area::Music)
+                    .line(format!("Deleted **{}**.", short(pl["name"].as_str().unwrap_or("Playlist"), 60)))
+                    .private(),
+            }]);
+        }
+        None
+    }
+    fn clean_playlist_name(raw: &str) -> String {
+        raw.chars()
+            .filter(|c| !c.is_control())
+            .collect::<String>()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .chars()
+            .take(60)
+            .collect()
+    }
+    /// `/music playlist new` or the New playlist button: an empty playlist of the member's own.
+    fn new_playlist(&self, m: &Member, name: &str, now: i64) -> Vec<Action> {
+        let name = Self::clean_playlist_name(name);
+        if name.is_empty() {
+            return private("Give the playlist a name.");
+        }
+        let all = self.playlists();
+        if all.len() >= MAX_PLAYLISTS {
+            return private(format!("This server already has {MAX_PLAYLISTS} playlists. Delete one first."));
+        }
+        let staff = self.can_edit_playlist(m, &json!({}));
+        if !staff && all.iter().filter(|p| p["by"].as_str() == Some(m.id.as_str())).count() >= MAX_OWN_PLAYLISTS {
+            return private(format!("You can make up to {MAX_OWN_PLAYLISTS} playlists. Delete one of yours first."));
+        }
+        if all.iter().any(|p| p["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(&name))) {
+            return private(format!("There's already a playlist called **{name}**. Pick another name."));
+        }
+        let id: String = format!("{:x}", fastrand_u64()).chars().take(8).collect();
+        self.data().set(&format!("pl:{id}"), &json!({ "id": id, "name": name, "by": m.id, "byName": m.name, "createdAt": now, "updatedAt": now, "tracks": [] }));
+        let mut out = self.song_picker(m, &id, 0);
+        if let Some(Action::Update { card }) = out.pop() {
+            let mut card = card;
+            card.lines.insert(0, format!("Made **{name}**."));
+            out = vec![Action::Reply { card }];
+        }
+        out
+    }
+    fn rename_playlist(&self, m: &Member, id: &str, name: &str, now: i64) -> Vec<Action> {
+        let mut pl = match self.editable_playlist(m, id) {
+            Ok(pl) => pl,
+            Err(no) => return no,
+        };
+        let name = Self::clean_playlist_name(name);
+        if name.is_empty() {
+            return private("Give the playlist a name.");
+        }
+        pl["name"] = json!(name);
+        pl["updatedAt"] = json!(now);
+        self.data().set(&format!("pl:{id}"), &pl);
+        private(format!("Renamed it to **{name}**."))
+    }
+    /// `/music playlist add`: straight into the member's only playlist, or a dropdown to pick one of theirs.
+    fn playlist_add_start(&self, m: &Member, song: &str, now: i64) -> Vec<Action> {
+        let mine: Vec<Value> = self.playlists().into_iter().filter(|p| self.can_edit_playlist(m, p)).collect();
+        match mine.len() {
+            0 => vec![Action::Reply {
+                card: Card::new(Area::Music)
+                    .line("You don't have a playlist yet. Make one first, then add songs to it.")
+                    .button(self.mu("plnewf"), "➕ New playlist", ButtonStyle::Primary)
+                    .private(),
+            }],
+            1 => self.playlist_add(m, mine[0]["id"].as_str().unwrap_or(""), song, now),
+            _ => {
+                self.data().set(&self.dk(&format!("plpending:{}", m.id)), &json!({ "song": song.trim(), "at": now }));
+                let options = mine
+                    .iter()
+                    .take(25)
+                    .map(|p| {
+                        (
+                            short(p["name"].as_str().unwrap_or("Playlist"), 100),
+                            p["id"].as_str().unwrap_or("").to_string(),
+                            Some("🎶".to_string()),
+                        )
+                    })
+                    .collect();
+                vec![Action::Reply {
+                    card: Card::new(Area::Music)
+                        .line("Which playlist should it go in?")
+                        .select(Select {
+                            id: self.mu("pladdto"),
+                            placeholder: "Choose a playlist".into(),
+                            min: 1,
+                            max: 1,
+                            options,
+                        })
+                        .private(),
+                }]
+            }
+        }
+    }
+    /// Adds a song to a playlist: by name or link (looked up first), or the song playing when `song` is empty.
+    fn playlist_add(&self, m: &Member, id: &str, song: &str, now: i64) -> Vec<Action> {
+        if let Err(no) = self.editable_playlist(m, id) {
+            return no;
+        }
+        let q = song.trim();
+        if q.is_empty() {
+            let Some(t) = self.players.with(&self.key(), |p| p.now.clone()) else {
+                return private("Nothing is playing. Type a song's name or a link instead.");
+            };
+            return self.put_in_playlist(&m.id, id, &[t], now);
+        }
+        let lower = q.to_lowercase();
+        if let Some((name, url)) = stations(&self.settings.list(self.guild, MODULE, "stations"))
+            .into_iter()
+            .find(|(n, _)| n.to_lowercase() == lower)
+        {
+            let t = Track { title: name, source: "radio".into(), url: Some(url), ..Default::default() };
+            return self.put_in_playlist(&m.id, id, &[t], now);
+        }
+        if audio_file_link(q) {
+            let name = q.split(['?', '#']).next().unwrap_or(q).rsplit('/').next().unwrap_or("Song");
+            let title = name.rsplit_once('.').map(|(a, _)| a).unwrap_or(name).replace("%20", " ");
+            let site = q.split("//").nth(1).and_then(|r| r.split('/').next()).map(str::to_string);
+            let t = Track {
+                title: short(&title, 120),
+                source: "link".into(),
+                url: Some(q.to_string()),
+                site,
+                ..Default::default()
+            };
+            return self.put_in_playlist(&m.id, id, &[t], now);
+        }
+        if !self.media_on() {
+            return private("Searching and links from YouTube, SoundCloud and similar sites are off in this server (those sites' terms forbid it). The bot's owner can turn them on with the 🔗 Media links button on the player. Links straight to an audio file, and the server's radio stations, always work.");
+        }
+        self.data().set(&self.dk(&format!("topl:{}", m.id)), &json!({ "id": id, "at": now }));
+        let voice = self.dir.voice_of(self.guild, &m.id).unwrap_or_default();
+        let mut out = private(format!("🔎 Looking up **{}** for the playlist…", short(q, 100)));
+        out.push(self.music(MusicCmd::Resolve { query: q.to_string(), by: m.id.clone(), voice }));
+        out
+    }
+    /// Puts found songs into a playlist (the first one only, for a search).
+    fn put_in_playlist(&self, by: &str, id: &str, tracks: &[Track], now: i64) -> Vec<Action> {
+        let Some(mut pl) = self.data().get(&format!("pl:{id}")).filter(|p| p["tracks"].is_array()) else {
+            return private("That playlist was deleted.");
+        };
+        let keep: Vec<Value> = tracks.iter().filter_map(Track::savable).collect();
+        if keep.is_empty() {
+            return private("That song can't be kept in a playlist (uploaded songs are deleted once they play).");
+        }
+        let list = pl["tracks"].as_array_mut().expect("checked above");
+        if list.len() >= MAX_PLAYLIST_SONGS {
+            return private(format!("A playlist holds up to {MAX_PLAYLIST_SONGS} songs."));
+        }
+        let same = |a: &Value, b: &Value| a["title"] == b["title"] && a["url"] == b["url"] && a["page"] == b["page"];
+        if list.iter().any(|t| same(t, &keep[0])) {
+            return private(format!("{} is already in that playlist.", tracks[0].label()));
+        }
+        // an uploaded song is kept somewhere lasting first (Discord's link to an upload stops working)
+        let upload = keep[0]["url"].as_str().filter(|u| crate::forms::is_upload(u)).map(str::to_string);
+        if upload.is_some() && self.kept_uploads() >= MAX_KEPT_UPLOADS {
+            return private(format!(
+                "This server's playlists already hold {MAX_KEPT_UPLOADS} uploaded songs, the most they can keep. Take one out first."
+            ));
+        }
+        let mut track_id = String::new();
+        let room = MAX_PLAYLIST_SONGS - list.len();
+        for mut t in keep.into_iter().take(room) {
+            track_id = format!("{:x}", fastrand_u64()).chars().take(8).collect::<String>();
+            t["id"] = json!(track_id);
+            list.push(t);
+        }
+        pl["updatedAt"] = json!(now);
+        self.data().set(&format!("pl:{id}"), &pl);
+        let mut out = private(format!(
+            "➕ Added {} to **{}**.",
+            tracks[0].label(),
+            short(pl["name"].as_str().unwrap_or("Playlist"), 60)
+        ));
+        if let Some(url) = upload {
+            out.push(Action::HostPicture {
+                user: by.to_string(),
+                url,
+                label: format!("{} (in the playlist {})", tracks[0].title, pl["name"].as_str().unwrap_or("Playlist")),
+                note: format!("plsong:{id}:{track_id}"),
+            });
+        }
+        out
+    }
+    /// Uploaded songs kept in this server's playlists.
+    fn kept_uploads(&self) -> usize {
+        self.playlists()
+            .iter()
+            .flat_map(|p| p["tracks"].as_array().cloned().unwrap_or_default())
+            .filter(|t| t["credit"].as_str().is_some_and(|c| c.starts_with("Uploaded by")))
+            .count()
+    }
+    /// An uploaded song put in a playlist was kept (`Action::HostPicture` with a `plsong:` note): its lasting link
+    /// goes in place of the upload's, or the song comes out again when it could not be kept.
+    pub fn song_kept(&self, note: &str, kept: Result<String, String>) -> Vec<Action> {
+        let mut parts = note.trim_start_matches("plsong:").splitn(2, ':');
+        let (id, track) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+        let Some(mut pl) = self.data().get(&format!("pl:{id}")).filter(|p| p["tracks"].is_array()) else {
+            return Vec::new();
+        };
+        let list = pl["tracks"].as_array_mut().expect("checked above");
+        let Some(k) = list.iter().position(|t| t["id"].as_str() == Some(track)) else { return Vec::new() };
+        match kept {
+            Ok(url) => list[k]["url"] = json!(url),
+            Err(_) => {
+                list.remove(k);
+            }
+        }
+        self.data().set(&format!("pl:{id}"), &pl);
+        Vec::new()
     }
     /// Queues a playlist: the picked songs (by their place in it), or all of them, shuffled when asked.
     fn play_playlist(&self, m: &Member, id: &str, picked: Option<Vec<usize>>, shuffle: bool, now: i64) -> Vec<Action> {
@@ -2035,7 +2577,7 @@ impl Music<'_> {
                 p.voice = Some(voice);
             }
         });
-        let mut out = self.found(&m.id, Ok(tracks), now);
+        let mut out = self.queue_found(&m.id, Ok(tracks), now);
         if let Some(Action::Reply { card }) = out.first_mut() {
             card.lines.insert(0, format!("🎶 **{}**", short(pl["name"].as_str().unwrap_or("Playlist"), 60)));
         }
@@ -2081,7 +2623,25 @@ impl Music<'_> {
     }
 
     pub fn form(&self, ev: &FormEvent) -> Vec<Action> {
-        self.ask(&ev.member, ev.values.get("song").map(String::as_str).unwrap_or(""))
+        let value = |k: &str| ev.values.get(k).map(String::as_str).unwrap_or("");
+        let rest = ev.id.split_once(':').map(|(_, r)| r).unwrap_or("");
+        if let Some((name, link, size)) = ev.files.get("file").and_then(|f| f.first()) {
+            if *size > MAX_UPLOAD_BYTES {
+                return private("That file is too big. Songs can be up to 25 MB.");
+            }
+            let playlist = rest.strip_prefix("pladd:");
+            return self.ask_upload(&ev.member, link, Some((name.as_str(), playlist)), ev.at_ms);
+        }
+        if rest == "plnew" {
+            return self.new_playlist(&ev.member, value("name"), ev.at_ms);
+        }
+        if let Some(id) = rest.strip_prefix("pladd:") {
+            return self.playlist_add(&ev.member, id, value("song"), ev.at_ms);
+        }
+        if let Some(id) = rest.strip_prefix("plren:") {
+            return self.rename_playlist(&ev.member, id, value("name"), ev.at_ms);
+        }
+        self.ask(&ev.member, value("song"))
     }
 
     /// The Discord layer's news about the song playing.
@@ -2372,6 +2932,91 @@ impl Music<'_> {
     }
 }
 
+/// The ways to ask a lyrics site for a song, best first: (artist, song name). Video titles carry a lot besides the
+/// song ("lil ricefield - TRAPANESE ft. seiji oda (Official Music Video)"), and the artist a site gives is often the
+/// channel that uploaded it, so the artist in the title is tried first, then the given one, then the song alone.
+pub fn lyric_searches(title: &str, artist: Option<&str>) -> Vec<(Option<String>, String)> {
+    fn tidy(s: &str) -> String {
+        let mut t = s.to_string();
+        // everything in brackets: (Official Video), [Lyrics], 【MV】
+        for (open, close) in [('(', ')'), ('[', ']'), ('【', '】'), ('{', '}')] {
+            while let (Some(a), Some(b)) = (t.find(open), t.find(close)) {
+                if b <= a {
+                    break;
+                }
+                t.replace_range(a..b + close.len_utf8(), " ");
+            }
+        }
+        // "| Official Audio", "// 2024"
+        t = t.split(['|', '｜']).next().unwrap_or("").to_string();
+        if let Some(i) = t.find(" // ") {
+            t.truncate(i);
+        }
+        let lower = t.to_lowercase();
+        // featured artists and the words videos add
+        let mut cut = t.len();
+        for w in [" ft. ", " ft ", " feat. ", " feat ", " featuring ", " prod. ", " prod by ", " w/ "] {
+            if let Some(i) = lower.find(w) {
+                cut = cut.min(i);
+            }
+        }
+        t.truncate(cut);
+        let mut out = t.clone();
+        for w in [
+            "official music video",
+            "official video",
+            "official audio",
+            "official lyric video",
+            "lyric video",
+            "lyrics",
+            "music video",
+            "visualizer",
+            "audio",
+            "hd",
+            "4k",
+        ] {
+            let low = out.to_lowercase();
+            if low.ends_with(w) && low.len() > w.len() + 1 {
+                out.truncate(out.len() - w.len());
+            }
+        }
+        out.trim_matches(|c: char| c.is_whitespace() || "-–—:\"'“”".contains(c))
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+    let channel = artist.map(|a| {
+        let a = a.trim();
+        let a = a.strip_suffix(" - Topic").unwrap_or(a);
+        let a = a.strip_suffix("VEVO").unwrap_or(a);
+        a.trim().to_string()
+    });
+    let mut out: Vec<(Option<String>, String)> = Vec::new();
+    let mut push = |a: Option<String>, t: String| {
+        let a = a.filter(|a| !a.is_empty());
+        if !t.is_empty() && !out.iter().any(|(x, y)| x == &a && y.eq_ignore_ascii_case(&t)) {
+            out.push((a, t));
+        }
+    };
+    let split = [" - ", " – ", " — ", " -- "].iter().find_map(|d| title.split_once(d));
+    match split {
+        Some((a, song)) => {
+            let (a, song) = (tidy(a), tidy(song));
+            push(Some(a.clone()), song.clone());
+            // "Song - Artist" happens too
+            push(Some(song.clone()), a.clone());
+            push(channel.clone(), song.clone());
+            push(None, format!("{a} {song}"));
+            push(None, song);
+        }
+        None => {
+            let song = tidy(title);
+            push(channel.clone(), song.clone());
+            push(None, song);
+        }
+    }
+    out
+}
 /// Cover pictures a song may show: only these picture servers (the same list Good Boy 3 allows).
 pub const ART_HOSTS: &[&str] = &[
     "i.ytimg.com",
@@ -2594,4 +3239,26 @@ pub fn spread_shuffle(songs: &mut Vec<Track>) {
     }
     placed.sort_by(|a, b| a.0.total_cmp(&b.0));
     songs.extend(placed.into_iter().map(|(_, t)| t));
+}
+
+#[cfg(test)]
+mod lyric_tests {
+    use super::*;
+    #[test]
+    fn video_titles_become_lyric_searches() {
+        let s = lyric_searches("lil ricefield - TRAPANESE ft. seiji oda (Official Music Video)", Some("Kai Oda"));
+        assert_eq!(s[0], (Some("lil ricefield".to_string()), "TRAPANESE".to_string()));
+        assert!(s.contains(&(Some("Kai Oda".to_string()), "TRAPANESE".to_string())));
+        assert!(s.contains(&(None, "TRAPANESE".to_string())));
+        let s = lyric_searches("Bohemian Rhapsody [Remastered 2011] | Queen Official", Some("Queen - Topic"));
+        assert_eq!(s[0], (Some("Queen".to_string()), "Bohemian Rhapsody".to_string()));
+        let s = lyric_searches(
+            "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+            Some("RickAstleyVEVO"),
+        );
+        assert_eq!(s[0], (Some("Rick Astley".to_string()), "Never Gonna Give You Up".to_string()));
+        assert!(s.contains(&(Some("RickAstley".to_string()), "Never Gonna Give You Up".to_string())));
+        let s = lyric_searches("Song Name Official Lyric Video", None);
+        assert_eq!(s[0], (None, "Song Name".to_string()));
+    }
 }

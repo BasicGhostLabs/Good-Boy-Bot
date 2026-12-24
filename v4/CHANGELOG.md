@@ -6,7 +6,7 @@
 <!-- members -->
 Happy New Year! This is Good Boy's biggest update yet. Here's what's new for everyone:
 
-- **Music** now plays on Good Boy's own sound engine, with no gaps between songs, a real shuffle, album covers and a queue you can take songs out of.
+- **Music** now plays on Good Boy's own sound engine, with no gaps between songs, a real shuffle and album covers. You can make your own playlists right in Discord, upload your own songs again, and find lyrics for more songs.
 - **Poker** is here. Start a Texas Hold'em table for up to 8 people with `/poker` (play money only).
 - **Families** can share a wallet, and three or more people can now marry each other.
 - **Fishing** has an aquarium for the fish you love, junk you can turn into Trash Bait, and luck that lasts forever.
@@ -52,6 +52,14 @@ Happy New Year! This is Good Boy's biggest update yet. Here's what's new for eve
 **🖼️ Album covers show up.** YouTube songs now use a cover picture that always exists, and songs found by name get their cover once they're found.
 
 **📜 A new queue.** **Queue** on the player now shows pages of songs, and you can pick songs to take out. Everyone can take out their own songs, and DJs can take out any song or clear the queue.
+
+**📂 Playlists right in Discord.** Members can make their own playlists with `/music playlist new` and add songs by name, by link or straight from what's playing with `/music playlist add`. Open `/music playlist list` to play one, take songs out, rename it or delete it. Only the person who made a playlist, and staff, can change it.
+
+**⬆️ Upload your own songs again.** `/music play` and the player's **Add** button take an MP3, OGG, WAV, FLAC or M4A file of up to 25 MB. Uploaded songs can go in playlists too: Good Boy keeps them for good, up to 50 per server. Staff can turn uploads off under Music.
+
+**🎸 BandLab songs play again.** BandLab song and post links are read from BandLab itself, and a song that waited in the queue or a playlist gets a fresh link when it plays.
+
+**🎤 Lyrics for more songs.** Good Boy now cleans up video titles before looking for the words, dropping things like "ft. someone" and "(Official Music Video)", and uses the artist named in the title before the channel that uploaded the video.
 
 **🏷️ Music bots are named for you.** Extra music bots are renamed after your bot, such as "Good Boy Music", or "Good Boy Music 1" and "Good Boy Music 2" when there are more.
 
@@ -133,6 +141,7 @@ Happy New Year! This is Good Boy's biggest update yet. Here's what's new for eve
 
 ### Smaller fixes
 
+- Short notes that only you can see, such as "Added to the queue", now go away by themselves after 10 seconds.
 - When a feature is off or switched off in a channel, Good Boy now says who can change it and where.
 
 ## 4.4.2

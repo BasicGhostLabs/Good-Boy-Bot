@@ -3579,6 +3579,42 @@ Smaller fixes	Arreglos menores
 …and {} in the full notes.	…y {} en las notas completas.
 You've reached today's limit for winnings from trivia, Memory and Balloon Rescue ({}), so the rest of this win wasn't paid. It resets at midnight UTC.	Llegaste al límite de hoy de ganancias en trivia, Memory y Balloon Rescue ({}), así que el resto de esta ganancia no se pagó. Se reinicia a medianoche UTC.
 One game can win at most {} here, so the rest wasn't paid.	Una partida puede ganar como máximo {} aquí, así que el resto no se pagó.
+# Playlists in Discord and song uploads
+The server's playlists: play one, or change your own	Las playlists del servidor: reproduce una o cambia las tuyas
+Make a playlist of your own	Crea una playlist propia
+Add a song to one of your playlists (leave it empty for the song that's playing)	Añade una canción a una de tus playlists (déjalo vacío para la que suena)
+A link or a song to search for (empty = the song that's playing)	Un enlace o una canción para buscar (vacío = la que suena)
+Save the queue as a new playlist	Guarda la cola como una playlist nueva
+Add a song to the queue, or upload your own (you need to be in a voice channel)	Añade una canción a la cola o sube la tuya (tienes que estar en un canal de voz)
+Or upload a song of your own (MP3, OGG, WAV, FLAC or M4A, up to 25 MB)	O sube una canción tuya (MP3, OGG, WAV, FLAC o M4A, hasta 25 MB)
+Pick one to see its songs. You can change the playlists you made.	Elige una para ver sus canciones. Puedes cambiar las playlists que creaste.
+➕ New playlist	➕ Nueva playlist
+➕ Add a song	➕ Añadir una canción
+Add what's playing	Añadir la que suena
+Take songs out	Quitar canciones
+Rename	Renombrar
+Yes, delete it	Sí, borrarla
+Keep it	Conservarla
+Delete this playlist?	¿Borrar esta playlist?
+Playlist name	Nombre de la playlist
+New playlist	Nueva playlist
+Rename the playlist	Renombrar la playlist
+Add a song to the playlist	Añadir una canción a la playlist
+Or upload a song of your own	O sube una canción tuya
+MP3, OGG, WAV, FLAC or M4A, up to 25 MB	MP3, OGG, WAV, FLAC o M4A, hasta 25 MB
+This playlist has no songs yet.	Esta playlist aún no tiene canciones.
+Pick the songs to take out of this playlist.	Elige las canciones que quieres quitar de esta playlist.
+Only the person who made this playlist, or staff, can change it.	Solo quien creó esta playlist, o el staff, puede cambiarla.
+You don't have a playlist yet. Make one first, then add songs to it.	Aún no tienes una playlist. Crea una primero y luego añade canciones.
+Which playlist should it go in?	¿En qué playlist la pongo?
+➕ Added {} to **{}**.	➕ Se añadió {} a **{}**.
+Made **{}**.	Se creó **{}**.
+Renamed it to **{}**.	Ahora se llama **{}**.
+Made by {}	Creada por {}
+Uploading songs is turned off in this server. Staff can turn it on under Music.	Subir canciones está desactivado en este servidor. El staff puede activarlo en Música.
+That file isn't a song. Upload an MP3, OGG, WAV, FLAC or M4A file.	Ese archivo no es una canción. Sube un archivo MP3, OGG, WAV, FLAC o M4A.
+That file is too big. Songs can be up to 25 MB.	Ese archivo es demasiado grande. Las canciones pueden pesar hasta 25 MB.
+{} is already in that playlist.	{} ya está en esa playlist.
 # More buttons, titles and small words that fill holes
 A match!	¡Pareja!
 About	Sobre qué

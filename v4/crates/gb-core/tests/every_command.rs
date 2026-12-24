@@ -15,6 +15,7 @@ fn val(t: Takes) -> String {
         Takes::YesNo => "true".into(),
         Takes::Choice(l) => l[0].1.into(),
         Takes::Picture => "https://cdn.discordapp.com/ephemeral-attachments/1/2/a.png?ex=1".into(),
+        Takes::Upload => "https://cdn.discordapp.com/ephemeral-attachments/1/2/song.mp3?ex=1".into(),
     }
 }
 fn text(a: &Action) -> String {

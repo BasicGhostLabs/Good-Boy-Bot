@@ -11,6 +11,7 @@ pub mod arcade_data;
 pub mod automations;
 pub mod automod;
 pub mod backup;
+pub mod bandlab;
 pub mod boardgames;
 pub mod bot;
 pub mod botnews;

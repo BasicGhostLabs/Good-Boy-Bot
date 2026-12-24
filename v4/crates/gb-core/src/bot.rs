@@ -535,6 +535,8 @@ pub enum Takes {
     Choice(&'static [(&'static str, &'static str)]),
     /// A picture uploaded with the command (its address comes as the box's value).
     Picture,
+    /// Any file uploaded with the command, such as a song (its address comes as the box's value).
+    Upload,
 }
 /// One box of a command.
 #[derive(Debug, Clone, Copy)]
@@ -2161,6 +2163,9 @@ impl Bot {
         if note.starts_with("pollpic:") {
             return self.engagement(guild).poll_picture_kept(note, kept);
         }
+        if note.starts_with("plsong:") {
+            return self.music_slot(guild, 0).song_kept(note, kept);
+        }
         // anything else: the Discord layer remembers the lasting link in place of the upload's own
         let _ = (guild, kept);
         Vec::new()
@@ -2774,15 +2779,17 @@ impl Bot {
                 Some(&ev.files),
             );
         }
+        let playlist_form = ev.id.split(':').nth(1).is_some_and(|w| w == "plnew" || w == "pladd" || w == "plren");
         if ev.id.starts_with("mu")
-            && ev.id.ends_with(":add")
+            && (ev.id.ends_with(":add") || playlist_form)
             && ev.id.split(':').next().is_some_and(|k| k == "mu" || k.starts_with("mu~"))
         {
             if let Some(no) = self.refused(&ev.guild, music::MODULE, &ev.place, &ev.member) {
                 return vec![no];
             }
             let slot = music::slot_of_kind(ev.id.split(':').next().unwrap_or("mu"));
-            return self.music_for(&ev.guild, &ev.member.id, slot, "add").form(ev);
+            let what = if playlist_form { "playlist" } else { "add" };
+            return self.music_for(&ev.guild, &ev.member.id, slot, what).form(ev);
         }
         if !ev.id.starts_with("ticket:") {
             return vec![private("That form is from an older message. Use the command again.")];

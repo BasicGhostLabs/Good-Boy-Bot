@@ -3579,6 +3579,42 @@ Smaller fixes	Kleinere Korrekturen
 …and {} in the full notes.	…und {} in den vollständigen Notizen.
 You've reached today's limit for winnings from trivia, Memory and Balloon Rescue ({}), so the rest of this win wasn't paid. It resets at midnight UTC.	Du hast das heutige Limit für Gewinne aus Quiz, Memory und Balloon Rescue erreicht ({}), deshalb wurde der Rest dieses Gewinns nicht ausgezahlt. Es wird um Mitternacht UTC zurückgesetzt.
 One game can win at most {} here, so the rest wasn't paid.	Ein Spiel kann hier höchstens {} gewinnen, deshalb wurde der Rest nicht ausgezahlt.
+# Playlists in Discord and song uploads
+The server's playlists: play one, or change your own	Die Playlists des Servers: eine abspielen oder deine eigenen ändern
+Make a playlist of your own	Eine eigene Playlist erstellen
+Add a song to one of your playlists (leave it empty for the song that's playing)	Einen Song zu einer deiner Playlists hinzufügen (leer lassen für den laufenden Song)
+A link or a song to search for (empty = the song that's playing)	Ein Link oder ein Song zum Suchen (leer = der laufende Song)
+Save the queue as a new playlist	Die Warteschlange als neue Playlist speichern
+Add a song to the queue, or upload your own (you need to be in a voice channel)	Einen Song zur Warteschlange hinzufügen oder deinen eigenen hochladen (du musst in einem Sprachkanal sein)
+Or upload a song of your own (MP3, OGG, WAV, FLAC or M4A, up to 25 MB)	Oder lade einen eigenen Song hoch (MP3, OGG, WAV, FLAC oder M4A, bis 25 MB)
+Pick one to see its songs. You can change the playlists you made.	Wähle eine aus, um ihre Songs zu sehen. Deine eigenen Playlists kannst du ändern.
+➕ New playlist	➕ Neue Playlist
+➕ Add a song	➕ Song hinzufügen
+Add what's playing	Laufenden Song hinzufügen
+Take songs out	Songs entfernen
+Rename	Umbenennen
+Yes, delete it	Ja, löschen
+Keep it	Behalten
+Delete this playlist?	Diese Playlist löschen?
+Playlist name	Name der Playlist
+New playlist	Neue Playlist
+Rename the playlist	Playlist umbenennen
+Add a song to the playlist	Einen Song zur Playlist hinzufügen
+Or upload a song of your own	Oder lade einen eigenen Song hoch
+MP3, OGG, WAV, FLAC or M4A, up to 25 MB	MP3, OGG, WAV, FLAC oder M4A, bis 25 MB
+This playlist has no songs yet.	Diese Playlist hat noch keine Songs.
+Pick the songs to take out of this playlist.	Wähle die Songs, die aus dieser Playlist sollen.
+Only the person who made this playlist, or staff, can change it.	Nur wer diese Playlist erstellt hat, oder das Team, kann sie ändern.
+You don't have a playlist yet. Make one first, then add songs to it.	Du hast noch keine Playlist. Erstelle zuerst eine und füge dann Songs hinzu.
+Which playlist should it go in?	In welche Playlist soll er?
+➕ Added {} to **{}**.	➕ {} wurde zu **{}** hinzugefügt.
+Made **{}**.	**{}** wurde erstellt.
+Renamed it to **{}**.	Sie heißt jetzt **{}**.
+Made by {}	Erstellt von {}
+Uploading songs is turned off in this server. Staff can turn it on under Music.	Songs hochladen ist auf diesem Server aus. Das Team kann es unter Musik einschalten.
+That file isn't a song. Upload an MP3, OGG, WAV, FLAC or M4A file.	Diese Datei ist kein Song. Lade eine MP3-, OGG-, WAV-, FLAC- oder M4A-Datei hoch.
+That file is too big. Songs can be up to 25 MB.	Diese Datei ist zu groß. Songs dürfen bis zu 25 MB groß sein.
+{} is already in that playlist.	{} ist schon in dieser Playlist.
 # More buttons, titles and small words that fill holes
 A match!	Ein Paar!
 About	Worum geht's

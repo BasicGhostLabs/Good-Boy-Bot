@@ -1121,3 +1121,160 @@ fn helper_music_bots_are_named_after_the_main_bot() {
     assert!(long.chars().count() <= 32 && long.ends_with(" Music 10"), "{long}");
     assert_eq!(music_bot_name("  ", 1, 1), "Good Boy Music");
 }
+
+#[test]
+fn members_make_their_own_playlists_in_discord_and_fill_them() {
+    let (_tmp, bot) = bot();
+    let kai = member("1");
+    let ana = member("2");
+    bot.db.get().data_set(G, "music", "mediaLinks", &json!({ "on": true })).unwrap();
+    bot.on_voice(G, &kai, Some(VC), true);
+    let cmd = |who: &Member, sub: &str, args: &[(&str, &str)], at: i64| {
+        let ev = CommandEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: who.clone(),
+            name: "music".into(),
+            sub: Some(sub.into()),
+            args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            at_ms: at,
+            from_form: true,
+            ..Default::default()
+        };
+        bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
+    };
+    let press = |who: &Member, id: &str, values: &[&str]| {
+        let ev = gb_core::ButtonEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: who.clone(),
+            id: id.into(),
+            values: values.iter().map(|v| v.to_string()).collect(),
+            at_ms: NOW + 50,
+            ..Default::default()
+        };
+        bot.on_button(&ev, &|_| None, &mut |lo, _| lo)
+    };
+    let fill = |who: &Member, id: &str, values: &[(&str, &str)]| {
+        let ev = gb_core::FormEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: who.clone(),
+            id: id.into(),
+            values: values.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            at_ms: NOW + 60,
+            ..Default::default()
+        };
+        bot.on_form(&ev, &|_| None, &mut |lo, _| lo)
+    };
+    // no playlist yet: adding offers to make one
+    assert!(said(&cmd(&kai, "playlist add", &[("song", "lofi")], NOW)[0]).contains("don't have a playlist yet"));
+    let made = cmd(&kai, "playlist new", &[("name", "Road  trip")], NOW + 1);
+    let Action::Reply { card } = &made[0] else { panic!("{made:?}") };
+    assert!(card.lines[0].contains("Made **Road trip**"), "{card:?}");
+    assert!(card.buttons.iter().any(|b| b.label.contains("Add a song")));
+    let pl = card.buttons.iter().find(|b| b.id.starts_with("mu:pladdf:")).unwrap().id["mu:pladdf:".len()..].to_string();
+    // a song by name is looked up, then lands in the playlist, not the queue
+    let out = cmd(&kai, "playlist add", &[("song", "never gonna give you up")], NOW + 2);
+    assert!(said(&out[0]).contains("for the playlist"), "{out:?}");
+    assert!(out.iter().any(|a| matches!(a, Action::Music { cmd: MusicCmd::Resolve { .. }, .. })));
+    let song = gb_core::music::Track {
+        title: "Never Gonna Give You Up".into(),
+        source: "youtube".into(),
+        page: Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ".into()),
+        ..Default::default()
+    };
+    let back = bot.on_music_found(G, 0, "1", Ok(vec![song.clone()]), NOW + 3);
+    assert!(said(&back[0]).contains("Added") && said(&back[0]).contains("Road trip"), "{back:?}");
+    bot.players.with(G, |p| assert!(p.queue.is_empty() && p.now.is_none()));
+    // the next lookup goes to the queue as usual
+    let back = bot.on_music_found(G, 0, "1", Ok(vec![song.clone()]), NOW + 4);
+    assert!(!said(&back[0]).contains("Road trip"), "{back:?}");
+    bot.players.with(G, |p| {
+        if p.now.is_none() {
+            p.now = Some(p.queue.remove(0));
+        }
+    });
+    // the song that's playing, from the playlist's button: already there
+    assert!(said(&press(&kai, &format!("mu:pladdnow:{pl}"), &[])[0]).contains("already in that playlist"));
+    // a link straight to a file goes in at once, from the Add a song pop-up
+    assert!(said(&fill(&kai, &format!("mu:pladd:{pl}"), &[("song", "https://example.com/b.mp3")])[0]).contains("Added"));
+    let shown = press(&kai, "mu:pl", &[&pl]);
+    let Action::Update { card } = &shown[0] else { panic!("{shown:?}") };
+    assert_eq!(card.select.as_ref().unwrap().options.len(), 2);
+    card.to_discord().unwrap();
+    // someone else can play it but not change it
+    let theirs = press(&ana, "mu:pl", &[&pl]);
+    let Action::Update { card } = &theirs[0] else { panic!() };
+    assert!(card.buttons.iter().all(|b| !b.label.contains("Delete")) && card.lines.join(" ").contains("Made by"));
+    assert!(said(&press(&ana, &format!("mu:pldelok:{pl}"), &[])[0]).contains("Only the person who made"));
+    // take a song out, rename, delete
+    let rm = press(&kai, &format!("mu:plrm:{pl}"), &["0"]);
+    let Action::Update { card } = &rm[0] else { panic!("{rm:?}") };
+    assert!(card.lines[0].contains("Took out 1 song") && card.select.as_ref().unwrap().options.len() == 1);
+    assert!(said(&fill(&kai, &format!("mu:plren:{pl}"), &[("name", "Drive")])[0]).contains("Renamed it to **Drive**"));
+    assert!(
+        matches!(&press(&kai, &format!("mu:pldel:{pl}"), &[])[0], Action::Update { card } if card.title.as_deref() == Some("Delete this playlist?"))
+    );
+    press(&kai, &format!("mu:pldelok:{pl}"), &[]);
+    assert!(said(&cmd(&kai, "playlist list", &[], NOW + 70)[0]).contains("no playlists yet"));
+}
+
+#[test]
+fn members_upload_their_own_songs_to_play_or_keep_in_a_playlist() {
+    let (_tmp, bot) = bot();
+    let kai = member("1");
+    bot.on_voice(G, &kai, Some(VC), true);
+    let up = "https://cdn.discordapp.com/ephemeral-attachments/1/2/My_Song.mp3?ex=1";
+    let cmd = |sub: &str, args: &[(&str, &str)]| {
+        let ev = CommandEvent {
+            guild: G.into(),
+            place: Place::channel(CH),
+            member: kai.clone(),
+            name: "music".into(),
+            sub: Some(sub.into()),
+            args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            at_ms: NOW,
+            from_form: true,
+            ..Default::default()
+        };
+        bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
+    };
+    // an uploaded song plays like a link to a file
+    let out = cmd("play", &[("file", up)]);
+    assert_eq!(played(&out), Some((VC.to_string(), "My Song".to_string())), "{out:?}");
+    // a file that isn't a song is refused
+    assert!(said(&cmd("play", &[("file", "https://cdn.discordapp.com/ephemeral-attachments/1/2/a.png")])[0])
+        .contains("isn't a song"));
+    // the player's Add pop-up has an upload box, and an upload there plays too
+    let form = gb_core::music::add_form_for_test(&bot, G);
+    assert!(form.iter().any(|f| f.id == "file"), "{form:?}");
+    // into a playlist: added, and kept somewhere lasting
+    cmd("playlist new", &[("name", "Mine")]);
+    let pl = bot.db.get().data_list(G, "music", "pl:", 5).unwrap()[0].1["id"].as_str().unwrap().to_string();
+    let ev = gb_core::FormEvent {
+        guild: G.into(),
+        place: Place::channel(CH),
+        member: kai.clone(),
+        id: format!("mu:pladd:{pl}"),
+        files: [("file".to_string(), vec![("My_Song.mp3".to_string(), up.to_string(), 4_000_000)])].into(),
+        at_ms: NOW + 5,
+        ..Default::default()
+    };
+    let out = bot.on_form(&ev, &|_| None, &mut |lo, _| lo);
+    assert!(said(&out[0]).contains("Added") && said(&out[0]).contains("Mine"), "{out:?}");
+    let Some(Action::HostPicture { note, user, .. }) = out.get(1) else { panic!("{out:?}") };
+    assert_eq!(user, "1");
+    let lasting = "https://cdn.discordapp.com/attachments/9/8/My_Song.mp3?ex=2";
+    bot.on_picture(G, note, Ok(lasting.into()), NOW + 6);
+    let saved = bot.db.get().data_get(G, "music", &format!("pl:{pl}")).unwrap().unwrap();
+    assert_eq!(saved["tracks"][0]["url"], lasting);
+    // too big, or uploads turned off
+    let big = gb_core::FormEvent {
+        files: [("file".to_string(), vec![("b.mp3".to_string(), up.to_string(), 40_000_000)])].into(),
+        ..ev.clone()
+    };
+    assert!(said(&bot.on_form(&big, &|_| None, &mut |lo, _| lo)[0]).contains("too big"));
+    bot.settings.set(G, "music", "allowUploads", &json!(false)).unwrap();
+    assert!(said(&cmd("play", &[("file", up)])[0]).contains("turned off"));
+}

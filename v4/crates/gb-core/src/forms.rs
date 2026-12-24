@@ -63,6 +63,7 @@ const POPUP_WHEN_EMPTY: &[(&str, Option<&str>)] = &[
     ("starboard", Some("options")),
     ("xp", Some("boost remove")),
     ("report", None),
+    ("music", Some("play")),
 ];
 pub fn popup_when_empty(name: &str, sub: Option<&str>) -> bool {
     POPUP_WHEN_EMPTY.iter().any(|(n, s)| *n == name && *s == sub)
@@ -141,7 +142,7 @@ pub fn fields_for(opts: &[Opt]) -> Vec<Field> {
                 Takes::Category => Field { kind: FieldKind::Channel(vec![4]), ..base },
                 Takes::AnyChannel => Field { kind: FieldKind::Channel(vec![0, 2, 4, 5, 13, 15]), ..base },
                 Takes::Role => Field { kind: FieldKind::Role { most: 1 }, ..base },
-                Takes::Picture => Field { kind: FieldKind::Files { most: 1 }, ..base },
+                Takes::Picture | Takes::Upload => Field { kind: FieldKind::Files { most: 1 }, ..base },
                 Takes::Text => Field { long: long_name(o.name), max: 4000, ..base },
             }
         })

@@ -669,7 +669,11 @@ impl Voice {
                 .ok_or_else(|| "That station has no link.".into()),
             "link" => {
                 let url = t.url.clone().ok_or("That song has no link.")?;
-                if smooth {
+                // .m4a songs (BandLab's are) often keep the part that says how to play them at the end of the file,
+                // so they can't play while they stream in: they are downloaded first
+                let path = url.split(['?', '#']).next().unwrap_or(&url).to_lowercase();
+                let whole = t.site.as_deref() == Some("BandLab") || path.ends_with(".m4a") || path.ends_with(".mp4");
+                if smooth || whole {
                     self.download_link(&url).await.map(Source::File)
                 } else {
                     Ok(Source::Url(url, Vec::new(), false))
@@ -930,25 +934,25 @@ impl Voice {
             }
             v["plainLyrics"].as_str().filter(|s| !s.trim().is_empty()).map(str::to_string)
         };
-        // a video's title often carries the artist ("Artist - Song (Official Video)"); tidy that up first
-        let clean: String = {
-            let t = title.split(['(', '[']).next().unwrap_or(title).trim();
-            t.to_string()
+        // a video's title carries a lot besides the song, and the artist given is often the uploading channel: each
+        // likely (artist, song) is tried, exact first, then searched, keeping only a result whose name fits
+        let tries = gb_core::music::lyric_searches(title, artist);
+        let same = |a: &str, b: &str| {
+            let n = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+            let (a, b) = (n(a), n(b));
+            !a.is_empty() && (a == b || a.contains(&b) || b.contains(&a))
         };
-        let (artist, track) = match (artist, clean.split_once(" - ")) {
-            (_, Some((a, s))) => (Some(a.trim().to_string()), s.trim().to_string()),
-            (Some(a), None) => (Some(a.trim_end_matches(" - Topic").to_string()), clean.clone()),
-            (None, None) => (None, clean.clone()),
-        };
-        if let Some(a) = &artist {
+        let mut reached = false;
+        for (artist, track) in tries.iter().filter(|(a, _)| a.is_some()) {
             let r = self
                 .web
                 .get("https://lrclib.net/api/get")
-                .query(&[("track_name", track.as_str()), ("artist_name", a.as_str())])
+                .query(&[("track_name", track.as_str()), ("artist_name", artist.as_deref().unwrap_or(""))])
                 .timeout(Duration::from_secs(15))
                 .send()
                 .await;
             if let Ok(r) = r {
+                reached = true;
                 if r.status().is_success() {
                     if let Some(w) = r.json::<serde_json::Value>().await.ok().as_ref().and_then(words) {
                         return Ok(w);
@@ -956,20 +960,35 @@ impl Voice {
                 }
             }
         }
-        let q = match &artist {
-            Some(a) => format!("{a} {track}"),
-            None => track.clone(),
-        };
-        let r = self
-            .web
-            .get("https://lrclib.net/api/search")
-            .query(&[("q", q.as_str())])
-            .timeout(Duration::from_secs(15))
-            .send()
-            .await
-            .map_err(|_| "Lyrics could not be reached right now. Try again in a minute.".to_string())?;
-        let list: serde_json::Value = r.json().await.map_err(|_| none())?;
-        list.as_array().and_then(|l| l.iter().find_map(words)).ok_or_else(none)
+        for (artist, track) in tries.iter().take(4) {
+            let q = match artist {
+                Some(a) => format!("{a} {track}"),
+                None => track.clone(),
+            };
+            let Ok(r) = self
+                .web
+                .get("https://lrclib.net/api/search")
+                .query(&[("q", q.as_str())])
+                .timeout(Duration::from_secs(15))
+                .send()
+                .await
+            else {
+                continue;
+            };
+            reached = true;
+            let Ok(list) = r.json::<serde_json::Value>().await else { continue };
+            let found = list.as_array().and_then(|l| {
+                l.iter().filter(|v| v["trackName"].as_str().is_some_and(|n| same(n, track))).find_map(words)
+            });
+            if let Some(w) = found {
+                return Ok(w);
+            }
+        }
+        if reached {
+            Err(none())
+        } else {
+            Err("Lyrics could not be reached right now. Try again in a minute.".to_string())
+        }
     }
 }
 

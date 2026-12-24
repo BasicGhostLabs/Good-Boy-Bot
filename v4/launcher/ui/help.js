@@ -409,7 +409,8 @@ window.GBHelp = {
   'music.stay': 'The bot stays in voice even when nothing plays (24/7).',
   'music.voteSkip': 'Listeners can vote to skip a song someone else added.',
   'music.voteSkipPercent': 'How many of the people in voice must vote before the song is skipped.',
-  'music.allowUploads': 'Members can upload their own audio files to play.',
+  'music.allowUploads':
+    'Members can upload their own songs (MP3, OGG, WAV, FLAC or M4A, up to 25 MB) with `/music play` or the Add button, and keep them in playlists. Each server can keep up to 50 uploaded songs in its playlists.',
   'music.requestChannel':
     'Anything typed in this channel is treated as a song request and added to the queue. Good for a #song-requests channel.',
   'music.resumeAfterRestart':
