@@ -44,6 +44,14 @@ pub const OWN_POPUP: &[(&str, &str)] = &[
     ("suggestion", "edit"),
     ("announce", "*"),
 ];
+/// Whether a link is to a file uploaded to Discord. These links stop working after a while, so an upload that is
+/// kept is sent somewhere lasting first (`Action::HostPicture`).
+pub fn is_upload(url: &str) -> bool {
+    let rest = url.strip_prefix("https://").unwrap_or("");
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    matches!(host, "cdn.discordapp.com" | "media.discordapp.net")
+        && (path.starts_with("attachments/") || path.starts_with("ephemeral-attachments/"))
+}
 pub fn owns_popup(name: &str, sub: Option<&str>) -> bool {
     OWN_POPUP.iter().any(|(n, s)| *n == name && (*s == "*" || Some(*s) == sub))
 }
@@ -118,6 +126,7 @@ pub fn fields_for(opts: &[Opt]) -> Vec<Field> {
                 Takes::Category => Field { kind: FieldKind::Channel(vec![4]), ..base },
                 Takes::AnyChannel => Field { kind: FieldKind::Channel(vec![0, 2, 4, 5, 13, 15]), ..base },
                 Takes::Role => Field { kind: FieldKind::Role { most: 1 }, ..base },
+                Takes::Picture => Field { kind: FieldKind::Files { most: 1 }, ..base },
                 Takes::Text => Field { long: long_name(o.name), max: 4000, ..base },
             }
         })
@@ -333,8 +342,14 @@ pub fn submitted(ev: &FormEvent, drafts: &Drafts) -> Option<Answered> {
     let fail = |why: String| Answered::Say(private(button_for(&again, "Try again", "✏️").line(format!("❌ {why}"))));
     // only this part's answers count from this popup
     let here: Vec<&str> = page_of(opts, t.page).iter().map(|o| o.name).collect();
-    let raw: BTreeMap<String, String> =
+    let mut raw: BTreeMap<String, String> =
         ev.values.iter().filter(|(k, _)| here.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+    // an uploaded picture comes as its address
+    for (k, files) in &ev.files {
+        if let Some((_, link, _)) = files.first().filter(|_| here.contains(&k.as_str())) {
+            raw.insert(k.clone(), link.clone());
+        }
+    }
     if t.page + 1 < pages {
         // not the last part yet: keep these answers and offer the next part
         return Some(match drafts.save(&t.draft, &ev.member.id, &raw, &ev.members, ev.at_ms) {

@@ -59,7 +59,14 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { ahead_secs: 15.0, crossfade_secs: 0.0, even_loudness: true, target_lufs: -14.0, eq: Eq::Flat, volume: 1.0 }
+        Settings {
+            ahead_secs: 15.0,
+            crossfade_secs: 0.0,
+            even_loudness: true,
+            target_lufs: -14.0,
+            eq: Eq::Flat,
+            volume: 1.0,
+        }
     }
 }
 
@@ -215,7 +222,11 @@ impl Player {
             stats: Stats::default(),
             events: tx,
         }));
-        (Player { state: state.clone() }, Output { state, mix: vec![0.0; CHUNK * 2], bytes: Vec::new(), bytes_at: 0 }, rx)
+        (
+            Player { state: state.clone() },
+            Output { state, mix: vec![0.0; CHUNK * 2], bytes: Vec::new(), bytes_at: 0 },
+            rx,
+        )
     }
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|p| p.into_inner())
@@ -312,7 +323,8 @@ impl Player {
     pub fn stats(&self) -> Stats {
         let s = self.lock();
         let mut st = s.stats;
-        st.buffered_secs = s.now.as_ref().map(|n| n.feed.ctl.queued.load(Ordering::Acquire) as f32 * 0.02).unwrap_or(0.0);
+        st.buffered_secs =
+            s.now.as_ref().map(|n| n.feed.ctl.queued.load(Ordering::Acquire) as f32 * 0.02).unwrap_or(0.0);
         st.decoded_all = s.now.as_ref().is_none_or(|n| n.feed.ctl.done.load(Ordering::Acquire));
         st
     }
@@ -451,7 +463,10 @@ fn mix_block(s: &mut State, mix: &mut [f32]) {
                     let _ = s.events.send(Event::Started(next.id));
                 }
             }
-        } else if cross > 0 && s.next.is_some() && length.is_some_and(|l| l - position <= cross as f64 / f64::from(RATE)) {
+        } else if cross > 0
+            && s.next.is_some()
+            && length.is_some_and(|l| l - position <= cross as f64 / f64::from(RATE))
+        {
             // crossfade: the next song starts while this one fades out over what is left of it
             let left = ((length.unwrap_or(0.0) - position).max(0.0) * f64::from(RATE)) as usize;
             if let (Some(old), Some(new)) = (s.now.take(), s.next.take()) {

@@ -215,9 +215,21 @@ fn custom_commands(bots: Held, guild: String) -> Result<Value, String> {
     desk.custom_commands(&guild)
 }
 #[tauri::command]
-fn members_list(bots: Held, guild: String, q: Option<String>, rank: Option<String>, cursor: Option<i64>) -> Result<Value, String> {
+fn members_list(
+    bots: Held,
+    guild: String,
+    q: Option<String>,
+    rank: Option<String>,
+    cursor: Option<i64>,
+) -> Result<Value, String> {
     let desk = bots.current();
-    desk.members_list(&guild, q.as_deref().unwrap_or(""), rank.as_deref().unwrap_or("all"), cursor.unwrap_or(0).max(0) as usize, None)
+    desk.members_list(
+        &guild,
+        q.as_deref().unwrap_or(""),
+        rank.as_deref().unwrap_or("all"),
+        cursor.unwrap_or(0).max(0) as usize,
+        None,
+    )
 }
 #[tauri::command]
 fn member_nick(bots: Held, guild: String, user: String, nick: Option<String>) -> Result<Value, String> {
@@ -228,7 +240,13 @@ fn member_role(bots: Held, guild: String, user: String, role: String, add: bool)
     bots.current().member_change(&guild, None, "role", &user, "", &role, add, 0, 0)
 }
 #[tauri::command]
-fn member_timeout(bots: Held, guild: String, user: String, minutes: i64, reason: Option<String>) -> Result<Value, String> {
+fn member_timeout(
+    bots: Held,
+    guild: String,
+    user: String,
+    minutes: i64,
+    reason: Option<String>,
+) -> Result<Value, String> {
     bots.current().member_change(&guild, None, "timeout", &user, reason.as_deref().unwrap_or(""), "", false, minutes, 0)
 }
 #[tauri::command]
@@ -236,8 +254,24 @@ fn member_kick(bots: Held, guild: String, user: String, reason: Option<String>) 
     bots.current().member_change(&guild, None, "kick", &user, reason.as_deref().unwrap_or(""), "", false, 0, 0)
 }
 #[tauri::command(rename_all = "snake_case")]
-fn member_ban(bots: Held, guild: String, user: String, reason: Option<String>, delete_days: Option<i64>) -> Result<Value, String> {
-    bots.current().member_change(&guild, None, "ban", &user, reason.as_deref().unwrap_or(""), "", false, 0, delete_days.unwrap_or(0))
+fn member_ban(
+    bots: Held,
+    guild: String,
+    user: String,
+    reason: Option<String>,
+    delete_days: Option<i64>,
+) -> Result<Value, String> {
+    bots.current().member_change(
+        &guild,
+        None,
+        "ban",
+        &user,
+        reason.as_deref().unwrap_or(""),
+        "",
+        false,
+        0,
+        delete_days.unwrap_or(0),
+    )
 }
 #[tauri::command]
 fn directory(bots: Held, guild: String) -> Result<Value, String> {

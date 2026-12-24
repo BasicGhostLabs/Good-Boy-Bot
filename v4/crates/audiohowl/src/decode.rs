@@ -248,7 +248,10 @@ fn run(input: Input, tx: &SyncSender<Piece>, ctl: &Ctl, target: f64, level: bool
             resampler = if rate == RATE {
                 None
             } else {
-                Some(FftFixedIn::<f32>::new(rate as usize, RATE as usize, 1024, 2, 2).map_err(|e| format!("the song's sample rate can't be changed ({e})"))?)
+                Some(
+                    FftFixedIn::<f32>::new(rate as usize, RATE as usize, 1024, 2, 2)
+                        .map_err(|e| format!("the song's sample rate can't be changed ({e})"))?,
+                )
             };
         }
         let need = decoded.capacity() as u64;

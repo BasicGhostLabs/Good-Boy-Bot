@@ -116,8 +116,10 @@ impl Guard<'_> {
             },
             None,
         );
-        let bot_admins: Vec<&crate::bot::RoleFacts> =
-            roles.iter().filter(|r| r.managed && r.perms & ADMINISTRATOR != 0 && Some(r.position) != self.dir.my_top(g)).collect();
+        let bot_admins: Vec<&crate::bot::RoleFacts> = roles
+            .iter()
+            .filter(|r| r.managed && r.perms & ADMINISTRATOR != 0 && Some(r.position) != self.dir.my_top(g))
+            .collect();
         add(
             "bots",
             bot_admins.is_empty(),
@@ -127,7 +129,11 @@ impl Guard<'_> {
             } else {
                 format!(
                     "{} Administrator ({}). If one of them is taken over, it can wipe the server.",
-                    if bot_admins.len() == 1 { "1 other bot has".to_string() } else { format!("{} other bots have", bot_admins.len()) },
+                    if bot_admins.len() == 1 {
+                        "1 other bot has".to_string()
+                    } else {
+                        format!("{} other bots have", bot_admins.len())
+                    },
                     bot_admins.iter().take(5).map(|r| format!("**{}**", r.name)).collect::<Vec<_>>().join(", ")
                 )
             },
@@ -195,18 +201,88 @@ impl Guard<'_> {
 
         // Good Boy's own protection
         let on = |k: &str| s.bool(g, MODULE, k);
-        add("antinuke", on("antiNuke"), 3, if on("antiNuke") { "Anti-nuke is on.".into() } else { "Anti-nuke is off: nobody stops someone deleting channels and roles or banning everyone.".into() }, Some("Turn it on"));
-        add("raid", on("raidProtection"), 2, if on("raidProtection") { "Raid protection is on.".into() } else { "Raid protection is off: nobody is told when lots of accounts join at once.".into() }, Some("Turn it on"));
+        add(
+            "antinuke",
+            on("antiNuke"),
+            3,
+            if on("antiNuke") {
+                "Anti-nuke is on.".into()
+            } else {
+                "Anti-nuke is off: nobody stops someone deleting channels and roles or banning everyone.".into()
+            },
+            Some("Turn it on"),
+        );
+        add(
+            "raid",
+            on("raidProtection"),
+            2,
+            if on("raidProtection") {
+                "Raid protection is on.".into()
+            } else {
+                "Raid protection is off: nobody is told when lots of accounts join at once.".into()
+            },
+            Some("Turn it on"),
+        );
         let hacked = s.text(g, MODULE, "hackedAction").unwrap_or_default();
-        add("hacked", hacked != "off", 3, if hacked != "off" { "Hacked accounts are caught.".into() } else { "Hacked account protection is off.".into() }, Some("Turn it on"));
+        add(
+            "hacked",
+            hacked != "off",
+            3,
+            if hacked != "off" {
+                "Hacked accounts are caught.".into()
+            } else {
+                "Hacked account protection is off.".into()
+            },
+            Some("Turn it on"),
+        );
         let alerts = s.text(g, MODULE, "permAlerts").unwrap_or_default();
-        add("perms", alerts != "off", 2, if alerts != "off" { "Staff are told when someone is given dangerous permissions.".into() } else { "Nobody is told when someone is given dangerous permissions.".into() }, Some("Turn it on"));
+        add(
+            "perms",
+            alerts != "off",
+            2,
+            if alerts != "off" {
+                "Staff are told when someone is given dangerous permissions.".into()
+            } else {
+                "Nobody is told when someone is given dangerous permissions.".into()
+            },
+            Some("Turn it on"),
+        );
         let auto = s.text(g, MODULE, "autoLockdown").unwrap_or_default();
-        add("autolock", auto != "off", 1, if auto != "off" { "The server locks itself when an attack starts.".into() } else { "The server won't lock itself when an attack starts.".into() }, Some("Turn it on"));
+        add(
+            "autolock",
+            auto != "off",
+            1,
+            if auto != "off" {
+                "The server locks itself when an attack starts.".into()
+            } else {
+                "The server won't lock itself when an attack starts.".into()
+            },
+            Some("Turn it on"),
+        );
         let scams = on("automodScams");
-        add("scams", scams, 2, if scams { "Scam and phishing links are removed.".into() } else { "Scam and phishing links aren't removed.".into() }, Some("Turn it on"));
+        add(
+            "scams",
+            scams,
+            2,
+            if scams {
+                "Scam and phishing links are removed.".into()
+            } else {
+                "Scam and phishing links aren't removed.".into()
+            },
+            Some("Turn it on"),
+        );
         let log = crate::logs::log_channel(s, g, "shield");
-        add("log", log.is_some(), 2, if log.is_some() { "Security alerts have a channel to go to.".into() } else { "There's no mod log channel, so security alerts have nowhere to go. Pick one on the dashboard (Moderation > Mod log channel) or with `/logs`.".into() }, None);
+        add(
+            "log",
+            log.is_some(),
+            2,
+            if log.is_some() {
+                "Security alerts have a channel to go to.".into()
+            } else {
+                "There's no mod log channel, so security alerts have nowhere to go. Pick one on the dashboard (Moderation > Mod log channel) or with `/logs`.".into()
+            },
+            None,
+        );
 
         // backups
         let backup_on = self.db.get().module_enabled(g, crate::backup::MODULE).unwrap_or(false);
@@ -218,13 +294,25 @@ impl Guard<'_> {
             2,
             match (backup_on, newest) {
                 (true, Some(at)) if fresh => format!("The newest backup is from <t:{}:R>.", at / 1000),
-                (_, Some(at)) => format!("The newest backup is from <t:{}:R>. Make a new one so a wipe loses less.", at / 1000),
+                (_, Some(at)) => {
+                    format!("The newest backup is from <t:{}:R>. Make a new one so a wipe loses less.", at / 1000)
+                }
                 _ => "There's no backup of the server's channels and roles.".into(),
             },
             Some("Back up now"),
         );
         let keep = s.int(g, MODULE, "keepMessages");
-        add("messages", keep > 0, 1, if keep > 0 { format!("The newest {keep} messages in each channel are kept, to put back after a wipe.") } else { "Messages aren't kept, so a wipe loses the chat.".into() }, Some("Keep 200"));
+        add(
+            "messages",
+            keep > 0,
+            1,
+            if keep > 0 {
+                format!("The newest {keep} messages in each channel are kept, to put back after a wipe.")
+            } else {
+                "Messages aren't kept, so a wipe loses the chat.".into()
+            },
+            Some("Keep 200"),
+        );
 
         out.sort_by_key(|f| (f.ok, std::cmp::Reverse(f.weight)));
         out
@@ -251,7 +339,11 @@ impl Guard<'_> {
         } else {
             card = card.line("---").line("**To fix**");
             for f in &bad {
-                let mark = match f.weight { 3 => "🔴", 2 => "🟠", _ => "🟡" };
+                let mark = match f.weight {
+                    3 => "🔴",
+                    2 => "🟠",
+                    _ => "🟡",
+                };
                 card = card.line(format!("{mark} {}", f.text));
             }
         }
@@ -262,9 +354,14 @@ impl Guard<'_> {
         }
         for f in bad.iter().filter(|f| f.fix.is_some()).take(20) {
             let style = if f.weight == 3 { ButtonStyle::Danger } else { ButtonStyle::Primary };
-            card = card.button(format!("sec:fix:{}", f.id), format!("{}: {}", fix_name(f.id), f.fix.unwrap_or("Fix")), style);
+            card = card.button(
+                format!("sec:fix:{}", f.id),
+                format!("{}: {}", fix_name(f.id), f.fix.unwrap_or("Fix")),
+                style,
+            );
         }
-        card.button("sec:again", "Check again", ButtonStyle::Plain).line("-# Fix buttons need the Manage Server permission.")
+        card.button("sec:again", "Check again", ButtonStyle::Plain)
+            .line("-# Fix buttons need the Manage Server permission.")
     }
 
     /// What one fix button does. Err: why it can't be done.
@@ -276,10 +373,22 @@ impl Guard<'_> {
         match what {
             "everyone" => {
                 let now_perms = self.dir.role(g, g).map(|r| r.perms).unwrap_or(0);
-                Ok(vec![Action::RolePerms { role: g.into(), perms: now_perms & !EVERYONE_RISKY, reason: "Security check-up: risky permissions taken from @everyone".into() }])
+                Ok(vec![Action::RolePerms {
+                    role: g.into(),
+                    perms: now_perms & !EVERYONE_RISKY,
+                    reason: "Security check-up: risky permissions taken from @everyone".into(),
+                }])
             }
-            "verify" => Ok(vec![Action::GuildSafety { verification: Some(2), content_filter: None, reason: "Security check-up".into() }]),
-            "filter" => Ok(vec![Action::GuildSafety { verification: None, content_filter: Some(2), reason: "Security check-up".into() }]),
+            "verify" => Ok(vec![Action::GuildSafety {
+                verification: Some(2),
+                content_filter: None,
+                reason: "Security check-up".into(),
+            }]),
+            "filter" => Ok(vec![Action::GuildSafety {
+                verification: None,
+                content_filter: Some(2),
+                reason: "Security check-up".into(),
+            }]),
             "antinuke" => set("antiNuke", json!(true)),
             "raid" => set("raidProtection", json!(true)),
             "hacked" => set("hackedAction", json!("lock")),
@@ -314,7 +423,11 @@ impl Guard<'_> {
             return refuse(LOCKDOWN);
         }
         let reason = reason.trim();
-        let reason = if reason.is_empty() { "Panic button".to_string() } else { format!("Panic button: {}", reason.chars().take(280).collect::<String>()) };
+        let reason = if reason.is_empty() {
+            "Panic button".to_string()
+        } else {
+            format!("Panic button: {}", reason.chars().take(280).collect::<String>())
+        };
         let plus = self.plus();
         let mut out = Vec::new();
         let clear = plus.voice_to_clear(&who.id);
@@ -341,7 +454,9 @@ impl Guard<'_> {
             self.settings,
             self.guild,
             "shield",
-            Card::new(Area::Moderation).title("🚨 Panic button").line(format!("<@{}> pressed the panic button. {reason}.", who.id)),
+            Card::new(Area::Moderation)
+                .title("🚨 Panic button")
+                .line(format!("<@{}> pressed the panic button. {reason}.", who.id)),
         ));
         out
     }
@@ -379,7 +494,10 @@ impl Guard<'_> {
         let minutes = self.settings.int(self.guild, MODULE, "autoLockdownMinutes");
         let until = (minutes > 0).then(|| now + minutes * 60_000);
         let me = self.dir.me().unwrap_or_default();
-        let reason = match why { "raid" => "Automatic: lots of accounts joined at once", _ => "Automatic: someone was deleting or banning fast" };
+        let reason = match why {
+            "raid" => "Automatic: lots of accounts joined at once",
+            _ => "Automatic: someone was deleting or banning fast",
+        };
         plus.lock(&me, reason, "all", Vec::new(), now, until)
     }
 
@@ -387,7 +505,10 @@ impl Guard<'_> {
     pub fn due(&self, now: i64) -> Vec<Action> {
         let Some(l) = self.data().get("lockdown") else { return Vec::new() };
         match l["until"].as_i64() {
-            Some(u) if u <= now => self.plus().unlock(&self.dir.me().unwrap_or_default(), Some("The automatic lockdown ended on its own. Use `/lockdown on` to lock again.")),
+            Some(u) if u <= now => self.plus().unlock(
+                &self.dir.me().unwrap_or_default(),
+                Some("The automatic lockdown ended on its own. Use `/lockdown on` to lock again."),
+            ),
             _ => Vec::new(),
         }
     }
@@ -407,17 +528,31 @@ impl Guard<'_> {
                 if added == 0 {
                     return Vec::new();
                 }
-                let name = if role == g { "@everyone".to_string() } else { self.dir.role(g, role).map(|r| format!("**{}**", r.name)).unwrap_or_else(|| format!("<@&{role}>")) };
-                (format!("gave the {name} role {}", perm_words(added)), json!({ "kind": "perms", "role": role, "old": old, "new": new }))
+                let name = if role == g {
+                    "@everyone".to_string()
+                } else {
+                    self.dir.role(g, role).map(|r| format!("**{}**", r.name)).unwrap_or_else(|| format!("<@&{role}>"))
+                };
+                (
+                    format!("gave the {name} role {}", perm_words(added)),
+                    json!({ "kind": "perms", "role": role, "old": old, "new": new }),
+                )
             }
             PermChange::RoleGiven { user, roles } => {
-                let risky: Vec<&String> = roles.iter().filter(|r| self.dir.role(g, r).is_some_and(|f| !f.managed && f.perms & DANGEROUS != 0)).collect();
+                let risky: Vec<&String> = roles
+                    .iter()
+                    .filter(|r| self.dir.role(g, r).is_some_and(|f| !f.managed && f.perms & DANGEROUS != 0))
+                    .collect();
                 if risky.is_empty() {
                     return Vec::new();
                 }
                 let powers = risky.iter().filter_map(|r| self.dir.role(g, r)).fold(0, |a, f| a | f.perms) & DANGEROUS;
                 (
-                    format!("gave <@{user}> {} ({})", risky.iter().map(|r| format!("<@&{r}>")).collect::<Vec<_>>().join(", "), perm_words(powers)),
+                    format!(
+                        "gave <@{user}> {} ({})",
+                        risky.iter().map(|r| format!("<@&{r}>")).collect::<Vec<_>>().join(", "),
+                        perm_words(powers)
+                    ),
                     json!({ "kind": "role", "user": user, "roles": risky }),
                 )
             }
@@ -430,19 +565,27 @@ impl Guard<'_> {
         let auto = mode == "undo" && !by_owner && !immune;
         self.data().set(&format!("pa:{n}"), &json!({ "by": executor, "at": now, "undo": undo, "done": auto }));
         let mut out = Vec::new();
-        let mut card = Card::new(Area::Moderation).title("⚠️ Dangerous permissions given").line(format!("<@{executor}> {what}."));
+        let mut card =
+            Card::new(Area::Moderation).title("⚠️ Dangerous permissions given").line(format!("<@{executor}> {what}."));
         if auto {
-            out.extend(undo_actions(&undo, &format!("Undone by Good Boy: {executor} handed out dangerous permissions")));
+            out.extend(undo_actions(
+                &undo,
+                &format!("Undone by Good Boy: {executor} handed out dangerous permissions"),
+            ));
             card = card
-                .line("I undid it straight away, as this server asked. If it was meant, a staff member can put it back.")
+                .line(
+                    "I undid it straight away, as this server asked. If it was meant, a staff member can put it back.",
+                )
                 .button(format!("pa:redo:{n}"), "Put it back", ButtonStyle::Plain);
         } else {
             if by_owner {
                 card = card.line("It was the server owner. If they didn't mean to, their account may be stolen: undo it and tell them to change their password.");
             }
-            card = card
-                .button(format!("pa:undo:{n}"), "Undo it", ButtonStyle::Danger)
-                .button(format!("pa:ok:{n}"), "It's fine", ButtonStyle::Good);
+            card = card.button(format!("pa:undo:{n}"), "Undo it", ButtonStyle::Danger).button(
+                format!("pa:ok:{n}"),
+                "It's fine",
+                ButtonStyle::Good,
+            );
         }
         card = card.line(format!("-# <t:{}:f>", now / 1000));
         out.extend(crate::logs::to_log(self.settings, g, "shield", card));
@@ -479,13 +622,20 @@ impl Guard<'_> {
         }
         let by = &ev.member.id;
         let (actions, said) = match what {
-            "undo" => (undo_actions(&saved["undo"], &format!("Undone by staff ({by})")), format!("↩️ <@{by}> undid it.")),
-            "redo" => (redo_actions(&saved["undo"], &format!("Put back by staff ({by})")), format!("✅ <@{by}> put it back.")),
+            "undo" => {
+                (undo_actions(&saved["undo"], &format!("Undone by staff ({by})")), format!("↩️ <@{by}> undid it."))
+            }
+            "redo" => {
+                (redo_actions(&saved["undo"], &format!("Put back by staff ({by})")), format!("✅ <@{by}> put it back."))
+            }
             _ => (Vec::new(), format!("✅ <@{by}> said it's fine.")),
         };
         self.data().delete(&key);
         let mut out = vec![Action::Update {
-            card: Card::new(Area::Moderation).title("⚠️ Dangerous permissions given").line(format!("<@{executor}> handed out dangerous permissions.")).line(said),
+            card: Card::new(Area::Moderation)
+                .title("⚠️ Dangerous permissions given")
+                .line(format!("<@{executor}> handed out dangerous permissions."))
+                .line(said),
         }];
         out.extend(actions);
         out
@@ -514,8 +664,15 @@ pub enum PermChange {
 fn undo_actions(undo: &Value, reason: &str) -> Vec<Action> {
     let s = |k: &str| undo[k].as_str().unwrap_or_default().to_string();
     match undo["kind"].as_str() {
-        Some("perms") => vec![Action::RolePerms { role: s("role"), perms: undo["old"].as_u64().unwrap_or(0), reason: reason.into() }],
-        Some("role") => vec![Action::Roles { user: s("user"), add: Vec::new(), remove: strings(&undo["roles"]), reason: reason.into() }],
+        Some("perms") => {
+            vec![Action::RolePerms { role: s("role"), perms: undo["old"].as_u64().unwrap_or(0), reason: reason.into() }]
+        }
+        Some("role") => vec![Action::Roles {
+            user: s("user"),
+            add: Vec::new(),
+            remove: strings(&undo["roles"]),
+            reason: reason.into(),
+        }],
         Some("bot") => vec![Action::Kick { user: s("bot"), reason: reason.into(), case: 0 }],
         _ => Vec::new(),
     }
@@ -523,8 +680,15 @@ fn undo_actions(undo: &Value, reason: &str) -> Vec<Action> {
 fn redo_actions(undo: &Value, reason: &str) -> Vec<Action> {
     let s = |k: &str| undo[k].as_str().unwrap_or_default().to_string();
     match undo["kind"].as_str() {
-        Some("perms") => vec![Action::RolePerms { role: s("role"), perms: undo["new"].as_u64().unwrap_or(0), reason: reason.into() }],
-        Some("role") => vec![Action::Roles { user: s("user"), add: strings(&undo["roles"]), remove: Vec::new(), reason: reason.into() }],
+        Some("perms") => {
+            vec![Action::RolePerms { role: s("role"), perms: undo["new"].as_u64().unwrap_or(0), reason: reason.into() }]
+        }
+        Some("role") => vec![Action::Roles {
+            user: s("user"),
+            add: strings(&undo["roles"]),
+            remove: Vec::new(),
+            reason: reason.into(),
+        }],
         _ => Vec::new(),
     }
 }

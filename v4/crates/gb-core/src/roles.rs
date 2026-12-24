@@ -784,7 +784,9 @@ impl Roles<'_> {
                 return Err("The role needed to use the menu no longer exists.".into());
             }
         }
-        let num = |k: &str, most: i64| spec[k].as_i64().or_else(|| text(k).and_then(|v| v.parse().ok())).unwrap_or(0).clamp(0, most);
+        let num = |k: &str, most: i64| {
+            spec[k].as_i64().or_else(|| text(k).and_then(|v| v.parse().ok())).unwrap_or(0).clamp(0, most)
+        };
         let channel = text("channel").ok_or("Pick the channel to put the menu in.")?;
         if !self.dir.channels(self.guild).iter().any(|c| c.id == channel) {
             return Err("That channel no longer exists.".into());
@@ -833,7 +835,13 @@ impl Roles<'_> {
         }
         let token = d.next("pending:counter");
         d.set(&format!("pending:{token}"), &menu);
-        out.push(Action::Post { channel, card, note: format!("rolemenu:{token}"), ping: Vec::new(), roles: Vec::new() });
+        out.push(Action::Post {
+            channel,
+            card,
+            note: format!("rolemenu:{token}"),
+            ping: Vec::new(),
+            roles: Vec::new(),
+        });
         Ok((if message.is_some() { "Moved. The menu is in its new channel.".into() } else { "Posted.".into() }, out))
     }
     /// Forgets a menu (so its buttons stop working). Gives the channel it was posted in.

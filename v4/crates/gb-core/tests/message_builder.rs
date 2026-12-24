@@ -60,7 +60,10 @@ fn build_preview_and_post() {
     assert!(
         card.private && card.images == vec!["https://example.com/a.png".to_string()] && card.accent == Some(0x5865F2)
     );
-    assert_eq!(card.buttons.iter().map(|b| b.label.as_str()).collect::<Vec<_>>(), ["Site", "Post it", "Edit"]);
+    assert_eq!(
+        card.buttons.iter().map(|b| b.label.as_str()).collect::<Vec<_>>(),
+        ["Site", "Post it", "Edit", "Add a picture"]
+    );
     let press = |id: &str| {
         bot.on_button(
             &ButtonEvent {

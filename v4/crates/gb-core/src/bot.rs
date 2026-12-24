@@ -532,6 +532,8 @@ pub enum Takes {
     YesNo,
     /// One of a fixed list: (what people see, what the bot gets).
     Choice(&'static [(&'static str, &'static str)]),
+    /// A picture uploaded with the command (its address comes as the box's value).
+    Picture,
 }
 /// One box of a command.
 #[derive(Debug, Clone, Copy)]
@@ -1421,7 +1423,12 @@ impl Bot {
         serde_json::json!({ "menus": menus })
     }
     /// Makes or changes a role menu from the dashboard. Gives what to say and what to do in Discord.
-    pub fn role_menu_save(&self, guild: &str, message: Option<&str>, spec: &serde_json::Value) -> Result<(String, Vec<Action>), String> {
+    pub fn role_menu_save(
+        &self,
+        guild: &str,
+        message: Option<&str>,
+        spec: &serde_json::Value,
+    ) -> Result<(String, Vec<Action>), String> {
         if !self.on(guild, roles::MODULE) {
             return Err("Role menus are turned off in this server. Turn them on first.".into());
         }
@@ -1833,7 +1840,10 @@ impl Bot {
     /// The lockdown's backup is done: the lockdown log hears what was saved.
     pub fn on_snapshot(&self, guild: &str, backup: Option<i64>, filled: usize) -> Vec<Action> {
         let (all, channels) = self.db.get().saved_message_count(guild).unwrap_or((0, 0));
-        let first = match backup { Some(n) => format!("💾 Saved server backup **#{n}** (roles, channels and permissions)"), None => "⚠️ I couldn't make a server backup (I need to see every channel)".into() };
+        let first = match backup {
+            Some(n) => format!("💾 Saved server backup **#{n}** (roles, channels and permissions)"),
+            None => "⚠️ I couldn't make a server backup (I need to see every channel)".into(),
+        };
         let card = Card::new(Area::Moderation).line(format!("{first}, and copies of **{all}** messages in {channels} channels ({filled} read from history just now). If anything gets wiped: `/backup restore` puts channels back with their messages, and `/backup messages` refills one channel."));
         crate::logs::to_log(&self.settings, guild, "lockdown", card).into_iter().collect()
     }
@@ -2055,6 +2065,18 @@ impl Bot {
         tempvoice::TempVoice { db: &self.db, settings: &self.settings, dir: &self.directory, guild }
     }
     /// A temporary room was made (`Action::OpenRoom`).
+    /// A picture someone uploaded was kept (`Action::HostPicture`): the lasting link, or why it could not be kept.
+    pub fn on_picture(&self, guild: &str, note: &str, kept: Result<String, String>, _now: i64) -> Vec<Action> {
+        if note.starts_with("plural:pic:") {
+            return self.plural(guild).picture_kept(note, kept);
+        }
+        if note.starts_with("pollpic:") {
+            return self.engagement(guild).poll_picture_kept(note, kept);
+        }
+        // anything else: the Discord layer remembers the lasting link in place of the upload's own
+        let _ = (guild, kept);
+        Vec::new()
+    }
     pub fn on_room_made(&self, guild: &str, note: &str, channel: &str) -> Vec<Action> {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -2303,6 +2325,12 @@ impl Bot {
             Some(crate::forms::Answered::Run(cmd)) => return self.on_command(&cmd, name_of, roll),
             Some(crate::forms::Answered::Say(out)) => return out,
             None => {}
+        }
+        if ev.id == "plu:switch" {
+            if let Some(no) = self.refused(&ev.guild, plural::MODULE, &ev.place, &ev.member) {
+                return vec![no];
+            }
+            return self.plural(&ev.guild).form(ev);
         }
         if ev.id.starts_with("arh:") || ev.id.starts_with("arstart:") {
             if let Some(no) = self.refused(&ev.guild, casino::MODULE, &ev.place, &ev.member) {
@@ -2590,6 +2618,12 @@ impl Bot {
                 return vec![no];
             }
             return messages::builder_form_sent(&self.db, ev);
+        }
+        if ev.id == "say:pic" {
+            if let Some(no) = self.refused(&ev.guild, messages::MODULE, &ev.place, &ev.member) {
+                return vec![no];
+            }
+            return messages::builder_picture_sent(&self.db, ev);
         }
         if ev.id == "bkset:load" {
             if let Some(no) = self.refused(&ev.guild, backup::MODULE, &ev.place, &ev.member) {
@@ -2928,8 +2962,17 @@ impl Bot {
         let immune_roles = self.db.get().perm_roles(guild, "moderation.antinuke-immune").unwrap_or_default();
         let immune = roles.iter().any(|(r, _, _)| immune_roles.contains(r));
         let owner = self.directory.owner(guild);
-        let mut out =
-            self.shield.destructive(&self.db, &self.settings, guild, executor, owner.as_deref(), me, roles, immune, now);
+        let mut out = self.shield.destructive(
+            &self.db,
+            &self.settings,
+            guild,
+            executor,
+            owner.as_deref(),
+            me,
+            roles,
+            immune,
+            now,
+        );
         if let Some(why) = self.shield.take_fired(guild) {
             out.extend(self.guard(guild).attack(why, now));
         }
@@ -3809,6 +3852,7 @@ impl Bot {
             "tvev" => tempvoice::MODULE,
             "eng" | "poll" | "sugg" => engagement::MODULE,
             "st" => stats::MODULE,
+            "plu" => plural::MODULE,
             k if k == "mu" || k.starts_with("mu~") => music::MODULE,
             _ => return old(),
         };
@@ -3854,6 +3898,7 @@ impl Bot {
                 return self.economy(&ev.guild, &server).board_press(ev);
             }
             ("mpx", _) => return self.economy(&ev.guild, "").open_form(ev),
+            ("plu", _) => return self.plural(&ev.guild).press(ev),
             ("fh" | "fr", _) => return self.fishing(&ev.guild).press(ev, roll),
             ("fsel" | "frod" | "fs" | "fdx", _) => return self.fishing(&ev.guild).select(ev),
             ("sl" | "cf" | "bj", _) => return self.games(&ev.guild).press(ev, &mut |n| roll(0, n as i64 - 1) as u32),

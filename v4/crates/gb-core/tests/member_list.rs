@@ -18,7 +18,12 @@ fn role(name: &str, position: i64, perms: u64) -> RoleFacts {
     RoleFacts { name: name.into(), position, managed: false, perms, mentionable: false, color: 0 }
 }
 fn person(id: &str, name: &str, roles: &[&str]) -> Member {
-    Member { id: id.into(), name: name.into(), roles: roles.iter().map(|r| r.to_string()).collect(), ..Default::default() }
+    Member {
+        id: id.into(),
+        name: name.into(),
+        roles: roles.iter().map(|r| r.to_string()).collect(),
+        ..Default::default()
+    }
 }
 fn bot() -> (tempfile::TempDir, Bot) {
     let tmp = tempfile::tempdir().unwrap();
@@ -36,7 +41,12 @@ fn bot() -> (tempfile::TempDir, Bot) {
     .collect();
     bot.directory.set_role_facts(G, facts, Some(10));
     bot.directory.set_my_roles(G, vec![BOT_ROLE.into()]);
-    bot.directory.set_powers(G, OWNER, 0, [(MOD.to_string(), mod_perms), (BIG.to_string(), 1u64 << 3)].into_iter().collect());
+    bot.directory.set_powers(
+        G,
+        OWNER,
+        0,
+        [(MOD.to_string(), mod_perms), (BIG.to_string(), 1u64 << 3)].into_iter().collect(),
+    );
     bot.db.get().set_module_enabled(G, "moderation", true).unwrap();
     bot.roster_seed(
         G,
@@ -91,8 +101,14 @@ fn changes_follow_your_own_discord_rights() {
     assert!(bot.member_role(G, mo, "900000000000000004", HELPER, true).unwrap_err().contains("Manage Roles"));
     let (acts, _) = bot.member_role(G, Caller::Owner, "900000000000000004", HELPER, true).unwrap();
     assert!(matches!(&acts[0], Action::Roles { add, .. } if add == &vec![HELPER.to_string()]));
-    assert!(bot.member_role(G, Caller::Owner, "900000000000000004", BIG, true).unwrap_err().contains("above Good Boy's"));
-    assert!(bot.member_role(G, Caller::Owner, "900000000000000004", BOT_ROLE, true).unwrap_err().contains("belongs to a bot"));
+    assert!(bot
+        .member_role(G, Caller::Owner, "900000000000000004", BIG, true)
+        .unwrap_err()
+        .contains("above Good Boy's"));
+    assert!(bot
+        .member_role(G, Caller::Owner, "900000000000000004", BOT_ROLE, true)
+        .unwrap_err()
+        .contains("belongs to a bot"));
     // the server owner can ban
     let (acts, _) = bot.member_punish(G, Caller::User(OWNER), "900000000000000002", "ban", 0, "", 1).unwrap();
     assert!(acts.iter().any(|a| matches!(a, Action::Ban { delete_days: 1, .. })), "{acts:?}");

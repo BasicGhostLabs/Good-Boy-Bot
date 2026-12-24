@@ -279,6 +279,16 @@ pub enum Action {
         files: Vec<KeepFile>,
         post: Option<(String, String)>,
     },
+    /// Keep a picture someone uploaded (Discord's link to an upload stops working after a while): the Discord layer
+    /// sends it to the member in a private message (a message's picture can be used for as long as the message is
+    /// there), keeps a copy in the data folder, and tells the bot the lasting link along with `note`.
+    HostPicture {
+        user: String,
+        url: String,
+        /// What the picture is for, in the private message ("Kai's picture").
+        label: String,
+        note: String,
+    },
     /// Something for the music player to do (play, pause, join a voice channel...).
     Music {
         cmd: crate::music::MusicCmd,

@@ -197,7 +197,11 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
             }],
         },
         Sub { name: "clear", about: "Empty the queue (the song playing carries on)", options: &[] },
-        Sub { name: "shuffle", about: "Turn shuffle on or off (it mixes up the queue and keeps it mixed)", options: &[] },
+        Sub {
+            name: "shuffle",
+            about: "Turn shuffle on or off (it mixes up the queue and keeps it mixed)",
+            options: &[],
+        },
         Sub {
             name: "repeat",
             about: "Repeat one song, the whole queue, or nothing",
@@ -346,7 +350,11 @@ impl Track {
     /// The song's cover picture, when there is one Discord can show. A YouTube song always uses YouTube's own
     /// always-there cover (songs saved before this used one that many videos don't have).
     pub fn cover(&self) -> Option<String> {
-        let yt = self.page.as_deref().and_then(youtube_id).filter(|_| self.art.as_deref().is_none_or(|a| a.contains("ytimg.com")));
+        let yt = self
+            .page
+            .as_deref()
+            .and_then(youtube_id)
+            .filter(|_| self.art.as_deref().is_none_or(|a| a.contains("ytimg.com")));
         match yt {
             Some(id) => safe_art(&format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")),
             None => self.art.as_deref().and_then(safe_art),
@@ -372,7 +380,11 @@ pub enum Heard {
     Moved(String),
     /// While getting a song ready, its page and cover were found (a song found by searching, or one queued before
     /// covers were kept): the player shows the cover from now on.
-    Found { uid: String, page: Option<String>, art: Option<String> },
+    Found {
+        uid: String,
+        page: Option<String>,
+        art: Option<String>,
+    },
     /// A spoken message ended, or could not be said (text-to-speech).
     TtsEnded(u64),
     TtsFailed(u64, String),
@@ -1087,8 +1099,11 @@ impl Music<'_> {
         if let Some(page) = rest.strip_prefix("qrm:") {
             let page = page.parse().unwrap_or(0);
             // who may take out which song is worked out first (it looks at the player too)
-            let picked: Vec<Track> = self.players.with(&self.key(), |p| p.queue.iter().filter(|t| ev.values.contains(&t.uid)).cloned().collect());
-            let allowed: Vec<String> = picked.iter().filter(|t| self.can_control(&ev.member, Some(t))).map(|t| t.uid.clone()).collect();
+            let picked: Vec<Track> = self
+                .players
+                .with(&self.key(), |p| p.queue.iter().filter(|t| ev.values.contains(&t.uid)).cloned().collect());
+            let allowed: Vec<String> =
+                picked.iter().filter(|t| self.can_control(&ev.member, Some(t))).map(|t| t.uid.clone()).collect();
             let kept = picked.len() - allowed.len();
             let gone = self.players.with(&self.key(), |p| {
                 let before = p.queue.len();
@@ -1097,7 +1112,9 @@ impl Music<'_> {
             });
             let note = match (gone, kept) {
                 (0, 0) => "Those songs had already left the queue.".to_string(),
-                (0, _) => "You can only take out songs you added. Someone with the DJ role can take out any song.".to_string(),
+                (0, _) => {
+                    "You can only take out songs you added. Someone with the DJ role can take out any song.".to_string()
+                }
                 (n, 0) => format!("🗑️ Took {} out of the queue.", plural(n, "song")),
                 (n, k) => format!("🗑️ Took {} out. {} were added by someone else, so they stay.", plural(n, "song"), k),
             };
@@ -1126,7 +1143,8 @@ impl Music<'_> {
                 spread_shuffle(&mut p.queue);
                 p.queue.len()
             });
-            let note = if n < 2 { "There's nothing to mix up yet.".to_string() } else { format!("🔀 Mixed up {n} songs.") };
+            let note =
+                if n < 2 { "There's nothing to mix up yet.".to_string() } else { format!("🔀 Mixed up {n} songs.") };
             let mut out = vec![Action::Update { card: self.queue_card(&ev.member, 0, Some(note)) }];
             out.extend(self.refresh(ev.at_ms));
             return out;
@@ -1199,7 +1217,12 @@ impl Music<'_> {
             c = c.button_with(self.mu(&format!("qpg:{}", page - 1)), "Back", ButtonStyle::Plain, Some("◀️".into()));
         }
         if page + 1 < pages {
-            c = c.button_with(self.mu(&format!("qpg:{}", page + 1)), "Next page", ButtonStyle::Plain, Some("▶️".into()));
+            c = c.button_with(
+                self.mu(&format!("qpg:{}", page + 1)),
+                "Next page",
+                ButtonStyle::Plain,
+                Some("▶️".into()),
+            );
         }
         if queue.len() > 1 {
             c = c.button_with(self.mu("qmix"), "Mix up", ButtonStyle::Plain, Some("🔀".into()));
@@ -1207,7 +1230,12 @@ impl Music<'_> {
         if !queue.is_empty() {
             let all = self.can_control(m, None);
             if all || queue.iter().any(|t| t.by == m.id) {
-                c = c.button_with(self.mu("qclear"), if all { "Clear the queue" } else { "Take out my songs" }, ButtonStyle::Danger, Some("🗑️".into()));
+                c = c.button_with(
+                    self.mu("qclear"),
+                    if all { "Clear the queue" } else { "Take out my songs" },
+                    ButtonStyle::Danger,
+                    Some("🗑️".into()),
+                );
             }
         }
         c
@@ -1395,7 +1423,11 @@ impl Music<'_> {
                     spread_shuffle(&mut p.queue);
                     p.queue.len()
                 });
-                let mut out = answer(if n < 2 { "There's nothing to mix up yet.".into() } else { format!("🔀 Mixed up {n} songs.") });
+                let mut out = answer(if n < 2 {
+                    "There's nothing to mix up yet.".into()
+                } else {
+                    format!("🔀 Mixed up {n} songs.")
+                });
                 update(&mut out);
                 out
             }
@@ -2436,7 +2468,8 @@ pub fn tracks_from_ytdlp(j: &Value, most: usize) -> Result<Vec<Track>, String> {
             .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("generic"));
         // A YouTube video's own cover is asked for by its id: the "best" one yt-dlp lists (maxresdefault) is
         // missing for many music uploads, and Discord then shows no picture at all. hqdefault is always there.
-        let yt_id = id.map(str::to_string).or_else(|| youtube_id(&page)).filter(|_| site.as_deref().is_some_and(youtube));
+        let yt_id =
+            id.map(str::to_string).or_else(|| youtube_id(&page)).filter(|_| site.as_deref().is_some_and(youtube));
         let art = yt_id
             .and_then(|id| safe_art(&format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")))
             .or_else(|| e["thumbnail"].as_str().and_then(safe_art))
@@ -2446,8 +2479,7 @@ pub fn tracks_from_ytdlp(j: &Value, most: usize) -> Result<Vec<Track>, String> {
                     l.sort_by_key(|t| std::cmp::Reverse(t["width"].as_i64().unwrap_or(0)));
                     l.into_iter().find_map(|t| t["url"].as_str().and_then(safe_art))
                 })
-            })
-;
+            });
         Some(Track {
             title: short(&text(e, &["track", "title"]).unwrap_or_else(|| "Song".into()), 200),
             artist: text(e, &["artist", "uploader", "channel"]).map(|a| short(&a, 100)),
@@ -2509,7 +2541,9 @@ pub(crate) fn fastrand_u64() -> u64 {
     if getrandom::getrandom(&mut b).is_err() {
         use std::hash::{BuildHasher, Hasher};
         let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        h.write_u128(
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0),
+        );
         return h.finish();
     }
     u64::from_le_bytes(b)

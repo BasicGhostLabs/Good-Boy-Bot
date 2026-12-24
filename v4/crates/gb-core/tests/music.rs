@@ -35,7 +35,9 @@ fn play(bot: &Bot, who: &Member, song: &str, at: i64) -> Vec<Action> {
     bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
 }
 fn said(a: &Action) -> String {
-    let (Action::Reply { card } | Action::FollowUp { card } | Action::Send { card, .. } | Action::Flash { card, .. }) = a else {
+    let (Action::Reply { card } | Action::FollowUp { card } | Action::Send { card, .. } | Action::Flash { card, .. }) =
+        a
+    else {
         panic!("not a card: {a:?}")
     };
     card.to_discord().unwrap().to_string()
@@ -954,7 +956,12 @@ fn the_next_song_is_got_ready_while_one_plays_and_follows_the_queue_and_repeat()
 #[test]
 fn shuffle_is_a_real_shuffle_that_stays_on_and_spreads_artists_out() {
     use gb_core::music::{spread_shuffle, Track};
-    let song = |artist: &str, n: usize| Track { title: format!("{artist} {n}"), artist: Some(artist.into()), source: "link".into(), ..Default::default() };
+    let song = |artist: &str, n: usize| Track {
+        title: format!("{artist} {n}"),
+        artist: Some(artist.into()),
+        source: "link".into(),
+        ..Default::default()
+    };
     // 4 artists, 5 songs each, in order: a plain shuffle often puts the same artist side by side; a real one rarely does
     let list: Vec<Track> = ["A", "B", "C", "D"].iter().flat_map(|a| (0..5).map(move |n| song(a, n))).collect();
     let mut firsts = std::collections::HashSet::new();
@@ -1018,11 +1025,23 @@ fn a_cover_found_while_getting_a_song_ready_shows_on_the_player() {
     });
     // the player card is updated with it (when there is one posted); news about another song changes nothing
     let _ = out;
-    assert!(bot.on_music(G, 0, Heard::Found { uid: "nope".into(), page: None, art: Some("https://i.ytimg.com/x.jpg".into()) }, NOW + 600).is_empty());
+    assert!(bot
+        .on_music(
+            G,
+            0,
+            Heard::Found { uid: "nope".into(), page: None, art: Some("https://i.ytimg.com/x.jpg".into()) },
+            NOW + 600
+        )
+        .is_empty());
     // a cover from a site Discord can't be trusted with is not used
     play(&bot, &kai, "https://example.com/b.mp3", NOW + 700);
     let b = bot.players.with(G, |p| p.queue[0].uid.clone());
-    bot.on_music(G, 0, Heard::Found { uid: b, page: None, art: Some("https://tracker.example/x.png".into()) }, NOW + 800);
+    bot.on_music(
+        G,
+        0,
+        Heard::Found { uid: b, page: None, art: Some("https://tracker.example/x.png".into()) },
+        NOW + 800,
+    );
     bot.players.with(G, |p| assert!(p.queue[0].cover().is_none()));
 }
 

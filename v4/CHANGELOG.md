@@ -45,6 +45,12 @@ the new year's update is here 🎆 good boy now catches hacked accounts, checks 
 
 **🏷️ Music bots are named for you.** Extra music bots are renamed after your bot, such as "Good Boy Music", or "Good Boy Music 1" and "Good Boy Music 2" when there are more.
 
+### Pictures and plural systems
+
+**🖼️ Upload pictures, no links needed.** Anywhere Good Boy asks for a picture, you can now upload one from your phone or computer: plural system members, polls, `/say` messages and custom commands. Pasting a link still works. Uploaded pictures are kept, so they keep showing months later.
+
+**🔁 Switch who's talking.** Plural systems can use `/plural switch` (or the button under `/plural list`) to pick who is talking from a pop-up. The pick holds across the whole server until you switch again, and tags still work for a single message.
+
 ### The dashboard
 
 **🧭 Easy setup for every module.** Each module shows only the few settings it needs, as steps that tick off. Everything else is under **Advanced settings**.

@@ -563,6 +563,7 @@ fn plural_is_reachable_through_the_me_menu_and_each_part_opens_a_popup_or_runs()
         }
     }
     assert!(!said(&pick("gmenu:me:plural", "list")).is_empty(), "list runs");
+    assert!(said(&pick("gmenu:me:plural", "switch")).contains("no members yet"), "switch says what to do first");
 }
 
 #[test]

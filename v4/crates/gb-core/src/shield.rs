@@ -137,10 +137,14 @@ impl Shield {
             l.retain(|t| now - t < window);
             l.push(now);
             let n = l.len();
-            if n < threshold { return Vec::new(); }
+            if n < threshold {
+                return Vec::new();
+            }
             nuke.remove(&key);
             self.fire(guild, "nuke");
-            return alert(settings, guild, crate::hacked::owner_nuke_card(executor, n, window / 1000)).into_iter().collect();
+            return alert(settings, guild, crate::hacked::owner_nuke_card(executor, n, window / 1000))
+                .into_iter()
+                .collect();
         }
         let window = settings.int(guild, MODULE, "nukeWindowSeconds") * 1000;
         let threshold = settings.int(guild, MODULE, "nukeThreshold").max(1) as usize;

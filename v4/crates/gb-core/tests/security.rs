@@ -32,7 +32,10 @@ fn bot(everyone: u64) -> (tempfile::TempDir, Bot) {
     .collect();
     bot.directory.set_role_facts(G, facts, Some(10));
     bot.directory.set_powers(G, OWNER, everyone, [(MOD_ROLE.to_string(), 1u64 << 1 | 1 << 13)].into_iter().collect());
-    bot.directory.set_guild_facts(G, GuildFacts { verification: 1, content_filter: 0, mfa: 0, known: true, ..Default::default() });
+    bot.directory.set_guild_facts(
+        G,
+        GuildFacts { verification: 1, content_filter: 0, mfa: 0, known: true, ..Default::default() },
+    );
     (tmp, bot)
 }
 fn admin() -> Member {
@@ -56,7 +59,14 @@ fn command(bot: &Bot, who: &Member, sub: &str, args: &[(&str, &str)]) -> Vec<Act
 }
 fn press(bot: &Bot, who: &Member, id: &str) -> Vec<Action> {
     bot.on_button(
-        &ButtonEvent { guild: G.into(), place: Place::channel(LOG), member: who.clone(), id: id.into(), at_ms: NOW + 1000, ..Default::default() },
+        &ButtonEvent {
+            guild: G.into(),
+            place: Place::channel(LOG),
+            member: who.clone(),
+            id: id.into(),
+            at_ms: NOW + 1000,
+            ..Default::default()
+        },
         &|_| None,
         &mut |lo, _| lo,
     )
@@ -92,7 +102,10 @@ fn the_check_up_finds_problems_and_fixes_them() {
 
     // the @everyone fix keeps the harmless bits (send messages) and takes the risky ones
     let out = press(&bot, &admin(), "sec:fix:everyone");
-    assert!(out.iter().any(|a| matches!(a, Action::RolePerms { role, perms, .. } if role == G && *perms == 1 << 10)), "{out:?}");
+    assert!(
+        out.iter().any(|a| matches!(a, Action::RolePerms { role, perms, .. } if role == G && *perms == 1 << 10)),
+        "{out:?}"
+    );
     // setting fixes change the setting itself
     press(&bot, &admin(), "sec:fix:antinuke");
     assert!(bot.settings.bool(G, "moderation", "antiNuke"));
@@ -109,9 +122,23 @@ fn the_check_up_finds_problems_and_fixes_them() {
 #[test]
 fn a_well_set_up_server_scores_well() {
     let (_tmp, bot) = bot(1 << 10 | 1 << 11);
-    bot.directory.set_role_facts(G, [(G.to_string(), role("@everyone", 0, 1 << 10)), (MOD_ROLE.to_string(), role("Mod", 5, 1 << 1))].into_iter().collect(), Some(10));
-    bot.directory.set_guild_facts(G, GuildFacts { verification: 2, content_filter: 2, mfa: 1, known: true, ..Default::default() });
-    for (k, v) in [("antiNuke", serde_json::json!(true)), ("raidProtection", serde_json::json!(true)), ("autoLockdown", serde_json::json!("both")), ("logChannel", serde_json::json!(LOG))] {
+    bot.directory.set_role_facts(
+        G,
+        [(G.to_string(), role("@everyone", 0, 1 << 10)), (MOD_ROLE.to_string(), role("Mod", 5, 1 << 1))]
+            .into_iter()
+            .collect(),
+        Some(10),
+    );
+    bot.directory.set_guild_facts(
+        G,
+        GuildFacts { verification: 2, content_filter: 2, mfa: 1, known: true, ..Default::default() },
+    );
+    for (k, v) in [
+        ("antiNuke", serde_json::json!(true)),
+        ("raidProtection", serde_json::json!(true)),
+        ("autoLockdown", serde_json::json!("both")),
+        ("logChannel", serde_json::json!(LOG)),
+    ] {
         set(&bot, k, v);
     }
     let out = press(&bot, &admin(), "sec:fix:backup");
@@ -128,31 +155,59 @@ fn handing_out_admin_is_reported_and_can_be_undone() {
     set(&bot, "logChannel", serde_json::json!(LOG));
     let mo = "900000000000000002";
     // a role was given Administrator
-    let out = bot.on_perm_change(G, mo, &[], PermChange::RolePerms { role: MOD_ROLE.into(), old: 1 << 1, new: 1 << 1 | 1 << 3 }, NOW);
+    let out = bot.on_perm_change(
+        G,
+        mo,
+        &[],
+        PermChange::RolePerms { role: MOD_ROLE.into(), old: 1 << 1, new: 1 << 1 | 1 << 3 },
+        NOW,
+    );
     let t = text(&out);
     assert!(t.contains("Dangerous permissions given") && t.contains("do anything (Administrator)"), "{t}");
     assert!(t.contains("pa:undo:1"), "{t}");
     // a harmless change says nothing
-    assert!(bot.on_perm_change(G, mo, &[], PermChange::RolePerms { role: MOD_ROLE.into(), old: 0, new: 1 << 10 }, NOW).is_empty());
+    assert!(bot
+        .on_perm_change(G, mo, &[], PermChange::RolePerms { role: MOD_ROLE.into(), old: 0, new: 1 << 10 }, NOW)
+        .is_empty());
     // whoever made the change can't wave it through
-    assert!(text(&press(&bot, &Member { id: mo.into(), perms: gb_core::perms::ADMINISTRATOR, ..Default::default() }, "pa:ok:1")).contains("Someone else"));
+    assert!(text(&press(
+        &bot,
+        &Member { id: mo.into(), perms: gb_core::perms::ADMINISTRATOR, ..Default::default() },
+        "pa:ok:1"
+    ))
+    .contains("Someone else"));
     // another admin undoes it: the old permissions come back
     let out = press(&bot, &admin(), "pa:undo:1");
     assert!(out.iter().any(|a| matches!(a, Action::RolePerms { role, perms: 2, .. } if role == MOD_ROLE)), "{out:?}");
     assert!(text(&press(&bot, &admin(), "pa:undo:1")).contains("too old"), "only once");
 
     // giving someone an admin role
-    let out = bot.on_perm_change(G, mo, &[], PermChange::RoleGiven { user: "900000000000000003".into(), roles: vec![ADMIN_ROLE.into()] }, NOW);
+    let out = bot.on_perm_change(
+        G,
+        mo,
+        &[],
+        PermChange::RoleGiven { user: "900000000000000003".into(), roles: vec![ADMIN_ROLE.into()] },
+        NOW,
+    );
     assert!(text(&out).contains("pa:undo:2"));
     let out = press(&bot, &admin(), "pa:undo:2");
-    assert!(out.iter().any(|a| matches!(a, Action::Roles { remove, .. } if remove == &vec![ADMIN_ROLE.to_string()])), "{out:?}");
+    assert!(
+        out.iter().any(|a| matches!(a, Action::Roles { remove, .. } if remove == &vec![ADMIN_ROLE.to_string()])),
+        "{out:?}"
+    );
 
     // undo mode puts it back straight away, unless it was the owner
     set(&bot, "permAlerts", serde_json::json!("undo"));
     let out = bot.on_perm_change(G, mo, &[], PermChange::BotAdded { bot: "300000000000000077".into() }, NOW);
     assert!(out.iter().any(|a| matches!(a, Action::Kick { user, .. } if user == "300000000000000077")), "{out:?}");
     assert!(text(&out).contains("Put it back"));
-    let out = bot.on_perm_change(G, OWNER, &[], PermChange::RoleGiven { user: "900000000000000004".into(), roles: vec![ADMIN_ROLE.into()] }, NOW);
+    let out = bot.on_perm_change(
+        G,
+        OWNER,
+        &[],
+        PermChange::RoleGiven { user: "900000000000000004".into(), roles: vec![ADMIN_ROLE.into()] },
+        NOW,
+    );
     assert!(!out.iter().any(|a| matches!(a, Action::Roles { .. })), "the owner's change is only reported: {out:?}");
     assert!(text(&out).contains("account may be stolen"));
     // Good Boy's own changes and "off" are quiet
@@ -177,7 +232,6 @@ fn anti_nuke_locks_the_server_and_it_opens_again_on_its_own() {
     assert!(!bot.on_tick(NOW + 29 * 60_000, &mut |lo, _| lo).iter().any(|(_, a)| matches!(a, Action::Lockdown { .. })));
     let later = bot.on_tick(NOW + 31 * 60_000, &mut |lo, _| lo);
     assert!(later.iter().any(|(g, a)| g == G && matches!(a, Action::Lockdown { on: false, .. })), "{later:?}");
-
 }
 
 #[test]

@@ -99,8 +99,22 @@ pub const COMMANDS: &[CommandSpec] = &[
                 about: "Lock the server's text and voice channels",
                 options: &[
                     Opt { name: "reason", about: "Why", takes: Takes::Text, required: false },
-                    Opt { name: "what", about: "Which channels (both if left empty)", takes: Takes::Choice(&[("Text and voice", "all"), ("Text only", "text"), ("Voice only", "voice")]), required: false },
-                    Opt { name: "empty_voice", about: "Also move everyone who isn't staff out of voice channels", takes: Takes::YesNo, required: false },
+                    Opt {
+                        name: "what",
+                        about: "Which channels (both if left empty)",
+                        takes: Takes::Choice(&[
+                            ("Text and voice", "all"),
+                            ("Text only", "text"),
+                            ("Voice only", "voice"),
+                        ]),
+                        required: false,
+                    },
+                    Opt {
+                        name: "empty_voice",
+                        about: "Also move everyone who isn't staff out of voice channels",
+                        takes: Takes::YesNo,
+                        required: false,
+                    },
                 ],
             },
             Sub { name: "off", about: "Put every channel back as it was", options: &[] },
@@ -699,13 +713,27 @@ impl ModPlus<'_> {
                     return private("It is already locked down.");
                 }
                 let reason = ev.args.get("reason").map(|r| short(r.trim(), 300)).unwrap_or_default();
-                let scope = match ev.args.get("what").map(String::as_str) { Some("text") => "text", Some("voice") => "voice", _ => "all" };
+                let scope = match ev.args.get("what").map(String::as_str) {
+                    Some("text") => "text",
+                    Some("voice") => "voice",
+                    _ => "all",
+                };
                 // emptying voice moves out everyone but bots, staff and whoever locked it
                 let clear: Vec<String> = if scope != "text" && ev.args.get("empty_voice").is_some_and(|v| v == "true") {
                     self.voice_to_clear(&ev.member.id)
-                } else { Vec::new() };
-                let what = match scope { "text" => "every text channel", "voice" => "every voice channel", _ => "every text and voice channel" };
-                let moved = if clear.is_empty() { String::new() } else { format!(" and moving {} out of voice", crate::card::count(clear.len() as i64, "member")) };
+                } else {
+                    Vec::new()
+                };
+                let what = match scope {
+                    "text" => "every text channel",
+                    "voice" => "every voice channel",
+                    _ => "every text and voice channel",
+                };
+                let moved = if clear.is_empty() {
+                    String::new()
+                } else {
+                    format!(" and moving {} out of voice", crate::card::count(clear.len() as i64, "member"))
+                };
                 let mut out = private(format!("🔒 Locking {what}{moved}. This takes a moment."));
                 out.extend(self.lock(&ev.member.id, &reason, scope, clear, ev.at_ms, None));
                 out
@@ -723,9 +751,19 @@ impl ModPlus<'_> {
 
     /// Everyone in voice who would be moved out by a lockdown: not bots, staff or `except`.
     pub fn voice_to_clear(&self, except: &str) -> Vec<String> {
-        self.dir.voice_rooms(self.guild).into_iter().flat_map(|(_, people)| people).map(|f| f.member)
-            .filter(|m| !m.bot && m.id != except && crate::hacked::perms_of(self.dir, self.guild, m) & crate::shield::DANGEROUS == 0 && !self.may(m, LOCKDOWN))
-            .map(|m| m.id).collect()
+        self.dir
+            .voice_rooms(self.guild)
+            .into_iter()
+            .flat_map(|(_, people)| people)
+            .map(|f| f.member)
+            .filter(|m| {
+                !m.bot
+                    && m.id != except
+                    && crate::hacked::perms_of(self.dir, self.guild, m) & crate::shield::DANGEROUS == 0
+                    && !self.may(m, LOCKDOWN)
+            })
+            .map(|m| m.id)
+            .collect()
     }
     /// Is the server locked down right now?
     pub fn locked(&self) -> bool {
@@ -733,13 +771,27 @@ impl ModPlus<'_> {
     }
     /// Locks the server: the channels, a backup with copies of every channel's messages, and the staff log.
     /// `by` is a member, or the bot itself for an automatic lockdown. `until`: open again on its own at this time.
-    pub fn lock(&self, by: &str, reason: &str, scope: &str, clear: Vec<String>, at: i64, until: Option<i64>) -> Vec<Action> {
+    pub fn lock(
+        &self,
+        by: &str,
+        reason: &str,
+        scope: &str,
+        clear: Vec<String>,
+        at: i64,
+        until: Option<i64>,
+    ) -> Vec<Action> {
         let mut saved = json!({ "by": by, "at": at, "reason": reason, "scope": scope });
         if let Some(u) = until {
             saved["until"] = json!(u);
         }
         self.data().set("lockdown", &saved);
-        let mut out = vec![Action::Lockdown { on: true, by: by.into(), reason: reason.into(), scope: scope.into(), clear_voice: clear }];
+        let mut out = vec![Action::Lockdown {
+            on: true,
+            by: by.into(),
+            reason: reason.into(),
+            scope: scope.into(),
+            clear_voice: clear,
+        }];
         // a backup and copies of every channel's messages, before anything else can happen
         out.push(Action::Snapshot { by: by.into() });
         let who = if self.dir.me().as_deref() == Some(by) { "Good Boy".to_string() } else { format!("<@{by}>") };
@@ -756,7 +808,13 @@ impl ModPlus<'_> {
     /// Opens every channel again, exactly as it was. `why`: said in the log instead of who did it.
     pub fn unlock(&self, by: &str, why: Option<&str>) -> Vec<Action> {
         self.data().delete("lockdown");
-        let mut out = vec![Action::Lockdown { on: false, by: by.into(), reason: String::new(), scope: "all".into(), clear_voice: Vec::new() }];
+        let mut out = vec![Action::Lockdown {
+            on: false,
+            by: by.into(),
+            reason: String::new(),
+            scope: "all".into(),
+            clear_voice: Vec::new(),
+        }];
         let line = match why {
             Some(w) => w.to_string(),
             None => format!("<@{by}> opened the server again."),

@@ -254,7 +254,10 @@ impl Voice {
         let mut speaking: Option<TrackHandle> = None;
         while let Some(job) = jobs.recv().await {
             // downloaded songs that have finished are deleted (a song still open is tried again next time)
-            leftovers.lock().unwrap_or_else(|p| p.into_inner()).retain(|f| std::fs::remove_file(f).is_err() && f.exists());
+            leftovers
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .retain(|f| std::fs::remove_file(f).is_err() && f.exists());
             // the music goes with the voice connection
             if driver.is_none() {
                 if let Some(h) = howl.take() {
@@ -616,7 +619,13 @@ impl Voice {
 
     /// Gets a song ready to play: downloaded (and filtered) or an address to stream from. A song's page and cover,
     /// when found on the way and the song didn't have them, are told to the music module.
-    async fn get_ready(&self, guild: Id<GuildMarker>, track: &Track, smooth: bool, filter: &str) -> Result<Source, String> {
+    async fn get_ready(
+        &self,
+        guild: Id<GuildMarker>,
+        track: &Track,
+        smooth: bool,
+        filter: &str,
+    ) -> Result<Source, String> {
         let mut found = Found::default();
         let got = self.prepare(track, smooth, &mut found).await;
         let new_page = found.page.as_ref().filter(|_| track.page.is_none());
@@ -637,9 +646,10 @@ impl Voice {
             Source::Url(url, headers, live) => {
                 let mut map = reqwest::header::HeaderMap::new();
                 for (k, v) in headers {
-                    if let (Ok(k), Ok(v)) =
-                        (reqwest::header::HeaderName::from_bytes(k.as_bytes()), reqwest::header::HeaderValue::from_str(v))
-                    {
+                    if let (Ok(k), Ok(v)) = (
+                        reqwest::header::HeaderName::from_bytes(k.as_bytes()),
+                        reqwest::header::HeaderValue::from_str(v),
+                    ) {
                         map.insert(k, v);
                     }
                 }
@@ -652,9 +662,11 @@ impl Voice {
     /// Gets a song ready: a file on disk (smooth) or an address to stream from.
     async fn prepare(&self, t: &Track, smooth: bool, found: &mut Found) -> Result<Source, String> {
         match t.source.as_str() {
-            "radio" => {
-                t.url.clone().map(|u| Source::Url(u, Vec::new(), true)).ok_or_else(|| "That station has no link.".into())
-            }
+            "radio" => t
+                .url
+                .clone()
+                .map(|u| Source::Url(u, Vec::new(), true))
+                .ok_or_else(|| "That station has no link.".into()),
             "link" => {
                 let url = t.url.clone().ok_or("That song has no link.")?;
                 if smooth {
@@ -831,7 +843,12 @@ impl Voice {
                     found.page = real(parts.next());
                     found.art = real(parts.next());
                 }
-                let file = out.lines().map(str::trim).filter(|l| !l.starts_with("GBFOUND ")).rfind(|l| !l.is_empty()).map(PathBuf::from);
+                let file = out
+                    .lines()
+                    .map(str::trim)
+                    .filter(|l| !l.starts_with("GBFOUND "))
+                    .rfind(|l| !l.is_empty())
+                    .map(PathBuf::from);
                 match file.filter(|f| f.exists() && f.starts_with(&self.cache)) {
                     Some(f) => Ok(f),
                     None => {
@@ -1019,7 +1036,9 @@ impl Howl {
                         match e {
                             audiohowl::Event::Ended(_) => Some(Heard::Ended(s.uid)),
                             // a song got ready ahead that fails before it's asked for is simply tried again then
-                            audiohowl::Event::Failed(_, why) if !s.ahead => Some(Heard::Failed(s.uid, plain_error(&why))),
+                            audiohowl::Event::Failed(_, why) if !s.ahead => {
+                                Some(Heard::Failed(s.uid, plain_error(&why)))
+                            }
                             _ => None,
                         }
                     }
@@ -1331,7 +1350,19 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let wav = dir.join("tone.wav");
         let ok = std::process::Command::new("ffmpeg")
-            .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-ac", "2", "-ar", "44100"])
+            .args([
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=3",
+                "-ac",
+                "2",
+                "-ar",
+                "44100",
+            ])
             .arg(&wav)
             .status()
             .is_ok_and(|s| s.success());

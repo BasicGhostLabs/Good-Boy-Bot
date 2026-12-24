@@ -44,6 +44,7 @@ pub fn takes_words(t: &Takes) -> String {
         Takes::Channel => "a channel".into(),
         Takes::Category => "a category".into(),
         Takes::AnyChannel => "a channel or category".into(),
+        Takes::Picture => "a picture you upload".into(),
         Takes::YesNo => "yes or no".into(),
         Takes::Choice(list) => {
             let shown: Vec<&str> = list.iter().take(8).map(|(label, _)| *label).collect();

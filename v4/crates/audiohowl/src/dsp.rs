@@ -264,10 +264,12 @@ mod tests {
 
     fn sine(freq: f32, amp: f32, secs: f32) -> Vec<f32> {
         let n = (RATE as f32 * secs) as usize;
-        (0..n).flat_map(|i| {
-            let v = amp * (2.0 * std::f32::consts::PI * freq * i as f32 / RATE as f32).sin();
-            [v, v]
-        }).collect()
+        (0..n)
+            .flat_map(|i| {
+                let v = amp * (2.0 * std::f32::consts::PI * freq * i as f32 / RATE as f32).sin();
+                [v, v]
+            })
+            .collect()
     }
 
     #[test]

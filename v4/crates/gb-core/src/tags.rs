@@ -90,7 +90,13 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
                 },
                 Opt {
                     name: "image",
-                    about: "Optional picture link shown with the reply",
+                    about: "Optional: upload a picture shown with the reply",
+                    takes: Takes::Picture,
+                    required: false,
+                },
+                Opt {
+                    name: "image_link",
+                    about: "Or a link to a picture (https://...)",
                     takes: Takes::Text,
                     required: false,
                 },
@@ -462,7 +468,8 @@ pub fn command(
                 }
                 None => old.get("buttons").cloned().unwrap_or_else(|| json!([])),
             };
-            let image = match arg("image").map(str::trim).filter(|u| !u.is_empty()) {
+            let uploaded = arg("image").map(str::trim).filter(|u| crate::forms::is_upload(u));
+            let image = match arg("image").or(arg("image_link")).map(str::trim).filter(|u| !u.is_empty()) {
                 Some(u) if u.starts_with("https://") => json!(u),
                 Some(_) => return private("The picture must be an https:// link."),
                 None => old.get("image").cloned().unwrap_or(Value::Null),
@@ -481,7 +488,18 @@ pub fn command(
             };
             let many = replies(response).len();
             let extra = if many > 1 { format!(" It picks one of {many} replies at random.") } else { String::new() };
-            private(format!("✅ {} **{name}**. {how}.{extra}", if existing.is_some() { "Updated" } else { "Added" }))
+            let mut out = private(format!(
+                "✅ {} **{name}**. {how}.{extra}",
+                if existing.is_some() { "Updated" } else { "Added" }
+            ));
+            // an uploaded picture is kept, so the reply still shows it next month
+            out.extend(uploaded.map(|url| Action::HostPicture {
+                user: ev.member.id.clone(),
+                url: url.to_string(),
+                label: format!("the custom command {name}"),
+                note: format!("tagpic:{name}"),
+            }));
+            out
         }
     }
 }

@@ -47,7 +47,15 @@ impl Bot {
     fn top_of(&self, guild: &str, roles: &[String]) -> i64 {
         roles.iter().filter_map(|r| self.directory.role(guild, r)).map(|r| r.position).max().unwrap_or(0)
     }
-    fn rank_of(&self, guild: &str, id: &str, bot: bool, roles: &[String], perms: u64, mod_roles: &[String]) -> &'static str {
+    fn rank_of(
+        &self,
+        guild: &str,
+        id: &str,
+        bot: bool,
+        roles: &[String],
+        perms: u64,
+        mod_roles: &[String],
+    ) -> &'static str {
         if self.directory.owner(guild).as_deref() == Some(id) {
             "owner"
         } else if bot {
@@ -68,7 +76,13 @@ impl Bot {
         let me = self.caller(guild, who)?;
         let mod_roles = self.db.get().perm_roles(guild, "moderation.warn").unwrap_or_default();
         let rows = self.db.get().roster_list(guild, q, MOST).unwrap_or_default();
-        let order = |r: &str| match r { "owner" => 0, "admin" => 1, "mod" => 2, "member" => 3, _ => 4 };
+        let order = |r: &str| match r {
+            "owner" => 0,
+            "admin" => 1,
+            "mod" => 2,
+            "member" => 3,
+            _ => 4,
+        };
         let mut all: Vec<(&'static str, Value)> = rows
             .into_iter()
             .map(|(id, name, avatar, bot, joined, roles)| {
@@ -96,7 +110,11 @@ impl Bot {
         roles.sort_by_key(|r| std::cmp::Reverse(r["position"].as_i64().unwrap_or(0)));
         let is_owner = self.directory.owner(guild).as_deref() == Some(me.id.as_str()) || who == Caller::Owner;
         let can = |bit: u64| is_owner || me.perms & (ADMINISTRATOR | bit) != 0;
-        let top = if who == Caller::Owner { self.directory.my_top(guild).unwrap_or(0) } else { self.top_of(guild, &me.roles) };
+        let top = if who == Caller::Owner {
+            self.directory.my_top(guild).unwrap_or(0)
+        } else {
+            self.top_of(guild, &me.roles)
+        };
         Ok(json!({
             "members": members,
             "roles": roles,
@@ -109,10 +127,19 @@ impl Bot {
     }
 
     /// Checks the caller may act on `user`, and gives both as members.
-    fn may_touch(&self, guild: &str, who: Caller, user: &str, needs: u64, what: &str) -> Result<(Member, Member), String> {
+    fn may_touch(
+        &self,
+        guild: &str,
+        who: Caller,
+        user: &str,
+        needs: u64,
+        what: &str,
+    ) -> Result<(Member, Member), String> {
         let me = self.caller(guild, who)?;
         let row = self.db.get().roster_list(guild, user, 1).unwrap_or_default().into_iter().find(|r| r.0 == user);
-        let Some((id, name, avatar, bot, joined, roles)) = row else { return Err("That member isn't in the server anymore.".into()) };
+        let Some((id, name, avatar, bot, joined, roles)) = row else {
+            return Err("That member isn't in the server anymore.".into());
+        };
         let target = Member { id, name, avatar, bot, roles, joined_at: joined, ..Default::default() };
         let server_owner = self.directory.owner(guild);
         if server_owner.as_deref() == Some(user) {
@@ -138,7 +165,13 @@ impl Bot {
         Ok((me, target))
     }
 
-    pub fn member_nick(&self, guild: &str, who: Caller, user: &str, nick: &str) -> Result<(Vec<Action>, String), String> {
+    pub fn member_nick(
+        &self,
+        guild: &str,
+        who: Caller,
+        user: &str,
+        nick: &str,
+    ) -> Result<(Vec<Action>, String), String> {
         let (me, target) = self.may_touch(guild, who, user, MANAGE_NICKNAMES, "Manage Nicknames")?;
         let nick = nick.trim();
         if nick.chars().count() > 32 {
@@ -153,13 +186,28 @@ impl Bot {
         Ok((vec![Action::Nick { user: user.into(), nick: (!nick.is_empty()).then(|| nick.to_string()), reason }], said))
     }
 
-    pub fn member_role(&self, guild: &str, who: Caller, user: &str, role: &str, add: bool) -> Result<(Vec<Action>, String), String> {
+    pub fn member_role(
+        &self,
+        guild: &str,
+        who: Caller,
+        user: &str,
+        role: &str,
+        add: bool,
+    ) -> Result<(Vec<Action>, String), String> {
         let (me, target) = self.may_touch(guild, who, user, MANAGE_ROLES, "Manage Roles")?;
-        let Some(facts) = self.directory.role(guild, role).filter(|_| role != guild) else { return Err("That role is gone.".into()) };
+        let Some(facts) = self.directory.role(guild, role).filter(|_| role != guild) else {
+            return Err("That role is gone.".into());
+        };
         if facts.managed {
-            return Err(format!("**{}** belongs to a bot or a server subscription, so Discord doesn't let anyone give or take it.", facts.name));
+            return Err(format!(
+                "**{}** belongs to a bot or a server subscription, so Discord doesn't let anyone give or take it.",
+                facts.name
+            ));
         }
-        if who != Caller::Owner && self.directory.owner(guild).as_deref() != Some(me.id.as_str()) && facts.position >= self.top_of(guild, &me.roles) {
+        if who != Caller::Owner
+            && self.directory.owner(guild).as_deref() != Some(me.id.as_str())
+            && facts.position >= self.top_of(guild, &me.roles)
+        {
             return Err("You can't give or take roles at or above your own highest role.".into());
         }
         if self.directory.my_top(guild).is_some_and(|mine| facts.position >= mine) {
@@ -169,8 +217,13 @@ impl Bot {
             return Err("Only admins can hand out a role with Administrator.".into());
         }
         let reason = format!("By {} ({}) from the dashboard", me.name, me.id);
-        let (add_list, remove) = if add { (vec![role.to_string()], Vec::new()) } else { (Vec::new(), vec![role.to_string()]) };
-        let said = if add { format!("Gave {} the {} role.", target.name, facts.name) } else { format!("Took the {} role from {}.", facts.name, target.name) };
+        let (add_list, remove) =
+            if add { (vec![role.to_string()], Vec::new()) } else { (Vec::new(), vec![role.to_string()]) };
+        let said = if add {
+            format!("Gave {} the {} role.", target.name, facts.name)
+        } else {
+            format!("Took the {} role from {}.", facts.name, target.name)
+        };
         Ok((vec![Action::Roles { user: user.into(), add: add_list, remove, reason }], said))
     }
 
@@ -217,7 +270,10 @@ impl Bot {
             name: name.into(),
             target: Some(target.clone()),
             args,
-            at_ms: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0),
+            at_ms: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0),
             from_form: true,
             ..Default::default()
         };
@@ -229,7 +285,13 @@ impl Bot {
             match a {
                 Action::Reply { card } | Action::FollowUp { card } => {
                     if said.is_empty() {
-                        said = card.lines.iter().chain(card.title.iter()).find(|l| !l.trim().is_empty() && !l.starts_with("-#")).cloned().unwrap_or_default();
+                        said = card
+                            .lines
+                            .iter()
+                            .chain(card.title.iter())
+                            .find(|l| !l.trim().is_empty() && !l.starts_with("-#"))
+                            .cloned()
+                            .unwrap_or_default();
                     }
                 }
                 other => rest.push(other),

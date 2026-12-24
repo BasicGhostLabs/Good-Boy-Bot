@@ -14,7 +14,12 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
     about: "Why isn't something working? Checks a command or feature step by step",
     module: crate::notify::MODULE,
     options: &[
-        Opt { name: "what", about: "A command or feature, such as /birthday or Welcome", takes: Takes::Text, required: true },
+        Opt {
+            name: "what",
+            about: "A command or feature, such as /birthday or Welcome",
+            takes: Takes::Text,
+            required: true,
+        },
         Opt { name: "member", about: "Check it for someone else (staff)", takes: Takes::Member, required: false },
         Opt { name: "channel", about: "Check it in another channel", takes: Takes::Channel, required: false },
     ],
@@ -36,7 +41,13 @@ const VIEW_AUDIT_LOG: u64 = 1 << 7;
 /// The Discord permissions Good Boy itself needs for a module's main jobs.
 fn bot_needs(module: &str) -> &'static [(u64, &'static str)] {
     match module {
-        "moderation" => &[(MODERATE, "Time out members"), (KICK, "Kick members"), (BAN, "Ban members"), (MANAGE_MESSAGES, "Manage messages"), (VIEW_AUDIT_LOG, "View audit log")],
+        "moderation" => &[
+            (MODERATE, "Time out members"),
+            (KICK, "Kick members"),
+            (BAN, "Ban members"),
+            (MANAGE_MESSAGES, "Manage messages"),
+            (VIEW_AUDIT_LOG, "View audit log"),
+        ],
         "roles" | "welcome" | "levels" => &[(MANAGE_ROLES, "Manage roles")],
         "tempvoice" => &[(MANAGE_CHANNELS, "Manage channels"), (MOVE_MEMBERS, "Move members")],
         "music" | "tts" => &[(CONNECT, "Connect"), (SPEAK, "Speak")],
@@ -49,7 +60,8 @@ fn bot_needs(module: &str) -> &'static [(u64, &'static str)] {
 /// The permission a command needs, as (key, what it allows, who has it by default).
 fn perms_for(spec: &CommandSpec) -> Vec<(&'static str, &'static str, Level)> {
     static LIST: std::sync::OnceLock<Vec<Value>> = std::sync::OnceLock::new();
-    let list = LIST.get_or_init(|| serde_json::from_str(include_str!("../assets/permissions.json")).unwrap_or_default());
+    let list =
+        LIST.get_or_init(|| serde_json::from_str(include_str!("../assets/permissions.json")).unwrap_or_default());
     let exact = match spec.name {
         "ban" | "unban" | "massban" => Some("moderation.ban"),
         "kick" => Some("moderation.kick"),
@@ -83,7 +95,10 @@ fn perms_for(spec: &CommandSpec) -> Vec<(&'static str, &'static str, Level)> {
         Some("moderator") => Level::Moderator(None),
         _ => Level::Everyone,
     };
-    vec![(p["key"].as_str().unwrap_or(""), p["label"].as_str().unwrap_or(""), level)].into_iter().filter(|(k, _, _)| !k.is_empty()).collect()
+    vec![(p["key"].as_str().unwrap_or(""), p["label"].as_str().unwrap_or(""), level)]
+        .into_iter()
+        .filter(|(k, _, _)| !k.is_empty())
+        .collect()
 }
 
 /// What was asked about: a command (its real name) and the module it belongs to.
@@ -117,10 +132,14 @@ impl Bot {
                 what.chars().take(60).collect::<String>()
             )));
         };
-        let staff = ev.member.perms & (crate::perms::ADMINISTRATOR | MODERATE | KICK | BAN | MANAGE_MESSAGES | crate::perms::MANAGE_GUILD) != 0;
+        let staff = ev.member.perms
+            & (crate::perms::ADMINISTRATOR | MODERATE | KICK | BAN | MANAGE_MESSAGES | crate::perms::MANAGE_GUILD)
+            != 0;
         let member = match &ev.target {
             Some(m) if m.id != ev.member.id && !staff => {
-                return reply(Card::new(Area::General).line("Only staff can check this for someone else. Leave out the member to check it for yourself."));
+                return reply(Card::new(Area::General).line(
+                    "Only staff can check this for someone else. Leave out the member to check it for yourself.",
+                ));
             }
             Some(m) => m.clone(),
             None => ev.member.clone(),
@@ -182,7 +201,13 @@ impl Bot {
                 Kind::Channel if !channels.is_empty() => {
                     for id in ids.iter().filter(|id| id.chars().all(|c| c.is_ascii_digit())) {
                         if !channels.iter().any(|c| &c.id == id) {
-                            steps.push((false, format!("**{}** is set to a channel that was deleted. Pick another one on the dashboard.", def.label)));
+                            steps.push((
+                                false,
+                                format!(
+                                    "**{}** is set to a channel that was deleted. Pick another one on the dashboard.",
+                                    def.label
+                                ),
+                            ));
                         }
                     }
                 }
@@ -202,7 +227,8 @@ impl Bot {
         // Good Boy's own Discord permissions
         if let Some(mine) = self.directory.my_power(g) {
             if mine & crate::perms::ADMINISTRATOR == 0 {
-                let missing: Vec<&str> = bot_needs(module).iter().filter(|(b, _)| mine & b == 0).map(|(_, n)| *n).collect();
+                let missing: Vec<&str> =
+                    bot_needs(module).iter().filter(|(b, _)| mine & b == 0).map(|(_, n)| *n).collect();
                 steps.push((missing.is_empty(), if missing.is_empty() {
                     "Good Boy has the Discord permissions it needs for this.".into()
                 } else {
@@ -217,7 +243,9 @@ impl Bot {
             Some(t) => format!("**Most likely:** {t}"),
             None => "Everything Good Boy can check looks fine.".to_string(),
         });
-        card = card.line("---").line(steps.iter().map(|(ok, t)| format!("{} {t}", if *ok { "✅" } else { "❌" })).collect::<Vec<_>>().join("\n"));
+        card = card.line("---").line(
+            steps.iter().map(|(ok, t)| format!("{} {t}", if *ok { "✅" } else { "❌" })).collect::<Vec<_>>().join("\n"),
+        );
         if first_bad.is_none() {
             card = card.line("If a command doesn't show up at all, check Server Settings > Integrations > Good Boy: a command, role or channel may be blocked there. If Good Boy doesn't answer at all, it may be offline or restarting.");
         }

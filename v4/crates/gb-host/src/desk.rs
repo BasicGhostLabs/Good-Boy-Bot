@@ -2147,7 +2147,14 @@ impl Desk {
         self.bot()?.permission_set(guild, key, roles)
     }
     // The member list. `user`: who is signed in on the web dashboard (None: the person running the bot).
-    pub fn members_list(&self, guild: &str, q: &str, rank: &str, cursor: usize, user: Option<&str>) -> Result<Value, String> {
+    pub fn members_list(
+        &self,
+        guild: &str,
+        q: &str,
+        rank: &str,
+        cursor: usize,
+        user: Option<&str>,
+    ) -> Result<Value, String> {
         self.bot()?.members_list(guild, q, rank, cursor, caller(user))
     }
     /// One change to a member: "nick", "role", "timeout", "kick" or "ban". Gives the sentence to show.

@@ -152,7 +152,8 @@ fn songs_crossfade_when_asked() {
     let d = dir();
     let a = tone(&d, "a.wav", 300.0, 0.3, 4.0, 48_000);
     let b = tone(&d, "b.wav", 600.0, 0.3, 4.0, 48_000);
-    let (player, mut out, events) = Player::new(Settings { even_loudness: false, crossfade_secs: 2.0, ..Default::default() });
+    let (player, mut out, events) =
+        Player::new(Settings { even_loudness: false, crossfade_secs: 2.0, ..Default::default() });
     player.play(1, Input::File(a));
     player.preload(2, Input::File(b));
     wait_ready(&player);
@@ -295,7 +296,8 @@ fn a_ten_second_drop_in_the_source_is_not_heard() {
     // the drop comes 12 seconds into the song
     let before = 44 + 12 * 48_000 * 4;
     let reader = Stalling { data, at: 0, before, stall: Duration::from_secs(10), stalled: false };
-    let (player, mut out, events) = Player::new(Settings { even_loudness: false, ahead_secs: 15.0, ..Default::default() });
+    let (player, mut out, events) =
+        Player::new(Settings { even_loudness: false, ahead_secs: 15.0, ..Default::default() });
     player.play(1, Input::Stream { reader: Box::new(reader), ext: Some("wav".into()) });
     let start = Instant::now();
     let mut next = start;
@@ -315,13 +317,30 @@ fn a_ten_second_drop_in_the_source_is_not_heard() {
 /// Memory use in kilobytes and threads, from Linux's own numbers.
 fn process() -> (u64, u64) {
     let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
-    let get = |k: &str| s.lines().find(|l| l.starts_with(k)).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse().ok()).unwrap_or(0);
+    let get = |k: &str| {
+        s.lines()
+            .find(|l| l.starts_with(k))
+            .and_then(|l| l.split_whitespace().nth(1))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0)
+    };
     (get("VmRSS:"), get("Threads:"))
 }
 
 fn long_run(hours: f64) {
     let d = dir();
-    let songs: Vec<PathBuf> = (0..4).map(|i| tone(&d, &format!("{i}.wav"), 220.0 * (i + 1) as f32, 0.05 + 0.1 * i as f32, 180.0, if i % 2 == 0 { 48_000 } else { 44_100 })).collect();
+    let songs: Vec<PathBuf> = (0..4)
+        .map(|i| {
+            tone(
+                &d,
+                &format!("{i}.wav"),
+                220.0 * (i + 1) as f32,
+                0.05 + 0.1 * i as f32,
+                180.0,
+                if i % 2 == 0 { 48_000 } else { 44_100 },
+            )
+        })
+        .collect();
     let (player, mut out, events) = Player::new(Settings { crossfade_secs: 3.0, ..Default::default() });
     let total = (hours * 3600.0 * 50.0) as u64;
     let mut id = 0u64;
@@ -412,7 +431,11 @@ fn streamed_songs_of_every_common_kind_play() {
         ("webm", Some("webm"), vec!["-c:a", "libopus", "-f", "webm"]),
         ("opus in ogg", Some("opus"), vec!["-c:a", "libopus", "-f", "ogg"]),
         ("m4a", Some("m4a"), vec!["-c:a", "aac", "-movflags", "+faststart", "-f", "mp4"]),
-        ("m4a in pieces (like YouTube)", Some("m4a"), vec!["-c:a", "aac", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4"]),
+        (
+            "m4a in pieces (like YouTube)",
+            Some("m4a"),
+            vec!["-c:a", "aac", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4"],
+        ),
         ("mp3", Some("mp3"), vec!["-c:a", "libmp3lame", "-f", "mp3"]),
         ("mp3 with no name", None, vec!["-c:a", "libmp3lame", "-f", "mp3"]),
         ("ogg vorbis", Some("ogg"), vec!["-c:a", "libvorbis", "-f", "ogg"]),
@@ -423,7 +446,19 @@ fn streamed_songs_of_every_common_kind_play() {
     {
         let f = d.join(format!("s{k}.bin"));
         let made = std::process::Command::new("ffmpeg")
-            .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-ac", "2", "-ar", "48000"])
+            .args([
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=3",
+                "-ac",
+                "2",
+                "-ar",
+                "48000",
+            ])
             .args(&args)
             .arg(&f)
             .status();
@@ -433,7 +468,10 @@ fn streamed_songs_of_every_common_kind_play() {
         }
         let data = std::fs::read(&f).unwrap();
         let (player, mut out, events) = Player::new(Settings { even_loudness: false, ..Default::default() });
-        player.play(1, Input::Stream { reader: Box::new(OneWay(std::io::Cursor::new(data))), ext: ext.map(str::to_string) });
+        player.play(
+            1,
+            Input::Stream { reader: Box::new(OneWay(std::io::Cursor::new(data))), ext: ext.map(str::to_string) },
+        );
         let began = Instant::now();
         let mut sound = 0;
         while player.busy() && began.elapsed() < Duration::from_secs(10) {

@@ -88,7 +88,10 @@ impl Store {
         )? > 0)
     }
     pub fn message_edit(&self, guild: &str, id: &str, content: &str) -> Result<()> {
-        self.conn().execute("UPDATE backup_messages SET content = ? WHERE guild_id = ? AND message_id = ?", params![content.chars().take(4000).collect::<String>(), guild, id])?;
+        self.conn().execute(
+            "UPDATE backup_messages SET content = ? WHERE guild_id = ? AND message_id = ?",
+            params![content.chars().take(4000).collect::<String>(), guild, id],
+        )?;
         Ok(())
     }
     pub fn message_forget(&self, guild: &str, id: &str) -> Result<()> {
@@ -98,16 +101,34 @@ impl Store {
     /// A channel's saved messages, oldest first.
     pub fn saved_messages(&self, guild: &str, channel: &str) -> Result<Vec<SavedMessage>> {
         let mut st = self.conn().prepare_cached("SELECT message_id, channel_id, author_id, author_name, avatar, content, files, at FROM backup_messages WHERE guild_id = ? AND channel_id = ? ORDER BY at ASC")?;
-        let rows = st.query_map([guild, channel], |r| Ok(SavedMessage { id: r.get(0)?, channel: r.get(1)?, author: r.get(2)?, name: r.get(3)?, avatar: r.get(4)?, content: r.get(5)?, files: r.get(6)?, at: r.get(7)? }))?;
+        let rows = st.query_map([guild, channel], |r| {
+            Ok(SavedMessage {
+                id: r.get(0)?,
+                channel: r.get(1)?,
+                author: r.get(2)?,
+                name: r.get(3)?,
+                avatar: r.get(4)?,
+                content: r.get(5)?,
+                files: r.get(6)?,
+                at: r.get(7)?,
+            })
+        })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
     /// How many messages are saved, and in how many channels.
     pub fn saved_message_count(&self, guild: &str) -> Result<(i64, i64)> {
-        Ok(self.conn().query_row("SELECT COUNT(*), COUNT(DISTINCT channel_id) FROM backup_messages WHERE guild_id = ?", [guild], |r| Ok((r.get(0)?, r.get(1)?)))?)
+        Ok(self.conn().query_row(
+            "SELECT COUNT(*), COUNT(DISTINCT channel_id) FROM backup_messages WHERE guild_id = ?",
+            [guild],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?)
     }
     /// Moves a channel's saved messages to the channel that replaced it (after a restore made it again).
     pub fn saved_messages_move(&self, guild: &str, from: &str, to: &str) -> Result<()> {
-        self.conn().execute("UPDATE backup_messages SET channel_id = ? WHERE guild_id = ? AND channel_id = ?", [to, guild, from])?;
+        self.conn().execute(
+            "UPDATE backup_messages SET channel_id = ? WHERE guild_id = ? AND channel_id = ?",
+            [to, guild, from],
+        )?;
         Ok(())
     }
 }
