@@ -19,8 +19,15 @@ fn admin_posts(out: &[(String, Action)]) -> Vec<String> {
         })
         .collect()
 }
+/// The first admin post's title for this build's update ("Good Boy 4.5.0: The New Year's Update").
 fn this_version() -> String {
-    format!("Good Boy updated to {}", gb_core::botnews::VERSION)
+    use gb_core::botnews::*;
+    let (v, body) = sections(CHANGELOG).into_iter().find(|(v, _)| v == VERSION).unwrap();
+    admin_update(&v, &body, "4.0.0")[0].title.clone().unwrap()
+}
+/// A first admin post for some update (not a continued one).
+fn is_update_title(t: &str) -> bool {
+    t.strip_prefix("Good Boy ").is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit())) && !t.contains("continued")
 }
 
 #[test]
@@ -43,7 +50,7 @@ fn set_up_since_the_last_start_still_hears_about_this_version() {
     bot.settings.set(G, "botnews", "adminChannel", &serde_json::json!(ADMIN)).unwrap();
     let posts = admin_posts(&bot.on_started(1));
     assert_eq!(
-        posts.iter().filter(|t| t.starts_with("Good Boy updated to")).collect::<Vec<_>>(),
+        posts.iter().filter(|t| is_update_title(t)).collect::<Vec<_>>(),
         vec![&this_version()],
         "only this version's notes, not every old one"
     );

@@ -933,7 +933,7 @@ You're not married any more, so there is no family wallet.	Nie jesteś już w zw
 -# Another staff member with the same permission has to approve. The request lasts a day.	-# Musi to zatwierdzić inna osoba z ekipy z tym samym uprawnieniem. Prośba jest ważna przez dzień.
 -# Bets and purchases use your wallet, so coins in the bank are safe from them.	-# Zakłady i zakupy idą z portfela, więc monety w banku są przed nimi bezpieczne.
 -# Cast opens a form to pick where to fish, your rod, bait and tackle.	-# Zarzuć otwiera formularz, w którym wybierasz łowisko, wędkę, przynętę i sprzęt.
--# Change a rule with /automod rule. Staff with the bypass permission are never checked.	-# Zmień zasadę przez /automod rule. Ekipa z uprawnieniem do omijania nigdy nie jest sprawdzana.
+-# Change a rule with /automod rule. Moderators are checked too, unless "Moderators skip AutoMod" is on.	-# Zmień zasadę przez /automod rule. Moderatorzy też są sprawdzani, chyba że włączono „Moderatorzy omijają AutoMod”.
 -# Change anything later on the dashboard. Roles and channels are yours: rename, move or delete them freely.	-# Wszystko możesz później zmienić w panelu. Role i kanały są Twoje: zmieniaj nazwy, przenoś i usuwaj je swobodnie.
 -# Change with /notifications set	-# Zmień przez /notifications set
 -# Check everything works, then you can remove the old bots.	-# Sprawdź, czy wszystko działa, potem możesz usunąć stare boty.
@@ -3617,6 +3617,23 @@ Uploading songs is turned off in this server. Staff can turn it on under Music.	
 That file isn't a song. Upload an MP3, OGG, WAV, FLAC or M4A file.	Ten plik nie jest utworem. Wgraj plik MP3, OGG, WAV, FLAC lub M4A.
 That file is too big. Songs can be up to 25 MB.	Ten plik jest za duży. Utwory mogą mieć do 25 MB.
 {} is already in that playlist.	{} już jest na tej playliście.
+# Counting timeouts and AutoMod for moderators
+Nothing is exempt. Moderators are checked too, unless "Moderators skip AutoMod" is on.	Nic nie jest wyłączone. Moderatorzy też są sprawdzani, chyba że włączono „Moderatorzy omijają AutoMod”.
+Moderators skip AutoMod	Moderatorzy omijają AutoMod
+⚠️ Their message was removed, but Good Boy couldn't punish them further: {}. An admin may need to deal with this.	⚠️ Wiadomość usunięto, ale Good Boy nie mógł ukarać tej osoby bardziej: {}. Może być potrzebny administrator.
+Discord doesn't let any bot time out, kick or ban the server owner	Discord nie pozwala żadnemu botowi wyciszyć, wyrzucić ani zbanować właściciela serwera
+Discord doesn't let any bot time out, kick or ban an administrator	Discord nie pozwala żadnemu botowi wyciszyć, wyrzucić ani zbanować administratora
+their highest role is above Good Boy's (move Good Boy's role higher in Server Settings > Roles)	jej najwyższa rola jest wyżej niż rola Good Boya (przesuń rolę Good Boya wyżej w Ustawieniach serwera > Role)
+⚠️ {}, that's {} breaks in a few minutes. One more and you'll be timed out for {}.	⚠️ {}, to już {} przerwania w kilka minut. Jeszcze jedno i dostaniesz wyciszenie na {}.
+⏳ {} keeps breaking the {}, so they're timed out for {}.	⏳ {} ciągle przerywa {}, więc dostaje wyciszenie na {}.
+⏳ {} keeps breaking the {}, so they can't play for {}.	⏳ {} ciągle przerywa {}, więc nie może grać przez {}.
+⏳ Timed out for breaking the {}	⏳ Wyciszenie za przerywanie: {}
+{} broke the {} in {} {} times in 10 minutes.	{} przerwał(a) {} na {} {} razy w 10 minut.
+Good Boy timed them out for {}. If Discord refused (their highest role is above Good Boy's), they still can't play the {} until then.	Good Boy wyciszył tę osobę na {}. Jeśli Discord odmówił (jej najwyższa rola jest wyżej niż Good Boya), i tak nie może grać w {} do tego czasu.
+Discord doesn't let any bot time out an administrator, so Good Boy only keeps them out of the {} for {}.	Discord nie pozwala żadnemu botowi wyciszyć administratora, więc Good Boy tylko nie dopuszcza tej osoby do gry {} przez {}.
+-# Change or turn this off under Counting in the dashboard.	-# Zmień albo wyłącz to w Liczeniu w panelu.
+count	liczenie
+word chain	łańcuch słów
 # More buttons, titles and small words that fill holes
 A match!	Para!
 About	O czym

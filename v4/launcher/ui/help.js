@@ -286,6 +286,8 @@ window.GBHelp = {
   'moderation.automodAction':
     'What AutoMod does when a rule has no action of its own: delete the message, delete and warn, or delete and time out.',
   'moderation.automodTimeoutMinutes': 'How long AutoMod timeouts last.',
+  'moderation.automodSkipStaff':
+    "Off by default: moderators are checked and punished by AutoMod like everyone else. Turn it on to let anyone with moderator permissions skip AutoMod. Roles given the Skips AutoMod permission always skip it. Discord never lets a bot time out the owner, administrators or anyone above Good Boy's role, so for them AutoMod only removes the message and says so in the log.",
   'moderation.automodScams': 'Removes known scam, phishing and fake-giveaway links.',
   'moderation.automodSpam': 'Catches members who send many messages very fast.',
   'moderation.spamMaxMessages':
@@ -359,6 +361,11 @@ window.GBHelp = {
   'counting.mathMode':
     'When a counting channel is busy (three or more people counting within a couple of minutes), a 2-minute math round can start at random. Counting pauses, the bot asks math problems, and the first right answer earns double XP. Harder and science problems are worth more, and wrong answers never break the count.',
   'counting.mathEveryMinutes': 'The shortest wait between two math rounds in the same channel.',
+  'counting.ruinTimeout':
+    "Members who break the count or word chain again and again within 10 minutes get a warning, then a Discord timeout. While it lasts, their numbers are removed. Two people sending the same number at once, and wrong answers in math mode, never count. Admins can't be timed out by any bot, so they're only kept out of the game.",
+  'counting.ruinLimit': 'How many breaks within 10 minutes lead to a timeout. The warning comes one break before.',
+  'counting.ruinMinutes':
+    'How long the first timeout lasts. Each one after it on the same day is twice as long, up to a day.',
   'engagement.suggestionDoneChannel':
     'When staff approve, finish or deny a suggestion, a copy is posted here so members can see what was decided. Leave empty to skip.',
   'tempvoice.rememberRooms':

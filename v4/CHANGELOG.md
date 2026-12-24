@@ -4,145 +4,169 @@
 <!-- name: The New Year's Update -->
 <!-- tagline: Safer servers, smoother music, an easier dashboard and a lot more to play with. -->
 <!-- members -->
-Happy New Year! This is Good Boy's biggest update yet. Here's what's new for everyone:
+Happy New Year! This is Good Boy's biggest update yet. Here's what's new for everyone.
 
-- **Music** now plays on Good Boy's own sound engine, with no gaps between songs, a real shuffle and album covers. You can make your own playlists right in Discord, upload your own songs again, and find lyrics for more songs.
-- **Poker** is here. Start a Texas Hold'em table for up to 8 people with `/poker` (play money only).
-- **Families** can share a wallet, and three or more people can now marry each other.
-- **Fishing** has an aquarium for the fish you love, junk you can turn into Trash Bait, and luck that lasts forever.
-- **Counting** sometimes turns into a 2-minute math round worth double XP.
-- **Dead chat** pings have over 11,000 new questions to get people talking.
-- **Pictures** can be uploaded straight from your phone or computer, and plural systems can switch who's talking from a pop-up.
-- **Languages:** Good Boy can now speak Polish, Spanish, Brazilian Portuguese, French and German.
-- **Games** are fairer: trivia, Memory and Balloon Rescue pay a little less, so coins keep their value for everyone.
+### MUSIC
+- Music now plays on Good Boy's own sound engine, with no gaps between songs, a real shuffle and album covers.
+- Make your own playlists right in Discord with `/music playlist new`, and add songs with `/music playlist add`.
+- Upload your own songs again (MP3, OGG, WAV, FLAC or M4A, up to 25 MB) with `/music play` or the player's **Add** button.
+- Lyrics are found for more songs, and BandLab links play again.
+
+### NEW STUFF
+- Poker: start a Texas Hold'em table for 2 to 8 people with `/poker` (play money only).
+- Married members share a family wallet, and three or more people can now marry each other.
+- Fishing has an aquarium for the fish you want to keep, junk you can turn into Trash Bait, and luck that lasts forever.
+- Counting sometimes turns into a 2-minute math round worth double XP, and people who keep breaking the count on purpose are timed out.
+- Dead chat pings have over 11,000 new questions to get people talking.
+- Pictures can be uploaded straight from your phone or computer, and plural systems can switch who's talking from a pop-up.
+- Good Boy can now speak Polish, Spanish, Brazilian Portuguese, French and German.
+
+### BALANCING
+- Trivia, Memory and Balloon Rescue pay less, so coins keep their value for everyone.
+  - Trivia: up to 2.1x -> up to 1.35x
+  - Memory: up to 2.5x -> up to 1.4x
+  - Balloon Rescue: up to 2.7x -> up to 1.34x
+- One of these games can win at most 500 coins, and you can win at most 2,500 a day from them.
 <!-- /members -->
 
-**⬇️ Updates work again.** If you're on 4.4.0 or 4.4.1, install this version once by hand. From then on, updates come by themselves again.
+### SECURITY
+- Hacked accounts are stopped. When an account posts the same message with a link, file, @everyone or scam in 3 channels within 90 seconds, Good Boy removes the posts, locks the account for 24 hours until staff check it, and DMs the member how to secure it.
+  - Locking means a timeout plus taking away roles with dangerous permissions (only roles below Good Boy's).
+  - Staff get **Safe**, **Kick** and **Ban** buttons on the alert.
+  - Choose what happens under Moderation, **When an account looks hacked**: lock (default), only remove the posts, or off.
+- Help when the owner's account is stolen. Discord doesn't let any bot lock the server owner, so Good Boy removes their scam posts for a day and tells staff what to do. With anti-nuke on, staff are also warned when the owner's account starts deleting channels or roles fast.
+- Added `/security check`, which scores your server's protection out of 100 and lists what to fix, from risky @everyone permissions to staff roles above Good Boy's.
+  - Most problems have a button that fixes them on the spot.
+- Staff are told when a role gets dangerous permissions such as Administrator, when someone is given such a role, or when a bot is added, with an **Undo it** button.
+  - The person who made the change can't approve it themselves.
+- The server locks itself during an attack. When anti-nuke goes off, every channel is locked, a backup is saved and staff are told.
+  - It opens again by itself after 30 minutes (change this under Moderation, or set it to 0 to wait for staff), or sooner with `/lockdown off`.
+- Added a panic button. `/security panic` locks every text and voice channel, moves everyone who isn't staff out of voice, and pauses invites and DMs between members for a day. `/security calm` undoes all of it.
+- `/lockdown on` now locks voice and stage channels too, and the **empty_voice** option moves everyone who isn't staff out of them. `/lockdown off` puts every channel back exactly as it was.
+- Chat can be put back after a wipe. Good Boy keeps a copy of the newest 200 messages in each channel (change this under Moderation, 0 to 1,000), and a lockdown saves more.
+  - If channels are deleted, `/backup restore` makes them again and posts their messages back under each person's name and picture.
+  - `/backup messages` refills one channel.
+- Added `/server why`, which checks a command or feature step by step and leads with the most likely cause, such as a feature that's off, a missing permission or a deleted channel.
 
-### Security
+### MUSIC
+- Music now plays through AudioHowl, a sound engine we built for Good Boy.
+  - Each song is prepared up to 15 seconds ahead, so a slow download, a short drop in your internet or a busy PC can't break up the sound, even after the bot has run for days.
+  - A dropped connection to the song's site is picked up again where it left off.
+  - In testing it played 24 hours nonstop with no breaks and no growth in memory use.
+- No gaps between songs. The next song is ready before the current one ends, and **Skip** starts the next song straight away.
+- New Music settings:
+  - **Sound style**: flat, bass, vocal, treble, party or night
+  - **Blend each song into the next**: fade songs together like a DJ, for as many seconds as you pick
+  - **Even out loud and quiet songs**: keeps every song at the same volume (on by default)
+- Shuffle is now a real shuffle. It stays on until you turn it off, spreads each artist's songs out instead of bunching them, and mixes in songs added later.
+- The player's **Queue** button now shows pages of songs, and you can pick songs to take out.
+  - Everyone can take out their own songs. DJs can take out any song or clear the queue.
+- Playlists in Discord. Members can make their own playlists without the dashboard.
+  - `/music playlist new` makes one, and `/music playlist add` adds a song by name, by link or straight from what's playing.
+  - `/music playlist list` plays one, and lets you take songs out, rename it or delete it.
+  - Only the person who made a playlist, the DJ role and staff can change it. Each member can make up to 10.
+  - `/music playlists` and `/music save` are now `/music playlist list` and `/music playlist save`.
+- Uploading your own songs is back. `/music play` and the player's **Add** button take an MP3, OGG, WAV, FLAC or M4A file of up to 25 MB.
+  - Uploaded songs can go in playlists too. Good Boy keeps them for good, up to 50 per server.
+  - Staff can turn uploads off under Music.
+- Extra music bots are renamed after your bot, such as "Good Boy Music", or "Good Boy Music 1" and "Good Boy Music 2" when there are more. Bots with a custom name use that name.
 
-**🚨 Hacked accounts are stopped.** When an account starts posting the same scam link or picture in channel after channel, Good Boy removes the posts, locks the account until staff check it, and DMs the member how to secure it. Choose what happens under Moderation, **When an account looks hacked**.
+### LANGUAGES
+- Good Boy now speaks Polish, Spanish, Brazilian Portuguese, French and German.
+  - Pick one under the server's **Language** setting, and Good Boy's replies, buttons, pop-ups and menus switch to it.
+  - Numbers are written the local way, with the right word endings for each number.
+  - Or pick **Each member's Discord language**, and every member gets Good Boy in the language their Discord is set to.
+  - Members whose Discord is in one of these languages also see the command list in it, on any server.
 
-**👑 Help when the owner's account is stolen.** Discord doesn't let any bot lock the server owner, so Good Boy removes their scam posts for a day and tells staff what to do. With anti-nuke on, staff are also warned when the owner's account starts deleting channels or roles fast.
+### BUILD YOUR OWN MODULES
+- The new **Build your own** page makes modules with no code, as rules that read like a sentence.
+  - **When**: a message, someone joining or leaving, a reaction, someone joining or leaving voice, or every few hours
+  - **Only if**: they have a role, the message has certain words, their account is new, a random chance, or not too often
+  - **Then**: send a message, send them a private message, give or take a role, react, delete the message, time them out, or give or take coins
+- Rules can only do what's on these lists, can't hand out roles with powerful permissions, never react to bots, and run at most 20 times a minute.
+- Turn rules on and off from the page or with `/automation`.
 
-**🛡️ Security check-up.** `/security check` scores your server's protection out of 100 and lists what to fix, from risky @everyone permissions to staff roles above Good Boy's. Most problems have a button that fixes them on the spot.
+### SOCIAL ALERTS
+- `/feed add` can now follow a TikTok account, posting each new video and each time they go live.
+- `/feed add` can now follow an Instagram account, posting each new post and reel.
+  - For both, type the name, the @name or a link to the profile.
+  - Neither site has an open feed, so Good Boy reads the same public pages a browser sees. If one of them changes its pages or slows Good Boy down, the check is tried again later, and nothing is posted twice.
+- `/feed add` can now follow an X (Twitter) account, posting each of its own new posts. Replies to other people and reposts are left out.
+  - Posts with a GIF or a video link through vxtwitter.com, so they play right in Discord.
+  - X charges for its own way of reading posts, so Good Boy reads them for free through FxTwitter's public service, with no X account or key needed. Because that service is run by other people, it may stop working at times.
 
-**⚠️ Alerts when someone hands out power.** Staff are told when a role gets dangerous permissions such as Administrator, when someone is given such a role, or when a bot is added, with an **Undo it** button. The person who made the change can't wave it through themselves.
+### OTHER NEW STUFF
+- Poker. `/poker` opens a Texas Hold'em table in the channel for 2 to 8 players.
+  - Press **Join** to sit down with the buy-in, then **Deal**. Your two cards stay private under **My cards**, which also tells you your best hand so far.
+  - Fold, check, call, raise or go all in, with side pots handled for you.
+  - It's play money only, and Good Boy takes no cut of the pot.
+  - A player who runs out of time checks if they can and folds if they can't. **Cash out** puts your chips back in your wallet, and a table left quiet for 30 minutes closes and pays everyone back.
+- Family wallet. Married members now share a wallet, opened from `/bank`. Put coins in or take them out, and see who moved what.
+  - When marriages join, their wallets add together. When someone divorces, they take their fair share with them.
+- Three or more people married together are now a harem. `/family info` shows everyone in it, and the family wallet becomes the harem wallet.
+- Counting math mode. When a counting channel gets busy, a 2-minute math round can start at random.
+  - Counting pauses and Good Boy asks math problems, from quick sums to algebra and science.
+  - The first right answer earns double XP, and harder problems are worth more.
+  - Wrong answers never break the count.
+  - Turn it off or space rounds out in the Counting settings (at least 30 minutes apart by default).
+- Counting now times out people who keep breaking the count or word chain on purpose.
+  - 3 breaks within 10 minutes gives a 10-minute timeout, with a warning one break before. Each timeout that day doubles the last one (up to a day).
+  - While it lasts, their numbers are removed and break nothing.
+  - Two people sending the same number at once, and wrong answers in math mode, never count as a break.
+  - Discord doesn't let any bot time out an administrator, so admins are only kept out of the game for that time.
+  - Change the numbers or turn it off under Counting.
+- The dead chat ping now has 11,386 built-in questions across 20 topics, from gaming, furry and food to cars, anime, travel and "would you rather".
+  - Each server gets its own order, and no question repeats until every one has been asked.
+  - Pick the topics you want in the settings. Your own starters take every other turn.
+  - An **Another question** button under each ping gives a fresh one.
+- Fishing:
+  - Aquarium: move the fish you want to keep from your bag into your aquarium, and the sell buttons leave them alone. It holds 10 fish at first and grows as you level up.
+  - Junk: now and then you reel up junk along with your fish, like an old boot or a tin can. Turn it into Trash Bait in the shop. It costs 25% luck, but the fish you catch with it weigh 25% more.
+  - Lasting luck: finish a place's whole collection for +0.2% luck forever. Big catch counts and finding more kinds of fish add a little more, from +0.02%. See yours in your collection.
+- Anywhere Good Boy asks for a picture, you can now upload one from your phone or computer: plural system members, polls, `/say` messages and custom commands. Pasting a link still works, and uploaded pictures keep showing months later.
+- Plural systems can use `/plural switch` (or the button under `/plural list`) to pick who is talking from a pop-up. The pick holds across the whole server until you switch again, and tags still work for a single message.
 
-**🔒 The server locks itself during an attack.** When anti-nuke goes off, every channel is locked, a backup is saved and staff are told. It opens again by itself after 30 minutes, or sooner with `/lockdown off`.
+### THE DASHBOARD
+- Each module shows only the few settings it needs, as steps that tick off. Everything else is under **Advanced settings**.
+- Press Ctrl+K to find any module or setting and jump straight to it.
+- New member list: see everyone in the server with staff first, and change nicknames and roles, time out, kick or ban, with the same rights you have in Discord. Each action is logged as a case.
+- Make a role menu on the Panels page or the Role menus page, see exactly how it will look, and post it. Change its roles, emojis or limits later, or pick another channel to move it.
+- New Commands page: every command, grouped by module, with new ones marked, plus your server's own custom commands and what they reply.
+- Modules that need setup come first, and you can sort them or pin favorites to the top.
+- Custom colors now reach the side menu, so light themes stay readable. The old Classic look is gone.
 
-**🆘 Panic button.** `/security panic` locks every text and voice channel, moves everyone who isn't staff out of voice, and pauses invites and DMs between members for a day. `/security calm` undoes all of it.
+### BALANCING
+- Skill game payouts were lowered, since good players doubled their bet almost every game.
+  - Trivia: up to 2.1x -> up to 1.35x (the fast-answer bonus needs an answer within 15 seconds)
+  - Memory: up to 2.5x -> up to 1.4x
+  - Balloon Rescue: up to 2.7x -> up to 1.34x
+- New win limits for trivia, Memory and Balloon Rescue: at most 500 coins from one game and 2,500 a day per member.
+  - Change both under Games, or set them to 0 for no limit. The bet itself always comes back.
+- Balloon Rescue words: 97 in 9 groups -> 329 in 11 groups, including games and sports.
 
-**🎙️ Lockdown covers voice.** `/lockdown on` now locks voice and stage channels too, and **empty_voice** moves everyone who isn't staff out of them. `/lockdown off` puts every channel back exactly as it was.
+### CHANGES
+- AutoMod now punishes moderators like everyone else. Before, anyone with moderator permissions was never checked.
+  - Turn on **Moderators skip AutoMod** under Moderation to go back to the old way. Roles given the "Skips AutoMod" permission still skip it.
+  - Discord doesn't let any bot time out, kick or ban the server owner, an administrator or someone whose highest role is above Good Boy's. Their message is still removed, and the AutoMod log says why it stopped there.
+  - Messages in log channels are never checked, so staff can quote a bad message there.
+- Trivia no longer asks a member questions they were asked lately, so answers can't be learned by heart.
+- Commands that could only say "pick something" when run on their own now open a pop-up instead: `/ticket watch add`, `/verify reset`, `/profile edit`, `/tts voice`, `/starboard options`, `/xp boost remove` and `/report`. Quick commands like `/lockdown on` still run straight away.
+- Poll pop-ups ask "more than one?" from a list and take a picture.
+- Feeds that stop working are no longer removed quietly.
+  - Before: a feed that failed for about 12 hours was removed without a word.
+  - Now: after about 5 hours, staff get one note in the staff alerts log (or the bot news admin channel, or else the feed's own channel). Good Boy keeps trying and says so when it works again.
+- Short notes that only you can see, such as "Added to the queue", now go away by themselves after 10 seconds. Anything with buttons, menus, lists or steps stays.
+- When a feature is off, or switched off in a channel, Good Boy now says who can change it and where.
+- Update posts in Discord now use this layout, with members' and admins' notes kept apart and no emoji.
 
-**💾 Chat can be put back after a wipe.** Good Boy keeps a copy of the newest 200 messages in each channel, and a lockdown saves more. If channels are deleted, `/backup restore` makes them again and posts their messages back under each person's name and picture.
-
-**🔎 "Why isn't this working?"** `/server why` checks a command or feature step by step and leads with the most likely cause, such as a feature that's off, a missing permission or a deleted channel.
-
-### Music
-
-**🐺 AudioHowl, our own sound engine.** Music now plays through an engine we built for Good Boy. Each song is got ready up to 15 seconds ahead, so a slow download, a short drop in your internet or a busy PC can't break up the sound, even after the bot has run for days. We played it 24 hours nonstop in testing with no breaks and no slowdown.
-
-**⏭️ No gaps between songs.** The next song is ready before the current one ends, so it follows at once, and **Skip** starts the next song straight away.
-
-**🎚️ Sound style, blending and even volume.** Under Music, pick a **Sound style** (flat, bass, vocal, treble, party or night), blend each song into the next like a DJ, and keep loud and quiet songs at the same volume (on by default).
-
-**🔀 A real shuffle.** Shuffle now stays on until you turn it off, spreads each artist's songs out instead of bunching them, and mixes in songs added later.
-
-**🖼️ Album covers show up.** YouTube songs now use a cover picture that always exists, and songs found by name get their cover once they're found.
-
-**📜 A new queue.** **Queue** on the player now shows pages of songs, and you can pick songs to take out. Everyone can take out their own songs, and DJs can take out any song or clear the queue.
-
-**📂 Playlists right in Discord.** Members can make their own playlists with `/music playlist new` and add songs by name, by link or straight from what's playing with `/music playlist add`. Open `/music playlist list` to play one, take songs out, rename it or delete it. Only the person who made a playlist, and staff, can change it.
-
-**⬆️ Upload your own songs again.** `/music play` and the player's **Add** button take an MP3, OGG, WAV, FLAC or M4A file of up to 25 MB. Uploaded songs can go in playlists too: Good Boy keeps them for good, up to 50 per server. Staff can turn uploads off under Music.
-
-**🎸 BandLab songs play again.** BandLab song and post links are read from BandLab itself, and a song that waited in the queue or a playlist gets a fresh link when it plays.
-
-**🎤 Lyrics for more songs.** Good Boy now cleans up video titles before looking for the words, dropping things like "ft. someone" and "(Official Music Video)", and uses the artist named in the title before the channel that uploaded the video.
-
-**🏷️ Music bots are named for you.** Extra music bots are renamed after your bot, such as "Good Boy Music", or "Good Boy Music 1" and "Good Boy Music 2" when there are more.
-
-### Families and money
-
-**👛 Family wallet.** Married members now share a family wallet. Open it from `/bank`, put coins in or take them out, and see who moved what. When marriages join, their wallets add together. When someone divorces, they take their fair share with them.
-
-**💞 Harems.** Three or more people married together are now a harem. `/family info` shows everyone in it, and the family wallet becomes the harem wallet.
-
-### Dead chat
-
-**💬 Over 11,000 conversation starters.** The dead chat ping now has 11,386 built-in questions across 20 topics, from gaming, furry and food to cars, anime, travel and "would you rather". Each server gets its own order, and no question repeats until every one has been asked. Pick the topics you want in the settings. Your own starters take every other turn, and an **Another question** button under each ping gives a fresh one.
-
-### Counting
-
-**🧮 Math mode.** When a counting channel gets busy, a 2-minute math round can start at random. Counting pauses and Good Boy asks math problems, from quick sums to algebra and science. The first right answer earns double XP, harder problems are worth more, and wrong answers never break the count. Turn it off or space rounds out in the Counting settings.
-
-### Languages
-
-**🌍 Good Boy speaks five more languages: Polish, Spanish, Brazilian Portuguese, French and German.** Pick one under the server's Language setting, and Good Boy's replies, buttons, pop-ups and menus switch to it, with numbers written the local way and the right word endings for each number. Or pick **Each member's Discord language**, and every member gets Good Boy in the language their Discord is set to. Members whose Discord is in one of these languages also see the command list in it, on any server.
-
-### Social alerts
-
-**📱 TikTok and Instagram alerts.** `/feed add` can now follow a TikTok account, posting each new video and each time they go live, and an Instagram account, posting each new post and reel. Type the name, the @name or a link to the profile. Neither site has an open feed, so Good Boy reads the same public pages a browser sees. If one of them changes its pages or slows Good Boy down, the check is simply tried again later, and nothing is posted twice.
-
-**🐦 X (Twitter) alerts.** `/feed add` can follow an X account too, posting each of its own new posts (replies to other people and reposts are left out). Posts with a GIF or a video link through vxtwitter.com, so they play right in Discord. X charges for its own way of reading posts, so Good Boy reads them for free through FxTwitter's public service instead, with no X account or key needed. Because that service is run by other people, it may stop working at times.
-
-**⚠️ Feeds that stop working are no longer dropped quietly.** When a feed's site hasn't answered for about five hours, staff get one plain note in the staff alerts log (or the bot news admin channel, or else the feed's own channel) saying what's wrong. Good Boy keeps trying and says so when it works again. Before, a feed that failed for about half a day was removed without a word.
-
-### Build your own
-
-**🧩 Make modules of your own, with no code.** The new **Build your own** page puts together rules that read like a sentence: *when* something happens (a message, someone joining or leaving, a reaction, someone joining or leaving voice, or every few hours), *only if* some things are true (they have a role, the message has certain words, their account is new, a random chance, not too often), *then* Good Boy does things (sends a message, sends them a private message, gives or takes a role, reacts, deletes the message, times them out, or gives or takes coins). Rules can only do what's on these lists, can't hand out roles with powerful permissions, never react to bots, and run at most 20 times a minute. Turn them on and off from the page or with `/automation`.
-
-### Games and coins
-
-**⚖️ Fairer game payouts.** Trivia, Memory and Balloon Rescue paid good players about double their bet every game, which made coins too easy to get. They now pay a small reward for playing well: trivia up to 1.35x (answer within 15 seconds), Memory up to 1.4x and Balloon Rescue up to 1.34x.
-
-**🧮 Win limits for skill games.** One trivia, Memory or Balloon Rescue game can win at most 500 coins, and a member can win at most 2,500 a day from them. Change both under Games, or set them to 0 for no limit. The bet itself always comes back.
-
-**❓ No repeat trivia questions.** Each member gets questions they haven't been asked lately, so answers can't just be learned by heart.
-
-**🎈 Nine times more words in Balloon Rescue.** It now picks from 329 words in 11 groups, including games and sports.
-
-### Poker
-
-**🃏 Multiplayer poker.** `/poker` opens a Texas Hold'em table in the channel for 2 to 8 players. Press **Join** to sit down with the buy-in, then **Deal**. Your two cards stay private under **My cards**, which also tells you your best hand so far. Fold, check, call, raise or go all in, with side pots handled for you. It's play money only, and Good Boy takes no cut of the pot. A player who runs out of time checks if they can and folds if they can't. **Cash out** puts your chips back in your wallet, and a table left quiet for 30 minutes closes and pays everyone back.
-
-### Fishing
-
-**🐠 Aquarium.** Keep the fish you love. Move them from your bag into your aquarium, and the sell buttons leave them alone. It holds 10 fish at first and grows as you level up.
-
-**🗑️ Junk and Trash Bait.** Now and then you reel up junk along with your fish, like an old boot or a tin can. Turn it into Trash Bait in the shop. It costs you 25% luck, but the fish you catch with it weigh 25% more.
-
-**🍀 Lasting luck.** Finish a place's whole collection for +0.2% luck forever. Big catch counts and finding more kinds of fish add a little more, from +0.02%. See yours in your collection.
-
-### Pictures and plural systems
-
-**🖼️ Upload pictures, no links needed.** Anywhere Good Boy asks for a picture, you can now upload one from your phone or computer: plural system members, polls, `/say` messages and custom commands. Pasting a link still works. Uploaded pictures are kept, so they keep showing months later.
-
-**🔁 Switch who's talking.** Plural systems can use `/plural switch` (or the button under `/plural list`) to pick who is talking from a pop-up. The pick holds across the whole server until you switch again, and tags still work for a single message.
-
-**📝 More pop-ups where they help.** Commands that could only say "pick something" when run on their own now open a pop-up instead: `/ticket watch add`, `/verify reset`, `/profile edit`, `/tts voice`, `/starboard options`, `/xp boost remove` and `/report`. Poll pop-ups ask "more than one?" from a list and take a picture. Quick commands like `/lockdown on` still run straight away.
-
-### The dashboard
-
-**🧭 Easy setup for every module.** Each module shows only the few settings it needs, as steps that tick off. Everything else is under **Advanced settings**.
-
-**🔍 One search for everything.** Press Ctrl+K to find any module or setting and jump straight to it.
-
-**👥 Member list.** See everyone in the server with staff first, and change nicknames and roles, time out, kick or ban, with the same rights you have in Discord. Each action is logged as a case.
-
-**🏷️ Role menus from the dashboard.** Make a role menu on the Panels page or the Role menus page, see exactly how it will look, and post it. Change its roles, emojis or limits later, or pick another channel to move it.
-
-**📋 Commands page.** Every command, grouped by module, with new ones marked, plus your server's own custom commands and what they reply.
-
-**⭐ Modules sorted your way.** Modules that need setup come first, and you can sort them or pin favorites to the top.
-
-**🎨 Your own colors everywhere.** Custom colors now reach the side menu, so light themes stay readable. The old Classic look is gone.
-
-### Smaller fixes
-
-- Short notes that only you can see, such as "Added to the queue", now go away by themselves after 10 seconds.
-- When a feature is off or switched off in a channel, Good Boy now says who can change it and where.
+### FIXES
+- Updates install by themselves again. If you're on 4.4.0 or 4.4.1, install this version once by hand. From then on, updates come by themselves.
+- Fixed music cutting out more and more the longer the bot ran (see AudioHowl under MUSIC).
+- Fixed album covers missing on the bot's player. YouTube songs now use a cover that always exists, and songs found by name get their cover once they're found.
+- Fixed BandLab songs not playing. Links are read from BandLab itself again, and a song that waited in the queue or a playlist gets a fresh link when it plays.
+- Fixed song uploads doing nothing even when **Members can upload songs to play** was on.
+- Fixed lyrics not being found for many YouTube songs. Titles are now cleaned up first (dropping things like "ft. someone" and "(Official Music Video)"), and the artist in the title is tried before the channel that uploaded the video.
+- Fixed the dead chat ping asking the same question several times in a row.
 
 ## 4.4.2
 

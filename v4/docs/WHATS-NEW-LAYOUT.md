@@ -1,6 +1,6 @@
-# What's new: the layout every update follows
+# Update logs: the layout every update follows
 
-The app's What's new page and the GitHub release notes both come from `v4/CHANGELOG.md`. Write each update in the layout below, and the page shows it as a colorful banner, one card for each new feature, and a folded list of smaller fixes.
+Every update's notes live in `v4/CHANGELOG.md`. The same notes become the GitHub release notes, the app's What's new page and the bot's update posts in Discord, so write them once, in the layout below.
 
 ## The layout
 
@@ -8,56 +8,59 @@ The app's What's new page and the GitHub release notes both come from `v4/CHANGE
 ## 4.6.0
 <!-- name: The Spring Update -->
 <!-- tagline: One sentence on what this update is about. -->
-<!-- color: #f5b83d -->
 <!-- members -->
-A short, friendly opening line for members. Here's what's new:
+A short, friendly opening line for members. Here's what's new for everyone.
 
-- **Feature:** one line on what members can do now.
+### NEW STUFF
+- One line on something members can do now.
+
+### BALANCING
+- Daily reward: 100 -> 150 coins
 <!-- /members -->
 
-**🚨 Feature name.** One plain sentence on what it does for people, and where to find it.
-![What it looks like](whatsnew/feature-name.png)
+### TICKETS
+- The headline feature, in one or two plain sentences.
+  - A detail, setting or exact number under it.
+  - Another detail.
 
-**🎵 Another feature.** One plain sentence.
+### OTHER NEW STUFF
+- Added `/command`, which does this.
+- Added a setting under Module, **Setting name**, that does this (off by default).
 
-### A topic (optional)
+### BALANCING
+- Fishing: rare fish chance 2% -> 3%
+- Daily reward: 100 -> 150 coins
 
-**🔍 A feature in that topic.** One plain sentence.
+### CHANGES
+- What works differently now, and how to get the old way back if there is one.
 
-### Smaller fixes
-
-- One line for each fix.
+### FIXES
+- Fixed what was broken, said the way people noticed it.
 ```
 
 ## The rules
 
-1. **The heading is the version number alone**, such as `## 4.6.0`. The update's name goes in the `name` line instead, so the version tools keep working.
-2. **The name and tagline are optional, but big updates should have them.** The name is the banner's title (for example "The New Year's Update"). The tagline is one sentence under it. Without a name, the banner says "Good Boy 4.6.0".
-3. **One card for each new feature.** A card is a paragraph that starts with a bold title ending in a period. Put one emoji at the start of the title; it becomes the card's icon. If you leave it out, the page picks one from the words in the title.
-4. **Keep each card to one or two plain sentences.** Say what people can do now, not how it was built. Use words people know ("time out", "role", "channel"), and put commands in backticks, like `/security check`.
-5. **A picture is optional.** Put `![description](path)` on the line straight after the card it belongs to. Use a screenshot or a short animated picture, about 1200 pixels wide.
-6. **Topics are optional.** A `### Topic` line starts a new row of cards with that heading, such as "The dashboard" or "Music". Use them when an update has more than about six cards.
-7. **Small fixes go last, folded away**, under `### Smaller fixes` as a list with one line each.
-8. **The `color` line is optional.** It changes the banner's glow color. Leave it out to use Good Boy gold.
-9. **The members part is the Discord post for members.** It sits between the members markers and isn't shown on the What's new page. Write a friendly opening line, then a short list of what members can do now. Leave out staff-only things (security, settings, the dashboard): the admin channel gets every feature card on its own. Bot news posts carry no emoji, so don't rely on them.
-10. **Write properly.** Use full sentences, capital letters, correct punctuation and American spelling everywhere, the members post included.
+1. **The heading is the version number alone**, such as `## 4.6.0`. Posts and release notes show it as the big heading. The update's name goes in the `name` line, so the version tools keep working.
+2. **The name and tagline are optional, but big updates should have them.** The name follows the version ("Good Boy 4.6.0: The Spring Update"), and the tagline is one sentence under it.
+3. **Sections are `###` headings in capital letters.** Put the headline feature first, under its own name (such as `### SECURITY` or `### TICKETS`). A big update can give each large area its own section. Then use these, in this order, leaving out any that are empty:
+   - `### OTHER NEW STUFF` for every other new feature
+   - `### BALANCING` for numbers that changed (payouts, chances, limits, timers)
+   - `### CHANGES` for things that work differently now
+   - `### FIXES` for things that were broken
+4. **Each item is one bullet** (`- `), one or two plain sentences on what people can do now or what changed. Add details as sub-bullets indented by two spaces (`  - `). Don't go deeper than one level.
+5. **Give exact numbers, with old and new as `old -> new`**, such as `Trivia: up to 2.1x -> up to 1.35x`. Name the setting and where it is when something can be changed.
+6. **Be specific and complete, not promotional.** Every change people can notice goes in. Say what it does, not how it was built or how great it is.
+7. **No emoji anywhere in the notes.** Bot posts carry none, and the What's new page doesn't need them.
+8. **Write properly.** Full sentences, capital letters, correct punctuation and American spelling. Put commands in backticks, like `/security check`, and buttons and setting names in bold.
+9. **The members part is the members' Discord post.** It sits between the members markers and uses the same layout: a friendly opening line, then short sections (usually NEW STUFF, BALANCING and FIXES) with only what members can see or do. Leave out staff-only things (security, settings, the dashboard). The admin channel gets the whole log.
+10. **A picture is optional.** Put `![description](path)` on the line straight after the item it belongs to. The What's new page shows it; Discord posts and release notes leave it out.
+11. **The `color` line is optional** (`<!-- color: #f5b83d -->`). It changes the What's new banner's glow. Leave it out to use Good Boy gold.
 
-## Example
+## How each place shows it
 
-```md
-## 4.5.0
-<!-- name: The New Year's Update -->
-<!-- tagline: Safer servers, an easier dashboard and a lot more to play with. -->
+- **Admin channel in Discord:** the whole log, section by section, in as many posts as it takes. Long logs are split between sections, and a section too long for one post carries on in the next under "SECTION (continued)". The last post links to the full notes online.
+- **Announcements channel:** the members part only, as one post.
+- **GitHub release notes:** `# 4.6.0: The Spring Update`, the tagline, then every section as a `##` heading.
+- **What's new page in the app:** a banner with the name and tagline, then each section with its bullets and details.
 
-**🚨 Hacked accounts are stopped.** When an account starts posting the same scam everywhere, Good Boy removes the posts and locks it until staff check.
-
-**🛡️ Security check-up.** `/security check` scores your server out of 100 and fixes most problems with one button.
-
-### The dashboard
-
-**🧭 Easy setup for every module.** Each module shows only the few settings it needs, as steps that tick off. Everything else is under Advanced settings.
-
-### Smaller fixes
-
-- Light colors no longer leave the side menu dark.
-```
+Older updates (4.4.2 and before) were written as bold-title paragraphs. They still show correctly everywhere: each paragraph is read as one item.

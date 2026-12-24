@@ -78,6 +78,7 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "strikeLadder", label: "Strike ladder: one step per line, such as \"2 timeout 1d\", \"4 timeout 1w\", \"6 ban 30d\" or \"10 ban\" (empty = use the three numbers above)", kind: Kind::List, default: Fallback::None },
     Def { key: "strikeResetTo", label: "After a ban from the strike ladder, strikes start again from", kind: Kind::Number { min: 0, max: 50 }, default: Fallback::Int(0) },
     Def { key: "automodAction", label: "AutoMod action", kind: Kind::Select(&["delete", "delete-warn", "delete-timeout"]), default: Fallback::Str("delete-warn") },
+    Def { key: "automodSkipStaff", label: "Moderators skip AutoMod", kind: Kind::Toggle, default: Fallback::Bool(false) },
     Def { key: "automodTimeoutMinutes", label: "AutoMod timeout", kind: Kind::Number { min: 1, max: 1440 }, default: Fallback::Int(5) },
     Def { key: "automodScams", label: "Scam and phishing link filter", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "automodSpam", label: "Spam protection", kind: Kind::Toggle, default: Fallback::Bool(false) },
@@ -1375,6 +1376,30 @@ impl Mod<'_> {
         self.data().get("automod:exempt").unwrap_or_else(|| json!({}))
     }
 
+    /// Does AutoMod leave this member alone? Moderators are checked like everyone else unless the server turned on
+    /// "Moderators skip AutoMod". Roles an admin gave the bypass permission to on purpose always skip it.
+    fn skips_automod(&self, m: &Member) -> bool {
+        let given = self.db.get().perm_roles(self.guild, BYPASS.key).unwrap_or_default();
+        if given.iter().any(|r| m.roles.contains(r)) {
+            return true;
+        }
+        self.on("automodSkipStaff") && perms::allowed(self.db, self.guild, m, BYPASS)
+    }
+    /// Why Discord won't let Good Boy time out, kick or ban this member, if it won't.
+    fn untouchable(&self, m: &Member) -> Option<&'static str> {
+        if self.dir.owner(self.guild).as_deref() == Some(m.id.as_str()) {
+            return Some("Discord doesn't let any bot time out, kick or ban the server owner");
+        }
+        if m.perms & perms::ADMINISTRATOR != 0 {
+            return Some("Discord doesn't let any bot time out, kick or ban an administrator");
+        }
+        let mine = self.dir.my_top(self.guild)?;
+        let theirs = m.roles.iter().filter_map(|r| self.dir.role(self.guild, r)).map(|r| r.position).max().unwrap_or(0);
+        (theirs >= mine).then_some(
+            "their highest role is above Good Boy's (move Good Boy's role higher in Server Settings > Roles)",
+        )
+    }
+
     /// The first rule a message breaks, in Good Boy 3's order, or None.
     pub fn detect(&self, ev: &MessageEvent) -> Option<Caught> {
         let text = ev.text.as_str();
@@ -1488,10 +1513,16 @@ impl Mod<'_> {
 
     /// Checks a message and deals with it: removes it, warns or times out, tells the member, and logs it.
     pub fn on_message(&self, ev: &MessageEvent) -> Vec<Action> {
-        if ev.author.bot || perms::allowed(self.db, self.guild, &ev.author, BYPASS) {
+        if ev.author.bot || self.skips_automod(&ev.author) {
+            return Vec::new();
+        }
+        // staff pasting a bad message into a log channel to talk about it
+        if crate::logs::is_log_channel(self.settings, self.guild, &ev.place.channel) {
             return Vec::new();
         }
         let Some(v) = self.detect(ev) else { return Vec::new() };
+        // Discord never lets a bot time out, kick or ban these: their message is still removed and staff are told
+        let untouchable = self.untouchable(&ev.author);
         let rule = am::rule_by_id(v.rule).unwrap();
         let action = self.action_for(rule);
         let mut out = Vec::new();
@@ -1513,9 +1544,19 @@ impl Mod<'_> {
             let c = self.add_case("warn", &ev.author, None, &reason, None, ev.at_ms);
             case = c["id"].as_i64();
             let strikes = self.strikes(&ev.author.id);
-            out.extend(self.ladder(&ev.author, strikes, ev.at_ms).0);
+            let steps = self.ladder(&ev.author, strikes, ev.at_ms).0;
+            if untouchable.is_some() {
+                // the warning still counts; only the step Discord would refuse is left out
+                out.extend(
+                    steps
+                        .into_iter()
+                        .filter(|a| !matches!(a, Action::Timeout { .. } | Action::Kick { .. } | Action::Ban { .. })),
+                );
+            } else {
+                out.extend(steps);
+            }
         }
-        if action == "delete-timeout" {
+        if action == "delete-timeout" && untouchable.is_none() {
             let mins = self.num("automodTimeoutMinutes");
             let c = self.add_case("timeout", &ev.author, None, &reason, Some(in_words(mins * MINUTE)), ev.at_ms);
             case = c["id"].as_i64();
@@ -1560,14 +1601,16 @@ impl Mod<'_> {
             });
         }
         let case_note = case.map(|c| format!(" (case #{c})")).unwrap_or_default();
-        out.extend(crate::logs::to_log(
-            self.settings,
-            self.guild,
-            "automod",
-            Card::new(Area::Moderation)
-                .title("AutoMod")
-                .line(format!("<@{}> in <#{}> - **{}**{case_note}", ev.author.id, ev.place.channel, v.name)),
-        ));
+        let mut card = Card::new(Area::Moderation)
+            .title("AutoMod")
+            .line(format!("<@{}> in <#{}> - **{}**{case_note}", ev.author.id, ev.place.channel, v.name));
+        if let Some(why) = untouchable {
+            card = card.line(format!(
+                "⚠️ Their message was removed, but Good Boy couldn't punish them further: {why}. An admin may need to \
+                 deal with this."
+            ));
+        }
+        out.extend(crate::logs::to_log(self.settings, self.guild, "automod", card));
         out
     }
 
@@ -1756,7 +1799,7 @@ impl Mod<'_> {
                 vec![Action::Reply {
                     card: card
                         .line(
-                            "-# Change a rule with /automod rule. Staff with the bypass permission are never checked.",
+                            "-# Change a rule with /automod rule. Moderators are checked too, unless \"Moderators skip AutoMod\" is on.",
                         )
                         .private(),
                 }]
@@ -1890,7 +1933,8 @@ impl Mod<'_> {
                 if what == "list" {
                     let ex = self.exemption_lines();
                     return private(if ex.is_empty() {
-                        "Nothing is exempt. (Members with the bypass permission are always ignored.)".to_string()
+                        "Nothing is exempt. Moderators are checked too, unless \"Moderators skip AutoMod\" is on."
+                            .to_string()
                     } else {
                         ex.join("\n")
                     });

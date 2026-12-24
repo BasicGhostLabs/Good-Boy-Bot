@@ -249,11 +249,13 @@ pub const NOTES_PAGE: &str = "https://www.basicghostlabs.com/goodboy/updates";
 pub struct Notes {
     pub name: Option<String>,
     pub tagline: Option<String>,
-    /// (topic, its items), in order. Items before the first topic have no topic.
+    /// (section heading, its items), in order. Items before the first heading have none. An item is one top-level
+    /// bullet; its details follow on their own lines as `  - detail`.
     pub groups: Vec<(Option<String>, Vec<String>)>,
+    /// The items of the fixes section (FIXES, or "Smaller fixes" in older notes). They are in `groups` too.
     pub fixes: Vec<String>,
 }
-/// A note's bold title with its emoji taken out, so `**🚨 Hacked accounts are stopped.**` stays bold in Discord.
+/// A note with its emoji taken out, so `**🚨 Hacked accounts are stopped.**` (older notes) stays bold in Discord.
 fn tidy_item(text: &str) -> String {
     let t = no_emoji(text.trim());
     match t.strip_prefix("**").and_then(|r| r.split_once("**")) {
@@ -261,24 +263,28 @@ fn tidy_item(text: &str) -> String {
         None => t,
     }
 }
+fn is_fixes(heading: &str) -> bool {
+    let h = heading.to_lowercase();
+    h == "fixes" || h == "smaller fixes"
+}
+/// Reads an update's notes. The layout is sections (`### SECURITY`) of bullets, each with optional sub-bullets
+/// (`  - detail`). Older notes wrote features as paragraphs starting with a bold title; each paragraph is one item.
 pub fn notes(body: &str) -> Notes {
     let mut n = Notes::default();
     let mut members = false;
-    let mut in_fixes = false;
-    let mut para: Vec<String> = Vec::new();
-    let flush = |para: &mut Vec<String>, n: &mut Notes, in_fixes: bool| {
-        if para.is_empty() {
-            return;
-        }
-        let text = para.join(" ");
-        para.clear();
-        if in_fixes {
-            n.fixes.push(tidy_item(&text));
-        } else {
+    // the item being read, and whether more lines join it (a paragraph, or a bullet that runs on)
+    let mut item: Option<String> = None;
+    let push = |item: &mut Option<String>, n: &mut Notes| {
+        if let Some(text) = item.take() {
             if n.groups.is_empty() {
                 n.groups.push((None, Vec::new()));
             }
-            n.groups.last_mut().unwrap().1.push(tidy_item(&text));
+            let g = n.groups.last_mut().unwrap();
+            let text = text.lines().map(tidy_item).collect::<Vec<_>>().join("\n  - ");
+            if g.0.as_deref().is_some_and(is_fixes) {
+                n.fixes.push(text.clone());
+            }
+            g.1.push(text);
         }
     };
     for raw in body.lines() {
@@ -304,72 +310,77 @@ pub fn notes(body: &str) -> Notes {
         if t.starts_with("![") || t.starts_with("Prototype, not for distribution.") {
             continue;
         }
-        if let Some(topic) = t.strip_prefix("### ").or_else(|| t.strip_prefix("## ")) {
-            flush(&mut para, &mut n, in_fixes);
-            let topic = no_emoji(topic.trim());
-            in_fixes = topic.eq_ignore_ascii_case("smaller fixes") || topic.eq_ignore_ascii_case("fixes");
-            if !in_fixes {
-                n.groups.push((Some(topic), Vec::new()));
-            }
+        if let Some(head) = t.strip_prefix("### ").or_else(|| t.strip_prefix("## ")) {
+            push(&mut item, &mut n);
+            n.groups.push((Some(no_emoji(head.trim())), Vec::new()));
             continue;
         }
         if t.is_empty() {
-            flush(&mut para, &mut n, in_fixes);
+            push(&mut item, &mut n);
             continue;
         }
-        if let Some(item) = t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")) {
-            flush(&mut para, &mut n, in_fixes);
-            para.push(item.to_string());
-            flush(&mut para, &mut n, in_fixes);
+        let indent = raw.len() - raw.trim_start().len();
+        if let Some(text) = t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")) {
+            if let Some(i) = item.as_mut().filter(|_| indent >= 2) {
+                // a detail under the item: kept on its own line
+                i.push('\n');
+                i.push_str(text);
+            } else {
+                push(&mut item, &mut n);
+                item = Some(text.to_string());
+            }
             continue;
         }
-        para.push(t.to_string());
+        // a line that runs on from the one before it
+        match item.as_mut() {
+            Some(i) => {
+                i.push(' ');
+                i.push_str(t);
+            }
+            None => item = Some(t.to_string()),
+        }
     }
-    flush(&mut para, &mut n, in_fixes);
+    push(&mut item, &mut n);
     n.groups.retain(|g| !g.1.is_empty());
     n
 }
-/// The admin channel's posts for one update: every feature, topic by topic, over as many cards as it takes (at most
-/// five), then the smaller fixes, and where to read everything.
+/// The admin channel's posts for one update: the whole log, section by section, split between sections (or between
+/// items of a long section) so every post fits Discord's limit, then where to read it online.
 pub fn admin_update(version: &str, body: &str, from: &str) -> Vec<Card> {
-    const ROOM: usize = 3_400;
-    const MOST: usize = 5;
+    const ROOM: usize = 3_600;
+    const MOST: usize = 10;
     let n = notes(body);
     let mut blocks: Vec<String> = Vec::new();
-    for (topic, items) in &n.groups {
-        let mut block = topic.as_ref().map(|t| format!("### {t}\n")).unwrap_or_default();
+    for (heading, items) in &n.groups {
+        let head = |more: bool| match heading {
+            Some(h) if more => format!("## {h} (continued)\n"),
+            Some(h) => format!("## {h}\n"),
+            None => String::new(),
+        };
+        let mut block = head(false);
+        let mut lines = 0;
         for item in items {
             let line = format!("- {item}\n");
-            if block.len() + line.len() > ROOM && !block.is_empty() {
+            if lines > 0 && block.chars().count() + line.chars().count() > ROOM {
                 blocks.push(block.trim_end().to_string());
-                block = topic.as_ref().map(|t| format!("### {t} (continued)\n")).unwrap_or_default();
+                block = head(true);
+                lines = 0;
             }
             block.push_str(&line);
+            lines += 1;
         }
         blocks.push(block.trim_end().to_string());
     }
-    if !n.fixes.is_empty() {
-        let shown: Vec<String> = n.fixes.iter().take(12).map(|f| format!("- {f}")).collect();
-        let more = n.fixes.len().saturating_sub(12);
-        blocks.push(format!(
-            "### Smaller fixes\n{}{}",
-            shown.join("\n"),
-            if more > 0 {
-                format!("\n- …and {} in the full notes.", crate::card::count(more as i64, "more fix"))
-            } else {
-                String::new()
-            }
-        ));
-    }
-    // blocks into cards
+    // blocks into posts
     let mut pages: Vec<Vec<String>> = vec![Vec::new()];
     let mut used = 0;
     for b in blocks {
-        if used + b.len() > ROOM && !pages.last().unwrap().is_empty() {
+        let size = b.chars().count() + 2;
+        if used + size > ROOM && !pages.last().unwrap().is_empty() {
             pages.push(Vec::new());
             used = 0;
         }
-        used += b.len() + 5;
+        used += size;
         pages.last_mut().unwrap().push(b);
     }
     let cut = pages.len() > MOST;
@@ -379,25 +390,17 @@ pub fn admin_update(version: &str, body: &str, from: &str) -> Vec<Card> {
         .into_iter()
         .enumerate()
         .map(|(k, page)| {
-            let mut card = coloured(0x5865f2).title(if k == 0 {
-                format!("Good Boy updated to {version}")
-            } else {
-                format!("Good Boy {version}, continued ({} of {total})", k + 1)
+            let mut card = coloured(0x5865f2).title(match (&n.name, k) {
+                (Some(name), 0) => format!("Good Boy {version}: {}", no_emoji(name)),
+                (None, 0) => format!("Good Boy {version}"),
+                _ => format!("Good Boy {version}, continued ({} of {total})", k + 1),
             });
             if k == 0 {
-                match (&n.name, &n.tagline) {
-                    (Some(name), Some(tag)) => card = card.line(format!("**{}**\n{}", no_emoji(name), no_emoji(tag))),
-                    (Some(name), None) => card = card.line(format!("**{}**", no_emoji(name))),
-                    (None, Some(tag)) => card = card.line(no_emoji(tag)),
-                    _ => {}
+                if let Some(tag) = &n.tagline {
+                    card = card.line(no_emoji(tag));
                 }
             }
-            for (i, b) in page.into_iter().enumerate() {
-                if i > 0 || k == 0 && (n.name.is_some() || n.tagline.is_some()) {
-                    card = card.line("---");
-                }
-                card = card.line(b);
-            }
+            card = card.line(page.join("\n\n"));
             if k + 1 == total {
                 if cut {
                     card = card.line("There's more in the full notes.");
@@ -815,37 +818,58 @@ mod post_tests {
     fn this_update_posts_cleanly() {
         let (v, body) = sections(CHANGELOG).into_iter().next().unwrap();
         let cards = admin_update(&v, &body, "4.4.2");
-        assert!((1..=5).contains(&cards.len()), "{} admin posts", cards.len());
-        let all: String = cards.iter().map(|c| c.lines.join("\n")).collect::<Vec<_>>().join("\n");
+        assert!((1..=10).contains(&cards.len()), "{} admin posts", cards.len());
         for c in &cards {
             c.check().unwrap();
         }
-        assert!(
-            !all.contains("<!--") && !all.contains("- ** ") && !all.contains("![") && !all.contains("__**"),
-            "{all}"
-        );
+        let all: String = cards.iter().map(|c| c.lines.join("\n")).collect::<Vec<_>>().join("\n");
+        assert!(!all.contains("<!--") && !all.contains("![") && !all.contains("There's more"), "{all}");
+        // every item reaches staff, each section under its heading, and no section is cut off
         let n = notes(&body);
-        let features: usize = n.groups.iter().map(|g| g.1.len()).sum();
-        // every feature reaches staff, unless there were more than five posts' worth
-        assert_eq!(all.matches("\n- **").count() + usize::from(all.starts_with("- **")), features, "{all}");
+        for (heading, items) in &n.groups {
+            if let Some(h) = heading {
+                assert!(all.contains(&format!("## {h}\n")), "{h}");
+            }
+            for item in items {
+                assert!(all.contains(&format!("- {item}")), "missing: {item}");
+            }
+        }
+        assert!(all.contains("\n  - "), "details stay under their item");
         assert!(cards.last().unwrap().lines.last().unwrap().contains(NOTES_PAGE));
         if let Some(m) = member_notes(&body) {
             assert!(m.chars().next().is_some_and(|c| c.is_uppercase()), "members post starts with a capital: {m}");
             assert!(!m.to_lowercase().contains("dashboard") && !m.contains("/security"), "staff things stay out: {m}");
+            assert!(m.contains("### "), "members post uses sections: {m}");
         }
     }
     #[test]
-    fn notes_read_names_topics_and_fixes() {
-        let body = "<!-- name: The Big One -->\n<!-- tagline: Lots. -->\n<!-- members -->\nhi\n<!-- /members -->\n\n**⬇️ First.** It works.\n![pic](a.png)\n\n### Music\n\n**🎵 Songs.** They play\non two lines.\n\n### Smaller fixes\n\n- One.\n- Two.\n";
+    fn notes_read_sections_details_and_older_cards() {
+        let body = "<!-- name: The Big One -->\n<!-- tagline: Lots. -->\n<!-- members -->\nhi\n<!-- /members -->\n\n### MUSIC\n- Songs play\n  on two lines.\n  - Faster: 3s -> 1s\n  - Louder\n- Covers show.\n\n### FIXES\n- One.\n- Two.\n";
         let n = notes(body);
         assert_eq!((n.name.as_deref(), n.tagline.as_deref()), (Some("The Big One"), Some("Lots.")));
         assert_eq!(
             n.groups,
             vec![
+                (
+                    Some("MUSIC".to_string()),
+                    vec![
+                        "Songs play on two lines.\n  - Faster: 3s -> 1s\n  - Louder".to_string(),
+                        "Covers show.".to_string()
+                    ]
+                ),
+                (Some("FIXES".to_string()), vec!["One.".to_string(), "Two.".to_string()]),
+            ]
+        );
+        assert_eq!(n.fixes, ["One.", "Two."]);
+        // older notes: a paragraph with a bold title is one item
+        let old =
+            notes("**⬇️ First.** It works.\n![pic](a.png)\n\n### Music\n\n**🎵 Songs.** They play\non two lines.\n");
+        assert_eq!(
+            old.groups,
+            vec![
                 (None, vec!["**First.** It works.".to_string()]),
                 (Some("Music".to_string()), vec!["**Songs.** They play on two lines.".to_string()])
             ]
         );
-        assert_eq!(n.fixes, ["One.", "Two."]);
     }
 }

@@ -1354,8 +1354,37 @@ fn automod_in_a_server() {
     assert!(caught
         .iter()
         .any(|a| matches!(a, Action::Dm { .. }) && text(a).contains("removed by AutoMod (scam link)")));
-    // moderators are never checked
+    // moderators are punished like everyone else
+    let staff = say(&modr, "free nitro https://discord-gift.ru/x", NOW);
+    assert!(
+        matches!(&staff[0], Action::Delete { .. }) && staff.iter().any(|a| matches!(a, Action::Timeout { .. })),
+        "{staff:?}"
+    );
+    // Discord won't let a bot time out an admin: the message still goes, and staff are told why it stopped there
+    bot.settings.set(G, "moderation", "logChannel", &json!("800000000000000077")).unwrap();
+    let boss = say(&admin, "free nitro https://discord-gift.ru/x", NOW);
+    assert!(matches!(&boss[0], Action::Delete { .. }) && !boss.iter().any(|a| matches!(a, Action::Timeout { .. })));
+    assert!(boss.iter().any(|a| matches!(a, Action::Send { .. }) && text(a).contains("an administrator")), "{boss:?}");
+    // quoting a bad message in a log channel is fine
+    let quoted = bot.on_message(
+        &MessageEvent {
+            guild: G.into(),
+            place: Place::channel("800000000000000077"),
+            author: modr.clone(),
+            id: "7999".into(),
+            text: "they posted https://discord-gift.ru/x".into(),
+            at_ms: NOW,
+            ..Default::default()
+        },
+        &mut |lo, _| lo,
+    );
+    assert!(quoted.is_empty(), "{quoted:?}");
+    bot.settings.set(G, "moderation", "logChannel", &Value::Null).unwrap();
+    // a server can still let its moderators skip AutoMod
+    bot.settings.set(G, "moderation", "automodSkipStaff", &json!(true)).unwrap();
     assert!(say(&modr, "free nitro https://discord-gift.ru/x", NOW).is_empty());
+    assert!(!say(&kai, "free nitro https://discord-gift.ru/x", NOW).is_empty());
+    bot.settings.set(G, "moderation", "automodSkipStaff", &json!(false)).unwrap();
     assert!(say(&kai, "hello there", NOW).is_empty());
 
     // switching rules on with /automod (admins only), and the word filter
@@ -4215,7 +4244,7 @@ fn bot_news_like_good_boy_3() {
     // an update later posts its notes and a draft for members
     let first = news.started("4.0.0", log, &mods, NOW);
     assert!(
-        matches!(first.as_slice(), [Action::Send { card, .. }] if card.title.as_deref() == Some("Good Boy updated to 4.0.0")),
+        matches!(first.as_slice(), [Action::Send { card, .. }] if card.title.as_deref() == Some("Good Boy 4.0.0")),
         "{first:?}"
     );
     let out = news.started("4.0.1", log, &[("levels", "Levels"), ("clips", "Clips channel")], NOW);
@@ -4228,7 +4257,7 @@ fn bot_news_like_good_boy_3() {
             other => format!("{other:?}"),
         })
         .collect();
-    assert!(says[0].starts_with("800000000000000091 Good Boy updated to 4.0.1 - **Big one**"), "{says:?}");
+    assert!(says[0].starts_with("800000000000000091 Good Boy 4.0.1 - **Big one**"), "{says:?}");
     assert!(says[1].contains("Draft for the announcements channel: What's new in Good Boy 4.0.1"), "{says:?}");
     assert!(says[2].contains("A new module is available") && says[2].contains("**clips** · Clips channel"), "{says:?}");
     assert!(news.started("4.0.1", log, &mods, NOW).is_empty(), "nothing twice");
