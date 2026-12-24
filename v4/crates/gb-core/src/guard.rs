@@ -492,7 +492,7 @@ impl Guard<'_> {
             return Vec::new();
         }
         let minutes = self.settings.int(self.guild, MODULE, "autoLockdownMinutes");
-        let until = (minutes > 0).then(|| now + minutes * 60_000);
+        let until = (minutes > 0).then_some(now + minutes * 60_000);
         let me = self.dir.me().unwrap_or_default();
         let reason = match why {
             "raid" => "Automatic: lots of accounts joined at once",

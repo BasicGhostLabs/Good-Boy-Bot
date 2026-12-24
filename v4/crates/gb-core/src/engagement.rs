@@ -970,7 +970,7 @@ impl Engagement<'_> {
     fn cooldown(&self, user: &str, now: i64) -> Option<i64> {
         let cooldown = self.settings.int(self.guild, MODULE, "suggestionCooldownSeconds") * 1000;
         let last = self.data().get(&format!("cool:{user}")).and_then(|v| v.as_i64()).unwrap_or(0);
-        (now - last < cooldown).then(|| (cooldown - (now - last) + 999) / 1000)
+        (now - last < cooldown).then_some((cooldown - (now - last) + 999) / 1000)
     }
     fn submit_suggestion(&self, who: &crate::Member, idea: &str, anonymous: bool, now: i64) -> Vec<Action> {
         let Some(channel) = self.text("suggestionChannel") else {
