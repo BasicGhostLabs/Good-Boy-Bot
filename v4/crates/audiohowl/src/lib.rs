@@ -229,15 +229,28 @@ impl Player {
     pub fn play(&self, id: u64, input: Input) {
         let feed = self.feed(input);
         let mut s = self.lock();
-        let cross = (s.settings.crossfade_secs * RATE as f32) as usize;
-        let fade = if cross > 0 { cross } else { QUICK_FADE };
-        if let Some(old) = s.now.take() {
-            let _ = s.events.send(Event::Ended(old.id));
-            s.fading.push(Fading { song: old, left: fade, total: fade });
+        start(&mut s, Song::new(id, feed));
+    }
+    /// Plays the song got ready with `preload` now (a skip to it), so it starts at once. False when none is ready.
+    pub fn advance(&self) -> bool {
+        let mut s = self.lock();
+        match s.next.take() {
+            Some(next) => {
+                start(&mut s, next);
+                true
+            }
+            None => false,
         }
-        s.fade_in = (cross > 0 && !s.fading.is_empty()).then_some((cross, cross));
-        s.now = Some(Song::new(id, feed));
-        s.paused = false;
+    }
+    /// Forgets the song got ready with `preload`.
+    pub fn forget_next(&self) {
+        if let Some(n) = self.lock().next.take() {
+            n.feed.ctl.stop.store(true, Ordering::Release);
+        }
+    }
+    /// The song got ready to play next, if there is one.
+    pub fn next_id(&self) -> Option<u64> {
+        self.lock().next.as_ref().map(|n| n.id)
     }
     /// Gets the song after this one ready, so it starts with no gap (or crossfades in).
     pub fn preload(&self, id: u64, input: Input) {
@@ -348,6 +361,19 @@ impl std::io::Read for Output {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         Ok(self.read_bytes(buf))
     }
+}
+
+/// What was playing fades out (over the crossfade, or 30 ms) and `song` starts.
+fn start(s: &mut State, song: Song) {
+    let cross = (s.settings.crossfade_secs * RATE as f32) as usize;
+    let fade = if cross > 0 { cross } else { QUICK_FADE };
+    if let Some(old) = s.now.take() {
+        let _ = s.events.send(Event::Ended(old.id));
+        s.fading.push(Fading { song: old, left: fade, total: fade });
+    }
+    s.fade_in = (cross > 0 && !s.fading.is_empty()).then_some((cross, cross));
+    s.now = Some(song);
+    s.paused = false;
 }
 
 fn mix_block(s: &mut State, mix: &mut [f32]) {

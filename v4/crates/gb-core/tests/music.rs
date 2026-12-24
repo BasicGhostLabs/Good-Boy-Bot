@@ -891,3 +891,51 @@ fn picking_a_saved_playlist_shows_its_songs_to_pick_from_or_play_all() {
     press(&format!("mu:plall:{pl}"), &[]);
     bot.players.with(G, |p| assert_eq!(p.queue.len(), 3));
 }
+
+fn preloaded(actions: &[Action]) -> Option<Option<String>> {
+    actions.iter().find_map(|a| match a {
+        Action::Music { cmd: MusicCmd::Preload { track, .. }, .. } => Some(track.as_ref().map(|t| t.title.clone())),
+        _ => None,
+    })
+}
+
+#[test]
+fn the_next_song_is_got_ready_while_one_plays_and_follows_the_queue_and_repeat() {
+    let (_tmp, bot) = bot();
+    let kai = member("1");
+    bot.on_voice(G, &kai, Some(VC), true);
+    let out = play(&bot, &kai, "https://example.com/a.mp3", NOW);
+    // nothing is got ready before the song has started
+    assert_eq!(preloaded(&out), None);
+    play(&bot, &kai, "https://example.com/b.mp3", NOW + 100);
+    let a = uid_playing(&bot);
+    // once it starts, the next song in the queue is got ready
+    let out = bot.on_music(G, 0, Heard::Started(a.clone()), NOW + 1000);
+    assert_eq!(preloaded(&out), Some(Some("b".into())), "{out:?}");
+    // asked only once, not on every change to the card
+    assert_eq!(preloaded(&play(&bot, &kai, "https://example.com/c.mp3", NOW + 2000)), None);
+    // shuffling or removing can change what's next; then the new next song is got ready instead
+    bot.players.with(G, |p| p.queue.swap(0, 1));
+    let out = press(&bot, &kai, "mu:up", NOW + 3000);
+    assert_eq!(preloaded(&out), Some(Some("c".into())), "{out:?}");
+    // repeat one: the same song again
+    let out = music_cmd(&bot, &kai, "repeat", &[("mode", "one")], NOW + 4000);
+    assert_eq!(preloaded(&out), Some(Some("a".into())), "{out:?}");
+    // a play carries the server's sound settings
+    bot.settings.set(G, "music", "eq", &json!("bass")).unwrap();
+    bot.settings.set(G, "music", "crossfade", &json!(4)).unwrap();
+    music_cmd(&bot, &kai, "repeat", &[("mode", "off")], NOW + 5000);
+    let out = bot.on_music(G, 0, Heard::Ended(a), NOW + 6000);
+    let sound = out.iter().find_map(|a| match a {
+        Action::Music { cmd: MusicCmd::Play { sound, .. }, .. } => Some(sound.clone()),
+        _ => None,
+    });
+    assert_eq!(sound, Some(gb_core::music::Sound { eq: "bass".into(), crossfade: 4, even: true }));
+    // the last song: nothing to get ready, so what was got ready is forgotten
+    let c = uid_playing(&bot);
+    let out = bot.on_music(G, 0, Heard::Started(c), NOW + 7000);
+    assert_eq!(preloaded(&out), Some(Some("b".into())), "{out:?}");
+    bot.players.with(G, |p| p.queue.clear());
+    let out = press(&bot, &kai, "mu:up", NOW + 8000);
+    assert_eq!(preloaded(&out), Some(None), "{out:?}");
+}

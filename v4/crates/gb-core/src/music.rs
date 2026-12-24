@@ -78,6 +78,24 @@ pub static SETTINGS: &[Def] = &[
         default: Fallback::Str("off"),
     },
     Def {
+        key: "eq",
+        label: "Sound style",
+        kind: Kind::Select(&["flat", "bass", "vocal", "treble", "party", "night"]),
+        default: Fallback::Str("flat"),
+    },
+    Def {
+        key: "crossfade",
+        label: "Blend each song into the next (seconds)",
+        kind: Kind::Number { min: 0, max: 12 },
+        default: Fallback::Int(0),
+    },
+    Def {
+        key: "evenLoudness",
+        label: "Even out loud and quiet songs",
+        kind: Kind::Toggle,
+        default: Fallback::Bool(true),
+    },
+    Def {
         key: "stay",
         label: "Stay in voice when nothing is playing",
         kind: Kind::Toggle,
@@ -347,6 +365,16 @@ pub enum Heard {
     TtsEnded(u64),
     TtsFailed(u64, String),
 }
+/// How the music sounds (the server's settings).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Sound {
+    /// flat, bass, vocal, treble, party or night
+    pub eq: String,
+    /// Seconds each song blends into the next (0 = none).
+    pub crossfade: u8,
+    /// Loud and quiet songs are evened out.
+    pub even: bool,
+}
 /// What the music module asks the Discord layer to do.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MusicCmd {
@@ -361,6 +389,14 @@ pub enum MusicCmd {
         voice: String,
         track: Box<Track>,
         volume: u8,
+        smooth: bool,
+        filter: String,
+        sound: Sound,
+    },
+    /// Get this song ready to follow the one playing, so it starts with no gap (or blends in). `None` forgets the
+    /// one got ready before.
+    Preload {
+        track: Option<Box<Track>>,
         smooth: bool,
         filter: String,
     },
@@ -409,6 +445,8 @@ pub struct Player {
     pub resume_at: Option<u64>,
     /// When the queue was last written down, so it can carry on after a restart.
     pub saved_ms: i64,
+    /// The song the voice layer was asked to get ready next (its uid).
+    pub preloaded: Option<String>,
 }
 /// Every server's player, in memory.
 #[derive(Default)]
@@ -464,6 +502,20 @@ pub fn audio_file_link(q: &str) -> bool {
         let path = q.split(['?', '#']).next().unwrap_or("");
         path.rsplit('.').next().is_some_and(|ext| AUDIO_EXT.contains(&ext.to_lowercase().as_str()))
     }
+}
+/// The song that will play after the current one, when that can be known now (not for radio, autoplay's pick, or
+/// before the current song has started).
+fn upcoming(p: &Player) -> Option<Track> {
+    let now = p.now.as_ref()?;
+    if p.loading || now.source == "radio" {
+        return None;
+    }
+    let next = match p.repeat {
+        "one" => Some(now.clone()),
+        "all" => p.queue.first().cloned().or_else(|| Some(now.clone())),
+        _ => p.queue.first().cloned(),
+    }?;
+    (next.source != "radio").then_some(next)
 }
 /// Next in the repeat cycle.
 pub fn next_repeat(r: &str) -> &'static str {
@@ -597,6 +649,27 @@ impl Music<'_> {
             .filter(|f| matches!(f.as_str(), "bassboost" | "nightcore" | "slowed"))
             .unwrap_or_else(|| "off".into())
     }
+    fn sound(&self) -> Sound {
+        Sound {
+            eq: self.settings.text(self.guild, MODULE, "eq").unwrap_or_else(|| "flat".into()),
+            crossfade: self.settings.int(self.guild, MODULE, "crossfade").clamp(0, 12) as u8,
+            even: self.settings.bool(self.guild, MODULE, "evenLoudness"),
+        }
+    }
+    /// Asks the voice layer to get the song after this one ready, when that has changed (a song was added, removed,
+    /// moved or shuffled, or repeat was changed).
+    fn plan_next(&self) -> Option<Action> {
+        let want = self.players.with(&self.key(), |p| {
+            let upcoming = upcoming(p);
+            let uid = upcoming.as_ref().map(|t| t.uid.clone());
+            if uid == p.preloaded || p.voice.is_none() || (p.now.is_none() && p.preloaded.is_none()) {
+                return None;
+            }
+            p.preloaded = uid;
+            Some(upcoming)
+        })?;
+        Some(self.music(MusicCmd::Preload { track: want.map(Box::new), smooth: self.smooth(), filter: self.filter() }))
+    }
     fn smooth(&self) -> bool {
         self.settings.bool(self.guild, MODULE, "smooth")
     }
@@ -729,6 +802,7 @@ impl Music<'_> {
         if self.slot != 0 {
             out.extend(edit(&self.as_slot(0), "player"));
         }
+        out.extend(self.plan_next());
         out
     }
 
@@ -761,12 +835,15 @@ impl Music<'_> {
         p.paused_ms = 0;
         p.idle_since = None;
         p.loading = true;
+        // the voice layer forgets what it got ready when a song is played; it is asked again once this one starts
+        p.preloaded = None;
         Some(self.music(MusicCmd::Play {
             voice,
             track: Box::new(t),
             volume: self.volume(),
             smooth: self.smooth(),
             filter: self.filter(),
+            sound: self.sound(),
         }))
     }
 

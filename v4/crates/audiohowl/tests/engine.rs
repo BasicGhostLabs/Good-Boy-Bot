@@ -97,6 +97,7 @@ fn a_song_plays_to_the_end_with_no_gaps() {
 
 #[test]
 fn songs_at_other_rates_come_out_at_48khz_and_the_right_length() {
+    let _alone = alone();
     let d = dir();
     let song = tone(&d, "b.wav", 440.0, 0.3, 4.0, 44_100);
     let (player, mut out, events) = Player::new(Settings { even_loudness: false, ..Default::default() });
@@ -391,4 +392,89 @@ fn one_hour_nonstop_stays_the_same() {
 fn twenty_four_hours_nonstop_stays_the_same() {
     let _alone = alone();
     long_run(24.0);
+}
+
+/// A reader that can't jump around, like a download in progress.
+struct OneWay(std::io::Cursor<Vec<u8>>);
+impl Read for OneWay {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = buf.len().min(4096);
+        self.0.read(&mut buf[..n])
+    }
+}
+
+/// The kinds of audio music sites and links send, played as they download (when ffmpeg is here to make them).
+#[test]
+fn streamed_songs_of_every_common_kind_play() {
+    let _alone = alone();
+    let d = dir();
+    for (k, (name, ext, args)) in [
+        ("webm", Some("webm"), vec!["-c:a", "libopus", "-f", "webm"]),
+        ("opus in ogg", Some("opus"), vec!["-c:a", "libopus", "-f", "ogg"]),
+        ("m4a", Some("m4a"), vec!["-c:a", "aac", "-movflags", "+faststart", "-f", "mp4"]),
+        ("m4a in pieces (like YouTube)", Some("m4a"), vec!["-c:a", "aac", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4"]),
+        ("mp3", Some("mp3"), vec!["-c:a", "libmp3lame", "-f", "mp3"]),
+        ("mp3 with no name", None, vec!["-c:a", "libmp3lame", "-f", "mp3"]),
+        ("ogg vorbis", Some("ogg"), vec!["-c:a", "libvorbis", "-f", "ogg"]),
+        ("flac", Some("flac"), vec!["-c:a", "flac", "-f", "flac"]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let f = d.join(format!("s{k}.bin"));
+        let made = std::process::Command::new("ffmpeg")
+            .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-ac", "2", "-ar", "48000"])
+            .args(&args)
+            .arg(&f)
+            .status();
+        if !made.is_ok_and(|s| s.success()) {
+            eprintln!("skipped {name}: ffmpeg could not make it");
+            continue;
+        }
+        let data = std::fs::read(&f).unwrap();
+        let (player, mut out, events) = Player::new(Settings { even_loudness: false, ..Default::default() });
+        player.play(1, Input::Stream { reader: Box::new(OneWay(std::io::Cursor::new(data))), ext: ext.map(str::to_string) });
+        let began = Instant::now();
+        let mut sound = 0;
+        while player.busy() && began.elapsed() < Duration::from_secs(10) {
+            if player.stats().buffered_secs < 0.2 && !player.stats().decoded_all {
+                std::thread::sleep(Duration::from_millis(1));
+                continue;
+            }
+            if rms(&piece(&mut out)) > 0.05 {
+                sound += 1;
+            }
+        }
+        let ev = drain(&events);
+        assert!(ev.contains(&Event::Started(1)), "{name}: {ev:?}");
+        assert!(sound >= 140, "{name}: only {sound} pieces of sound out of 150");
+    }
+}
+
+/// Skipping to a song that was got ready ahead starts it at once.
+#[test]
+fn skipping_to_the_song_got_ready_starts_it_at_once() {
+    let _alone = alone();
+    let d = dir();
+    let a = tone(&d, "a.wav", 300.0, 0.3, 20.0, 48_000);
+    let b = tone(&d, "b.wav", 600.0, 0.3, 20.0, 48_000);
+    let (player, mut out, events) = Player::new(Settings { even_loudness: false, ..Default::default() });
+    player.play(1, Input::File(a));
+    player.preload(2, Input::File(b));
+    wait_ready(&player);
+    std::thread::sleep(Duration::from_millis(100));
+    for _ in 0..10 {
+        piece(&mut out);
+    }
+    assert_eq!(player.next_id(), Some(2));
+    assert!(player.advance());
+    assert_eq!(player.next_id(), None);
+    // after the 30 ms fade, the new song is already there
+    piece(&mut out);
+    piece(&mut out);
+    assert!(rms(&piece(&mut out)) > 0.1);
+    assert_eq!(player.position().map(|p| p.0), Some(2));
+    let ev = drain(&events);
+    assert_eq!(ev, vec![Event::Started(1), Event::Ended(1), Event::Started(2)]);
+    assert!(!player.advance());
 }

@@ -1934,7 +1934,9 @@ name = "gb-discord"
 version = "4.4.2"
 dependencies = [
  "async-trait",
+ "audiohowl",
  "base64 0.21.7",
+ "bytes",
  "chacha20poly1305",
  "ed25519-dalek",
  "fastrand",

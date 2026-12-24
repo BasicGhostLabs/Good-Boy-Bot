@@ -7293,6 +7293,8 @@
     quiet: 'A message with no ping',
     card: 'A picture card',
     plain: 'Plain text',
+    flat: 'Flat (as it was made)',
+    night: 'Night (softer)',
   };
   // a choice with no words of its own still reads like a sentence: "auto-detect" shows as "Auto detect"
   const choiceWords = (x) =>

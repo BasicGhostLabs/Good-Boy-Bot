@@ -31,6 +31,7 @@ mod feeds;
 pub mod hub;
 mod lookup;
 pub mod speech;
+mod stream;
 mod voice;
 pub use lookup::{find_ytdlp, search_songs};
 mod links;

@@ -380,6 +380,12 @@ window.GBHelp = {
   'music.stations':
     'Internet radio stations members can play, one per line as "Name | stream link". Only add stations that allow it.',
   'music.filter': 'A sound effect on downloaded songs: bass boost, nightcore (faster and higher) or slowed.',
+  'music.eq':
+    'How the music is shaped: flat (as it was made), bass (more low end), vocal (clearer voices), treble (brighter), party (more bass and sparkle) or night (softer highs and lows, easy on the ears late at night). Starts with the next song.',
+  'music.crossfade':
+    'Each song fades into the next over this many seconds, like a DJ mix. 0 plays them back to back with no gap.',
+  'music.evenLoudness':
+    'Quiet songs are turned up and loud ones down, so you don\'t have to keep changing the volume between songs.',
   'music.stay': 'The bot stays in voice even when nothing plays (24/7).',
   'music.voteSkip': 'Listeners can vote to skip a song someone else added.',
   'music.voteSkipPercent': 'How many of the people in voice must vote before the song is skipped.',
