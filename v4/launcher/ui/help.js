@@ -42,7 +42,7 @@ window.GBHelp = {
     'When a module members can use is turned on for the first time, posts a short introduction to it in the announcements channel.',
   // games
   'core.language':
-    'The language Good Boy writes in on this server. Polski switches replies, buttons, pop-ups and menus to Polish. "Each member\'s Discord language" (auto) answers each member in the language their Discord is set to, and English for everyone else. Text that isn\'t translated yet stays in English.',
+    "The language Good Boy writes in on this server: English, Polski (Polish), Español (Spanish), Português (Brasil) (Brazilian Portuguese), Français (French) or Deutsch (German). It switches replies, buttons, pop-ups and menus. \"Each member's Discord language\" (auto) answers each member in the language their Discord is set to, and English for anyone whose language isn't one of these. Text that isn't translated yet stays in English.",
   'games.slotsEnabled': 'Turns the slots game on or off for this server.',
   'games.blackjackEnabled': 'Turns blackjack on or off for this server.',
   'games.coinflipEnabled': 'Turns coin flip on or off for this server.',

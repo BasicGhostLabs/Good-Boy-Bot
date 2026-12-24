@@ -41,3 +41,32 @@ fn the_server_language_decides() {
     gb_core::lang::localize(&bot.settings, G, Some("pl"), &mut out);
     assert!(words(&out).starts_with("Reputacja"));
 }
+
+#[test]
+fn every_language_can_be_picked_and_auto_finds_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let bot = Bot::new(Store::create(tmp.path().join("eclipse.db")).unwrap());
+    bot.on_server(G, "Ghost Town");
+    let cases = [
+        ("es", "es-419", "Reputación | Gira la tragaperras | Página"),
+        ("pt-BR", "pt-BR", "Reputação | Gire o caça-níqueis | Página"),
+        ("fr", "fr", "Réputation | Lancer la machine à sous | Page"),
+        ("de", "de", "Ruf | Dreh am Spielautomaten | Seite"),
+    ];
+    for (code, _, want) in cases {
+        bot.settings.set(G, "core", "language", &json!(code)).unwrap();
+        let mut out = reply();
+        gb_core::lang::localize(&bot.settings, G, None, &mut out);
+        assert_eq!(words(&out), want, "{code} picked for the server");
+    }
+    bot.settings.set(G, "core", "language", &json!("auto")).unwrap();
+    for (_, locale, want) in cases {
+        let mut out = reply();
+        gb_core::lang::localize(&bot.settings, G, Some(locale), &mut out);
+        assert_eq!(words(&out), want, "{locale} member with auto");
+    }
+    // Spanish from Spain uses the same list as Latin American Spanish
+    let mut out = reply();
+    gb_core::lang::localize(&bot.settings, G, Some("es-ES"), &mut out);
+    assert!(words(&out).starts_with("Reputación"));
+}

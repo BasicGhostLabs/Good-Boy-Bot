@@ -47,10 +47,10 @@ Warn, time out, kick, ban (for good or for a while), purge, each member's histor
 Welcome and goodbye messages with a picture, roles given back to members who return, verification with an optional captcha, profile roles, introductions, birthdays and AFK. Needs Server Members on the bot's page. /greeting, /images, /verify, /profile, /introduce, /birthday, /afk.	Wiadomości powitalne i pożegnalne z obrazkiem, role oddawane członkom, którzy wracają, weryfikacja z opcjonalną captchą, role z profilu, przedstawienie się, urodziny i AFK. Wymaga Server Members na stronie bota. /greeting, /images, /verify, /profile, /introduce, /birthday, /afk.
 Buttons or a dropdown for members to pick roles, reaction roles, roles given on join, roles while playing a game, and roles that run out. /rolemenu, /reactionrole, /autorole, /gamerole.	Przyciski lub lista rozwijana do wybierania ról, role za reakcje, role na start, role podczas grania w grę i role, które wygasają. /rolemenu, /reactionrole, /autorole, /gamerole.
 Tickets with categories and urgency, popups, a staff watch log for reports, required close notes, transcripts, ratings and a history. /ticket.	Zgłoszenia z kategoriami i pilnością, formularze, dziennik obserwacji dla ekipy, wymagane notatki przy zamknięciu, zapisy rozmów, oceny i historia. /ticket.
-Private reminders and team reminders that notify roles, once or repeating. /remind.	Prywatne przypomnienia i przypomnienia zespołu, które pingują role, jednorazowe lub powtarzane. /remind.
+Private reminders and team reminders that notify roles, once or repeating. /remind.	Przypomnienia prywatne i zespołowe, które pingują role, jednorazowe lub cykliczne. /remind.
 A card with an Enter button, winners drawn fairly when time is up, rerolls, and coin prizes paid by themselves. /giveaway.	Karta z przyciskiem Dołącz, uczciwe losowanie zwycięzców po czasie, ponowne losowanie i nagrody w monetach wypłacane automatycznie. /giveaway.
 Your own commands such as ?rules, and replies when someone says a phrase. /tags. Needs Message Content.	Twoje własne komendy, np. ?rules, i odpowiedzi, gdy ktoś napisze daną frazę. /tags. Wymaga Message Content.
-Counting channels and word chain, with records and top players. /counting. Needs Message Content.	Kanały liczenia i łańcuch słów, z rekordami i najlepszymi graczami. /counting. Wymaga Message Content.
+Counting channels and word chain, with records and top players. /counting. Needs Message Content.	Kanały liczenia i łańcuch słów, z rekordami i najlepszymi. /counting. Wymaga Message Content.
 Magic 8-ball, dice, ship two members, conversation topics, and party games: would you rather, truth or dare, never have I ever. /fun.	Magiczna kula, kości, shipowanie dwóch członków, tematy do rozmowy i gry towarzyskie: co wolisz, prawda czy wyzwanie, nigdy przenigdy. /fun.
 A gaming profile members control: favorite games, platforms, availability, linked game names, and who sees each part. One card per person, the same in every server, with games and platforms picked up from their Discord status (the server and the member can switch that off), a code to move the card to another Good Boy, and a way to find players of a game. /id.	Profil gracza, nad którym członek ma kontrolę: ulubione gry, platformy, dostępność, połączone nicki z gier i to, kto widzi każdą część. Jedna karta na osobę, taka sama na każdym serwerze, z grami i platformami pobieranymi ze statusu Discorda (serwer i członek mogą to wyłączyć), kod do przeniesienia karty do innego Good Boya i sposób na znalezienie graczy danej gry. /id.
 Counts messages, voice time and reactions (never message text) for member stats, leaderboards, weekly recaps, inactive-member clean-up and counter channels. /stats, /counter.	Liczy wiadomości, czas na głosowym i reakcje (nigdy treść wiadomości) do statystyk członków, rankingów, tygodniowych podsumowań, sprzątania nieaktywnych członków i kanałów z licznikami. /stats, /counter.
@@ -58,7 +58,7 @@ Announcements (also scheduled and repeating), polls and suggestions on one votin
 Join-to-create voice rooms with full controls, plus event hubs that sort players into teams with their own voice rooms. /room, /voicehub.	Kanały głosowe tworzone po dołączeniu, z pełną kontrolą, oraz centra wydarzeń, które dzielą graczy na drużyny z własnymi kanałami głosowymi. /room, /voicehub.
 Speaks messages in voice channels with a queue, per-member voices, a no-mic channel read aloud, auto-leave and diagnostics. /tts.	Czyta wiadomości na kanałach głosowych, z kolejką, głosami dla każdego członka, kanałem bez mikrofonu czytanym na głos, automatycznym wychodzeniem i diagnostyką. /tts.
 Follow YouTube, Twitch, TikTok, Instagram, Kick, Bluesky, Mastodon, Reddit, GitHub and RSS in a channel; Minecraft status; inbound webhooks. /feed, /minecraft, /webhook.	Śledź YouTube, Twitch, TikTok, Instagram, Kick, Bluesky, Mastodon, Reddit, GitHub i RSS na kanale; status serwera Minecraft; przychodzące webhooki. /feed, /minecraft, /webhook.
-Turn any message into a shareable image quote (right-click a message > Apps, or /quote).	Zamień dowolną wiadomość w obrazek z cytatem do udostępnienia (prawy klik na wiadomości > Aplikacje lub /quote).
+Turn any message into a shareable image quote (right-click a message > Apps, or /quote).	Zamień wiadomość w obrazek z cytatem (prawy klik na wiadomości > Aplikacje lub /quote).
 Looking-for-group posts with Join/Leave buttons, slots, start times, optional voice channels, and opt-in reminders. /party.	Ogłoszenia szukania drużyny z przyciskami Dołącz/Wyjdź, miejscami, godzinami startu, opcjonalnymi kanałami głosowymi i przypomnieniami na życzenie. /party.
 Posts bot updates and new modules: everything to the admin channel, member news to announcements. /botnews.	Publikuje nowości o bocie i nowe moduły: wszystko na kanał adminów, wiadomości dla członków w ogłoszeniach. /botnews.
 A game-clips channel that runs itself: votes, Best clips reposts, clip of the week with coins. /clips.	Kanał z klipami z gier, który działa sam: głosy, przypinanie najlepszych klipów, klip tygodnia z monetami. /clips.
@@ -408,7 +408,7 @@ Set the sticky message for a channel	Ustaw przyklejoną wiadomość na kanale
 Remove a channel's sticky message	Usuń przyklejoną wiadomość z kanału
 Every sticky message	Wszystkie przyklejone wiadomości
 Move from Carl-bot, MEE6, Dyno, YAGPDB and others without setting everything up again (admins)	Przenieś się z Carl-bota, MEE6, Dyno, YAGPDB i innych bez ustawiania wszystkiego od nowa (admini)
-Look at what the old bots left in this server and pick what to bring over (nothing changes yet)	Zobacz, co stare boty zostawiły na tym serwerze, i wybierz, co przenieść (jeszcze nic się nie zmienia)
+Look at what the old bots left in this server and pick what to bring over (nothing changes yet)	Zobacz, co stare boty zostawiły na serwerze, i wybierz, co przenieść (jeszcze nic się nie zmienia)
 name, then the reply under it; --- on its own line between commands	nazwa, potem odpowiedź pod nią; --- w osobnej linii między komendami
 The user	Użytkownik
 Reason - leave empty to type it in a popup	Powód - zostaw puste, żeby wpisać go w formularzu
@@ -3556,3 +3556,116 @@ Use an Instagram name like `@creator` or an instagram.com link.	Użyj nazwy Inst
 tiktok - TikTok videos and lives	tiktok - Filmy i transmisje na TikToku
 instagram - Instagram posts and reels	instagram - Posty i rolki na Instagramie
 youtube, twitch, tiktok, instagram, kick, bluesky, reddit, rss…	youtube, twitch, tiktok, instagram, kick, bluesky, reddit, rss…
+# More buttons, titles and small words that fill holes
+A match!	Para!
+About	O czym
+Accept application	Przyjmij zgłoszenie
+Accept trade	Przyjmij wymianę
+Add a ticket button	Dodaj przycisk zgłoszeń
+Add to the watch log	Dodaj do listy obserwowanych
+Added	Dodano
+Allowed domains	Dozwolone domeny
+Announcement	Ogłoszenie
+Appeal	Odwołanie
+Application	Zgłoszenie
+Approve appeal	Przyjmij odwołanie
+Basic features are off	Podstawowe funkcje są wyłączone
+Battle	Walcz
+Block	Zablokuj
+Bring levels from another bot	Przenieś poziomy z innego bota
+Build a message	Zbuduj wiadomość
+Call {}	Sprawdź {}
+Cast your line	Zarzuć wędkę
+Catch it!	Złap go!
+Challenge	Wyzwanie
+Channels with the same name	Kanały o tej samej nazwie
+Check	Czekaj
+Claim	Przejmij
+Claimed.	Przejęte.
+Clear the queue	Wyczyść kolejkę
+Close ticket	Zamknij zgłoszenie
+Congratulations	Gratulacje
+Counting	Liczenie
+Daily word	Słowo dnia
+Deal	Rozdaj
+Deny appeal	Odrzuć odwołanie
+Deny application	Odrzuć zgłoszenie
+Ended	Zakończony
+Enter	Weź udział
+Everyone has powers they should not	Wszyscy mają uprawnienia, których nie powinni mieć
+Fight!	Walcz!
+Find players	Znajdź graczy
+Future	Przyszłe
+Goodbye	Pożegnanie
+Harem wallet	Portfel haremu
+Heads	Orzeł
+I understand, turn them on	Rozumiem, włącz je
+It's already paused.	Już jest wstrzymane.
+It's already playing.	Już gra.
+Introduce yourself	Przedstaw się
+Join ({})	Dołącz ({})
+Jump to it	Przejdź do niego
+Jump to message	Przejdź do wiadomości
+Load settings	Wczytaj ustawienia
+Lock sign-ups	Zamknij zapisy
+Mentioned	Wspomniany
+New	Nowe
+New announcement	Nowe ogłoszenie
+New event	Nowe wydarzenie
+New poll	Nowa ankieta
+New role menu	Nowe menu ról
+New winner	Nowy zwycięzca
+Next hand	Następne rozdanie
+No longer ignoring	Już nie ignoruję
+No moderation log	Brak logu moderacji
+No verification	Brak weryfikacji
+Now ignoring	Teraz ignoruję
+On	Włączone
+Off	Wyłączone
+on	włączone
+off	wyłączone
+quiet	wyciszone
+working again	znowu działa
+folded	spasował(a)
+checked	czeka
+hungry	głodny
+in the mood	w nastroju
+Panel: a button each	Panel: osobny przycisk dla każdego
+Panel: one button + menu	Panel: jeden przycisk + menu
+Partner	Partner
+Partners	Partnerzy
+Pause	Pauza
+Pick two cards	Wybierz dwie karty
+Ping a role for this party	Oznacz rolę dla tej grupy
+Released.	Zwolnione.
+Removed	Usunięto
+Roles with the same name	Role o tej samej nazwie
+Save pictures to the gallery	Zapisz obrazki w galerii
+Schedule an announcement	Zaplanuj ogłoszenie
+Set up verification	Skonfiguruj weryfikację
+Sign-ups are locked.	Zapisy są zamknięte.
+Start an event hub	Załóż centrum wydarzenia
+Tails	Reszka
+Take out my songs	Usuń moje utwory
+Team reminder	Przypomnienie dla drużyny
+Tenor GIFs (optional)	GIF-y z Tenor (opcjonalnie)
+This event has ended.	To wydarzenie się zakończyło.
+This server	Ten serwer
+Ticket panel	Panel zgłoszeń
+Trade	Wymień
+Turn off	Wyłącz
+Turn on	Włącz
+Turn them off	Wyłącz je
+Turned on, but not finished	Włączone, ale niedokończone
+Twitch keys (for live alerts)	Klucze Twitcha (do powiadomień o transmisjach)
+Unclaim	Oddaj
+Unlock sign-ups	Otwórz zapisy
+Updated	Zaktualizowano
+Verification code	Kod weryfikacyjny
+View rank card	Zobacz kartę rangi
+Weekly challenge	Wyzwanie tygodnia
+Welcome	Powitanie
+Welcome and goodbye pictures	Obrazki powitań i pożegnań
+Word chain	Łańcuch słów
+Your Eclipse ID	Twój Eclipse ID
+Your rank card	Twoja karta rangi

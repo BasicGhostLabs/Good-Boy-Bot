@@ -13,11 +13,16 @@
 //!
 //! `{}` holds whatever the code puts there (a number, a name). The translation uses `{}` in the same order, or
 //! `{1}`, `{2}` to put them in another order. `{1|one|few|many}` picks the word that goes with the number in hole 1
-//! (Polish has three forms: 1 ryba, 2 ryby, 5 ryb). What fills a hole is translated too when it is on the list
+//! (Polish has three forms: 1 ryba, 2 ryby, 5 ryb). Languages with two forms write the second one twice:
+//! `{1|día|días|días}`. What fills a hole is translated too when it is on the list
 //! (a rarity, a module name), and numbers are written the local way (1 000 and 2,5 in Polish).
 //!
 //! Discord's own command list uses the same lists: each command's description is sent with its translations, so
-//! members whose Discord is set to Polish see Polish descriptions in any server.
+//! members whose Discord is set to Polish, Spanish, Portuguese, French or German see the descriptions in their
+//! language in any server.
+//!
+//! Every list has the same English side, line for line, as the Polish one; a test checks it. To add a line, add it
+//! to every list.
 
 use crate::settings::{Def, Fallback, Kind};
 use crate::{Action, Card};
@@ -28,10 +33,17 @@ use std::sync::OnceLock;
 pub const MODULE: &str = "core";
 #[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
-    Def { key: "language", label: "Language", kind: Kind::Select(&["en", "pl", "auto"]), default: Fallback::Str("en") },
+    Def { key: "language", label: "Language", kind: Kind::Select(&["en", "pl", "es", "pt-BR", "fr", "de", "auto"]), default: Fallback::Str("en") },
 ];
-/// (code, name in that language, Discord's locale for it, the list).
-pub const LANGUAGES: &[(&str, &str, &str, &str)] = &[("pl", "Polski", "pl", include_str!("../assets/lang/pl.tsv"))];
+/// (code, name in that language, Discord's locales for it, the list).
+#[rustfmt::skip]
+pub const LANGUAGES: &[(&str, &str, &[&str], &str)] = &[
+    ("pl", "Polski", &["pl"], include_str!("../assets/lang/pl.tsv")),
+    ("es", "Español", &["es-ES", "es-419"], include_str!("../assets/lang/es.tsv")),
+    ("pt-BR", "Português (Brasil)", &["pt-BR"], include_str!("../assets/lang/pt-BR.tsv")),
+    ("fr", "Français", &["fr"], include_str!("../assets/lang/fr.tsv")),
+    ("de", "Deutsch", &["de"], include_str!("../assets/lang/de.tsv")),
+];
 
 enum Piece {
     Text(String),
@@ -216,6 +228,14 @@ impl Catalog {
                     2
                 }
             }
+            // French uses the one form for 0 too: "0 message"
+            "fr" => {
+                if n <= 1 {
+                    0
+                } else {
+                    2
+                }
+            }
             _ => {
                 if n == 1 {
                     0
@@ -347,19 +367,20 @@ fn catalogs() -> &'static Vec<Catalog> {
 pub fn catalog(code: &str) -> Option<&'static Catalog> {
     catalogs().iter().find(|c| c.code == code)
 }
-/// Our language code for a Discord locale ("pl", "es-ES", "pt-BR"...).
+/// Our language code for a Discord locale ("pl", "es-ES", "es-419", "pt-BR"...).
 pub fn from_discord(locale: &str) -> Option<&'static str> {
-    LANGUAGES.iter().find(|l| l.2 == locale || locale.starts_with(&format!("{}-", l.0))).map(|l| l.0)
+    LANGUAGES.iter().find(|l| l.2.contains(&locale) || locale.split('-').next() == l.0.split('-').next()).map(|l| l.0)
 }
 /// A command description in every language that has it, for Discord's command list: (Discord locale, text).
 pub fn command_text(about: &str) -> Vec<(&'static str, String)> {
     LANGUAGES
         .iter()
-        .filter_map(|(code, _, locale, _)| {
+        .filter_map(|(code, _, locales, _)| {
             let c = catalog(code)?;
             let t = c.one(about)?;
-            (t != about).then_some((*locale, t))
+            (t != about).then(|| locales.iter().map(move |l| (*l, t.clone())))
         })
+        .flatten()
         .collect()
 }
 /// Translates what the bot is about to send in a server. `member_locale` is the Discord language of the member
@@ -405,21 +426,49 @@ mod tests {
         assert_eq!(c.text("Not on the list"), "Not on the list");
     }
     #[test]
-    fn the_polish_list_reads_cleanly() {
-        let (_, _, _, list) = LANGUAGES[0];
-        for (n, line) in list.lines().enumerate() {
-            if line.trim().is_empty() || line.starts_with("# ") {
-                continue;
+    fn every_list_reads_cleanly() {
+        let num = Regex::new(r"\{(\d+)(\|[^{}]*)?\}").unwrap();
+        for (code, _, _, list) in LANGUAGES {
+            let mut seen = std::collections::HashSet::new();
+            for (n, line) in list.lines().enumerate() {
+                if line.trim().is_empty() || line.starts_with("# ") {
+                    continue;
+                }
+                let at = format!("{code} line {}", n + 1);
+                let (en, to) = line.split_once('\t').unwrap_or_else(|| panic!("{at}: no tab: {line}"));
+                assert!(!to.trim().is_empty(), "{at}: no translation for {en}");
+                assert!(!to.contains('\t'), "{at}: a second tab");
+                assert!(seen.insert(en), "{at}: {en:?} is on the list twice");
+                let holes = en.matches("{}").count();
+                let plain = to.matches("{}").count();
+                let numbered: Vec<_> = num.captures_iter(to).collect();
+                assert!(plain == 0 || numbered.is_empty(), "{at}: mixes {{}} and {{1}} in {to:?}");
+                if numbered.is_empty() {
+                    assert_eq!(plain, holes, "{at}: {holes} holes in {en:?} but {to:?}");
+                }
+                for m in &numbered {
+                    let k: usize = m[1].parse().unwrap();
+                    assert!((1..=holes).contains(&k), "{at}: hole {k} in {to:?}, but {en:?} has {holes}");
+                    if let Some(forms) = m.get(2) {
+                        assert_eq!(forms.as_str().matches('|').count(), 3, "{at}: a plural needs three forms: {to:?}");
+                    }
+                }
             }
-            let (en, pl) = line.split_once('\t').unwrap_or_else(|| panic!("line {}: no tab: {line}", n + 1));
-            assert!(!pl.trim().is_empty(), "line {}: no translation for {en}", n + 1);
-            let holes = en.matches("{}").count();
-            let used = pl.matches("{}").count();
-            let numbered =
-                (1..=holes).filter(|k| pl.contains(&format!("{{{k}}}")) || pl.contains(&format!("{{{k}|"))).count();
-            assert!(used == holes || numbered >= holes.min(1), "line {}: {holes} holes in {en:?} but {pl:?}", n + 1);
+            assert!(!catalog(code).unwrap().is_empty(), "{code}");
         }
-        assert!(!catalog("pl").unwrap().is_empty());
+    }
+    #[test]
+    fn every_language_has_the_whole_list() {
+        let english = |list: &str| -> Vec<String> {
+            list.lines()
+                .filter(|l| !l.trim().is_empty() && !l.starts_with("# "))
+                .map(|l| l.split('\t').next().unwrap().to_string())
+                .collect()
+        };
+        let polish = english(LANGUAGES[0].3);
+        for (code, _, _, list) in &LANGUAGES[1..] {
+            assert_eq!(english(list), polish, "{code}: its English side should match the Polish list line for line");
+        }
     }
 }
 #[cfg(test)]
@@ -436,10 +485,46 @@ mod list_tests {
         assert_eq!(c.text("Reached 3 strikes"), "Osiągnięto 3 ostrzeżeń");
     }
     #[test]
-    fn discord_gets_polish_command_descriptions() {
-        assert_eq!(super::command_text("Spin the slot machine"), vec![("pl", "Zakręć automatem".to_string())]);
+    fn replies_with_numbers_and_names_read_in_every_language() {
+        let t = |code: &str, en: &str| super::catalog(code).unwrap().text(en);
+        // Spanish
+        assert_eq!(t("es", "Added 3 roles and 1 channel."), "Se añadieron 3 roles y 1 canal.");
+        assert_eq!(t("es", "You only have **1,500** 🪙."), "Solo tienes **1.500** 🪙.");
+        assert_eq!(t("es", "-# Page 2 of 7"), "-# Página 2 de 7");
+        assert_eq!(t("es", "Gave 🏆 **Zork** to <@42>."), "Le di 🏆 **Zork** a <@42>.");
+        // Brazilian Portuguese
+        assert_eq!(t("pt-BR", "Added 1 role and 4 channels."), "1 cargo adicionado e 4 canais.");
+        assert_eq!(t("pt-BR", "You're on Team 2."), "Você está no Time 2.");
+        // French: one form for 0 and 1, a thin space before the big numbers
+        assert_eq!(t("fr", "Added 0 roles and 2 channels."), "0 rôle ajouté et 2 salons.");
+        assert_eq!(t("fr", "You only have **1,500** 🪙."), "Tu n'as que **1\u{a0}500** 🪙.");
+        // German: holes in another order
+        assert_eq!(t("de", "Gave 🏆 **Zork** to <@42>."), "Ich habe <@42> 🏆 **Zork** gegeben.");
+        assert_eq!(
+            t("de", "Removed **Zork** from <@7>. They are now at **3**."),
+            "<@7> wurde **Zork** weggenommen. Steht jetzt bei **3**."
+        );
+        assert_eq!(t("de", "Streak: **1** day"), "Serie: **1** Tag");
+        // buttons and the small words that fill holes
+        assert_eq!(t("es", "Call 200"), "Igualar 200");
+        assert_eq!(t("fr", "Enter"), "Participer");
+        assert_eq!(t("de", "✅ **Welcome** is on here."), "✅ **Willkommen** ist hier an.");
+    }
+    #[test]
+    fn discord_gets_command_descriptions_in_every_language() {
+        let spin = super::command_text("Spin the slot machine");
+        assert!(spin.contains(&("pl", "Zakręć automatem".to_string())));
+        for locale in ["pl", "es-ES", "es-419", "pt-BR", "fr", "de"] {
+            assert!(spin.iter().any(|(l, _)| *l == locale), "no {locale} description");
+        }
         assert!(super::command_text("Something nobody wrote").is_empty());
         assert_eq!(super::from_discord("pl"), Some("pl"));
+        assert_eq!(super::from_discord("es-419"), Some("es"));
+        assert_eq!(super::from_discord("es-ES"), Some("es"));
+        assert_eq!(super::from_discord("pt-BR"), Some("pt-BR"));
+        assert_eq!(super::from_discord("fr"), Some("fr"));
+        assert_eq!(super::from_discord("de"), Some("de"));
         assert_eq!(super::from_discord("en-US"), None);
+        assert_eq!(super::from_discord("ja"), None);
     }
 }

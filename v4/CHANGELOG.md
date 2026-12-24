@@ -61,7 +61,7 @@ the new year's update is here 🎆 good boy now catches hacked accounts, checks 
 
 ### Languages
 
-**🇵🇱 Good Boy speaks Polish.** Pick **Polski** under the server's Language setting, and Good Boy's replies, buttons, pop-ups and menus switch to Polish, with numbers written the Polish way and the right word endings for each number. Or pick **Each member's Discord language**, and every member gets Good Boy in the language their Discord is set to. Members whose Discord is in Polish also see Polish descriptions in the command list, on any server. Spanish, Brazilian Portuguese, French and German are next.
+**🌍 Good Boy speaks five more languages: Polish, Spanish, Brazilian Portuguese, French and German.** Pick one under the server's Language setting, and Good Boy's replies, buttons, pop-ups and menus switch to it, with numbers written the local way and the right word endings for each number. Or pick **Each member's Discord language**, and every member gets Good Boy in the language their Discord is set to. Members whose Discord is in one of these languages also see the command list in it, on any server.
 
 ### Social alerts
 
