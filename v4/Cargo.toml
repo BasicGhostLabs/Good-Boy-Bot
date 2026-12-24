@@ -24,3 +24,12 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
+
+# For the tests in the builds: optimized like a release, but without whole-program linking, which made every test
+# program take minutes to link (the Windows tests took 34 of the build's 58 minutes). Same code, built much faster.
+[profile.ci-test]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = false
+strip = false

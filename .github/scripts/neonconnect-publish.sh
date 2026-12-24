@@ -6,14 +6,26 @@
 # Needs: NC (the neonconnect-release program), VERSION, NOTES (a file), NEONCONNECT_RELEASE_KEY,
 # NEONCONNECT_ROOT_KEYS, CLOUDFLARE_API_TOKEN (R2 edit), CLOUDFLARE_ACCOUNT_ID. NC_BUCKET defaults to bgl-updates.
 # Without the release key it only says so: nothing is published.
+# NC_STAGE splits it in two, so a release can be checked in full before anything goes out (both need NC_SITE, a folder):
+#   NC_STAGE=prepare  signs and checks everything into NC_SITE, and uploads nothing
+#   NC_STAGE=upload   uploads what prepare left in NC_SITE (no arguments needed)
+# Without NC_STAGE it does both, one after the other.
 set -euo pipefail
+stage="${NC_STAGE:-all}"
+bucket="${NC_BUCKET:-bgl-updates}"
+if [ "$stage" = upload ]; then
+  : "${NC_SITE:?}" "${VERSION:?}"
+  if [ ! -f "$NC_SITE/stable.json" ]; then echo "Nothing was prepared for automatic updates, so nothing is uploaded."; exit 0; fi
+  bash vendor/neonconnect/tools/upload-r2.sh "$NC_SITE" "$bucket" goodboy stable
+  echo "Good Boy $VERSION is out for automatic updates."
+  exit 0
+fi
 : "${NC:?}" "${VERSION:?}" "${NOTES:?}"
 if [ -z "${NEONCONNECT_RELEASE_KEY:-}" ] || [ -z "${NEONCONNECT_ROOT_KEYS:-}" ]; then
   echo "::warning::NEONCONNECT_RELEASE_KEY or NEONCONNECT_ROOT_KEYS is not set, so this version was not published for automatic updates."
   exit 0
 fi
 base="https://basicghostlabs.com/v1/updates/goodboy/"
-bucket="${NC_BUCKET:-bgl-updates}"
 out="$(mktemp -d)"
 # what installs have now: the list (so its pulled-back versions are kept) and each program's files, for patches
 for spec in "$@"; do
@@ -31,5 +43,11 @@ done
 curl -fsSL --retry 4 "${base}keys.json" -o "$out/site/keys.json"
 "$NC" verify --roots "$NEONCONNECT_ROOT_KEYS" --app goodboy --channel stable --out "$out/site"
 rm -f "$out/site/keys.json"
+if [ "$stage" = prepare ]; then
+  : "${NC_SITE:?}"
+  mkdir -p "$NC_SITE" && cp -r "$out/site/." "$NC_SITE/"
+  echo "Good Boy $VERSION is signed and checked for automatic updates ($*); not uploaded yet."
+  exit 0
+fi
 bash vendor/neonconnect/tools/upload-r2.sh "$out/site" "$bucket" goodboy stable
 echo "Good Boy $VERSION is out for automatic updates ($*)."
