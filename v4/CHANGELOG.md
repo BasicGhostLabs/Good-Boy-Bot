@@ -215,6 +215,8 @@ The biggest Good Boy update yet 🎉 Natural text-to-speech voices, one music pl
 
 **Smaller things.** When a feature is off, admins get a **Turn on** button right in the answer. When Discord refuses something, **Check what's wrong** runs the check-up. If the bot can't DM someone, it tells them once how to open their DMs. Critters is retired; its data is kept.
 
+**Why the version jumped from 4.1 to 4.4.** Versions 4.2.0 and 4.3.0 were finished but never released on their own. They were held back so everything could come out together, so 4.4.0 also includes automatic update installs (4.2.0) and running more than one bot from one app (4.3.0). Their full notes are listed under 4.2.0 and 4.3.0 below.
+
 ## 4.3.0
 <!-- members -->
 one Good Boy app can now run several bots, each with its own name and picture, and a server can move between them with one button
