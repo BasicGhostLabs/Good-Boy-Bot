@@ -339,6 +339,9 @@ window.GBHelp = {
   'counting.saveEvery':
     'Every time a member counts this many right numbers they earn a save. A save stops them breaking the count once: the wrong number is ignored and the count carries on. 0 turns saves off.',
   'counting.maxSaves': 'The most saves one member can hold at a time, so nobody stockpiles them.',
+  'counting.mathMode':
+    'When a counting channel is busy (three or more people counting within a couple of minutes), a 2-minute math round can start at random. Counting pauses, the bot asks math problems, and the first right answer earns double XP. Harder and science problems are worth more, and wrong answers never break the count.',
+  'counting.mathEveryMinutes': 'The shortest wait between two math rounds in the same channel.',
   'engagement.suggestionDoneChannel':
     'When staff approve, finish or deny a suggestion, a copy is posted here so members can see what was decided. Leave empty to skip.',
   'tempvoice.rememberRooms':

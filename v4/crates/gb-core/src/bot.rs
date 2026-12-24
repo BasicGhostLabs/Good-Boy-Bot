@@ -963,7 +963,9 @@ impl Bot {
             ));
         }
         if self.on(&ev.guild, counting::MODULE) {
-            actions.extend(counting::on_message(&self.db, &self.settings, ev));
+            let xp_on = self.on(&ev.guild, levels::MODULE)
+                && levels::xp_allowed(&self.db, &self.settings, &ev.guild, &ev.place);
+            actions.extend(counting::on_message(&self.db, &self.settings, ev, xp_on, roll));
         }
         if self.on(&ev.guild, welcome::MODULE) {
             actions.extend(self.members(&ev.guild, "").on_message(ev));
@@ -1871,6 +1873,13 @@ impl Bot {
     pub fn on_later(&self, guild: &str, note: &str) -> Vec<Action> {
         if note.starts_with("crit:") {
             return self.critters(guild).later(note);
+        }
+        if let Some(ch) = note.strip_prefix("countmath:") {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0);
+            return crate::countmath::end_if_over(&self.db, guild, ch, now);
         }
         if note.starts_with("tv:") {
             let now = std::time::SystemTime::now()

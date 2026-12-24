@@ -45,6 +45,10 @@ the new year's update is here 🎆 good boy now catches hacked accounts, checks 
 
 **🏷️ Music bots are named for you.** Extra music bots are renamed after your bot, such as "Good Boy Music", or "Good Boy Music 1" and "Good Boy Music 2" when there are more.
 
+### Counting
+
+**🧮 Math mode.** When a counting channel gets busy, a 2-minute math round can start at random. Counting pauses and Good Boy asks math problems, from quick sums to algebra and science. The first right answer earns double XP, harder problems are worth more, and wrong answers never break the count. Turn it off or space rounds out in the Counting settings.
+
 ### Pictures and plural systems
 
 **🖼️ Upload pictures, no links needed.** Anywhere Good Boy asks for a picture, you can now upload one from your phone or computer: plural system members, polls, `/say` messages and custom commands. Pasting a link still works. Uploaded pictures are kept, so they keep showing months later.

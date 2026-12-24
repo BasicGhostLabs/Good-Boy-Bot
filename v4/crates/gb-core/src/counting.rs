@@ -29,6 +29,18 @@ pub static SETTINGS: &[Def] = &[
         kind: Kind::Number { min: 1, max: 10 },
         default: Fallback::Int(2),
     },
+    Def {
+        key: "mathMode",
+        label: "Math mode when the channel is busy",
+        kind: Kind::Toggle,
+        default: Fallback::Bool(true),
+    },
+    Def {
+        key: "mathEveryMinutes",
+        label: "Minutes between math rounds, at least",
+        kind: Kind::Number { min: 5, max: 1440 },
+        default: Fallback::Int(30),
+    },
 ];
 pub const MANAGE: Perm = Perm { key: "counting.manage", level: Level::Admin };
 pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
@@ -214,7 +226,14 @@ pub fn on_deleted(db: &Db, guild: &str, channel: &str, message: &str) -> Vec<Act
         roles: Vec::new(),
     }]
 }
-pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent) -> Vec<Action> {
+/// A message in a game channel. `xp_on`: math mode's XP can be given here (levels are on and allowed here).
+pub fn on_message(
+    db: &Db,
+    settings: &Settings,
+    ev: &MessageEvent,
+    xp_on: bool,
+    roll: &mut dyn FnMut(i64, i64) -> i64,
+) -> Vec<Action> {
     if ev.author.bot || ev.text.is_empty() {
         return Vec::new();
     }
@@ -226,10 +245,15 @@ pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent) -> Vec<Action
         |emoji: &str| Action::React { channel: ch.to_string(), message: ev.id.clone(), emoji: emoji.to_string() };
     let user = ev.author.id.as_str();
     if kind == "count" {
+        // a math round: answers instead of numbers until it is over, then counting carries on
+        let mut ended = crate::countmath::end_if_over(db, &ev.guild, ch, ev.at_ms);
+        if let Some(out) = crate::countmath::during(db, settings, ev, xp_on, roll) {
+            return out;
+        }
         let key = format!("count:{ch}");
         let st = d.get(&key).unwrap_or_else(|| json!({}));
         let (n, record) = (st["n"].as_i64().unwrap_or(0), st["record"].as_i64().unwrap_or(0));
-        return match check_count(n, st["last"].as_str(), user, &ev.text, one) {
+        let out = match check_count(n, st["last"].as_str(), user, &ev.text, one) {
             Turn::Skip => Vec::new(),
             Turn::Right(value) => {
                 d.set(
@@ -250,6 +274,7 @@ pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent) -> Vec<Action
                 if settings.bool(&ev.guild, MODULE, "reactions") {
                     out.insert(0, react(if value > record && value % 100 == 0 { "🎉" } else { "✅" }));
                 }
+                out.extend(crate::countmath::after_count(db, settings, ev, value, xp_on, roll));
                 out
             }
             Turn::Wrong(why)
@@ -275,6 +300,8 @@ pub fn on_message(db: &Db, settings: &Settings, ev: &MessageEvent) -> Vec<Action
                 ]
             }
         };
+        ended.extend(out);
+        return ended;
     }
     let key = format!("chain:{ch}");
     let st = d.get(&key).unwrap_or_else(|| json!({}));

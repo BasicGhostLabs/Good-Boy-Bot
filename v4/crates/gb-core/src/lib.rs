@@ -20,6 +20,7 @@ pub mod colours;
 pub mod community;
 pub mod confessions;
 pub mod counting;
+pub mod countmath;
 pub mod critters;
 pub mod dailyword;
 pub mod deadchat;
