@@ -3819,3 +3819,87 @@ div.navgroup {
     gap: 8px;
   }
 }
+
+/* settings found by the Modules search */
+.sethits h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.sethits ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+.sethits li button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.sethits li button:hover,
+.sethits li button:focus-visible {
+  background: var(--hover);
+  border-color: var(--accent);
+}
+.sethits .ticon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+}
+.sethits .shtext {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.sethits .shtext strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sethits .shtext small {
+  color: var(--ink-2);
+}
+.sethits .shgo {
+  color: var(--accent);
+  font-size: 20px;
+}
+.sethits p {
+  margin: 10px 0 0;
+}
+/* a setting opened from search glows for a moment */
+.flash {
+  animation: setflash 2.4s ease-out;
+  border-radius: 12px;
+}
+@keyframes setflash {
+  0%,
+  30% {
+    box-shadow:
+      0 0 0 8px var(--accent-soft),
+      0 0 0 10px var(--accent);
+    background: var(--accent-soft);
+  }
+  100% {
+    box-shadow:
+      0 0 0 8px transparent,
+      0 0 0 10px transparent;
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    animation-duration: 0.01s;
+  }
+}

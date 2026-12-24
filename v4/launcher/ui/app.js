@@ -7683,8 +7683,9 @@
     const list = h('div', { class: 'modlist' });
     const search = h('input', {
       type: 'search',
-      placeholder: 'Search modules',
-      'aria-label': 'Search modules',
+      placeholder: 'Search modules and settings',
+      'aria-label': 'Search modules and settings',
+      id: 'modsearch',
       value: S.modq,
       oninput: (e) => {
         S.modq = e.target.value.toLowerCase();
@@ -7754,7 +7755,84 @@
         MOD_SORTS.map(([k, label]) => h('option', { value: k, selected: S.mods === k }, label)),
       ),
     );
+    // one search for every setting in every module: the first search loads them all, later ones are instant
+    const hits = h('div', { class: 'sethits-holder' });
+    async function settingIndex() {
+      if (S.setIndex?.guild === g.id) return S.setIndex.list;
+      const all = await Promise.all(
+        g.modules.map((m) =>
+          call('settings', { guild: g.id, module: m.id })
+            .then((r) => (r?.settings || []).map((d) => ({ m, d, r })))
+            .catch(() => []),
+        ),
+      );
+      const list = all
+        .flat()
+        .filter(({ m, d }) => !DESIGNER_ONLY.includes(`${m.id}.${d.key}`) && !/Password$/.test(d.key));
+      S.setIndex = { guild: g.id, list };
+      return list;
+    }
+    async function paintHits() {
+      const q = S.modq.trim();
+      if (q.length < 2) return hits.replaceChildren();
+      const list = await settingIndex();
+      if (S.modq.trim() !== q) return;
+      const words = q.split(/\s+/);
+      const found = list.filter(({ m, d }) => {
+        const text = `${d.label} ${d.group || ''} ${window.GBHelp?.[`${m.id}.${d.key}`] || ''} ${m.name}`.toLowerCase();
+        return words.every((w) => text.includes(w));
+      });
+      if (!found.length) return hits.replaceChildren();
+      const more = found.length - 8;
+      hits.replaceChildren(
+        h(
+          'div',
+          { class: 'card sethits' },
+          h('h2', {}, plural(found.length, 'setting matches', 'settings match')),
+          h(
+            'ul',
+            {},
+            found
+              .slice(0, 8)
+              .map(({ m, d, r }) =>
+                h(
+                  'li',
+                  {},
+                  h(
+                    'button',
+                    { type: 'button', onclick: () => openSetting(m, d, r) },
+                    h(
+                      'span',
+                      { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
+                      modIcon(m.id),
+                    ),
+                    h(
+                      'span',
+                      { class: 'shtext' },
+                      h('strong', {}, d.label),
+                      h('small', {}, d.group ? `${m.name} · ${d.group}` : m.name),
+                    ),
+                    h('span', { class: 'shgo', 'aria-hidden': 'true' }, '›'),
+                  ),
+                ),
+              ),
+          ),
+          more > 0
+            ? h('p', { class: 'muted' }, `And ${plural(more, 'more', 'more')}. Add another word to narrow it down.`)
+            : null,
+        ),
+      );
+    }
+    function openSetting(m, d, r) {
+      const easy = essentialKeys(m, r).includes(d.key);
+      S.open = m.id;
+      S.modTab = easy ? 'setup' : 'advanced';
+      S.advq = easy ? '' : d.label;
+      flashSetting(`s-${m.id}-${d.key}`);
+      draw();
+    }
     function paint() {
+      paintHits();
       const fav = favMods();
       const filtered = g.modules.filter(
         (m) =>
@@ -7782,12 +7860,14 @@
                       onclick: () => {
                         S.open = m.id;
                         S.modTab = null;
+                        S.advq = '';
                         draw();
                       },
                       onkeydown: (e) => {
                         if (e.key === 'Enter') {
                           S.open = m.id;
                           S.modTab = null;
+                          S.advq = '';
                           draw();
                         }
                       },
@@ -7830,7 +7910,9 @@
                 ),
               ),
             ]
-          : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]),
+          : S.modq.trim().length >= 2
+            ? []
+            : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]),
       );
     }
     paint();
@@ -7856,6 +7938,7 @@
           move,
         ),
       ),
+      hits,
       list,
       g.waiting
         ? h(
@@ -9480,6 +9563,29 @@
       body,
     );
   }
+  /** Scrolls to a setting once its page has loaded and makes it glow for a moment. */
+  function flashSetting(id) {
+    let tries = 0;
+    const look = () => {
+      const row = document.getElementById(id)?.closest('.mstep, .setting');
+      if (!row) return ++tries < 30 && setTimeout(look, 100);
+      row.scrollIntoView({ behavior: motionNow() === 'less' ? 'auto' : 'smooth', block: 'center' });
+      row.classList.add('flash');
+      setTimeout(() => row.classList.remove('flash'), 2400);
+    };
+    setTimeout(look, 50);
+  }
+  // Ctrl+K (or Cmd+K) jumps to the search for modules and settings from anywhere
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+      const nav = document.querySelector('button.nav[data-page="servers"]');
+      if (!nav) return;
+      e.preventDefault();
+      S.open = null;
+      nav.click();
+      setTimeout(() => document.getElementById('modsearch')?.focus(), 80);
+    }
+  });
   // The few settings each module needs to get going, in the order to do them. Everything else is in Advanced settings.
   // A module not listed here shows its channels, roles and first switches as its steps.
   const ESSENTIALS = {
