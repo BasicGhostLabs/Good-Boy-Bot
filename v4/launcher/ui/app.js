@@ -134,11 +134,8 @@
       btn.textContent = label;
     }
   }
-  // The look: the Good Boy theme (default) or the classic look; and how much moves. Kept on this device.
-  const LOOKS = [
-    ['goodboy', 'Good Boy'],
-    ['classic', 'Classic'],
-  ];
+  // The look: there is one, the Good Boy theme (a supporter's own colors go over it); and how much moves. Kept on this device.
+  const LOOKS = [['goodboy', 'Good Boy']];
   const lookNow = () => document.documentElement.dataset.look || 'goodboy';
   const motionNow = () => (document.documentElement.dataset.motion === 'less' ? 'less' : 'full');
   function setLook(v) {
@@ -162,10 +159,9 @@
     else delete document.documentElement.dataset.motion;
     draw();
   }
+  // The Good Boy theme is dark; a supporter who wants a light page picks light colors of their own.
   function theme() {
-    const t = S.o ? S.o.prefs.theme : 'system';
-    const dark = t === 'dark' || (t === 'system' && !matchMedia('(prefers-color-scheme: light)').matches);
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.theme = 'dark';
   }
   // Your own colors: a perk for paid supporters. Four colors are picked; the rest of the look is worked out from them.
   const OWN_VARS = [
@@ -180,6 +176,17 @@
     '--accent',
     '--accent-ink',
     '--accent-soft',
+    '--accent-hi',
+    '--line-2',
+    '--hover',
+    '--side',
+    '--side-phone',
+    '--navy',
+    '--sky',
+    '--sky-soft',
+    '--good',
+    '--warn',
+    '--bad',
     'color-scheme',
   ];
   const OWN_PRESETS = [
@@ -237,6 +244,19 @@
       '--accent': c.accent,
       '--accent-soft': alpha(c.accent, 0.16),
       '--accent-ink': light(c.accent) > 0.4 ? '#0b0b12' : '#ffffff',
+      '--accent-hi': mix(c.accent, dim ? '#ffffff' : '#000000', 0.15),
+      '--line-2': alpha(c.ink, 0.22),
+      '--hover': alpha(c.ink, 0.07),
+      // the side menu is a shade of the page, so its text is as readable as the page's
+      '--side': mix(c.bg, c.ink, dim ? 0.04 : 0.05),
+      '--side-phone': mix(c.panel, c.ink, 0.03),
+      '--navy': dim ? mix(c.bg, '#000000', 0.5) : mix(c.ink, c.bg, 0.15),
+      '--sky': c.accent,
+      '--sky-soft': alpha(c.accent, 0.16),
+      // status colors stay readable on light backgrounds too
+      '--good': dim ? '#62f0b4' : '#137a52',
+      '--warn': dim ? '#ffb057' : '#a85800',
+      '--bad': dim ? '#ff6b7d' : '#c2263d',
       'color-scheme': dim ? 'dark' : 'light',
     };
     for (const [k, v] of Object.entries(set)) st.setProperty(k, v);
@@ -318,7 +338,7 @@
           h(
             'p',
             { class: 'muted' },
-            'Thanks for supporting Good Boy. These colors go over the look you picked above, here and on the phone and web dashboard.',
+            'Thanks for supporting Good Boy. Pick your own colors, light or dark, for the app and the phone and web dashboard.',
           ),
         ),
         h('input', {
@@ -6748,7 +6768,14 @@
     nuke: 'A nuke (fast deleting or banning)',
     clean: 'Only remove the messages and tell staff',
     off: 'Off',
+    ping: 'A message that pings them',
+    quiet: 'A message with no ping',
+    card: 'A picture card',
+    plain: 'Plain text',
   };
+  // a choice with no words of its own still reads like a sentence: "auto-detect" shows as "Auto detect"
+  const choiceWords = (x) =>
+    CHOICE_WORDS[x] ?? String(x).charAt(0).toUpperCase() + String(x).slice(1).replace(/[-_]/g, ' ');
   // Settings that turn a module's only feature on or off: the module's own switch does that, so they only show when they
   // were switched off (paused) in Discord, to switch back on.
   const PAUSE_ONLY = ['altwatch.enabled', 'deadchat.enabled'];
@@ -7100,7 +7127,7 @@
       input = h(
         'select',
         { id, onchange: (e) => save(e.target.value) },
-        d.options.map((x) => h('option', { value: x, selected: x === d.value }, CHOICE_WORDS[x] ?? x)),
+        d.options.map((x) => h('option', { value: x, selected: x === d.value }, choiceWords(x))),
       );
     } else if (d.kind === 'list' && PICK_LISTS[full] && (lists.channels || []).length) {
       const what = PICK_LISTS[full];
@@ -7328,7 +7355,7 @@
     );
   }
 
-  // Modules as Good Boy version 3's dashboard shows them: a grid of app tiles in groups, each opening its own page.
+  // Modules as a grid of app tiles, each opening its own page. The type is a filter and a sort, not a heading.
   const MOD_CATS = [
     'Safety & support',
     'Welcome & members',
@@ -7604,10 +7631,55 @@
       ),
     );
   }
+  // Favorite modules sit at the top of the grid. Kept on this device.
+  const favMods = () => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem('gb-fav-mods') || '[]'));
+    } catch {
+      return new Set();
+    }
+  };
+  function toggleFav(id) {
+    const f = favMods();
+    if (f.has(id)) f.delete(id);
+    else f.add(id);
+    try {
+      localStorage.setItem('gb-fav-mods', JSON.stringify([...f]));
+    } catch {
+      /* not kept */
+    }
+  }
+  const MOD_SORTS = [
+    ['setup', 'Needs setup first'],
+    ['az', 'A to Z'],
+    ['on', 'Turned on first'],
+    ['type', 'By type'],
+  ];
+  function sortMods(list, how) {
+    const fav = favMods(),
+      byName = (a, b) => a.name.localeCompare(b.name);
+    const rank =
+      {
+        setup: (m) => (m.needs_setup ? 0 : m.on ? 1 : 2),
+        az: () => 0,
+        on: (m) => (m.on ? 0 : 1),
+        type: (m) => MOD_CAT[m.id] ?? 9,
+      }[how] || (() => 0);
+    return [...list].sort(
+      (a, b) => (fav.has(b.id) ? 1 : 0) - (fav.has(a.id) ? 1 : 0) || rank(a) - rank(b) || byName(a, b),
+    );
+  }
   function moduleGrid(g, picker, invite, move) {
     S.modq = S.modq || '';
     S.modf = S.modf || 'all';
     S.modc = S.modc ?? -1;
+    if (!S.mods) {
+      try {
+        S.mods = localStorage.getItem('gb-mod-sort') || 'setup';
+      } catch {
+        S.mods = 'setup';
+      }
+    }
     const list = h('div', { class: 'modlist' });
     const search = h('input', {
       type: 'search',
@@ -7661,8 +7733,30 @@
         ),
       ),
     );
+    const sorter = h(
+      'label',
+      { class: 'mcat' },
+      h('span', { class: 'sr-only' }, 'Sort'),
+      h(
+        'select',
+        {
+          'aria-label': 'Sort modules',
+          onchange: (e) => {
+            S.mods = e.target.value;
+            try {
+              localStorage.setItem('gb-mod-sort', S.mods);
+            } catch {
+              /* not kept */
+            }
+            paint();
+          },
+        },
+        MOD_SORTS.map(([k, label]) => h('option', { value: k, selected: S.mods === k }, label)),
+      ),
+    );
     function paint() {
-      const shown = g.modules.filter(
+      const fav = favMods();
+      const filtered = g.modules.filter(
         (m) =>
           (!S.modq || `${m.name} ${m.id} ${m.about}`.toLowerCase().includes(S.modq)) &&
           (S.modc < 0 || (MOD_CAT[m.id] ?? 9) === S.modc) &&
@@ -7671,56 +7765,69 @@
             (S.modf === 'off' && !m.on) ||
             (S.modf === 'setup' && m.needs_setup)),
       );
-      const groups = MOD_CATS.map((c, ci) => [c, shown.filter((m) => (MOD_CAT[m.id] ?? 9) === ci)]).filter(
-        ([, ms]) => ms.length,
-      );
+      const shown = sortMods(filtered, S.mods);
       list.replaceChildren(
-        ...(groups.length
+        ...(shown.length
           ? [
               h(
                 'div',
                 { class: 'tiles' },
-                groups
-                  .flatMap(([, ms]) => ms)
-                  .map((m) =>
-                    h(
-                      'div',
-                      {
-                        class: 'tile',
-                        role: 'button',
-                        tabindex: '0',
-                        onclick: () => {
+                shown.map((m) =>
+                  h(
+                    'div',
+                    {
+                      class: 'tile',
+                      role: 'button',
+                      tabindex: '0',
+                      onclick: () => {
+                        S.open = m.id;
+                        S.modTab = null;
+                        draw();
+                      },
+                      onkeydown: (e) => {
+                        if (e.key === 'Enter') {
                           S.open = m.id;
                           S.modTab = null;
                           draw();
-                        },
-                        onkeydown: (e) => {
-                          if (e.key === 'Enter') {
-                            S.open = m.id;
-                            S.modTab = null;
-                            draw();
-                          }
-                        },
+                        }
                       },
+                    },
+                    h(
+                      'div',
+                      { class: 'ttop' },
                       h(
-                        'div',
-                        { class: 'ttop' },
-                        h(
-                          'span',
-                          { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
-                          modIcon(m.id),
-                        ),
-                        h(
-                          'span',
-                          { class: 'tname' },
-                          h('strong', {}, m.name),
-                          h('small', { class: 'tcat' }, MOD_CATS[MOD_CAT[m.id] ?? 9] || ''),
-                        ),
+                        'span',
+                        { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
+                        modIcon(m.id),
                       ),
-                      h('p', { class: 'tdesc' }, m.about),
-                      h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
+                      h(
+                        'span',
+                        { class: 'tname' },
+                        h('strong', {}, m.name),
+                        h('small', { class: 'tcat' }, MOD_CATS[MOD_CAT[m.id] ?? 9] || ''),
+                      ),
+                      h(
+                        'button',
+                        {
+                          class: 'favbtn',
+                          type: 'button',
+                          'aria-pressed': String(fav.has(m.id)),
+                          'aria-label': fav.has(m.id) ? `Unpin ${m.name}` : `Pin ${m.name} to the top`,
+                          title: fav.has(m.id) ? 'Pinned to the top' : 'Pin to the top',
+                          onclick: (e) => {
+                            e.stopPropagation();
+                            toggleFav(m.id);
+                            paint();
+                          },
+                          onkeydown: (e) => e.stopPropagation(),
+                        },
+                        fav.has(m.id) ? '★' : '☆',
+                      ),
                     ),
+                    h('p', { class: 'tdesc' }, m.about),
+                    h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
                   ),
+                ),
               ),
             ]
           : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]),
@@ -7742,6 +7849,7 @@
           { class: 'modtools' },
           picker,
           h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), search),
+          sorter,
           cats,
           seg,
           invite,
@@ -9372,6 +9480,153 @@
       body,
     );
   }
+  // The few settings each module needs to get going, in the order to do them. Everything else is in Advanced settings.
+  // A module not listed here shows its channels, roles and first switches as its steps.
+  const ESSENTIALS = {
+    community: ['levelUpChannel', 'levelUpStyle', 'rankCards', 'voiceXp', 'reactionXp', 'repEnabled'],
+    moderation: ['logChannel', 'dmOnAction', 'raidProtection', 'antiNuke', 'hackedAction'],
+    support: ['ticketCategory', 'staffRole', 'logChannel', 'askRating'],
+    'member-management': ['welcomeChannel', 'goodbyeChannel', 'verificationRole', 'restoreRoles', 'birthdayChannel'],
+    music: ['djRole', 'requestChannel', 'autoplay', 'resumeAfterRestart'],
+    economy: ['currencyName', 'currencyEmoji', 'dailyBase', 'robbing'],
+    engagement: ['starboardChannel', 'suggestionChannel'],
+    voice: ['naturalVoice', 'noMicChannel', 'readVoiceChat'],
+    tempvoice: ['nameTemplate', 'defaultLimit'],
+    stats: ['recapChannel', 'reviewChannel', 'inactiveDays'],
+    deadchat: ['channel', 'role', 'quietMinutes'],
+    altwatch: ['channel', 'threshold', 'action'],
+    giveaways: ['bonusRole'],
+    counting: ['oneAtATime', 'saveEvery'],
+    reminders: ['timezoneOffset'],
+  };
+  function essentialKeys(m, r) {
+    const shown = r.settings.filter((d) => !DESIGNER_ONLY.includes(`${m.id}.${d.key}`));
+    if (ESSENTIALS[m.id]) return ESSENTIALS[m.id].filter((k) => shown.some((d) => d.key === k));
+    const pick = shown.filter((d) => TAB_OF(d.kind) === 'setup');
+    for (const d of shown) if (pick.length < 5 && TAB_OF(d.kind) === 'settings' && !pick.includes(d)) pick.push(d);
+    return pick.slice(0, 6).map((d) => d.key);
+  }
+  const isDone = (d) =>
+    d.kind === 'toggle' || d.kind === 'select' || d.kind === 'colour' || d.kind === 'number'
+      ? true
+      : Array.isArray(d.value)
+        ? d.value.length > 0
+        : d.value !== null && d.value !== undefined && String(d.value).trim() !== '';
+  /** The Set up tab: numbered steps, each with its control, ticked off once filled in. */
+  function setupSteps(g, m, r) {
+    const keys = essentialKeys(m, r);
+    const steps = keys.map((k) => r.settings.find((d) => d.key === k)).filter(Boolean);
+    const count = h('span', { class: 'stepcount' });
+    const bar = h('i');
+    const items = steps.map((d, i) => {
+      const row = settingRow(g.id, m.id, d, r);
+      if (!row) return null;
+      const li = h(
+        'li',
+        { class: 'mstep' + (isDone(d) ? ' done' : '') },
+        h('span', { class: 'stepnum', 'aria-hidden': 'true' }, String(i + 1)),
+        h('div', { class: 'stepbody' }, row),
+      );
+      // a step ticks itself off as soon as it is saved
+      row.addEventListener('change', () =>
+        setTimeout(() => {
+          li.classList.toggle('done', isDone(d));
+          tally();
+        }, 600),
+      );
+      return li;
+    });
+    function tally() {
+      const done = steps.filter(isDone).length;
+      count.textContent = steps.length ? `${done} of ${steps.length} done` : '';
+      bar.style.width = steps.length ? `${Math.round((done / steps.length) * 100)}%` : '0';
+    }
+    tally();
+    const advanced = r.settings.length - steps.length;
+    return h(
+      'div',
+      { class: 'card setupcard' },
+      h(
+        'div',
+        { class: 'setuphead' },
+        h(
+          'div',
+          {},
+          h('h2', {}, `Get ${m.name} going`),
+          h('p', { class: 'muted' }, 'Just these. Everything else already works.'),
+        ),
+        count,
+      ),
+      h('div', { class: 'stepbar', 'aria-hidden': 'true' }, bar),
+      steps.length
+        ? h('ol', { class: 'msteps' }, items.filter(Boolean))
+        : h('p', { class: 'muted' }, `${m.name} works as soon as it is on. Nothing to set up.`),
+      advanced > 0
+        ? h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn quiet advlink',
+              onclick: () => {
+                S.modTab = 'advanced';
+                draw();
+              },
+            },
+            `Advanced settings (${advanced}) ›`,
+          )
+        : null,
+    );
+  }
+  /** The Advanced settings tab: every other setting, in tidy groups, with a box to find one. */
+  function advancedCard(g, m, r) {
+    const keys = new Set(essentialKeys(m, r));
+    // settings that a card on the Set up tab already shows (the welcome designer, the Eclipse ID card) stay there
+    const inCard = (d) =>
+      (m.id === 'member-management' && /^(welcome|goodbye)(Look|Message|Image|Card[A-Za-z]*)$/.test(d.key)) ||
+      (m.id === 'eclipseid' && /^(autoDetect|robloxLookup)$/.test(d.key));
+    const rest = r.settings.filter((d) => !keys.has(d.key) && !inCard(d));
+    const holder = h('div', { class: 'advgroups' });
+    const find = h('input', {
+      type: 'search',
+      placeholder: `Find a ${m.name} setting`,
+      'aria-label': `Find a ${m.name} setting`,
+      value: S.advq || '',
+      oninput: (e) => {
+        S.advq = e.target.value;
+        paint();
+      },
+    });
+    function paint() {
+      const q = (S.advq || '').toLowerCase().trim();
+      const hit = (d) =>
+        !q ||
+        `${d.label} ${d.group || ''} ${(window.GBHelp || {})[`${m.id}.${d.key}`] || ''}`.toLowerCase().includes(q);
+      const list = rest.filter(hit);
+      if (q) for (const d of list) (S.groupOpen ??= {})[`${m.id}:${d.group || ''}`] = true;
+      holder.replaceChildren(
+        ...(list.length
+          ? grouped(g.id, m.id, { ...r, settings: list })
+          : [h('p', { class: 'muted' }, q ? 'No setting matches that. Try another word.' : 'No advanced settings.')]),
+      );
+    }
+    paint();
+    return h(
+      'div',
+      { class: 'card advcard' },
+      h(
+        'div',
+        { class: 'advhead' },
+        h(
+          'div',
+          {},
+          h('h2', {}, 'Advanced settings'),
+          h('p', { class: 'muted' }, 'Fine-tune how it works. The defaults are fine for most servers.'),
+        ),
+        h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), find),
+      ),
+      holder,
+    );
+  }
   function modulePage(g, m) {
     const body = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading…'));
     const bar = h('div', { class: 'seg modtabs', role: 'tablist' });
@@ -9386,21 +9641,13 @@
     call('settings', { guild: g.id, module: m.id }).then(
       (r) => {
         const tabs = [
-          ['setup', 'Setup'],
+          ['setup', 'Set up'],
           ...(PANELS[m.id] ? [['panels', 'Panels']] : []),
-          ['settings', 'Settings'],
-          ['advanced', 'Advanced'],
-          ['where', 'Where it works'],
-          ['who', 'Who can use it'],
+          ['advanced', 'Advanced settings'],
+          ['access', 'Where and who'],
           ['commands', m.commands.length ? 'Commands' : 'About'],
           ['history', 'History'],
-        ].filter(
-          ([k]) =>
-            k === 'commands' ||
-            k === 'where' ||
-            k === 'history' ||
-            (k === 'who' ? (r.permissions || []).length : r.settings.some((d) => TAB_OF(d.kind) === k)),
-        );
+        ].filter(([k]) => k !== 'advanced' || r.settings.length > essentialKeys(m, r).length);
         S.modTab = tabs.some(([k]) => k === S.modTab) ? S.modTab : tabs[0][0];
         bar.replaceChildren(
           ...tabs.map(([k, l]) =>
@@ -9425,12 +9672,12 @@
             body.replaceChildren(panelCard(g, m, r));
             return;
           }
-          if (S.modTab === 'where') {
-            body.replaceChildren(whereCard(g, m, r));
+          if (S.modTab === 'access') {
+            body.replaceChildren(whereCard(g, m, r), ...((r.permissions || []).length ? [whoCard(g, m, r)] : []));
             return;
           }
-          if (S.modTab === 'who') {
-            body.replaceChildren(whoCard(g, m, r));
+          if (S.modTab === 'advanced') {
+            body.replaceChildren(advancedCard(g, m, r));
             return;
           }
           if (S.modTab === 'history') {
@@ -9461,28 +9708,12 @@
             );
             return;
           }
-          const intro = {
-            setup: 'The channels and roles this module uses.',
-            settings: 'Switches and choices.',
-            advanced: 'Numbers, lists and text you can fine-tune.',
-          }[S.modTab];
-          const part = {
-            ...r,
-            settings: r.settings.filter(
-              (d) =>
-                TAB_OF(d.kind) === S.modTab &&
-                !(
-                  m.id === 'member-management' && /^(welcome|goodbye)(Look|Message|Image|Card[A-Za-z]*)$/.test(d.key)
-                ) &&
-                !(m.id === 'eclipseid' && /^(autoDetect|robloxLookup)$/.test(d.key)),
-            ),
-          };
           body.replaceChildren(
-            ...(S.modTab === 'setup' && m.id === 'member-management' ? [greetingPicturesCard(g, r)] : []),
-            ...(S.modTab === 'setup' && m.id === 'critters' ? [crittersCard(g)] : []),
-            ...((S.modTab === 'setup' || S.modTab === 'settings') && m.id === 'eclipseid' ? [eclipseCard(g, r)] : []),
-            ...(m.id === 'economy' && S.modTab === 'settings' ? [resetZone(g)] : []),
-            h('div', { class: 'card' }, h('p', { class: 'muted' }, intro), ...grouped(g.id, m.id, part)),
+            setupSteps(g, m, r),
+            ...(m.id === 'member-management' ? [greetingPicturesCard(g, r)] : []),
+            ...(m.id === 'critters' ? [crittersCard(g)] : []),
+            ...(m.id === 'eclipseid' ? [eclipseCard(g, r)] : []),
+            ...(m.id === 'economy' ? [resetZone(g)] : []),
           );
         }
         tab();
@@ -10882,30 +11113,6 @@
             h(
               'span',
               { class: 'lbl' },
-              'Look',
-              helpTip(
-                'How the app and the phone and web dashboard look on this device. Good Boy is the theme from our website; Pixel is the retro game look; Classic is the plain look with light and dark colors.',
-                'Look',
-              ),
-            ),
-            h(
-              'div',
-              { class: 'segs', role: 'group', 'aria-label': 'Look' },
-              ...LOOKS.map(([v, l]) =>
-                h(
-                  'button',
-                  { class: 'seg', type: 'button', 'aria-pressed': String(lookNow() === v), onclick: () => setLook(v) },
-                  l,
-                ),
-              ),
-            ),
-          ),
-          h(
-            'div',
-            {},
-            h(
-              'span',
-              { class: 'lbl' },
               'Animations',
               helpTip(
                 'On: pages slide in, buttons bounce and paw prints trot across when you change page. Less: everything stays still. Your system\'s "reduce motion" choice is always followed.',
@@ -10932,27 +11139,6 @@
               ),
             ),
           ),
-          lookNow() === 'classic' &&
-            h(
-              'div',
-              {},
-              h(
-                'span',
-                { class: 'lbl' },
-                'Colors (classic look)',
-                helpTip(
-                  'Match Windows follows your Windows light or dark setting. Dark and Light stay as picked.',
-                  'Colors',
-                ),
-              ),
-              h(
-                'div',
-                { class: 'segs', role: 'group', 'aria-label': 'Colors' },
-                seg('system', 'Match Windows'),
-                seg('dark', 'Dark'),
-                seg('light', 'Light'),
-              ),
-            ),
         ),
       ),
       coloursCard(),

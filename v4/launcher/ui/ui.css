@@ -3654,3 +3654,168 @@ div.navgroup {
   min-height: 36px;
   cursor: pointer;
 }
+
+/* pin a module to the top of the grid */
+.ttop {
+  position: relative;
+}
+.favbtn {
+  margin-left: auto;
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  padding: 2px 4px;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--ink-3);
+  cursor: pointer;
+  border-radius: 6px;
+  transition:
+    color 0.14s,
+    transform 0.14s;
+}
+.favbtn:hover {
+  color: var(--accent);
+  transform: scale(1.15);
+}
+.favbtn[aria-pressed='true'] {
+  color: var(--accent);
+}
+.favbtn:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+/* a module's Set up tab: a few numbered steps that tick themselves off */
+.setupcard .setuphead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.setupcard .setuphead h2 {
+  margin: 0 0 2px;
+}
+.stepcount {
+  flex: none;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+.stepbar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  margin: 14px 0 6px;
+  overflow: hidden;
+}
+.stepbar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.msteps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: none;
+}
+.mstep {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mstep:last-child {
+  border-bottom: 0;
+}
+.stepnum {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-top: 4px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--ink-2);
+  border: 2px solid var(--line-2, var(--line));
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s;
+}
+.mstep.done .stepnum {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0;
+}
+.mstep.done .stepnum::after {
+  content: '✓';
+  font-size: 15px;
+}
+.stepbody {
+  flex: 1;
+  min-width: 0;
+}
+.stepbody > * {
+  border: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+.advlink {
+  margin-top: 10px;
+}
+
+/* a module's Advanced settings: tidy groups and a box to find one */
+.advcard .advhead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.advcard .advhead h2 {
+  margin: 0 0 2px;
+}
+.advcard .msearch {
+  min-width: 260px;
+}
+.advgroups {
+  display: grid;
+  gap: 10px;
+}
+.advgroups details.group {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised, var(--panel));
+  overflow: hidden;
+}
+.advgroups details.group > summary {
+  padding: 14px 16px;
+  font-weight: 700;
+}
+.advgroups details.group[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+.advgroups details.group > .settings {
+  padding: 4px 16px 10px;
+}
+@media (max-width: 760px) {
+  .advcard .msearch {
+    min-width: 0;
+    width: 100%;
+  }
+  .setupcard .setuphead {
+    flex-direction: column;
+    gap: 8px;
+  }
+}

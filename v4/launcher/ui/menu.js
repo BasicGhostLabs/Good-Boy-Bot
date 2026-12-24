@@ -44,22 +44,6 @@
         );
         if (running) out.push({ label: 'Stop the bot', icon: 'stop', danger: true, run: () => app.bot('stop') });
       }
-      // the look: these change the menu too, so it always matches
-      out.push('-', { heading: 'Look' });
-      const look = app.look();
-      for (const [id, name] of app.looks())
-        out.push({
-          label: id === 'goodboy' ? 'Good Boy theme' : `${name} look`,
-          icon: 'image',
-          checked: look === id,
-          run: () => app.setLook(id),
-        });
-      if (app.local() && look === 'classic')
-        out.push({
-          label: app.dark() ? 'Light colors' : 'Dark colors',
-          icon: app.dark() ? 'sun' : 'moon',
-          run: () => app.setTheme(app.dark() ? 'light' : 'dark'),
-        });
       if (app.paid()) {
         if (app.local())
           out.push({
