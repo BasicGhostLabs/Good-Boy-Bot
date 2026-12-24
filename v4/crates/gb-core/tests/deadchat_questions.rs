@@ -62,16 +62,20 @@ fn servers_get_their_own_order_and_can_pick_topics() {
 }
 
 #[test]
-fn the_servers_own_starters_take_every_other_turn() {
+fn the_servers_own_starters_take_turns_without_coming_round_too_soon() {
     let (_t, bot) = bot();
     bot.settings.set(G, "deadchat", "starters", &json!(["Our own question one?", "Our own question two?"])).unwrap();
-    let asked: Vec<String> = (0..6).map(|_| dc(&bot, G).next_question()).collect();
+    let asked: Vec<String> = (0..80).map(|_| dc(&bot, G).next_question()).collect();
     assert_eq!(asked[0], "Our own question one?");
+    assert!(questions().iter().any(|(_, x)| *x == asked[1]));
     assert_eq!(asked[2], "Our own question two?");
-    assert_eq!(asked[4], "Our own question one?");
-    for q in [&asked[1], &asked[3], &asked[5]] {
-        assert!(questions().iter().any(|(_, x)| x == q), "{q}");
+    for own in ["Our own question one?", "Our own question two?"] {
+        let at: Vec<usize> = asked.iter().enumerate().filter(|(_, q)| *q == own).map(|(i, _)| i).collect();
+        assert!(at.len() >= 2, "{own} {at:?}");
+        assert!(at.windows(2).all(|w| w[1] - w[0] > 20), "{own} came back too soon: {at:?}");
     }
+    let built_in: Vec<&String> = asked.iter().filter(|q| !q.starts_with("Our own")).collect();
+    assert_eq!(built_in.iter().collect::<HashSet<_>>().len(), built_in.len(), "a built-in question came back");
 }
 
 #[test]

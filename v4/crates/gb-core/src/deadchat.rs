@@ -118,6 +118,18 @@ fn nth_in_order(guild: &str, round: u64, k: usize, total: usize) -> usize {
         }
     }
 }
+/// How many of the last questions a server is never asked again, whatever happens to its place in the order.
+const RECENT_KEPT: usize = 2000;
+/// The fewest other questions asked between two turns of the same one of the server's own starters.
+const OWN_GAP: usize = 20;
+/// A short, lasting name for a question (the same in every version of the bot).
+fn fingerprint(q: &str) -> u64 {
+    let mut h: u64 = 0xCBF2_9CE4_8422_2325;
+    for b in q.trim().to_lowercase().bytes() {
+        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+    }
+    h >> 11 // fits in a JSON number exactly
+}
 pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
     name: "deadchat",
     about: "Set up the dead chat ping (opens a form)",
@@ -413,15 +425,40 @@ impl DeadChat<'_> {
     /// The next conversation starter: the server's own ones take every other turn (when it has some), the
     /// built-in ones the rest, each in turn so none repeats until all have been asked.
     pub fn next_question(&self) -> String {
+        // one at a time: the quiet-chat ping and an "Another question" press at the same moment must not both
+        // read the same place in the order and ask the same question
+        static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
         let d = self.data();
         let own: Vec<String> =
             self.settings.list(self.guild, MODULE, "starters").into_iter().filter(|s| !s.trim().is_empty()).collect();
+        let mut recent: Vec<u64> = d
+            .get("recent")
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|v| v.as_u64())
+            .collect();
+        let remember = |q: &str, recent: &mut Vec<u64>| {
+            recent.push(fingerprint(q));
+            if recent.len() > RECENT_KEPT {
+                recent.drain(..recent.len() - RECENT_KEPT);
+            }
+            d.set("recent", &json!(recent));
+        };
         let turn = d.get("turn").and_then(|v| v.as_i64()).unwrap_or(0);
         d.set("turn", &json!(turn + 1));
         if !own.is_empty() && turn % 2 == 0 {
             let at = d.get("ownAt").and_then(|v| v.as_i64()).unwrap_or(0);
-            d.set("ownAt", &json!(at + 1));
-            return own[(at as usize) % own.len()].clone();
+            let q = own[(at as usize) % own.len()].clone();
+            // a short list of the server's own would come round again quickly: one of them waits until at least
+            // OWN_GAP other questions have been asked since it last was
+            let gap = recent.len().saturating_sub(OWN_GAP);
+            if !recent[gap..].contains(&fingerprint(&q)) {
+                d.set("ownAt", &json!(at + 1));
+                remember(&q, &mut recent);
+                return q;
+            }
         }
         let all = questions();
         let topics: Vec<String> = self
@@ -442,10 +479,15 @@ impl DeadChat<'_> {
             }
             let (topic, q) = all[nth_in_order(self.guild, round, at, all.len())];
             at += 1;
-            if topics.is_empty() || topics.iter().any(|t| t == topic) {
+            // a safety net under the shuffled order: the last questions asked here are never asked again, even
+            // if an update changes the list (which changes the order) or the place in it is lost
+            if (topics.is_empty() || topics.iter().any(|t| t == topic)) && !recent.contains(&fingerprint(q)) {
                 found = Some(q);
                 break;
             }
+        }
+        if let Some(q) = found {
+            remember(q, &mut recent);
         }
         d.set("askedAt", &json!(at));
         d.set("round", &json!(round));
@@ -474,6 +516,45 @@ mod question_tests {
         for (id, _) in TOPICS {
             assert!(all.iter().filter(|(t, _)| t == id).count() >= 10, "{id}");
         }
+    }
+    fn bot() -> (tempfile::TempDir, crate::Bot) {
+        let tmp = tempfile::tempdir().unwrap();
+        let bot = crate::Bot::new(gb_data::Store::create(tmp.path().join("eclipse.db")).unwrap());
+        bot.on_server("1", "Ghost Town");
+        (tmp, bot)
+    }
+    #[test]
+    fn nothing_comes_back_even_when_the_place_in_the_order_is_lost() {
+        let (_t, bot) = bot();
+        let d = DeadChat { db: &bot.db, settings: &bot.settings, dir: &bot.directory, guild: "1" };
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..1500 {
+            assert!(seen.insert(d.next_question()));
+        }
+        // as if an update changed the list, a restore lost the place, or the order started over
+        for wipe in [&["askedAt"][..], &["round"], &["askedAt", "round"]] {
+            for k in wipe {
+                d.data().delete(k);
+            }
+            d.data().set("round", &json!(7));
+            for n in 0..150 {
+                let q = d.next_question();
+                assert!(seen.insert(q.clone()), "after losing {wipe:?}, question {n} came back: {q}");
+            }
+        }
+    }
+    #[test]
+    fn a_short_list_of_own_starters_does_not_come_round_every_other_time() {
+        let (_t, bot) = bot();
+        bot.settings.set("1", MODULE, "starters", &json!(["Our only question?"])).unwrap();
+        let d = DeadChat { db: &bot.db, settings: &bot.settings, dir: &bot.directory, guild: "1" };
+        let asked: Vec<String> = (0..100).map(|_| d.next_question()).collect();
+        let at: Vec<usize> =
+            asked.iter().enumerate().filter(|(_, q)| *q == "Our only question?").map(|(i, _)| i).collect();
+        assert!(at.len() >= 3, "{at:?}");
+        assert!(at.windows(2).all(|w| w[1] - w[0] > OWN_GAP), "{at:?}");
+        let built_in: Vec<&String> = asked.iter().filter(|q| *q != "Our only question?").collect();
+        assert_eq!(built_in.iter().collect::<std::collections::HashSet<_>>().len(), built_in.len());
     }
     #[test]
     fn each_server_order_reaches_every_question_once() {
