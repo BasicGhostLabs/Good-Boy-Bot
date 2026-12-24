@@ -103,7 +103,7 @@ impl Catalog {
     pub fn parse(code: &str, list: &str) -> Catalog {
         let mut c = Catalog { code: code.into(), ..Default::default() };
         for line in list.lines() {
-            if line.trim().is_empty() || line.starts_with('#') {
+            if line.trim().is_empty() || line.starts_with("# ") {
                 continue;
             }
             let Some((en, tr)) = line.split_once('\t') else { continue };
@@ -408,7 +408,7 @@ mod tests {
     fn the_polish_list_reads_cleanly() {
         let (_, _, _, list) = LANGUAGES[0];
         for (n, line) in list.lines().enumerate() {
-            if line.trim().is_empty() || line.starts_with('#') {
+            if line.trim().is_empty() || line.starts_with("# ") {
                 continue;
             }
             let (en, pl) = line.split_once('\t').unwrap_or_else(|| panic!("line {}: no tab: {line}", n + 1));
