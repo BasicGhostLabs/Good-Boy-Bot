@@ -134,11 +134,8 @@
       btn.textContent = label;
     }
   }
-  // The look: the Good Boy theme (default) or the classic look; and how much moves. Kept on this device.
-  const LOOKS = [
-    ['goodboy', 'Good Boy'],
-    ['classic', 'Classic'],
-  ];
+  // The look: there is one, the Good Boy theme (a supporter's own colors go over it); and how much moves. Kept on this device.
+  const LOOKS = [['goodboy', 'Good Boy']];
   const lookNow = () => document.documentElement.dataset.look || 'goodboy';
   const motionNow = () => (document.documentElement.dataset.motion === 'less' ? 'less' : 'full');
   function setLook(v) {
@@ -162,10 +159,9 @@
     else delete document.documentElement.dataset.motion;
     draw();
   }
+  // The Good Boy theme is dark; a supporter who wants a light page picks light colors of their own.
   function theme() {
-    const t = S.o ? S.o.prefs.theme : 'system';
-    const dark = t === 'dark' || (t === 'system' && !matchMedia('(prefers-color-scheme: light)').matches);
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.theme = 'dark';
   }
   // Your own colors: a perk for paid supporters. Four colors are picked; the rest of the look is worked out from them.
   const OWN_VARS = [
@@ -180,6 +176,17 @@
     '--accent',
     '--accent-ink',
     '--accent-soft',
+    '--accent-hi',
+    '--line-2',
+    '--hover',
+    '--side',
+    '--side-phone',
+    '--navy',
+    '--sky',
+    '--sky-soft',
+    '--good',
+    '--warn',
+    '--bad',
     'color-scheme',
   ];
   const OWN_PRESETS = [
@@ -237,6 +244,19 @@
       '--accent': c.accent,
       '--accent-soft': alpha(c.accent, 0.16),
       '--accent-ink': light(c.accent) > 0.4 ? '#0b0b12' : '#ffffff',
+      '--accent-hi': mix(c.accent, dim ? '#ffffff' : '#000000', 0.15),
+      '--line-2': alpha(c.ink, 0.22),
+      '--hover': alpha(c.ink, 0.07),
+      // the side menu is a shade of the page, so its text is as readable as the page's
+      '--side': mix(c.bg, c.ink, dim ? 0.04 : 0.05),
+      '--side-phone': mix(c.panel, c.ink, 0.03),
+      '--navy': dim ? mix(c.bg, '#000000', 0.5) : mix(c.ink, c.bg, 0.15),
+      '--sky': c.accent,
+      '--sky-soft': alpha(c.accent, 0.16),
+      // status colors stay readable on light backgrounds too
+      '--good': dim ? '#62f0b4' : '#137a52',
+      '--warn': dim ? '#ffb057' : '#a85800',
+      '--bad': dim ? '#ff6b7d' : '#c2263d',
       'color-scheme': dim ? 'dark' : 'light',
     };
     for (const [k, v] of Object.entries(set)) st.setProperty(k, v);
@@ -318,7 +338,7 @@
           h(
             'p',
             { class: 'muted' },
-            'Thanks for supporting Good Boy. These colors go over the look you picked above, here and on the phone and web dashboard.',
+            'Thanks for supporting Good Boy. Pick your own colors, light or dark, for the app and the phone and web dashboard.',
           ),
         ),
         h('input', {
@@ -10878,30 +10898,6 @@
             h(
               'span',
               { class: 'lbl' },
-              'Look',
-              helpTip(
-                'How the app and the phone and web dashboard look on this device. Good Boy is the theme from our website; Pixel is the retro game look; Classic is the plain look with light and dark colors.',
-                'Look',
-              ),
-            ),
-            h(
-              'div',
-              { class: 'segs', role: 'group', 'aria-label': 'Look' },
-              ...LOOKS.map(([v, l]) =>
-                h(
-                  'button',
-                  { class: 'seg', type: 'button', 'aria-pressed': String(lookNow() === v), onclick: () => setLook(v) },
-                  l,
-                ),
-              ),
-            ),
-          ),
-          h(
-            'div',
-            {},
-            h(
-              'span',
-              { class: 'lbl' },
               'Animations',
               helpTip(
                 'On: pages slide in, buttons bounce and paw prints trot across when you change page. Less: everything stays still. Your system\'s "reduce motion" choice is always followed.',
@@ -10928,27 +10924,6 @@
               ),
             ),
           ),
-          lookNow() === 'classic' &&
-            h(
-              'div',
-              {},
-              h(
-                'span',
-                { class: 'lbl' },
-                'Colors (classic look)',
-                helpTip(
-                  'Match Windows follows your Windows light or dark setting. Dark and Light stay as picked.',
-                  'Colors',
-                ),
-              ),
-              h(
-                'div',
-                { class: 'segs', role: 'group', 'aria-label': 'Colors' },
-                seg('system', 'Match Windows'),
-                seg('dark', 'Dark'),
-                seg('light', 'Light'),
-              ),
-            ),
         ),
       ),
       coloursCard(),

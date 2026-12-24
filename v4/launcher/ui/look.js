@@ -1,11 +1,10 @@
-// Which look the program wears: the Good Boy theme (default) or the classic look; and whether things move
+// The program wears the Good Boy theme (the only look; a supporter's own colors go over it), and things can move
 // less. Kept on this device. Runs before the page is drawn, so it never flashes another look first.
 (function () {
   var look = 'goodboy',
     motion = '';
   try {
-    var kept = localStorage.getItem('gb-look');
-    if (kept === 'classic') look = kept; // the pixel look was retired: it opens in the Good Boy theme
+    localStorage.removeItem('gb-look'); // the pixel and classic looks were retired
     if (localStorage.getItem('gb-motion') === 'less') motion = 'less';
   } catch (e) {
     /* the default */
