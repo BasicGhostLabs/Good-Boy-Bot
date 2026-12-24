@@ -4636,3 +4636,72 @@ html[data-motion='less'] .nfixes {
     animation: none;
   }
 }
+
+/* Modules by category: a bar of kinds, and a titled group for each */
+.catbar {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 4px;
+}
+.catchip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.catchip small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.catchip:hover {
+  background: var(--hover);
+}
+.catchip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.catchip[aria-pressed='true'] small {
+  color: inherit;
+  opacity: 0.75;
+}
+.mgroup + .mgroup {
+  margin-top: 22px;
+}
+:root .mgrouphead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.mgrouphead small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2);
+  background: var(--hover);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.mgrouphead::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}

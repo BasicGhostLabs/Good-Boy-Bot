@@ -8904,7 +8904,6 @@
     ['setup', 'Needs setup first'],
     ['az', 'A to Z'],
     ['on', 'Turned on first'],
-    ['type', 'By type'],
   ];
   function sortMods(list, how) {
     const fav = favMods(),
@@ -8927,6 +8926,7 @@
     if (!S.mods) {
       try {
         S.mods = localStorage.getItem('gb-mod-sort') || 'setup';
+        if (!MOD_SORTS.some(([k]) => k === S.mods)) S.mods = 'setup';
       } catch {
         S.mods = 'setup';
       }
@@ -8967,21 +8967,64 @@
         ),
       ),
     );
-    const cats = h(
-      'label',
-      { class: 'mcat' },
-      h('span', { class: 'sr-only' }, 'Type'),
-      h(
-        'select',
-        {
-          'aria-label': 'Type of module',
-          onchange: (e) => {
-            S.modc = Number(e.target.value);
-            paint();
+    S.modView ??= (() => {
+      try {
+        return localStorage.getItem('gb-mod-view') || 'cats';
+      } catch {
+        return 'cats';
+      }
+    })();
+    const catBar = h('div', { class: 'catbar', role: 'group', 'aria-label': 'Kind of module' });
+    function paintCats() {
+      const count = (k) => g.modules.filter((m) => k < 0 || (MOD_CAT[m.id] ?? 9) === k).length;
+      catBar.replaceChildren(
+        ...[[-1, 'All'], ...MOD_CATS.map((c, k) => [k, c])]
+          .filter(([k]) => count(k) > 0)
+          .map(([k, label]) =>
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'catchip',
+                'data-cat': String(k),
+                'aria-pressed': String(S.modc === k),
+                onclick: () => {
+                  S.modc = k;
+                  paintCats();
+                  paint();
+                },
+              },
+              label,
+              h('small', {}, String(count(k))),
+            ),
+          ),
+      );
+    }
+    paintCats();
+    const viewSeg = h(
+      'div',
+      { class: 'seg', role: 'group', 'aria-label': 'Layout' },
+      [
+        ['cats', 'By category'],
+        ['list', 'One list'],
+      ].map(([k, l]) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            'aria-pressed': String(S.modView === k),
+            onclick: (e) => {
+              S.modView = k;
+              try {
+                localStorage.setItem('gb-mod-view', k);
+              } catch {
+                /* not kept */
+              }
+              for (const b of viewSeg.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+              paint();
+            },
           },
-        },
-        [[-1, 'All types'], ...MOD_CATS.map((c, k) => [k, c])].map(([k, label]) =>
-          h('option', { value: String(k), selected: S.modc === k }, label),
+          l,
         ),
       ),
     );
@@ -9095,72 +9138,78 @@
             (S.modf === 'setup' && m.needs_setup)),
       );
       const shown = sortMods(filtered, S.mods);
+      const tile = (m) =>
+        h(
+          'div',
+          {
+            class: 'tile',
+            role: 'button',
+            tabindex: '0',
+            onclick: () => {
+              S.open = m.id;
+              S.modTab = null;
+              S.advq = '';
+              draw();
+            },
+            onkeydown: (e) => {
+              if (e.key === 'Enter') {
+                S.open = m.id;
+                S.modTab = null;
+                S.advq = '';
+                draw();
+              }
+            },
+          },
+          h(
+            'div',
+            { class: 'ttop' },
+            h('span', { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' }, modIcon(m.id)),
+            h(
+              'span',
+              { class: 'tname' },
+              h('strong', {}, m.name),
+              h('small', { class: 'tcat' }, MOD_CATS[MOD_CAT[m.id] ?? 9] || ''),
+            ),
+            h(
+              'button',
+              {
+                class: 'favbtn',
+                type: 'button',
+                'aria-pressed': String(fav.has(m.id)),
+                'aria-label': fav.has(m.id) ? `Unpin ${m.name}` : `Pin ${m.name} to the top`,
+                title: fav.has(m.id) ? 'Pinned to the top' : 'Pin to the top',
+                onclick: (e) => {
+                  e.stopPropagation();
+                  toggleFav(m.id);
+                  paint();
+                },
+                onkeydown: (e) => e.stopPropagation(),
+              },
+              fav.has(m.id) ? '★' : '☆',
+            ),
+          ),
+          h('p', { class: 'tdesc' }, m.about),
+          h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
+        );
+      // By category: pinned modules first, then one titled group for each kind of module. Searching, or picking one
+      // kind, shows a single list.
+      const grouped = S.modView !== 'list' && S.modc < 0 && !S.modq.trim();
+      const groups = grouped
+        ? [
+            ['★ Pinned', shown.filter((m) => fav.has(m.id))],
+            ...MOD_CATS.map((c, k) => [c, shown.filter((m) => !fav.has(m.id) && (MOD_CAT[m.id] ?? 9) === k)]),
+          ].filter(([, l]) => l.length)
+        : [[null, shown]];
       list.replaceChildren(
         ...(shown.length
-          ? [
+          ? groups.map(([title, l]) =>
               h(
-                'div',
-                { class: 'tiles' },
-                shown.map((m) =>
-                  h(
-                    'div',
-                    {
-                      class: 'tile',
-                      role: 'button',
-                      tabindex: '0',
-                      onclick: () => {
-                        S.open = m.id;
-                        S.modTab = null;
-                        S.advq = '';
-                        draw();
-                      },
-                      onkeydown: (e) => {
-                        if (e.key === 'Enter') {
-                          S.open = m.id;
-                          S.modTab = null;
-                          S.advq = '';
-                          draw();
-                        }
-                      },
-                    },
-                    h(
-                      'div',
-                      { class: 'ttop' },
-                      h(
-                        'span',
-                        { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
-                        modIcon(m.id),
-                      ),
-                      h(
-                        'span',
-                        { class: 'tname' },
-                        h('strong', {}, m.name),
-                        h('small', { class: 'tcat' }, MOD_CATS[MOD_CAT[m.id] ?? 9] || ''),
-                      ),
-                      h(
-                        'button',
-                        {
-                          class: 'favbtn',
-                          type: 'button',
-                          'aria-pressed': String(fav.has(m.id)),
-                          'aria-label': fav.has(m.id) ? `Unpin ${m.name}` : `Pin ${m.name} to the top`,
-                          title: fav.has(m.id) ? 'Pinned to the top' : 'Pin to the top',
-                          onclick: (e) => {
-                            e.stopPropagation();
-                            toggleFav(m.id);
-                            paint();
-                          },
-                          onkeydown: (e) => e.stopPropagation(),
-                        },
-                        fav.has(m.id) ? '★' : '☆',
-                      ),
-                    ),
-                    h('p', { class: 'tdesc' }, m.about),
-                    h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
-                  ),
-                ),
+                'section',
+                { class: 'mgroup' },
+                title ? h('h2', { class: 'mgrouphead' }, title, h('small', {}, String(l.length))) : null,
+                h('div', { class: 'tiles' }, l.map(tile)),
               ),
-            ]
+            )
           : S.modq.trim().length >= 2
             ? []
             : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]),
@@ -9183,11 +9232,12 @@
           picker,
           h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), search),
           sorter,
-          cats,
+          viewSeg,
           seg,
           invite,
           move,
         ),
+        catBar,
       ),
       hits,
       list,
