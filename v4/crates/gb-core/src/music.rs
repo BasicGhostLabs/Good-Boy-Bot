@@ -197,7 +197,7 @@ pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
             }],
         },
         Sub { name: "clear", about: "Empty the queue (the song playing carries on)", options: &[] },
-        Sub { name: "shuffle", about: "Mix up the queue", options: &[] },
+        Sub { name: "shuffle", about: "Turn shuffle on or off (it mixes up the queue and keeps it mixed)", options: &[] },
         Sub {
             name: "repeat",
             about: "Repeat one song, the whole queue, or nothing",
@@ -447,6 +447,8 @@ pub struct Player {
     pub saved_ms: i64,
     /// The song the voice layer was asked to get ready next (its uid).
     pub preloaded: Option<String>,
+    /// Shuffle is on: the queue is kept mixed up, and songs added later go in at random places.
+    pub shuffle: bool,
 }
 /// Every server's player, in memory.
 #[derive(Default)]
@@ -742,7 +744,8 @@ impl Music<'_> {
                 c = c.line("---").line(format!("**Also playing**\n{}\n-# {here}The buttons work on the music in your own voice channel. Press **Add** from another call and a free music bot comes to you.", others.join("\n")));
             }
             let repeat = match p.repeat { "one" => "🔂 Repeat one", "all" => "🔁 Repeat all", _ => "Repeat off" };
-            c = c.line(format!("-# 🔊 {vol}% · {repeat} · {} in queue", p.queue.len()));
+            let shuffle = if p.shuffle { " · 🔀 Shuffle on" } else { "" };
+            c = c.line(format!("-# 🔊 {vol}% · {repeat}{shuffle} · {} in queue", p.queue.len()));
             let playing = p.now.is_some();
             c = c.button_with(self.mu("back"), "Back", ButtonStyle::Plain, Some("⏮️".into()))
                 .button_with(self.mu("pause"), if p.paused_at.is_some() { "Play" } else { "Pause" }, ButtonStyle::Primary, Some(if p.paused_at.is_some() { "▶️" } else { "⏸️" }.into()))
@@ -818,6 +821,11 @@ impl Music<'_> {
         }
         if t.uid.is_empty() {
             t.uid = format!("{:x}", fastrand_u64());
+        }
+        if p.shuffle {
+            let at = below(p.queue.len() + 1);
+            p.queue.insert(at, t);
+            return Ok(at + 1);
         }
         p.queue.push(t);
         Ok(p.queue.len())
@@ -1253,18 +1261,27 @@ impl Music<'_> {
                 out
             }
             "shuffle" => {
-                let n = self.players.with(&self.key(), |p| {
-                    for k in (1..p.queue.len()).rev() {
-                        let j = (fastrand_u64() % (k as u64 + 1)) as usize;
-                        p.queue.swap(k, j);
+                let (on, n) = self.players.with(&self.key(), |p| {
+                    p.shuffle = !p.shuffle;
+                    if p.shuffle {
+                        spread_shuffle(&mut p.queue);
                     }
+                    (p.shuffle, p.queue.len())
+                });
+                let mut out = answer(match (on, n) {
+                    (true, 0 | 1) => "🔀 Shuffle is on. Songs added from now on go in at random places.".into(),
+                    (true, n) => format!("🔀 Shuffle is on. The {n} songs in the queue are mixed up, and songs added from now on go in at random places."),
+                    (false, _) => "Shuffle is off. New songs go at the end of the queue again.".into(),
+                });
+                update(&mut out);
+                out
+            }
+            "mix" => {
+                let n = self.players.with(&self.key(), |p| {
+                    spread_shuffle(&mut p.queue);
                     p.queue.len()
                 });
-                let mut out = answer(if n < 2 {
-                    "There's nothing to shuffle yet.".into()
-                } else {
-                    format!("🔀 Shuffled {n} songs.")
-                });
+                let mut out = answer(if n < 2 { "There's nothing to mix up yet.".into() } else { format!("🔀 Mixed up {n} songs.") });
                 update(&mut out);
                 out
             }
@@ -1671,7 +1688,7 @@ impl Music<'_> {
             ..Default::default()
         };
         let out = match what {
-            "pause" | "skip" | "back" | "stop" | "repeat" | "shuffle" => self.press(&me, what, now, false),
+            "pause" | "skip" | "back" | "stop" | "repeat" | "shuffle" | "mix" => self.press(&me, what, now, false),
             "volume" => self.set_volume(&me, arg.ok_or("Say how loud: 0 to 100.")?, now),
             "filter" => self.set_filter(
                 &me,
@@ -1862,9 +1879,7 @@ impl Music<'_> {
             })
             .collect();
         if shuffle {
-            for i in (1..tracks.len()).rev() {
-                tracks.swap(i, (fastrand_u64() % (i as u64 + 1)) as usize);
-            }
+            spread_shuffle(&mut tracks);
         }
         if tracks.is_empty() {
             return private("Nothing in that playlist can play here (its songs need media links, which are off).");
@@ -2002,6 +2017,10 @@ impl Music<'_> {
                     if !failed {
                         match p.repeat {
                             "one" => p.queue.insert(0, done.clone()),
+                            "all" if p.shuffle => {
+                                let at = below(p.queue.len() + 1);
+                                p.queue.insert(at, done.clone());
+                            }
                             "all" => p.queue.push(done.clone()),
                             _ => {}
                         }
@@ -2015,7 +2034,7 @@ impl Music<'_> {
                         let same = |a: &Track, b: &Track| a.title == b.title && a.url == b.url && a.page == b.page;
                         let pool: Vec<Track> = p.history.iter().filter(|h| !same(h, &done)).cloned().collect();
                         if !pool.is_empty() {
-                            let mut pick = pool[(fastrand_u64() % pool.len() as u64) as usize].clone();
+                            let mut pick = pool[below(pool.len())].clone();
                             pick.uid = format!("{:x}", fastrand_u64());
                             p.queue.push(pick);
                         }
@@ -2065,7 +2084,7 @@ impl Music<'_> {
             p.saved_ms = now;
             Some(busy.then(|| {
                 let at = p.now.as_ref().filter(|t| t.source != "radio").map(|_| ((p.paused_at.unwrap_or(now) - p.started_ms - p.paused_ms).max(0) / 1000) as u64).unwrap_or(0);
-                json!({ "voice": p.voice, "now": p.now, "queue": p.queue, "at": at, "repeat": p.repeat, "savedAt": now })
+                json!({ "voice": p.voice, "now": p.now, "queue": p.queue, "at": at, "repeat": p.repeat, "shuffle": p.shuffle, "savedAt": now })
             }))
         });
         match snap {
@@ -2102,6 +2121,7 @@ impl Music<'_> {
                 Some("all") => "all",
                 _ => "off",
             };
+            p.shuffle = saved["shuffle"] == true;
             p.resume_at = (at > 5).then_some(at);
             self.kick(p, now).into_iter().collect()
         });
@@ -2320,9 +2340,61 @@ pub fn ytdlp_refusal(err: &str) -> String {
 }
 
 /// A fast, good-enough random number for ids and shuffling.
-fn fastrand_u64() -> u64 {
-    use std::hash::{BuildHasher, Hasher};
-    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-    h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
-    h.finish()
+/// A random number from the computer's own source of randomness (what passwords use), so every shuffle is new.
+pub(crate) fn fastrand_u64() -> u64 {
+    let mut b = [0u8; 8];
+    if getrandom::getrandom(&mut b).is_err() {
+        use std::hash::{BuildHasher, Hasher};
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        return h.finish();
+    }
+    u64::from_le_bytes(b)
+}
+/// A fair pick from 0 to n - 1 (no lean toward the low numbers).
+fn below(n: usize) -> usize {
+    if n <= 1 {
+        return 0;
+    }
+    let n = n as u64;
+    let zone = u64::MAX - u64::MAX % n;
+    loop {
+        let r = fastrand_u64();
+        if r < zone {
+            return (r % n) as usize;
+        }
+    }
+}
+/// Mixes songs up the way people expect a shuffle to sound: in a random order, with each artist's songs spread
+/// out rather than bunched together (a plain random order often plays the same artist twice in a row). Each
+/// artist's songs are spaced evenly through the list from a random start, then a little jitter keeps it from
+/// feeling like a pattern.
+pub fn spread_shuffle(songs: &mut Vec<Track>) {
+    let n = songs.len();
+    if n < 2 {
+        return;
+    }
+    let who = |t: &Track| t.artist.as_deref().unwrap_or(&t.by).trim().to_lowercase();
+    let mut groups: Vec<(String, Vec<Track>)> = Vec::new();
+    for t in songs.drain(..) {
+        let k = who(&t);
+        match groups.iter_mut().find(|g| g.0 == k) {
+            Some(g) => g.1.push(t),
+            None => groups.push((k, vec![t])),
+        }
+    }
+    let mut placed: Vec<(f64, Track)> = Vec::with_capacity(n);
+    for (_, mut list) in groups {
+        for k in (1..list.len()).rev() {
+            list.swap(k, below(k + 1));
+        }
+        let m = list.len() as f64;
+        let start = below(1_000_000) as f64 / 1_000_000.0 / m;
+        for (i, t) in list.into_iter().enumerate() {
+            let jitter = (below(1_000_000) as f64 / 1_000_000.0 - 0.5) * 0.2 / m;
+            placed.push((start + i as f64 / m + jitter, t));
+        }
+    }
+    placed.sort_by(|a, b| a.0.total_cmp(&b.0));
+    songs.extend(placed.into_iter().map(|(_, t)| t));
 }

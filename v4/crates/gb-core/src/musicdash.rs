@@ -138,7 +138,7 @@ impl Music<'_> {
         let (view, repeat) = self.players.with(&self.key(), |p| {
             let gone = p.paused_ms + p.paused_at.map(|at| now - at).unwrap_or(0);
             let elapsed = p.now.as_ref().filter(|_| p.started_ms > 0 && !p.loading).map(|_| ((now - p.started_ms - gone) as f64 / 1000.0).max(0.0)).unwrap_or(0.0);
-            (json!({ "paused": p.paused_at.is_some(), "preparing": p.loading, "elapsed": (elapsed * 10.0).round() / 10.0,
+            (json!({ "paused": p.paused_at.is_some(), "shuffle": p.shuffle, "preparing": p.loading, "elapsed": (elapsed * 10.0).round() / 10.0,
                 "current": p.now.as_ref().map(|t| self.public(t)), "canSeek": p.now.as_ref().is_some_and(can_seek),
                 "hasBack": p.now.as_ref().is_some_and(|t| can_seek(t) || !p.history.is_empty()),
                 "queue": p.queue.iter().take(100).map(|t| self.public(t)).collect::<Vec<_>>(), "queueLength": p.queue.len(), "totalSeconds": total_seconds(&p.queue) }), p.repeat)
@@ -419,7 +419,7 @@ impl Music<'_> {
                         self.players.with(&self.key(), |p| p.repeat = v);
                         state(self.refresh(now).into_iter().collect())
                     }
-                    "skip" | "back" | "stop" | "shuffle" | "repeat" => {
+                    "skip" | "back" | "stop" | "shuffle" | "mix" | "repeat" => {
                         let (_, rest) = self.from_launcher(what, None, now)?;
                         state(rest)
                     }
@@ -598,7 +598,7 @@ impl Music<'_> {
                             let ids: Vec<String> = pl["tracks"].as_array().into_iter().flatten().map(|t| t["id"].as_str().unwrap_or("").to_string()).collect();
                             if let Some(from) = ids.iter().position(|i| i == tid).filter(|f| *f > 0) { tracks.rotate_left(from); }
                         }
-                        if body["shuffle"].as_bool() == Some(true) { for k in (1..tracks.len()).rev() { let j = (fastrand_u64() % (k as u64 + 1)) as usize; tracks.swap(k, j); } }
+                        if body["shuffle"].as_bool() == Some(true) { crate::music::spread_shuffle(&mut tracks); }
                         let (_, mut actions) = self.voice_for(body)?;
                         let replace = body["replace"].as_bool() != Some(false);
                         if replace { self.players.with(&self.key(), |p| p.queue.clear()); }

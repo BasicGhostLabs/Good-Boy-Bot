@@ -35,7 +35,7 @@ fn play(bot: &Bot, who: &Member, song: &str, at: i64) -> Vec<Action> {
     bot.on_command(&ev, &|_| None, &mut |lo, _| lo)
 }
 fn said(a: &Action) -> String {
-    let (Action::Reply { card } | Action::Send { card, .. } | Action::Flash { card, .. }) = a else {
+    let (Action::Reply { card } | Action::FollowUp { card } | Action::Send { card, .. } | Action::Flash { card, .. }) = a else {
         panic!("not a card: {a:?}")
     };
     card.to_discord().unwrap().to_string()
@@ -938,4 +938,51 @@ fn the_next_song_is_got_ready_while_one_plays_and_follows_the_queue_and_repeat()
     bot.players.with(G, |p| p.queue.clear());
     let out = press(&bot, &kai, "mu:up", NOW + 8000);
     assert_eq!(preloaded(&out), Some(None), "{out:?}");
+}
+
+#[test]
+fn shuffle_is_a_real_shuffle_that_stays_on_and_spreads_artists_out() {
+    use gb_core::music::{spread_shuffle, Track};
+    let song = |artist: &str, n: usize| Track { title: format!("{artist} {n}"), artist: Some(artist.into()), source: "link".into(), ..Default::default() };
+    // 4 artists, 5 songs each, in order: a plain shuffle often puts the same artist side by side; a real one rarely does
+    let list: Vec<Track> = ["A", "B", "C", "D"].iter().flat_map(|a| (0..5).map(move |n| song(a, n))).collect();
+    let mut firsts = std::collections::HashSet::new();
+    let mut side_by_side = 0;
+    for _ in 0..200 {
+        let mut l = list.clone();
+        spread_shuffle(&mut l);
+        assert_eq!(l.len(), 20);
+        side_by_side += l.windows(2).filter(|w| w[0].artist == w[1].artist).count();
+        firsts.insert(l[0].title.clone());
+        // every song is still there once
+        let mut names: Vec<_> = l.iter().map(|t| t.title.clone()).collect();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), 20);
+    }
+    // a plain random order has about 4 artist repeats in 20 songs; spread out it's well under 1
+    assert!(side_by_side < 200, "{side_by_side} repeats in 200 shuffles");
+    // and it really is random: many different songs come first
+    assert!(firsts.len() >= 15, "only {} different first songs", firsts.len());
+
+    // the player's shuffle stays on: the queue is mixed and later songs go in at random places
+    let (_tmp, bot) = bot();
+    let kai = member("1");
+    bot.on_voice(G, &kai, Some(VC), true);
+    bot.settings.set(G, "music", "maxPerMember", &json!(50)).unwrap();
+    for k in 0..12 {
+        play(&bot, &kai, &format!("https://example.com/{k}.mp3"), NOW + k);
+    }
+    let out = press(&bot, &kai, "mu:shuffle", NOW + 100);
+    assert!(out.iter().any(|a| matches!(a, Action::FollowUp { .. }) && said(a).contains("Shuffle is on")), "{out:?}");
+    assert!(bot.players.with(G, |p| p.shuffle));
+    let mut last = 0;
+    for k in 0..30 {
+        play(&bot, &kai, &format!("https://example.com/late{k}.mp3"), NOW + 200 + k);
+        let name = format!("late{k}");
+        last += bot.players.with(G, |p| p.queue.last().is_some_and(|t| t.title == name) as usize);
+    }
+    assert!(last < 12, "new songs kept landing at the end ({last} of 30)");
+    let out = press(&bot, &kai, "mu:shuffle", NOW + 300);
+    assert!(out.iter().any(|a| matches!(a, Action::FollowUp { .. }) && said(a).contains("Shuffle is off")), "{out:?}");
 }

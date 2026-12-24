@@ -749,6 +749,7 @@
     volume: MS.volume,
     filter: MS.filter,
     repeat: MS.repeat,
+    shuffle: !!MS.shuffle,
     current: MS.current,
     preparing: false,
     elapsed: (MS.paused ? MS.pausedAt : Date.now()) / 1000 - MS.startedAt / 1000,
@@ -811,7 +812,10 @@
         MS.current = MS.queue.shift() || null;
         MS.startedAt = Date.now();
       } else if (a.do === 'repeat') MS.repeat = a.value || { off: 'one', one: 'all', all: 'off' }[MS.repeat];
-      else if (a.do === 'shuffle') MS.queue.reverse();
+      else if (a.do === 'shuffle') {
+        MS.shuffle = !MS.shuffle;
+        if (MS.shuffle) MS.queue.reverse();
+      } else if (a.do === 'mix') MS.queue.reverse();
       else if (a.do === 'stop') {
         MS.on = false;
         MS.current = null;
