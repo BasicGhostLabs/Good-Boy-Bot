@@ -5854,8 +5854,115 @@
         const mods = [...new Map(all.map((c) => [c.module, c.module_name])).entries()].sort((x, y) =>
           x[1].localeCompare(y[1]),
         );
+        // Built-in commands come straight from the bot, so a new command shows here as soon as the bot has it.
+        // Ones the app hasn't shown before get a "New" badge once.
+        let seen;
+        try {
+          seen = JSON.parse(localStorage.getItem('gb-cmds-seen') || 'null');
+        } catch {
+          seen = null;
+        }
+        const fresh = new Set(seen ? all.map((c) => c.name).filter((n) => !seen.includes(n)) : []);
+        try {
+          localStorage.setItem('gb-cmds-seen', JSON.stringify(all.map((c) => c.name)));
+        } catch {
+          /* not kept */
+        }
+        let custom = { prefix: '?', commands: [] };
+        try {
+          custom = await call('custom_commands', { guild });
+        } catch {
+          /* an older bot without the list */
+        }
+        S.cmdTab ??= 'built';
+        const refocus = () => {
+          const i = slot.querySelector('input[type=search]');
+          if (i) {
+            i.focus();
+            i.setSelectionRange(i.value.length, i.value.length);
+          }
+        };
         function listView() {
           const q = S.cmdFind.trim().toLowerCase();
+          const find = h('input', {
+            type: 'search',
+            placeholder: S.cmdTab === 'custom' ? 'Find a custom command' : 'Find a command',
+            'aria-label': 'Find a command',
+            value: S.cmdFind,
+            oninput: (e) => {
+              S.cmdFind = e.target.value;
+              clearTimeout(S.cmdT);
+              S.cmdT = setTimeout(() => {
+                slot.replaceChildren(listView());
+                refocus();
+              }, 150);
+            },
+          });
+          const tabs = h(
+            'div',
+            { class: 'seg', role: 'group', 'aria-label': 'Which commands' },
+            [
+              ['built', `Built-in (${all.length})`],
+              ['custom', `Custom (${custom.commands.length})`],
+            ].map(([k, l]) =>
+              h(
+                'button',
+                {
+                  type: 'button',
+                  'aria-pressed': String(S.cmdTab === k),
+                  onclick: () => {
+                    S.cmdTab = k;
+                    slot.replaceChildren(listView());
+                  },
+                },
+                l,
+              ),
+            ),
+          );
+          const pick =
+            S.cmdTab === 'built'
+              ? h(
+                  'label',
+                  { class: 'mcat' },
+                  h(
+                    'select',
+                    {
+                      'aria-label': 'Show commands of',
+                      onchange: (e) => {
+                        S.cmdMod = e.target.value;
+                        slot.replaceChildren(listView());
+                      },
+                    },
+                    h('option', { value: 'all' }, 'Every module'),
+                    mods.map(([id, name]) => h('option', { value: id, selected: S.cmdMod === id ? true : null }, name)),
+                  ),
+                )
+              : null;
+          return h(
+            'div',
+            { class: 'stack' },
+            h(
+              'div',
+              { class: 'card cmdhead' },
+              h(
+                'div',
+                { class: 'cmdtools' },
+                h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), find),
+                pick,
+                tabs,
+              ),
+              h(
+                'p',
+                { class: 'muted small' },
+                S.cmdTab === 'built'
+                  ? 'This list comes from the bot itself, so new commands appear here on their own after an update.'
+                  : `Commands your staff made with /tags add. Members use them by typing ${custom.prefix}name, or by saying the right words.`,
+              ),
+            ),
+            S.cmdTab === 'built' ? builtView(q) : customView(q),
+          );
+        }
+        function builtView(q) {
           const rows = all.filter(
             (c) =>
               (S.cmdMod === 'all' || c.module === S.cmdMod) &&
@@ -5864,71 +5971,117 @@
                   .toLowerCase()
                   .includes(q)),
           );
-          const find = h('input', {
-            type: 'search',
-            placeholder: 'Find a command',
-            'aria-label': 'Find a command',
-            value: S.cmdFind,
-            oninput: (e) => {
-              S.cmdFind = e.target.value;
-              clearTimeout(S.cmdT);
-              S.cmdT = setTimeout(() => {
-                slot.replaceChildren(listView());
-                const i = slot.querySelector('input[type=search]');
-                if (i) {
-                  i.focus();
-                  i.setSelectionRange(i.value.length, i.value.length);
-                }
-              }, 150);
-            },
-          });
-          const pick = h(
-            'select',
-            {
-              'aria-label': 'Show commands of',
-              onchange: (e) => {
-                S.cmdMod = e.target.value;
-                slot.replaceChildren(listView());
-              },
-            },
-            h('option', { value: 'all' }, 'Everything'),
-            mods.map(([id, name]) => h('option', { value: id, selected: S.cmdMod === id ? true : null }, name)),
-          );
+          if (!rows.length)
+            return h(
+              'div',
+              { class: 'card empty' },
+              h('p', { class: 'muted' }, 'No command matches that. Try another word.'),
+            );
+          const byMod = new Map();
+          for (const c of rows) (byMod.get(c.module) || byMod.set(c.module, []).get(c.module)).push(c);
           return h(
             'div',
-            { class: 'stack' },
-            h('div', { class: 'tools' }, find, pick),
-            h(
-              'div',
-              { class: 'card' },
-              rows.length
-                ? h(
-                    'div',
-                    { class: 'list' },
-                    rows.map((c) =>
+            { class: 'cmdgroups' },
+            [...byMod.entries()]
+              .sort((x, y) => x[1][0].module_name.localeCompare(y[1][0].module_name))
+              .map(([mod, list]) =>
+                h(
+                  'section',
+                  { class: 'card cmdgroup' },
+                  h(
+                    'h2',
+                    {},
+                    h(
+                      'span',
+                      { class: 'ticon', 'data-cat': String(MOD_CAT[mod] ?? 9), 'aria-hidden': 'true' },
+                      modIcon(mod),
+                    ),
+                    list[0].module_name,
+                    h('small', {}, plural(list.length, 'command', 'commands')),
+                  ),
+                  h(
+                    'ul',
+                    { class: 'cmdrows' },
+                    list.map((c) =>
                       h(
-                        'div',
-                        { class: 'case' },
-                        h(
-                          'div',
-                          { class: 'text' },
-                          h('b', {}, `/${c.name}`),
-                          h(
-                            'p',
-                            { class: 'muted small' },
-                            `${c.about} · ${c.module_name}${c.subs.length ? ` · ${c.subs.length} parts` : ''}`,
-                          ),
-                          h('p', { class: 'muted small' }, `In Discord: ${c.discord}`),
-                        ),
+                        'li',
+                        {},
                         h(
                           'button',
-                          { class: 'btn quiet', type: 'button', onclick: () => slot.replaceChildren(formView(c)) },
-                          c.own_popup && !c.subs.length ? 'About' : 'Open',
+                          { type: 'button', class: 'cmdrow', onclick: () => slot.replaceChildren(formView(c)) },
+                          h('code', {}, `/${c.name}`),
+                          fresh.has(c.name) ? h('span', { class: 'newtag' }, 'New') : null,
+                          h('span', { class: 'cmdabout' }, c.about),
+                          c.subs.length
+                            ? h('small', { class: 'cmdparts' }, plural(c.subs.length, 'part', 'parts'))
+                            : null,
+                          h('span', { class: 'shgo', 'aria-hidden': 'true' }, '›'),
                         ),
                       ),
                     ),
-                  )
-                : h('p', { class: 'muted' }, 'No command matches that.'),
+                  ),
+                ),
+              ),
+          );
+        }
+        const HOW = {
+          exact: 'When a message is exactly',
+          starts: 'When a message starts with',
+          contains: 'When a message contains',
+        };
+        function customView(q) {
+          const rows = custom.commands.filter(
+            (c) => !q || `${c.name} ${c.phrase} ${c.title || ''} ${c.replies.join(' ')}`.toLowerCase().includes(q),
+          );
+          if (!custom.commands.length)
+            return h(
+              'div',
+              { class: 'card empty cmdempty' },
+              h('h2', {}, 'No custom commands yet'),
+              h(
+                'p',
+                { class: 'muted' },
+                'Make one in Discord with /tags add. Give it a name and a reply, and it shows here with what it says.',
+              ),
+            );
+          if (!rows.length)
+            return h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No custom command matches that.'));
+          return h(
+            'div',
+            { class: 'cctiles' },
+            rows.map((c) =>
+              h(
+                'article',
+                { class: 'card cctile' },
+                h(
+                  'div',
+                  { class: 'cchow' },
+                  c.trigger === 'command'
+                    ? [h('small', {}, 'Type'), h('code', {}, `${custom.prefix}${c.name}`)]
+                    : [h('small', {}, HOW[c.trigger] || 'When a message says'), h('code', {}, c.phrase)],
+                ),
+                h(
+                  'div',
+                  { class: 'ccreply' },
+                  h('span', { class: 'ccbot', 'aria-hidden': 'true' }, h('img', { src: 'icon-192.png', alt: '' })),
+                  h(
+                    'div',
+                    {},
+                    h('small', { class: 'ccsays' }, 'Good Boy replies'),
+                    c.title ? h('b', {}, c.title) : null,
+                    h('p', {}, c.replies[0] || '(No text, only a picture or buttons.)'),
+                    c.image ? h('img', { class: 'ccpic', src: c.image, alt: '', loading: 'lazy' }) : null,
+                  ),
+                ),
+                h(
+                  'div',
+                  { class: 'cctags' },
+                  c.replies.length > 1 ? h('span', {}, `🎲 One of ${c.replies.length} replies`) : null,
+                  c.buttons ? h('span', {}, `🔘 ${plural(c.buttons, 'button', 'buttons')}`) : null,
+                  c.cooldown ? h('span', {}, `⏱ ${plural(c.cooldown, 'second', 'seconds')} between uses`) : null,
+                  h('span', {}, `Used ${plural(c.uses, 'time', 'times')}`),
+                ),
+              ),
             ),
           );
         }

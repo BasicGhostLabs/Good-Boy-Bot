@@ -210,6 +210,11 @@ fn commands_view(bots: Held) -> Result<Value, String> {
     desk.commands_view()
 }
 #[tauri::command]
+fn custom_commands(bots: Held, guild: String) -> Result<Value, String> {
+    let desk = bots.current();
+    desk.custom_commands(&guild)
+}
+#[tauri::command]
 fn directory(bots: Held, guild: String) -> Result<Value, String> {
     let desk = bots.current();
     desk.directory_view(&guild)
@@ -860,6 +865,7 @@ fn main() {
             ticket_view,
             ticket_transcript,
             commands_view,
+            custom_commands,
             directory,
             command_run,
             images_view,

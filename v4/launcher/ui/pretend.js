@@ -2360,6 +2360,47 @@
       }
       throw new Error('That is not something a ticket can do from here.');
     },
+    custom_commands: async () => {
+      await wait(60);
+      return {
+        prefix: '?',
+        commands: [
+          {
+            name: 'rules',
+            trigger: 'command',
+            phrase: 'rules',
+            title: 'Server rules',
+            replies: ['1. Be kind. 2. No spam. 3. Keep it in the right channel. Read the full list in #rules.'],
+            image: null,
+            buttons: 1,
+            cooldown: 0,
+            uses: 214,
+          },
+          {
+            name: 'hi',
+            trigger: 'contains',
+            phrase: 'good morning',
+            title: null,
+            replies: ['Good morning, {user}! ☀️', 'Morning! Coffee first. ☕', 'Rise and shine, {user}!'],
+            image: null,
+            buttons: 0,
+            cooldown: 30,
+            uses: 1093,
+          },
+          {
+            name: 'ip',
+            trigger: 'command',
+            phrase: 'ip',
+            title: 'Minecraft server',
+            replies: ['Join us at play.ghosttown.gg (Java and Bedrock).'],
+            image: null,
+            buttons: 0,
+            cooldown: 10,
+            uses: 87,
+          },
+        ],
+      };
+    },
     commands_view: async () => {
       await wait(80);
       const f = (id, label, kind, extra = {}) =>
