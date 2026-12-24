@@ -318,6 +318,24 @@ pub enum Action {
         role: String,
         reason: String,
     },
+    /// Set a role's permissions (security fixes, and undoing a risky permission change).
+    RolePerms {
+        role: String,
+        perms: u64,
+        reason: String,
+    },
+    /// Make the server's own safety settings stricter: Discord's verification level and its picture scan.
+    GuildSafety {
+        verification: Option<u8>,
+        content_filter: Option<u8>,
+        reason: String,
+    },
+    /// Stop new people joining through invites (and stop members DMing each other from the server) for `hours`, at
+    /// most 24; 0 lets them in again.
+    PauseInvites {
+        hours: u32,
+        reason: String,
+    },
     /// Count who reacted with `emoji` on a message, leaving out bots and `skip`, and tell the bot (`clip_votes`).
     CountVotes {
         channel: String,

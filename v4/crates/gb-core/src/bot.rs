@@ -105,6 +105,14 @@ pub struct GuildFacts {
     pub boosts: u64,
     pub tier: u8,
     pub icon: Option<String>,
+    /// Discord's verification level: 0 none, 1 low (email), 2 medium (5 minutes old), 3 high, 4 highest (phone).
+    pub verification: u8,
+    /// Which pictures Discord scans for adult content: 0 nobody's, 1 members without roles, 2 everyone's.
+    pub content_filter: u8,
+    /// 1 when moderators must have two-factor sign-in on.
+    pub mfa: u8,
+    /// The facts were read from Discord (false before the server has loaded).
+    pub known: bool,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoleFacts {
@@ -438,6 +446,15 @@ impl Directory {
     pub fn channels(&self, guild: &str) -> Vec<Named> {
         self.channels.read().unwrap_or_else(|p| p.into_inner()).get(guild).cloned().unwrap_or_default()
     }
+    /// Every role's facts, by id.
+    pub fn all_role_facts(&self, guild: &str) -> Vec<(String, RoleFacts)> {
+        self.role_facts
+            .read()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(guild)
+            .map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+            .unwrap_or_default()
+    }
     pub fn roles(&self, guild: &str) -> Vec<Named> {
         self.roles.read().unwrap_or_else(|p| p.into_inner()).get(guild).cloned().unwrap_or_default()
     }
@@ -625,6 +642,7 @@ pub fn commands() -> impl Iterator<Item = &'static CommandSpec> {
         .chain(crate::about::COMMANDS)
         .chain(moderation::COMMANDS)
         .chain(modplus::COMMANDS)
+        .chain(crate::guard::COMMANDS)
         .chain(logs::COMMANDS)
         .chain(music::COMMANDS)
         .chain(timezones::COMMANDS)
@@ -1005,6 +1023,9 @@ impl Bot {
     }
     fn modplus<'a>(&'a self, guild: &'a str) -> modplus::ModPlus<'a> {
         modplus::ModPlus { db: &self.db, settings: &self.settings, dir: &self.directory, guild }
+    }
+    fn guard<'a>(&'a self, guild: &'a str) -> crate::guard::Guard<'a> {
+        crate::guard::Guard { db: &self.db, settings: &self.settings, dir: &self.directory, guild }
     }
     fn moderation<'a>(&'a self, guild: &'a str, name: &'a str) -> moderation::Mod<'a> {
         moderation::Mod { db: &self.db, settings: &self.settings, dir: &self.directory, guild, guild_name: name }
@@ -2879,7 +2900,29 @@ impl Bot {
         let immune_roles = self.db.get().perm_roles(guild, "moderation.antinuke-immune").unwrap_or_default();
         let immune = roles.iter().any(|(r, _, _)| immune_roles.contains(r));
         let owner = self.directory.owner(guild);
-        self.shield.destructive(&self.db, &self.settings, guild, executor, owner.as_deref(), me, roles, immune, now)
+        let mut out =
+            self.shield.destructive(&self.db, &self.settings, guild, executor, owner.as_deref(), me, roles, immune, now);
+        if let Some(why) = self.shield.take_fired(guild) {
+            out.extend(self.guard(guild).attack(why, now));
+        }
+        out
+    }
+    /// Someone handed out power (Discord's audit log): a role's permissions grew, a member was given a staff role, or
+    /// a bot was added. `roles`: the person who did it's roles, to see if they are trusted (anti-nuke immune).
+    pub fn on_perm_change(
+        &self,
+        guild: &str,
+        executor: &str,
+        roles: &[String],
+        change: crate::guard::PermChange,
+        now: i64,
+    ) -> Vec<Action> {
+        if !self.on(guild, moderation::MODULE) {
+            return Vec::new();
+        }
+        let immune_roles = self.db.get().perm_roles(guild, "moderation.antinuke-immune").unwrap_or_default();
+        let immune = roles.iter().any(|r| immune_roles.contains(r));
+        self.guard(guild).perm_change(executor, change, immune, now)
     }
     /// A purge finished in the Discord layer: what to tell whoever ran it, and the mod log.
     #[allow(clippy::too_many_arguments)]
@@ -3205,6 +3248,7 @@ impl Bot {
             ("note" | "watch" | "appeal" | "report" | "Report message" | "lockdown", _) => {
                 return self.modplus(&ev.guild).command(ev);
             }
+            ("security", _) => return self.guard(&ev.guild).command(ev),
             ("stats" | "Message stats" | "counter", _) => {
                 let server = self.server_name(&ev.guild);
                 return self.stats(&ev.guild, &server).command(ev, name_of);
@@ -3371,6 +3415,9 @@ impl Bot {
                 .map(|d| d.as_millis() as i64)
                 .unwrap_or(0);
             out.extend(self.shield.joined(&self.settings, guild, member, now));
+            if let Some(why) = self.shield.take_fired(guild) {
+                out.extend(self.guard(guild).attack(why, now));
+            }
             out.extend(self.modplus(guild).joined(member, now));
         }
         if self.on(guild, moderation::MODULE) {
@@ -3435,6 +3482,11 @@ impl Bot {
         self.pulse.save(&self.db, &self.directory, now_ms);
         // leave records past their time, once an hour
         roster::prune_due(&self.db, &self.settings, now_ms);
+        // automatic lockdowns past their time open again
+        let all = self.db.get().guilds().unwrap_or_default();
+        for g in all.into_iter().filter(|g| self.on(&g.id, moderation::MODULE)) {
+            out.extend(self.guard(&g.id).due(now_ms).into_iter().map(|a| (g.id.clone(), a)));
+        }
         // dead chat pings
         let all = self.db.get().guilds().unwrap_or_default();
         for g in all.into_iter().filter(|g| self.on(&g.id, deadchat::MODULE)) {
@@ -3706,7 +3758,7 @@ impl Bot {
             "money" | "econ" | "econlb" | "mpx" => money::MODULE,
             "mpurge" | "mapp" | "mapr" | "mrep" | "mban" => moderation::MODULE,
             "rsnz" | "remsave" => reminders::MODULE,
-            "hk" => moderation::MODULE,
+            "hk" | "sec" | "pa" => moderation::MODULE,
             "sl" | "cf" | "bj" | "fh" | "fr" | "fsel" | "frod" | "fs" | "fdx" | "ar" | "pg" => casino::MODULE,
             "gw" => giveaways::MODULE,
             "tagbtn" => tags::MODULE,
@@ -3842,6 +3894,7 @@ impl Bot {
             }
             ("mpurge", rest) => return self.moderation(&ev.guild, "").purge_press(&ev.member, rest, ev.at_ms),
             ("hk", rest) => return crate::hacked::button(&self.db, ev, rest),
+            (k @ ("sec" | "pa"), rest) => return self.guard(&ev.guild).button(ev, k, rest),
             ("remsave", rest) => {
                 return vec![private(reminders::save_remind(
                     &self.db,

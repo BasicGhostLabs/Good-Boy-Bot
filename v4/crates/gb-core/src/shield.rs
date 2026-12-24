@@ -19,6 +19,8 @@ pub struct Shield {
     joins: Mutex<HashMap<String, Vec<(i64, String)>>>,
     raid_until: Mutex<HashMap<String, i64>>,
     nuke: Mutex<HashMap<String, Vec<i64>>>,
+    /// An alarm that just went off, per server ("raid" or "nuke"), for the automatic lockdown.
+    fired: Mutex<HashMap<String, &'static str>>,
 }
 
 fn alert(settings: &Settings, guild: &str, card: Card) -> Option<Action> {
@@ -38,6 +40,13 @@ fn raid_act(settings: &Settings, guild: &str, user: &str, now: i64) -> Option<Ac
 }
 
 impl Shield {
+    fn fire(&self, guild: &str, why: &'static str) {
+        self.fired.lock().unwrap_or_else(|p| p.into_inner()).insert(guild.to_string(), why);
+    }
+    /// The alarm that went off in the last call for this server, if any (once).
+    pub fn take_fired(&self, guild: &str) -> Option<&'static str> {
+        self.fired.lock().unwrap_or_else(|p| p.into_inner()).remove(guild)
+    }
     /// Someone joined: the young-account check, then raid protection (Good Boy 3's onJoin).
     pub fn joined(&self, settings: &Settings, guild: &str, member: &Member, now: i64) -> Vec<Action> {
         let mut out = Vec::new();
@@ -77,6 +86,7 @@ impl Shield {
         let in_raid = raid.get(guild).copied().unwrap_or(0) > now;
         if !in_raid && list.len() >= threshold {
             raid.insert(guild.to_string(), now + RAID_MODE_MS);
+            self.fire(guild, "raid");
             let action = settings.text(guild, MODULE, "raidAction").unwrap_or_else(|| "alert".into());
             out.extend(alert(
                 settings,
@@ -129,6 +139,7 @@ impl Shield {
             let n = l.len();
             if n < threshold { return Vec::new(); }
             nuke.remove(&key);
+            self.fire(guild, "nuke");
             return alert(settings, guild, crate::hacked::owner_nuke_card(executor, n, window / 1000)).into_iter().collect();
         }
         let window = settings.int(guild, MODULE, "nukeWindowSeconds") * 1000;
@@ -148,6 +159,7 @@ impl Shield {
         if count < threshold {
             return Vec::new();
         }
+        self.fire(guild, "nuke");
         let mut out = Vec::new();
         let result = match settings.text(guild, MODULE, "nukeAction").as_deref().unwrap_or("strip-roles") {
             "strip-roles" => {

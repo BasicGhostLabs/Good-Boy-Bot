@@ -689,6 +689,7 @@ window.GBGroups = {
     'note',
     'watch',
     'lockdown',
+    'security',
     'altcheck',
     'automod',
     'modstats',

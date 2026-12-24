@@ -2,7 +2,7 @@
 
 ## 4.5.0
 <!-- members -->
-good boy now spots hacked accounts 🚨 when an account starts posting the same scam everywhere, its posts disappear and it gets locked until staff check, and /lockdown can lock voice channels too
+good boy now spots hacked accounts 🚨 when an account starts posting the same scam everywhere, its posts disappear and it gets locked until staff check. there's also a security check-up, alerts when someone hands out admin, a server that locks itself during an attack, and a panic button
 <!-- /members -->
 
 **Hacked accounts are stopped.** A stolen account usually posts the same scam link or pictures in channel after channel within seconds. Good Boy now notices that, removes those posts, warns the channel not to click, and keeps removing anything new from that account for a day. It also locks the account until staff check it: a timeout, and its roles with dangerous permissions taken away. Staff get an alert with **It's safe, undo**, **Kick** and **Ban** buttons, and the member gets a DM telling them how to secure their account. Staff accounts only count with a scam link or in twice as many channels, so announcements in a few channels are left alone. Choose what happens, or turn it off, under Moderation, **When an account looks hacked**.
@@ -14,6 +14,14 @@ good boy now spots hacked accounts 🚨 when an account starts posting the same 
 **Chat can be put back after a wipe.** Good Boy keeps a copy of the newest 200 messages in each channel (change the number, or turn it off, under Moderation). When a lockdown starts, it also saves older messages from each channel's history and makes a server backup, and nothing saved is thrown away until the lockdown ends. If channels get deleted, `/backup restore` makes them again and posts their messages back under each person's name and picture, with the time they were first sent. If a channel was emptied, `/backup messages` refills it. Files are listed by name, because Discord's file links stop working after a day.
 
 **Lockdown covers voice.** `/lockdown on` now locks voice and stage channels as well as text ones: nobody new can join, and people already in a call can't talk, share their screen or use its chat. Pick **Text only** or **Voice only** if you want just one, and turn on **empty_voice** to move everyone who isn't staff out of voice. `/lockdown off` puts every channel back exactly as it was.
+
+**Security check-up.** `/security check` looks over the server and scores its protection out of 100: risky permissions on @everyone, too many Administrator roles, other bots with Administrator, staff roles above Good Boy's (it can't stop those), Discord's verification level and picture scan, two-factor sign-in for moderators, a log channel, backups and each of Good Boy's own protections. Most problems have a button that fixes them on the spot.
+
+**Alerts when someone hands out power.** Staff are told when a role gets dangerous permissions such as Administrator, when someone is given a role that has them, or when a bot is added, with **Undo it** and **It's fine** buttons. The person who made the change can't wave it through themselves. Choose **Undo it at once** to have Good Boy put it back straight away unless the owner or a trusted role did it.
+
+**The server locks itself during an attack.** When anti-nuke goes off, every channel is locked, a backup is saved and staff are told. It opens again by itself after 30 minutes, or sooner with `/lockdown off`. Raids can lock it too; choose under Moderation, **Lock the server by itself when**.
+
+**Panic button.** `/security panic` does everything at once: locks every text and voice channel, moves everyone who isn't staff out of voice, pauses invites and DMs between members for 24 hours, and saves a backup with every channel's messages. `/security calm` undoes all of it.
 
 ## 4.4.2
 

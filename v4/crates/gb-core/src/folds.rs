@@ -78,6 +78,7 @@ pub const GROUPS: &[(&str, &str, &[&str])] = &[
             "note",
             "watch",
             "lockdown",
+            "security",
             "altcheck",
             "automod",
             "modstats",

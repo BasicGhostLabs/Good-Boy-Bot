@@ -207,6 +207,11 @@ window.GBHelp = {
   'moderation.hackedAction':
     'Stolen accounts post the same scam link or picture in channel after channel. Good Boy removes those posts, warns the channel and tells staff (in the raid and anti-nuke log). Locking also times the account out and takes its roles with dangerous permissions until staff press "It\'s safe". The server owner and roles above Good Boy can\'t be locked; their posts are still removed.',
   'moderation.hackedChannels': 'How many channels the same post has to appear in (within about a minute and a half) to count. Plain chat never counts, only links, files and @everyone. Staff accounts need a scam link or twice as many channels.',
+  'moderation.permAlerts':
+    'Tells staff (in the raid and anti-nuke log) when someone gives a role or a member dangerous permissions, such as Administrator, or adds a bot. Staff can undo it with one button. "Undo it at once" puts it back straight away unless the owner or a trusted role did it.',
+  'moderation.autoLockdown':
+    'Locks every text and voice channel by itself when raid protection or anti-nuke goes off, and saves a backup with every channel\'s messages. Staff are told and can open it early with /lockdown off.',
+  'moderation.autoLockdownMinutes': 'How long an automatic lockdown lasts before every channel opens again by itself. 0 keeps it locked until staff open it.',
   'moderation.antiNuke':
     'Stops a staff account (or a hacked one) that suddenly deletes channels, roles or bans many people.',
   'moderation.nukeThreshold': 'How many destructive actions count as an attack. Works with the next setting.',

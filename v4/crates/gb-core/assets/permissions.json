@@ -246,8 +246,14 @@
   "group": "moderation"
  },
  {
+  "key": "moderation.security",
+  "label": "Run the security check-up and fix what it finds (/security check)",
+  "default": "admin",
+  "group": "moderation"
+ },
+ {
   "key": "moderation.lockdown",
-  "label": "Lock and unlock channels (/lockdown)",
+  "label": "Lock and unlock channels, and the panic button (/lockdown, /security panic)",
   "default": "moderator",
   "group": "moderation"
  },

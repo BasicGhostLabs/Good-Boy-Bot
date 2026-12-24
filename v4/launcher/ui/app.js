@@ -6742,6 +6742,10 @@
     deafen: 'Deafen them where they are',
     stay: 'Leave them where they are',
     lock: 'Remove the messages and lock the account until staff check',
+    undo: 'Undo it at once and tell staff',
+    both: 'A raid or a nuke',
+    raid: 'A raid (lots of joins at once)',
+    nuke: 'A nuke (fast deleting or banning)',
     clean: 'Only remove the messages and tell staff',
     off: 'Off',
   };

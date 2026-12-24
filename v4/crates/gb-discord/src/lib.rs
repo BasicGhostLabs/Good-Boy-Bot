@@ -698,6 +698,53 @@ impl Link {
                     req.await.map_err(|e| format!("Could not change role {r}: {e}"))?;
                 }
             }
+            Action::RolePerms { role, perms, reason } => {
+                let r = role.parse::<Id<RoleMarker>>().map_err(|_| "That role is gone.".to_string())?;
+                self.http
+                    .update_role(guild, r)
+                    .permissions(twilight_model::guild::Permissions::from_bits_truncate(perms))
+                    .reason(&reason)
+                    .await
+                    .map_err(|e| format!("Could not change the role's permissions (the bot needs Manage Roles and a higher role): {e}"))?;
+            }
+            Action::GuildSafety { verification, content_filter, reason } => {
+                let mut req = self.http.update_guild(guild).reason(&reason);
+                if let Some(v) = verification {
+                    req = req.verification_level(Some(twilight_model::guild::VerificationLevel::from(v)));
+                }
+                if let Some(c) = content_filter {
+                    req = req.explicit_content_filter(Some(twilight_model::guild::ExplicitContentFilter::from(c)));
+                }
+                req.await.map_err(|e| format!("Could not change the server's safety settings (the bot needs Manage Server): {e}"))?;
+            }
+            Action::PauseInvites { hours, reason } => {
+                // Discord's "pause invites" and "pause DMs" switch, at most 24 hours ahead
+                let until = if hours == 0 {
+                    serde_json::Value::Null
+                } else {
+                    let at = now_ms() + i64::from(hours.min(24)) * 3_600_000 - 60_000;
+                    match twilight_model::util::Timestamp::from_micros(at * 1000) {
+                        Ok(t) => serde_json::Value::String(t.iso_8601().to_string()),
+                        Err(_) => return Err("Could not work out the time to pause invites until.".into()),
+                    }
+                };
+                let token = self.http.token().unwrap_or_default().to_string();
+                let res = self
+                    .web
+                    .put(format!("https://discord.com/api/v10/guilds/{guild}/incident-actions"))
+                    .header("Authorization", token)
+                    .header("X-Audit-Log-Reason", percent_reason(&reason))
+                    .json(&serde_json::json!({ "invites_disabled_until": until, "dms_disabled_until": until }))
+                    .send()
+                    .await
+                    .map_err(|e| format!("Could not reach Discord to pause invites: {e}"))?;
+                if !res.status().is_success() {
+                    return Err(format!(
+                        "Discord would not pause invites ({}). The bot needs the Manage Server permission.",
+                        res.status()
+                    ));
+                }
+            }
             Action::DeleteRole { role, reason } => {
                 if let Ok(r) = role.parse::<Id<RoleMarker>>() {
                     let _ = self.http.delete_role(guild, r).reason(&reason).await;
@@ -4871,6 +4918,18 @@ impl Link {
 }
 
 /// Safe GIFs from Tenor (strict safe search). Empty when Tenor doesn't answer or the key is wrong.
+/// An audit log reason as Discord wants it in a header: percent-encoded, at most 512 characters.
+fn percent_reason(reason: &str) -> String {
+    let mut out = String::new();
+    for b in reason.chars().take(200).collect::<String>().bytes() {
+        if b.is_ascii_alphanumeric() || b" -_.~".contains(&b) {
+            out.push(if b == b' ' { ' ' } else { b as char });
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out.replace(' ', "%20")
+}
 async fn tenor_gifs(web: &reqwest::Client, key: &str, query: &str) -> Vec<String> {
     let Ok(url) = reqwest::Url::parse_with_params(
         "https://tenor.googleapis.com/v2/search",
@@ -5582,6 +5641,10 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                         boosts: g.premium_subscription_count.unwrap_or(0),
                         tier: u8::from(g.premium_tier),
                         icon: g.icon.map(|h| format!("https://cdn.discordapp.com/icons/{}/{h}.png?size=128", g.id)),
+                        verification: u8::from(g.verification_level),
+                        content_filter: u8::from(g.explicit_content_filter),
+                        mfa: u8::from(g.mfa_level),
+                        known: true,
                     },
                 );
                 if let Some(v) = &g.vanity_url_code {
@@ -5685,6 +5748,10 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                             icon: guild
                                 .icon
                                 .map(|h| format!("https://cdn.discordapp.com/icons/{}/{h}.png?size=128", guild.id)),
+                            verification: u8::from(guild.verification_level),
+                            content_filter: u8::from(guild.explicit_content_filter),
+                            mfa: u8::from(guild.mfa_level),
+                            known: true,
                         },
                     );
                     for v in &guild.voice_states {
@@ -5832,6 +5899,53 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                 use twilight_model::guild::audit_log::AuditLogEventType as A;
                 let e = &e.0;
                 let (Some(guild), Some(executor)) = (e.guild_id, e.user_id) else { continue };
+                // power handed out: a role's permissions grew, a member got roles, or a bot was added
+                let change = match e.action_type {
+                    A::RoleUpdate => e.target_id.and_then(|role| {
+                        e.changes.iter().find_map(|c| match c {
+                            twilight_model::guild::audit_log::AuditLogChange::Permissions { new, old } => {
+                                Some(gb_core::guard::PermChange::RolePerms {
+                                    role: role.to_string(),
+                                    old: old.map(|p| p.bits()).unwrap_or(0),
+                                    new: new.map(|p| p.bits()).unwrap_or(0),
+                                })
+                            }
+                            _ => None,
+                        })
+                    }),
+                    A::MemberRoleUpdate => e.target_id.and_then(|user| {
+                        let roles: Vec<String> = e
+                            .changes
+                            .iter()
+                            .flat_map(|c| match c {
+                                twilight_model::guild::audit_log::AuditLogChange::RoleAdded { new, .. } => {
+                                    new.iter().map(|r| r.id.to_string()).collect()
+                                }
+                                _ => Vec::new(),
+                            })
+                            .collect();
+                        (!roles.is_empty()).then(|| gb_core::guard::PermChange::RoleGiven { user: user.to_string(), roles })
+                    }),
+                    A::BotAdd => e.target_id.map(|bot| gb_core::guard::PermChange::BotAdded { bot: bot.to_string() }),
+                    _ => None,
+                };
+                if let Some(change) = change {
+                    if executor == link.me {
+                        continue;
+                    }
+                    let link = link.clone();
+                    tokio::spawn(async move {
+                        let g = guild.to_string();
+                        let roles: Vec<String> = match link.http.guild_member(guild, executor).await {
+                            Ok(r) => r.model().await.map(|m| m.roles.iter().map(|r| r.to_string()).collect()).unwrap_or_default(),
+                            Err(_) => Vec::new(),
+                        };
+                        for action in link.bot.on_perm_change(&g, &executor.to_string(), &roles, change, now_ms()) {
+                            link.spawn(guild, action);
+                        }
+                    });
+                    continue;
+                }
                 if !matches!(e.action_type, A::ChannelDelete | A::RoleDelete | A::MemberBanAdd | A::MemberKick) {
                     continue;
                 }
