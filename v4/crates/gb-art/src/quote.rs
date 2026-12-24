@@ -525,7 +525,7 @@ pub fn quote_png(q: &Quote, avatar: Option<&[u8]>) -> Option<Vec<u8>> {
 /// One frame's zoom, drift and shine for a point in the loop (Good Boy 3's motionAt).
 pub fn motion_at(phase: f32) -> (f32, f32, Option<f32>) {
     let wave = 0.5 - 0.5 * (2.0 * std::f32::consts::PI * phase).cos();
-    (1.0 + 0.075 * wave, (2.0 * std::f32::consts::PI * phase).sin() * 0.012, (phase < 0.5).then(|| phase / 0.5))
+    (1.0 + 0.075 * wave, (2.0 * std::f32::consts::PI * phase).sin() * 0.012, (phase < 0.5).then_some(phase / 0.5))
 }
 
 fn rgba(svg_text: &str) -> Option<(u32, Vec<u8>)> {
