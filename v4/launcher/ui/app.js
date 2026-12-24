@@ -12861,31 +12861,21 @@
     }
     return out.length ? out : [h('p', { class: 'muted' }, 'No notes for this version.')];
   }
-  // What's new. Each update's notes in CHANGELOG.md follow one layout (docs/WHATS-NEW-LAYOUT.md), and this page turns
-  // them into a banner, a card per feature and a folded list of smaller fixes.
-  const NEWS_ICONS = [
-    [/hack|secur|lock|raid|nuke|panic|alert|protect/i, '🛡️'],
-    [/music|song|playlist|player/i, '🎵'],
-    [/voice|speech|tts|call/i, '🔊'],
-    [/ticket/i, '🎫'],
-    [/level|xp|rank|prestige|season/i, '📈'],
-    [/money|coin|econom|shop|trade|item/i, '💰'],
-    [/game|poker|fish|count|puzzle/i, '🎲'],
-    [/welcome|greet|member/i, '👋'],
-    [/update|install|version/i, '🔄'],
-    [/backup|restore|chat can be put back/i, '💾'],
-    [/remind|event|calendar/i, '⏰'],
-    [/setting|dashboard|page|look|color|theme/i, '🎨'],
-    [/command|menu|button/i, '⌨️'],
-    [/minecraft/i, '⛏️'],
-  ];
-  const EMOJI_START = /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u;
-  /** One update's notes as parts: its name and tagline, intro lines, feature cards, topics and folded fixes. */
+  // What's new. Each update's notes in CHANGELOG.md follow one layout (docs/WHATS-NEW-LAYOUT.md): capital-letter
+  // sections of bullets with details under them. This page shows a banner, then each section as a colored card, with
+  // FIXES folded away. Older notes, written as bold-title paragraphs, are read as one item per paragraph.
+  const NEWS_HUES = ['#f5b83d', '#5aa9ff', '#62e0a8', '#c08bff', '#ff8a6b', '#5ce1e6', '#ffd54a'];
+  /** One update's notes as parts: its name, tagline and color, and its sections of items. */
   function newsParts(body) {
-    const p = { name: null, tagline: null, color: null, intro: [], groups: [{ title: null, cards: [] }], fixes: [] };
-    let card = null,
-      fixes = false,
+    const p = { name: null, tagline: null, color: null, sections: [] };
+    let sec = null,
+      item = null,
       summary = false;
+    const section = (title) => {
+      sec = { title, items: [] };
+      p.sections.push(sec);
+      item = null;
+    };
     for (const raw of String(body || '').split('\n')) {
       const t = raw.trim();
       const meta = /^<!--\s*(name|tagline|color):\s*(.+?)\s*-->$/i.exec(t);
@@ -12898,75 +12888,78 @@
         if (/^<!--\s*\/members\s*-->$/i.test(t)) summary = false;
         continue;
       }
-      if (summary || !t) continue;
+      if (summary || !t) {
+        if (!t && item && !/^\s*[-*] /.test(raw)) item = item.bullet ? item : null;
+        continue;
+      }
       const head = /^#{2,4} (.*)$/.exec(t);
       if (head) {
-        card = null;
-        fixes = /fix|small|other|tweak/i.test(head[1]);
-        if (!fixes) p.groups.push({ title: head[1], cards: [] });
+        section(head[1]);
         continue;
       }
-      if (fixes) {
-        p.fixes.push(t.replace(/^[-*] /, ''));
-        continue;
-      }
+      if (!sec) section(null);
       const pic = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(t);
-      if (pic && card) {
-        card.pic = { alt: pic[1], src: pic[2] };
+      if (pic && item) {
+        item.pic = { alt: pic[1], src: pic[2] };
         continue;
       }
-      const feat = /^\*\*(.+?)\*\*\s*(.*)$/.exec(t);
-      if (feat) {
-        let title = feat[1].replace(/[.:]$/, '');
-        const e = EMOJI_START.exec(title);
-        let icon = e ? e[1] : null;
-        if (e) title = title.slice(e[0].length);
-        icon ||= (NEWS_ICONS.find(([re]) => re.test(title)) || [null, '✨'])[1];
-        card = { icon, title, text: feat[2] ? [feat[2]] : [], list: [] };
-        p.groups.at(-1).cards.push(card);
+      const sub = /^\s{2,}[-*] (.*)$/.exec(raw);
+      if (sub && item) {
+        item.subs.push(sub[1]);
         continue;
       }
-      if (/^[-*] /.test(t) && card) card.list.push(t.slice(2));
-      else if (card) card.text.push(t);
-      else p.intro.push(t);
+      const bullet = /^[-*] (.*)$/.exec(t);
+      if (bullet) {
+        item = { text: bullet[1], subs: [], bullet: true };
+        sec.items.push(item);
+        continue;
+      }
+      // the old layout: a paragraph is one item; the lines after it belong to it
+      if (item && !item.bullet && !t.startsWith('**')) item.text += ' ' + t;
+      else {
+        item = { text: t, subs: [], bullet: false };
+        sec.items.push(item);
+      }
     }
-    p.groups = p.groups.filter((g) => g.cards.length);
+    p.sections = p.sections.filter((x) => x.items.length);
     return p;
   }
-  function newsCard(c, i) {
+  const isFixes = (title) => /^(fixes|smaller fixes|bug fixes)$/i.test(title || '');
+  const sectionName = (title) =>
+    title && title === title.toUpperCase() ? title.charAt(0) + title.slice(1).toLowerCase() : title;
+  function newsItem(it) {
     return h(
-      'article',
-      { class: 'ncard', style: `--i:${i}` },
-      h('span', { class: 'nicon', 'aria-hidden': 'true' }, c.icon),
-      h(
-        'div',
-        { class: 'ntext' },
-        h('h3', {}, c.title),
-        c.text.map((t) => h('p', {}, noteInline(t))),
-        c.list.length
-          ? h(
-              'ul',
-              {},
-              c.list.map((t) => h('li', {}, noteInline(t))),
-            )
-          : null,
-      ),
-      c.pic ? h('img', { class: 'npic', src: c.pic.src, alt: c.pic.alt, loading: 'lazy' }) : null,
+      'li',
+      {},
+      h('p', {}, noteInline(it.text.replace(/ -> /g, ' → '))),
+      it.subs.length
+        ? h(
+            'ul',
+            { class: 'nsubs' },
+            it.subs.map((t) => h('li', {}, noteInline(t.replace(/ -> /g, ' → ')))),
+          )
+        : null,
+      it.pic ? h('img', { class: 'npic', src: it.pic.src, alt: it.pic.alt, loading: 'lazy' }) : null,
     );
   }
-  function newsFixes(list) {
-    return list.length
-      ? h(
+  function newsSections(p, animate) {
+    let hue = 0;
+    return p.sections.map((sec, i) => {
+      const list = h('ul', { class: 'nitems' }, sec.items.map(newsItem));
+      if (isFixes(sec.title))
+        return h(
           'details',
-          { class: 'nfixes' },
-          h('summary', {}, `Smaller fixes (${list.length})`),
-          h(
-            'ul',
-            {},
-            list.map((t) => h('li', {}, noteInline(t))),
-          ),
-        )
-      : null;
+          { class: 'nfixes', style: `--i:${i}` },
+          h('summary', {}, `Fixes (${sec.items.length})`),
+          list,
+        );
+      return h(
+        'section',
+        { class: 'nsec' + (animate ? ' anim' : ''), style: `--i:${i};--h:${NEWS_HUES[hue++ % NEWS_HUES.length]}` },
+        sec.title ? h('h3', { class: 'nsechead' }, sectionName(sec.title)) : null,
+        list,
+      );
+    });
   }
   function pageWhatsNew() {
     const box = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
@@ -12975,7 +12968,8 @@
         const [latest, ...older] = r.sections;
         if (!latest) return box.replaceChildren(h('p', { class: 'muted' }, 'No notes yet.'));
         const p = newsParts(latest.body);
-        let n = 0;
+        const count = (test) => p.sections.filter((x) => test(x.title)).reduce((a, x) => a + x.items.length, 0);
+        const fixes = count(isFixes);
         const banner = h(
           'section',
           { class: 'nbanner', style: p.color ? `--nb:${p.color}` : null },
@@ -12986,64 +12980,31 @@
           ),
           h('span', { class: 'nver' }, `Version ${latest.title}`),
           h('h2', {}, p.name || `Good Boy ${latest.title}`),
-          p.tagline || p.intro[0] ? h('p', {}, noteInline(p.tagline || p.intro[0])) : null,
+          p.tagline ? h('p', {}, noteInline(p.tagline)) : null,
           h(
             'div',
             { class: 'nstats' },
-            h(
-              'span',
-              {},
-              plural(
-                p.groups.reduce((a, g) => a + g.cards.length, 0),
-                'new thing',
-                'new things',
-              ),
-            ),
-            p.fixes.length ? h('span', {}, plural(p.fixes.length, 'fix', 'fixes')) : null,
+            p.sections.filter((x) => x.title && !isFixes(x.title)).map((x) => h('span', {}, sectionName(x.title))),
+            fixes ? h('span', {}, plural(fixes, 'fix', 'fixes')) : null,
           ),
         );
         box.replaceChildren(
           banner,
-          ...(p.tagline ? p.intro : p.intro.slice(1)).map((t) => h('p', { class: 'nintro' }, noteInline(t))),
-          ...p.groups.map((g) =>
-            h(
-              'div',
-              { class: 'ngroup' },
-              g.title ? h('h2', { class: 'ntopic' }, g.title) : null,
-              h(
-                'div',
-                { class: 'ncards' },
-                g.cards.map((c) => newsCard(c, n++)),
-              ),
-            ),
-          ),
-          newsFixes(p.fixes),
+          h('div', { class: 'nsecs' }, newsSections(p, true)),
           older.length ? h('h2', { class: 'ntopic' }, 'Earlier updates') : null,
           ...older.map((s) => {
             const q = newsParts(s.body);
-            const cards = q.groups.flatMap((g) => g.cards);
+            const n = q.sections.reduce((a, x) => a + x.items.length, 0);
             return h(
               'details',
               { class: 'card nold' },
               h(
                 'summary',
                 {},
-                h('b', {}, q.name ? `${s.title} · ${q.name}` : s.title),
-                h(
-                  'span',
-                  { class: 'nchips' },
-                  cards.slice(0, 4).map((c) => h('span', {}, `${c.icon} ${c.title}`)),
-                ),
+                h('b', {}, q.name ? `${s.title}: ${q.name}` : s.title),
+                h('span', { class: 'muted small' }, plural(n, 'change', 'changes')),
               ),
-              q.intro.map((t) => h('p', {}, noteInline(t))),
-              cards.length
-                ? h(
-                    'div',
-                    { class: 'ncards small' },
-                    cards.map((c, k) => newsCard(c, k)),
-                  )
-                : null,
-              newsFixes(q.fixes),
+              h('div', { class: 'nsecs' }, newsSections(q, false)),
             );
           }),
         );

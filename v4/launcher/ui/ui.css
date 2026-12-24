@@ -4554,3 +4554,85 @@ p.eyebrow::before {
   border-left: 3px solid var(--accent);
   box-shadow: none;
 }
+
+/* What's new in the update log layout: each section a colored card of bullets, FIXES folded */
+.nsecs {
+  display: grid;
+  gap: 14px;
+}
+.nsec {
+  --h: var(--accent);
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--h);
+}
+.nsec.anim,
+.nfixes {
+  animation: nin 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 80ms);
+}
+:root .nsechead {
+  display: inline-block;
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--h);
+  background: color-mix(in srgb, var(--h) 16%, transparent);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+.nitems {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.nitems > li {
+  position: relative;
+  padding-left: 20px;
+}
+.nitems > li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--h, var(--accent));
+}
+.nitems p {
+  margin: 0;
+  line-height: 1.55;
+}
+.nsubs {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.nsubs li + li {
+  margin-top: 3px;
+}
+.nfixes .nitems {
+  margin-top: 10px;
+}
+.nfixes .nitems > li::before {
+  background: var(--ink-2);
+}
+html[data-motion='less'] .nsec.anim,
+html[data-motion='less'] .nfixes {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nsec.anim,
+  .nfixes {
+    animation: none;
+  }
+}
