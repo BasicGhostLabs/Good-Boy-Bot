@@ -45,6 +45,12 @@ the new year's update is here 🎆 good boy now catches hacked accounts, checks 
 
 **🏷️ Music bots are named for you.** Extra music bots are renamed after your bot, such as "Good Boy Music", or "Good Boy Music 1" and "Good Boy Music 2" when there are more.
 
+### Families and money
+
+**👛 Family wallet.** Married members now share a family wallet. Open it from `/bank`, put coins in or take them out, and see who moved what. When marriages join, their wallets add together. When someone divorces, they take their fair share with them.
+
+**💞 Harems.** Three or more people married together are now a harem. `/family info` shows everyone in it, and the family wallet becomes the harem wallet.
+
 ### Dead chat
 
 **💬 Over 11,000 conversation starters.** The dead chat ping now has 11,386 built-in questions across 20 topics, from gaming, furry and food to cars, anime, travel and "would you rather". Each server gets its own order, and no question repeats until every one has been asked. Pick the topics you want in the settings. Your own starters take every other turn, and an **Another question** button under each ping gives a fresh one.

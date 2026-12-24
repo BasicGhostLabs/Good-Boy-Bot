@@ -30,6 +30,7 @@ pub mod engagement;
 pub mod event;
 pub mod events;
 pub mod family;
+pub mod famwallet;
 pub mod fish;
 pub mod fishchallenges;
 pub mod fishing;

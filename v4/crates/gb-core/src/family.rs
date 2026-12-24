@@ -295,6 +295,9 @@ impl Family<'_> {
         let (p, k) = self.db.get().family_all(self.guild).unwrap_or_default();
         Graph::build(&p, &k)
     }
+    fn money_on(&self) -> bool {
+        self.db.get().module_enabled(self.guild, crate::money::MODULE).unwrap_or(false)
+    }
     fn limits(&self) -> (usize, usize) {
         (
             self.settings.int(self.guild, MODULE, "maxPartners").max(1) as usize,
@@ -516,6 +519,24 @@ impl Family<'_> {
                     .line(format!("**Children ({})**\n{}", kids.len(), list(&kids)))
                     .line(format!("**Siblings ({})**\n{}", siblings.len(), list(&siblings)))
                     .line(format!("-# Family size: {}", g.family_of(&who).len()));
+                let group = crate::famwallet::marriage_group(&self.db.get(), self.guild, &who);
+                let card = if group.len() > 2 {
+                    card.line(format!(
+                        "💞 **Harem of {}**\n{}",
+                        group.len(),
+                        group.iter().map(|m| format!("<@{m}>")).collect::<Vec<_>>().join(" ")
+                    ))
+                } else {
+                    card
+                };
+                let card = match self
+                    .money_on()
+                    .then(|| crate::famwallet::wallet(self.db, self.guild, &who, ev.at_ms))
+                    .flatten()
+                {
+                    Some(fw) => card.line(format!("👛 **Family wallet**\n{} coins", fw.coins)),
+                    None => card,
+                };
                 vec![Action::Reply { card }]
             }
         }
@@ -572,11 +593,22 @@ impl Family<'_> {
                         return private(format!("It can't happen any more: {why}"));
                     }
                     let _ = self.db.get().family_marry(self.guild, &from, &to, ev.at_ms);
-                    return vec![Action::Update {
-                        card: coloured(PINK)
-                            .title("💒 Just married!")
-                            .line(format!("<@{from}> and <@{to}> are now married. Congratulations! 🎉")),
-                    }];
+                    // three or more people married together are a harem; their family wallets join up
+                    let size = crate::famwallet::marriage_group(&self.db.get(), self.guild, &from).len();
+                    let mut card =
+                        coloured(PINK).title(if size > 2 { "💞 The harem grows!" } else { "💒 Just married!" });
+                    card = card.line(if size > 2 {
+                        format!(
+                            "<@{from}> and <@{to}> are now married, making a harem of **{size}**. Congratulations! 🎉"
+                        )
+                    } else {
+                        format!("<@{from}> and <@{to}> are now married. Congratulations! 🎉")
+                    });
+                    if self.money_on() {
+                        crate::famwallet::wallet(self.db, self.guild, &from, ev.at_ms);
+                        card = card.line("-# They now share a family wallet. Open it from `/bank`.");
+                    }
+                    return vec![Action::Update { card }];
                 }
                 if let Some(why) = g.adopt_problem(&from, &to, max_children) {
                     return private(format!("It can't happen any more: {why}"));
@@ -592,6 +624,9 @@ impl Family<'_> {
                 if !self.db.get().family_divorce(self.guild, a, b).unwrap_or(false) {
                     return done("You're not married to them any more.".into());
                 }
+                // the family wallet is shared out between what is left of the marriage, straight away
+                crate::famwallet::wallet(self.db, self.guild, a, ev.at_ms);
+                crate::famwallet::wallet(self.db, self.guild, b, ev.at_ms);
                 vec![
                     Action::Update { card: Card::new(Area::General).line("Divorced.").private() },
                     Action::Send {
