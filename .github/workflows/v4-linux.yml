@@ -6,7 +6,7 @@
 name: Good Boy 4 Linux build
 on:
   push:
-    paths: ['v4/**', 'deploy/linux/**', '.github/workflows/v4-linux.yml']
+    paths: ['v4/**', 'deploy/linux/**', '.github/workflows/v4-linux.yml', '.github/scripts/**']
   workflow_dispatch:
 permissions:
   contents: write

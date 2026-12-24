@@ -26,6 +26,10 @@ for spec in "$@"; do
   "$NC" publish --app goodboy --channel stable --version "$VERSION" --platform "$plat" --dir "$dir" --entry "$entry" \
     --starter "$starter" --starter-name "$starter_name" "${from[@]}" --notes "$NOTES" --out "$out/site"
 done
+# the check below needs the published keys.json (signed by a root key, which never leaves the owner's drive). It is
+# taken from the update server, the same file installed copies read, and not uploaded again.
+curl -fsSL --retry 4 "${base}keys.json" -o "$out/site/keys.json"
 "$NC" verify --roots "$NEONCONNECT_ROOT_KEYS" --app goodboy --channel stable --out "$out/site"
+rm -f "$out/site/keys.json"
 bash vendor/neonconnect/tools/upload-r2.sh "$out/site" "$bucket" goodboy stable
 echo "Good Boy $VERSION is out for automatic updates ($*)."
