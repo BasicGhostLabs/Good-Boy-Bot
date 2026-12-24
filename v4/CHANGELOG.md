@@ -1,7 +1,9 @@
 # Good Boy changes
 
 ## 4.5.1
+<!-- tagline: Moving a server to another bot is safe, and brings its pictures and songs. -->
 
+### SERVER MOVES
 - Moving a server to another bot with `/server move` is safer. The old bot only deletes its copy once the new bot says everything is saved, so a move that fails halfway can simply be tried again.
   - Pictures, songs, rank backgrounds and greeting images now come across too.
   - The old bot keeps a copy for 30 days. Changed your mind? Use `/server move` with the code `undo` on the old bot.
