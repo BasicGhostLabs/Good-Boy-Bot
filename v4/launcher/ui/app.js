@@ -10116,7 +10116,7 @@
     moderation: ['logChannel', 'dmOnAction', 'raidProtection', 'antiNuke', 'hackedAction'],
     support: ['ticketCategory', 'staffRole', 'logChannel', 'askRating'],
     'member-management': ['welcomeChannel', 'goodbyeChannel', 'verificationRole', 'restoreRoles', 'birthdayChannel'],
-    music: ['djRole', 'requestChannel', 'autoplay', 'resumeAfterRestart'],
+    music: ['requestChannel', 'djRole', 'eq', 'autoplay', 'resumeAfterRestart'],
     economy: ['currencyName', 'currencyEmoji', 'dailyBase', 'robbing'],
     engagement: ['starboardChannel', 'suggestionChannel'],
     voice: ['naturalVoice', 'noMicChannel', 'readVoiceChat'],
