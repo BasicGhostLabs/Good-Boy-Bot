@@ -292,6 +292,7 @@ const LOOKS: &[&str] = &[
     "permissions",
     "role_menus",
     "role_menu_preview",
+    "automations",
     "shop",
     "boards",
     "panel_preview",
@@ -592,6 +593,14 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
         }
         "permissions" => desk.permissions(&g()?),
         "permission_set" => desk.permission_set(&g()?, &text(a, "key")?, &texts(a, "roles")).map(|_| Value::Null),
+        "automations" => desk.automations(&g()?),
+        "automation_save" => desk.automation_save(&g()?, a["id"].as_i64(), &a["module"]),
+        "automation_delete" => {
+            desk.automation_delete(&g()?, a["id"].as_i64().ok_or("Which module?")?).map(|_| Value::Null)
+        }
+        "automation_on" => desk
+            .automation_on(&g()?, a["id"].as_i64().ok_or("Which module?")?, a["on"].as_bool().unwrap_or(true))
+            .map(|_| Value::Null),
         "role_menus" => desk.role_menus(&g()?),
         "role_menu_delete" => desk.role_menu_delete(&g()?, &text(a, "message")?).map(|_| Value::Null),
         "role_menu_save" => desk.role_menu_save(&g()?, a["message"].as_str().filter(|m| !m.is_empty()), &a["menu"]),

@@ -579,6 +579,22 @@ fn permission_set(bots: Held, guild: String, key: String, roles: Vec<String>) ->
     desk.permission_set(&guild, &key, &roles)
 }
 #[tauri::command]
+fn automations(bots: Held, guild: String) -> Result<Value, String> {
+    bots.current().automations(&guild)
+}
+#[tauri::command]
+fn automation_save(bots: Held, guild: String, id: Option<i64>, module: Value) -> Result<Value, String> {
+    bots.current().automation_save(&guild, id, &module)
+}
+#[tauri::command]
+fn automation_delete(bots: Held, guild: String, id: i64) -> Result<(), String> {
+    bots.current().automation_delete(&guild, id)
+}
+#[tauri::command]
+fn automation_on(bots: Held, guild: String, id: i64, on: bool) -> Result<(), String> {
+    bots.current().automation_on(&guild, id, on)
+}
+#[tauri::command]
 fn role_menus(bots: Held, guild: String) -> Result<Value, String> {
     let desk = bots.current();
     desk.role_menus(&guild)
@@ -907,6 +923,10 @@ fn main() {
             panel_action,
             permissions,
             permission_set,
+            automations,
+            automation_save,
+            automation_delete,
+            automation_on,
             role_menus,
             role_menu_delete,
             role_menu_save,

@@ -1177,6 +1177,202 @@
     ['member', 'ozzy left the server'],
     ['command', 'pia used /fish in #bot-commands'],
   ];
+  // the Build page: the same lists the bot gives (gb-core automations::catalog)
+  const AUTO_CATALOG = {
+    limits: { checks: 5, modules: 15, perMinute: 20, rules: 10, steps: 5 },
+    onlyIf: [
+      {
+        fields: [{ key: 'role', label: 'Role', optional: false, type: 'role' }],
+        kind: 'has_role',
+        label: 'They have a role',
+        worksWith: ['message', 'join', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'role', label: 'Role', optional: false, type: 'role' }],
+        kind: 'lacks_role',
+        label: "They don't have a role",
+        worksWith: ['message', 'join', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'channel', label: 'Channel or category', optional: false, type: 'channel' }],
+        kind: 'in_channel',
+        label: 'It happens in a channel',
+        worksWith: ['message', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'channel', label: 'Channel or category', optional: false, type: 'channel' }],
+        kind: 'not_in_channel',
+        label: "It doesn't happen in a channel",
+        worksWith: ['message', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'text', label: 'Words or phrases, split with commas', optional: false, type: 'text' }],
+        kind: 'contains',
+        label: 'The message contains words',
+        worksWith: ['message'],
+      },
+      {
+        fields: [{ key: 'text', label: 'Text', optional: false, type: 'text' }],
+        kind: 'starts_with',
+        label: 'The message starts with',
+        worksWith: ['message'],
+      },
+      {
+        fields: [{ key: 'text', label: 'Text', optional: false, type: 'text' }],
+        kind: 'is',
+        label: 'The message is exactly',
+        worksWith: ['message'],
+      },
+      { fields: [], kind: 'has_link', label: 'The message has a link', worksWith: ['message'] },
+      { fields: [], kind: 'has_file', label: 'The message has a file or picture', worksWith: ['message'] },
+      {
+        fields: [
+          { key: 'days', label: 'Newer than this many days', max: 365, min: 1, optional: false, type: 'number' },
+        ],
+        kind: 'new_account',
+        label: 'Their Discord account is new',
+        worksWith: ['message', 'join', 'leave', 'reaction', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'days', label: 'Within this many days', max: 365, min: 1, optional: false, type: 'number' }],
+        kind: 'new_member',
+        label: 'They joined recently',
+        worksWith: ['message', 'join', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'percent', label: 'Percent of the time', max: 99, min: 1, optional: false, type: 'number' }],
+        kind: 'chance',
+        label: 'A random chance',
+        worksWith: [],
+      },
+      {
+        fields: [
+          {
+            key: 'minutes',
+            label: 'At most once every this many minutes (for each member)',
+            max: 10080,
+            min: 1,
+            optional: false,
+            type: 'number',
+          },
+        ],
+        kind: 'cooldown',
+        label: 'Not too often',
+        worksWith: [],
+      },
+    ],
+    then: [
+      {
+        fields: [
+          { key: 'text', label: 'The message', optional: false, type: 'text' },
+          { key: 'channel', label: 'Where (empty: the same channel)', optional: true, type: 'channel' },
+        ],
+        kind: 'send',
+        label: 'Send a message',
+        worksWith: [],
+      },
+      {
+        fields: [{ key: 'text', label: 'The message', optional: false, type: 'text' }],
+        kind: 'dm',
+        label: 'Send them a private message',
+        worksWith: ['message', 'join', 'leave', 'reaction', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'role', label: 'Role', optional: false, type: 'role' }],
+        kind: 'give_role',
+        label: 'Give them a role',
+        worksWith: ['message', 'join', 'leave', 'reaction', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'role', label: 'Role', optional: false, type: 'role' }],
+        kind: 'take_role',
+        label: 'Take a role away',
+        worksWith: ['message', 'join', 'leave', 'reaction', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [{ key: 'emoji', label: 'Emoji', optional: false, type: 'emoji' }],
+        kind: 'react',
+        label: 'React to the message',
+        worksWith: ['message'],
+      },
+      { fields: [], kind: 'delete', label: 'Delete the message', worksWith: ['message'] },
+      {
+        fields: [{ key: 'minutes', label: 'Minutes', max: 1440, min: 1, optional: false, type: 'number' }],
+        kind: 'timeout',
+        label: 'Time them out',
+        worksWith: ['message', 'reaction', 'voice_join', 'voice_leave'],
+      },
+      {
+        fields: [
+          {
+            key: 'amount',
+            label: 'Coins (a minus number takes them)',
+            max: 1000000,
+            min: -1000000,
+            optional: false,
+            type: 'number',
+          },
+        ],
+        kind: 'coins',
+        label: 'Give or take coins',
+        worksWith: ['message', 'join', 'leave', 'reaction', 'voice_join', 'voice_leave'],
+      },
+    ],
+    when: [
+      { fields: [], kind: 'message', label: 'Someone sends a message', worksWith: [] },
+      { fields: [], kind: 'join', label: 'Someone joins the server', worksWith: [] },
+      { fields: [], kind: 'leave', label: 'Someone leaves the server', worksWith: [] },
+      {
+        fields: [{ key: 'emoji', label: 'Which emoji (empty: any)', optional: true, type: 'emoji' }],
+        kind: 'reaction',
+        label: 'Someone reacts with an emoji',
+        worksWith: [],
+      },
+      {
+        fields: [{ key: 'channel', label: 'Which voice channel (empty: any)', optional: true, type: 'channel' }],
+        kind: 'voice_join',
+        label: 'Someone joins a voice channel',
+        worksWith: [],
+      },
+      {
+        fields: [{ key: 'channel', label: 'Which voice channel (empty: any)', optional: true, type: 'channel' }],
+        kind: 'voice_leave',
+        label: 'Someone leaves a voice channel',
+        worksWith: [],
+      },
+      {
+        fields: [{ key: 'hours', label: 'How many hours apart', max: 168, min: 1, optional: false, type: 'number' }],
+        kind: 'every',
+        label: 'Every few hours',
+        worksWith: [],
+      },
+    ],
+    words: [
+      { means: 'their name', word: '{user}' },
+      { means: 'pings them', word: '{mention}' },
+      { means: "the server's name", word: '{server}' },
+      { means: 'the channel', word: '{channel}' },
+      { means: 'what they wrote', word: '{message}' },
+    ],
+  };
+  const AUTOS = [
+    {
+      id: 1,
+      name: 'Newcomer helper',
+      emoji: '👋',
+      on: true,
+      rules: [
+        {
+          when: { kind: 'join' },
+          onlyIf: [{ kind: 'new_account', days: 7 }],
+          then: [
+            { kind: 'give_role', role: '600000000000000001' },
+            { kind: 'send', text: 'Welcome, {mention}!' },
+          ],
+        },
+      ],
+    },
+  ];
   const PANELS = {
     giveaways: {
       id: 'giveaways',
@@ -2708,6 +2904,27 @@
       if (i >= 0) LEAVERS.splice(i, 1);
       return 1;
     },
+    automations: async () => {
+      await wait(120);
+      return { catalog: AUTO_CATALOG, modules: JSON.parse(JSON.stringify(AUTOS)), on: true, money: true };
+    },
+    automation_save: async ({ id, module }) => {
+      await wait(200);
+      if (!module.name.trim()) throw new Error('Give the module a name.');
+      const m = { ...JSON.parse(JSON.stringify(module)), id: id || AUTOS.length + 1 };
+      const i = AUTOS.findIndex((x) => x.id === m.id);
+      if (i >= 0) AUTOS[i] = m;
+      else AUTOS.push(m);
+      return { id: m.id };
+    },
+    automation_delete: async ({ id }) => {
+      const i = AUTOS.findIndex((x) => x.id === id);
+      if (i >= 0) AUTOS.splice(i, 1);
+    },
+    automation_on: async ({ id, on }) => {
+      const m = AUTOS.find((x) => x.id === id);
+      if (m) m.on = on;
+    },
     panel: async ({ panel }) => {
       await wait(120);
       return PANELS[panel]
@@ -2732,14 +2949,38 @@
       await wait(60);
       const name = (id) => PRETEND_ROLES.find((r) => r.id === id)?.name || 'Role';
       const lines = menu.roleIds.map((id) => `${menu.emojis[id] ? menu.emojis[id] + ' ' : ''}@${name(id)}`).join('\n');
-      const foot = menu.mode === 'unique' ? 'Pick one. Choosing another swaps it.' : 'Tap a button to add or remove a role.';
-      const body = [`### ${menu.title || 'Pick your roles'}`, menu.description, lines, `-# ${foot}`].filter(Boolean).join('\n\n');
+      const foot =
+        menu.mode === 'unique' ? 'Pick one. Choosing another swaps it.' : 'Tap a button to add or remove a role.';
+      const body = [`### ${menu.title || 'Pick your roles'}`, menu.description, lines, `-# ${foot}`]
+        .filter(Boolean)
+        .join('\n\n');
       const parts = [{ type: 10, content: body }];
       if (menu.type === 'dropdown')
-        parts.push({ type: 1, components: [{ type: 3, custom_id: 'rolemenu:sel', placeholder: 'Choose your roles', options: menu.roleIds.map((id) => ({ label: name(id), value: id })) }] });
+        parts.push({
+          type: 1,
+          components: [
+            {
+              type: 3,
+              custom_id: 'rolemenu:sel',
+              placeholder: 'Choose your roles',
+              options: menu.roleIds.map((id) => ({ label: name(id), value: id })),
+            },
+          ],
+        });
       else
         for (let i = 0; i < menu.roleIds.length; i += 5)
-          parts.push({ type: 1, components: menu.roleIds.slice(i, i + 5).map((id) => ({ type: 2, style: 2, custom_id: 'rolemenu:btn:' + id, label: name(id), emoji: menu.emojis[id] ? { name: menu.emojis[id] } : undefined })) });
+          parts.push({
+            type: 1,
+            components: menu.roleIds
+              .slice(i, i + 5)
+              .map((id) => ({
+                type: 2,
+                style: 2,
+                custom_id: 'rolemenu:btn:' + id,
+                label: name(id),
+                emoji: menu.emojis[id] ? { name: menu.emojis[id] } : undefined,
+              })),
+          });
       return { flags: 32768, components: [{ type: 17, components: parts }] };
     },
     role_menu_save: async ({ message, menu }) => {
@@ -2758,7 +2999,11 @@
         hours: menu.hours,
         level: menu.level,
         needs: menu.needs,
-        roles: menu.roleIds.map((id) => ({ id, name: PRETEND_ROLES.find((r) => r.id === id)?.name, emoji: menu.emojis[id] || null })),
+        roles: menu.roleIds.map((id) => ({
+          id,
+          name: PRETEND_ROLES.find((r) => r.id === id)?.name,
+          emoji: menu.emojis[id] || null,
+        })),
       };
       S.roleMenus = message ? S.roleMenus.map((x) => (x.message === message ? m : x)) : [m, ...S.roleMenus];
       return { said: message ? 'Saved. The menu in Discord is updated.' : 'Posted.' };

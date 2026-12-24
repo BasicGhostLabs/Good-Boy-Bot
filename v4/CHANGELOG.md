@@ -67,6 +67,10 @@ the new year's update is here 🎆 good boy now catches hacked accounts, checks 
 
 **📱 TikTok and Instagram alerts.** `/feed add` can now follow a TikTok account, posting each new video and each time they go live, and an Instagram account, posting each new post and reel. Type the name, the @name or a link to the profile. Neither site has an open feed, so Good Boy reads the same public pages a browser sees. If one of them changes its pages or slows Good Boy down, the check is simply tried again later, and nothing is posted twice.
 
+### Build your own
+
+**🧩 Make modules of your own, with no code.** The new **Build your own** page puts together rules that read like a sentence: *when* something happens (a message, someone joining or leaving, a reaction, someone joining or leaving voice, or every few hours), *only if* some things are true (they have a role, the message has certain words, their account is new, a random chance, not too often), *then* Good Boy does things (sends a message, sends them a private message, gives or takes a role, reacts, deletes the message, times them out, or gives or takes coins). Rules can only do what's on these lists, can't hand out roles with powerful permissions, never react to bots, and run at most 20 times a minute. Turn them on and off from the page or with `/automation`.
+
 ### Poker
 
 **🃏 Multiplayer poker.** `/poker` opens a Texas Hold'em table in the channel for 2 to 8 players. Press **Join** to sit down with the buy-in, then **Deal**. Your two cards stay private under **My cards**, which also tells you your best hand so far. Fold, check, call, raise or go all in, with side pots handled for you. It's play money only, and Good Boy takes no cut of the pot. A player who runs out of time checks if they can and folds if they can't. **Cash out** puts your chips back in your wallet, and a table left quiet for 30 minutes closes and pays everyone back.

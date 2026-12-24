@@ -2184,6 +2184,19 @@ impl Desk {
         self.runner.act(guild, actions)?;
         Ok(serde_json::json!({ "said": said }))
     }
+    // Your own modules (the Build page)
+    pub fn automations(&self, guild: &str) -> Result<Value, String> {
+        Ok(self.bot()?.automations_view(guild))
+    }
+    pub fn automation_save(&self, guild: &str, id: Option<i64>, module: &Value) -> Result<Value, String> {
+        Ok(serde_json::json!({ "id": self.bot()?.automation_save(guild, id, module)? }))
+    }
+    pub fn automation_delete(&self, guild: &str, id: i64) -> Result<(), String> {
+        self.bot()?.automation_delete(guild, id)
+    }
+    pub fn automation_on(&self, guild: &str, id: i64, on: bool) -> Result<(), String> {
+        self.bot()?.automation_on(guild, id, on)
+    }
     // Role menus
     pub fn role_menus(&self, guild: &str) -> Result<Value, String> {
         Ok(self.bot()?.role_menus(guild))

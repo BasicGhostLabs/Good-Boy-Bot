@@ -66,6 +66,7 @@
     help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01',
     more: 'M5 12h.01M12 12h.01M19 12h.01',
     panels: 'M4 4h16v16H4zM4 10h16M10 10v10',
+    build: 'M14 4h6v6h-6zM4 14h6v6H4zM10 17h4a3 3 0 0 0 3-3v-4',
   };
   function icon(name) {
     const svg = document.createElementNS(SVG, 'svg');
@@ -6870,21 +6871,41 @@
             { class: 'stack' },
             field('Title', text('title', 200, false, 'Pick your roles')),
             field('Words under the title', text('description', 1500, true, 'Optional')),
-            field('Roles people can pick', roles, 'Up to 25. Roles with powerful permissions, or above Good Boy, can’t be used.'),
+            field(
+              'Roles people can pick',
+              roles,
+              'Up to 25. Roles with powerful permissions, or above Good Boy, can’t be used.',
+            ),
             f.roleIds.length ? field('Emojis', emojis, 'Shown on each button or menu choice.') : emojis,
             field(
               'Look',
-              seg('Look', f.type, [['buttons', 'Buttons'], ['dropdown', 'Drop-down']], (x) => {
-                f.type = x;
-                refresh();
-              }),
+              seg(
+                'Look',
+                f.type,
+                [
+                  ['buttons', 'Buttons'],
+                  ['dropdown', 'Drop-down'],
+                ],
+                (x) => {
+                  f.type = x;
+                  refresh();
+                },
+              ),
             ),
             field(
               'How many each person can have',
-              seg('How many', f.mode, [['toggle', 'Several'], ['unique', 'Only one']], (x) => {
-                f.mode = x;
-                refresh();
-              }),
+              seg(
+                'How many',
+                f.mode,
+                [
+                  ['toggle', 'Several'],
+                  ['unique', 'Only one'],
+                ],
+                (x) => {
+                  f.mode = x;
+                  refresh();
+                },
+              ),
             ),
             h(
               'div',
@@ -6965,12 +6986,17 @@
                     'div',
                     { class: 'text' },
                     h('b', {}, m.title || 'Pick your roles'),
-                    h('p', { class: 'muted small' }, `${m.channel_name ? `#${m.channel_name}` : 'A channel'} · ${how(m)}`),
+                    h(
+                      'p',
+                      { class: 'muted small' },
+                      `${m.channel_name ? `#${m.channel_name}` : 'A channel'} · ${how(m)}`,
+                    ),
                     h(
                       'p',
                       { class: 'small' },
-                      m.roles.map((r) => `${r.emoji ? `${r.emoji} ` : ''}${r.name || 'A role that was deleted'}`).join(', ') ||
-                        'No roles left on this menu',
+                      m.roles
+                        .map((r) => `${r.emoji ? `${r.emoji} ` : ''}${r.name || 'A role that was deleted'}`)
+                        .join(', ') || 'No roles left on this menu',
                     ),
                   ),
                   h(
@@ -7026,15 +7052,394 @@
               'div',
               { class: 'card empty' },
               h('h2', {}, 'No role menus yet'),
-              h('p', { class: 'muted' }, 'Press New role menu to make one. It goes up in Discord as soon as you post it.'),
+              h(
+                'p',
+                { class: 'muted' },
+                'Press New role menu to make one. It goes up in Discord as soon as you post it.',
+              ),
             );
       box.replaceChildren(top, editing ? builder(editing) : null, list);
       addHelps();
     }
     async function load() {
       try {
-        const [menus, r] = await Promise.all([call('role_menus', { guild }), call('settings', { guild, module: 'roles' })]);
+        const [menus, r] = await Promise.all([
+          call('role_menus', { guild }),
+          call('settings', { guild, module: 'roles' }),
+        ]);
         v = menus;
+        lists = { roles: r.roles || [], channels: r.channels || [] };
+        paint();
+      } catch (e) {
+        box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e)));
+      }
+    }
+    load();
+    return box;
+  }
+
+  // Build: the server's own modules, made with no code as "When / Only if / Then" rules
+  function pageBuild() {
+    return withServer('Build your own', 'Make modules of your own with no code', async (guild) => [buildEditor(guild)]);
+  }
+  function buildEditor(guild) {
+    const box = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
+    let v = null,
+      lists = { roles: [], channels: [] },
+      editing = null;
+    const field = (label, el, hint) =>
+      h('div', { class: 'field' }, h('label', {}, label), el, hint ? h('span', { class: 'hint' }, hint) : null);
+    const part = (list, kind) => list.find((p) => p.kind === kind);
+    const fits = (p, event) => !p.worksWith.length || p.worksWith.includes(event);
+    const blankRule = () => ({ when: { kind: 'message' }, onlyIf: [], then: [{ kind: 'send', text: '' }] });
+    const blank = () => ({ id: null, name: '', emoji: '🧩', on: true, rules: [blankRule()] });
+    const copy = (m) => JSON.parse(JSON.stringify(m));
+    /** The boxes one part asks for (a channel, a role, a number or words). */
+    function boxes(p, obj) {
+      return p.fields.map((f) => {
+        let el;
+        const set = (x) => {
+          if (x === '' || x === null) delete obj[f.key];
+          else obj[f.key] = x;
+        };
+        if (f.type === 'channel') {
+          const voice = f.label.toLowerCase().includes('voice');
+          const pick = lists.channels.filter((c) => (voice ? c.kind === 'voice' : c.kind !== 'voice'));
+          el = h(
+            'select',
+            { onchange: (e) => set(e.target.value) },
+            h('option', { value: '' }, f.optional ? f.label : 'Pick a channel…'),
+            pick.map((c) =>
+              h(
+                'option',
+                { value: c.id, selected: c.id === obj[f.key] },
+                `${c.kind === 'voice' ? '🔊' : '#'} ${c.name}`,
+              ),
+            ),
+          );
+        } else if (f.type === 'role') {
+          el = h(
+            'select',
+            { onchange: (e) => set(e.target.value) },
+            h('option', { value: '' }, 'Pick a role…'),
+            lists.roles
+              .filter((r) => !r.managed && r.id !== guild)
+              .map((r) => h('option', { value: r.id, selected: r.id === obj[f.key] }, r.name)),
+          );
+        } else if (f.type === 'number') {
+          el = h('input', { type: 'number', min: f.min, max: f.max, value: obj[f.key] ?? '' });
+          el.addEventListener('input', () => set(el.value === '' ? '' : parseInt(el.value, 10)));
+        } else {
+          const long = f.key === 'text' && p.kind !== 'contains' && p.kind !== 'starts_with' && p.kind !== 'is';
+          el = long ? h('textarea', { rows: 2, maxlength: 1500 }) : h('input', { type: 'text', maxlength: 200 });
+          el.value = obj[f.key] ?? '';
+          el.placeholder = f.optional ? f.label : '';
+          el.addEventListener('input', () => set(el.value));
+        }
+        el.setAttribute('aria-label', f.label);
+        return field(f.label, el);
+      });
+    }
+    /** A drop-down of the parts that fit the event, then its boxes. */
+    function partRow(list, obj, event, onKind, onRemove) {
+      const sel = h(
+        'select',
+        {
+          onchange: (e) => {
+            for (const k of Object.keys(obj)) delete obj[k];
+            obj.kind = e.target.value;
+            onKind();
+          },
+        },
+        list
+          .filter((p) => event === null || fits(p, event))
+          .map((p) => h('option', { value: p.kind, selected: p.kind === obj.kind }, p.label)),
+      );
+      const p = part(list, obj.kind);
+      return h(
+        'div',
+        { class: 'card soft stack' },
+        h(
+          'div',
+          { class: 'row' },
+          h('div', { class: 'grow' }, sel),
+          onRemove ? h('button', { class: 'btn quiet', type: 'button', onclick: onRemove }, 'Remove') : null,
+        ),
+        p ? boxes(p, obj) : null,
+      );
+    }
+    function ruleCard(f, rule, i, repaint) {
+      const c = v.catalog;
+      const event = rule.when.kind;
+      // checks and steps that don't fit a new event are swapped for ones that do
+      const fix = () => {
+        rule.onlyIf = rule.onlyIf.filter((x) => fits(part(c.onlyIf, x.kind) || { worksWith: [] }, rule.when.kind));
+        rule.then = rule.then.map((x) =>
+          fits(part(c.then, x.kind) || { worksWith: [] }, rule.when.kind) ? x : { kind: 'send', text: '' },
+        );
+        repaint();
+      };
+      const add = (key, list, max, label) =>
+        rule[key].length < max
+          ? h(
+              'button',
+              {
+                class: 'btn quiet',
+                type: 'button',
+                onclick: () => {
+                  const first = list.find((p) => fits(p, event));
+                  rule[key].push({ kind: first.kind });
+                  repaint();
+                },
+              },
+              label,
+            )
+          : null;
+      return h(
+        'div',
+        { class: 'card stack' },
+        h(
+          'div',
+          { class: 'row' },
+          h('h3', { class: 'grow' }, `Rule ${i + 1}`),
+          f.rules.length > 1
+            ? h(
+                'button',
+                {
+                  class: 'btn quiet',
+                  type: 'button',
+                  onclick: () => {
+                    f.rules.splice(i, 1);
+                    repaint();
+                  },
+                },
+                'Remove rule',
+              )
+            : null,
+        ),
+        h('p', { class: 'eyebrow' }, 'When'),
+        partRow(c.when, rule.when, null, fix, null),
+        h('p', { class: 'eyebrow' }, 'Only if (all must be true)'),
+        rule.onlyIf.length ? null : h('p', { class: 'muted small' }, 'Every time, with no checks.'),
+        ...rule.onlyIf.map((x, j) =>
+          partRow(c.onlyIf, x, event, repaint, () => {
+            rule.onlyIf.splice(j, 1);
+            repaint();
+          }),
+        ),
+        add('onlyIf', c.onlyIf, c.limits.checks, 'Add a check'),
+        h('p', { class: 'eyebrow' }, 'Then'),
+        ...rule.then.map((x, j) =>
+          partRow(
+            c.then,
+            x,
+            event,
+            repaint,
+            rule.then.length > 1
+              ? () => {
+                  rule.then.splice(j, 1);
+                  repaint();
+                }
+              : null,
+          ),
+        ),
+        add('then', c.then, c.limits.steps, 'Add a step'),
+      );
+    }
+    function builder(f) {
+      const wrap = h('div', { class: 'stack big' });
+      const repaint = () => wrap.replaceChildren(...inside());
+      const name = h('input', { type: 'text', maxlength: 40, placeholder: 'Like "Newcomer helper"', value: f.name });
+      name.addEventListener('input', () => (f.name = name.value));
+      const emoji = h('input', { type: 'text', maxlength: 16, value: f.emoji, style: 'max-width: 6em' });
+      emoji.addEventListener('input', () => (f.emoji = emoji.value));
+      const words = v.catalog.words.map((w) => `${w.word} ${w.means}`).join(' · ');
+      const inside = () => [
+        h(
+          'div',
+          { class: 'card stack' },
+          h('h2', {}, f.id ? 'Change this module' : 'New module'),
+          h('div', { class: 'row2' }, field('Name', name), field('Emoji', emoji)),
+          h('p', { class: 'muted small' }, `Messages can use: ${words}.`),
+          v.money ? null : h('p', { class: 'muted small' }, 'Turn on Economy to give or take coins.'),
+        ),
+        ...f.rules.map((r, i) => ruleCard(f, r, i, repaint)),
+        h(
+          'div',
+          { class: 'btns' },
+          f.rules.length < v.catalog.limits.rules
+            ? h(
+                'button',
+                {
+                  class: 'btn quiet',
+                  type: 'button',
+                  onclick: () => {
+                    f.rules.push(blankRule());
+                    repaint();
+                  },
+                },
+                'Add a rule',
+              )
+            : null,
+          h(
+            'button',
+            {
+              class: 'btn',
+              type: 'button',
+              onclick: (e) =>
+                busy(e.currentTarget, async () => {
+                  await call('automation_save', { guild, id: f.id, module: f });
+                  toast(`${f.name || 'The module'} is saved and running.`);
+                  editing = null;
+                  await load();
+                }),
+            },
+            f.id ? 'Save changes' : 'Save and turn on',
+          ),
+          h(
+            'button',
+            {
+              class: 'btn quiet',
+              type: 'button',
+              onclick: () => {
+                editing = null;
+                paint();
+              },
+            },
+            'Cancel',
+          ),
+        ),
+      ];
+      repaint();
+      return wrap;
+    }
+    function summary(m) {
+      const c = v.catalog;
+      return m.rules
+        .map((r) => {
+          const when = part(c.when, r.when.kind)?.label || '';
+          const then = r.then.map((s) => (part(c.then, s.kind)?.label || '').toLowerCase()).join(', ');
+          return `${when}${r.onlyIf.length ? ` (${r.onlyIf.length} check${r.onlyIf.length === 1 ? '' : 's'})` : ''}: ${then}`;
+        })
+        .join(' · ');
+    }
+    function paint() {
+      const top = h(
+        'div',
+        { class: 'row' },
+        h(
+          'p',
+          { class: 'muted grow' },
+          'Pick what sets it off, what has to be true, and what Good Boy does. For example: when someone joins, only if their account is new, then give them a role and say hello. Rules can only do what is on these lists, can’t hand out roles with powerful permissions, and never react to bots.',
+        ),
+        editing || v.modules.length >= v.catalog.limits.modules
+          ? null
+          : h(
+              'button',
+              {
+                class: 'btn',
+                type: 'button',
+                onclick: () => {
+                  editing = blank();
+                  paint();
+                },
+              },
+              'New module',
+            ),
+      );
+      const list = v.modules.length
+        ? h(
+            'div',
+            { class: 'card' },
+            h(
+              'div',
+              { class: 'list' },
+              v.modules.map((m) =>
+                h(
+                  'div',
+                  { class: 'case' },
+                  h(
+                    'div',
+                    { class: 'text' },
+                    h('b', {}, `${m.emoji || '🧩'} ${m.name}`),
+                    h('p', { class: 'muted small' }, `${m.on === false ? 'Off' : 'On'} · ${summary(m)}`),
+                  ),
+                  h(
+                    'div',
+                    { class: 'btns' },
+                    h(
+                      'button',
+                      {
+                        class: 'btn quiet',
+                        type: 'button',
+                        onclick: (e) =>
+                          busy(e.currentTarget, async () => {
+                            await call('automation_on', { guild, id: m.id, on: m.on === false });
+                            await load();
+                          }),
+                      },
+                      m.on === false ? 'Turn on' : 'Turn off',
+                    ),
+                    h(
+                      'button',
+                      {
+                        class: 'btn quiet',
+                        type: 'button',
+                        onclick: () => {
+                          editing = copy(m);
+                          paint();
+                        },
+                      },
+                      'Change',
+                    ),
+                    h(
+                      'button',
+                      {
+                        class: 'btn quiet',
+                        type: 'button',
+                        onclick: (e) => {
+                          const b = e.currentTarget;
+                          if (b.dataset.sure !== '1') {
+                            b.dataset.sure = '1';
+                            b.textContent = 'Delete it?';
+                            setTimeout(() => {
+                              b.dataset.sure = '';
+                              b.textContent = 'Delete';
+                            }, 5000);
+                            return;
+                          }
+                          busy(b, async () => {
+                            await call('automation_delete', { guild, id: m.id });
+                            toast(`${m.name} was deleted.`);
+                            await load();
+                          });
+                        },
+                      },
+                      'Delete',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : editing
+          ? null
+          : h(
+              'div',
+              { class: 'card empty' },
+              h('h2', {}, 'No modules of your own yet'),
+              h('p', { class: 'muted' }, 'Press New module to build one. It starts working as soon as you save it.'),
+            );
+      box.replaceChildren(top, editing ? builder(editing) : null, list);
+      addHelps();
+    }
+    async function load() {
+      try {
+        const [a, r] = await Promise.all([
+          call('automations', { guild }),
+          call('settings', { guild, module: 'roles' }),
+        ]);
+        v = a;
         lists = { roles: r.roles || [], channels: r.channels || [] };
         paint();
       } catch (e) {
@@ -12922,6 +13327,7 @@
     economy: ['Economy', pageEconomy, ''],
     shop: ['Shop', pageShop, ''],
     rolemenus: ['Role menus', pageRoleMenus, ''],
+    build: ['Build your own', pageBuild, ''],
     setup: ['Server setup', pageSetup, ''],
     images: ['Images', pageImages, ''],
     lists: ['Lists', pageLists, ''],
@@ -12946,7 +13352,7 @@
     ['People', ['server', 'tickets', 'music', 'rolemenus', 'images']],
     ['Safety', ['cases', 'automod', 'permissions']],
     ['Money', ['economy', 'shop']],
-    ['Tools', ['setup', 'panels', 'lists', 'commands']],
+    ['Tools', ['setup', 'panels', 'build', 'lists', 'commands']],
     ['Bot', ['support', 'checkup', 'switch', 'activity', 'updates', 'whatsnew', 'access', 'bot', 'help']],
   ];
   function navMenu(pages) {

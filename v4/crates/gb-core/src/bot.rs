@@ -1469,6 +1469,30 @@ impl Bot {
         self.db.get().set_perm_roles(guild, key, roles).map_err(|e| e.to_string())
     }
     /// The role menus as the launcher shows them.
+    /// The dashboard's Build page: the lists to build from and the server's own modules.
+    pub fn automations_view(&self, guild: &str) -> serde_json::Value {
+        let mods: Vec<serde_json::Value> =
+            crate::automations::modules(&self.db, guild).into_iter().map(|(_, m)| m).collect();
+        serde_json::json!({
+            "catalog": crate::automations::catalog(),
+            "modules": mods,
+            "on": self.on(guild, crate::automations::MODULE),
+            "money": self.on(guild, money::MODULE),
+        })
+    }
+    /// Keeps a module from the Build page, and turns the feature on so it runs.
+    pub fn automation_save(&self, guild: &str, id: Option<i64>, module: &serde_json::Value) -> Result<i64, String> {
+        let now = now_ms();
+        let n = crate::automations::save(&self.db, guild, &self.directory, id, module, "dashboard", now)?;
+        let _ = self.db.get().set_module_enabled(guild, crate::automations::MODULE, true);
+        Ok(n)
+    }
+    pub fn automation_delete(&self, guild: &str, id: i64) -> Result<(), String> {
+        crate::automations::delete(&self.db, guild, id)
+    }
+    pub fn automation_on(&self, guild: &str, id: i64, on: bool) -> Result<(), String> {
+        crate::automations::set_on(&self.db, guild, id, on).map(|_| ())
+    }
     pub fn role_menus(&self, guild: &str) -> serde_json::Value {
         let names: std::collections::HashMap<String, String> =
             self.directory.channels(guild).into_iter().map(|c| (c.id, c.name)).collect();
