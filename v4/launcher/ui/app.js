@@ -1898,10 +1898,11 @@
   /** Members, quiet members and who left are one page with three tabs (they were three menus that repeated each other). */
   const MEMBER_TABS = [
     ['server', 'Overview'],
+    ['people', 'Member list'],
     ['inactive', 'Quiet members'],
     ['leavers', 'Who left'],
   ];
-  const NAV_AS = { inactive: 'server', leavers: 'server' };
+  const NAV_AS = { inactive: 'server', leavers: 'server', people: 'server' };
   function memberTabs() {
     return h(
       'div',
@@ -4764,6 +4765,373 @@
 
   // Leavers: who left, how, and whether anything stood out (kept for a while, then forgotten)
   const HOW = { left: 'Left', kicked: 'Kicked', banned: 'Banned' };
+  // The member list: staff first, then everyone else. Staff can change nicknames and roles, time out, kick or ban.
+  // The bot checks every change against the person's own Discord rights and logs it under their name; the page only
+  // hides what they can't do.
+  const RANKS = [
+    ['owner', 'Owner'],
+    ['admin', 'Admins'],
+    ['mod', 'Moderators'],
+    ['member', 'Members'],
+    ['bot', 'Bots'],
+  ];
+  const TIMEOUTS = [
+    [1, '1 minute'],
+    [5, '5 minutes'],
+    [10, '10 minutes'],
+    [60, '1 hour'],
+    [360, '6 hours'],
+    [1440, '1 day'],
+    [10080, '1 week'],
+    [40320, '4 weeks'],
+  ];
+  const roleDot = (r) =>
+    h('i', { class: 'rdot', style: `--rc:${r.color && r.color !== '#000000' ? r.color : 'var(--ink-2)'}` });
+  function pagePeople() {
+    S.peopleQ ??= '';
+    S.peopleRank ??= 'all';
+    return withServer('Members', 'Everyone in the server, staff first', async (guild) => {
+      const box = h('div', { class: 'stack' });
+      const listBox = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading members…'));
+      let data = null;
+      async function load() {
+        try {
+          data = await call('members_list', { guild, q: S.peopleQ, rank: S.peopleRank, cursor: null });
+        } catch (e) {
+          listBox.replaceChildren(h('p', { class: 'msg bad' }, e.message));
+          return;
+        }
+        paint();
+      }
+      const find = h('input', {
+        type: 'search',
+        placeholder: 'Find a member by name, nickname or ID',
+        'aria-label': 'Find a member',
+        value: S.peopleQ,
+        oninput: (e) => {
+          S.peopleQ = e.target.value;
+          clearTimeout(S.peopleT);
+          S.peopleT = setTimeout(load, 250);
+        },
+      });
+      const seg = h(
+        'div',
+        { class: 'seg', role: 'group', 'aria-label': 'Show' },
+        [
+          ['all', 'Everyone'],
+          ['staff', 'Staff'],
+          ['members', 'Members'],
+          ['bots', 'Bots'],
+        ].map(([k, l]) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              'aria-pressed': String(S.peopleRank === k),
+              onclick: (e) => {
+                S.peopleRank = k;
+                for (const b of seg.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+                load();
+              },
+            },
+            l,
+          ),
+        ),
+      );
+      function paint() {
+        const roleOf = new Map(data.roles.map((r) => [r.id, r]));
+        const groups = RANKS.map(([rank, label]) => [rank, label, data.members.filter((m) => m.rank === rank)]).filter(
+          ([, , list]) => list.length,
+        );
+        listBox.replaceChildren(
+          ...(groups.length
+            ? groups.map(([rank, label, list]) =>
+                h(
+                  'section',
+                  { class: `card pgroup rank-${rank}` },
+                  h('h2', {}, label, h('small', {}, list.length.toLocaleString())),
+                  h(
+                    'ul',
+                    { class: 'plist' },
+                    list.map((m) => personRow(m, roleOf)),
+                  ),
+                ),
+              )
+            : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'Nobody matches that.'))]),
+          data.next
+            ? h('p', { class: 'muted small' }, 'Showing the first part of the list. Search to find anyone else.')
+            : null,
+        );
+      }
+      function personRow(m, roleOf) {
+        const roles = m.roles
+          .map((id) => roleOf.get(id))
+          .filter(Boolean)
+          .sort((a, b) => b.position - a.position);
+        const out = m.timed_out_until && m.timed_out_until > Date.now();
+        const panel = h('div', { class: 'pmanage', hidden: true });
+        const li = h(
+          'li',
+          { class: 'prow' },
+          h(
+            'div',
+            { class: 'pmain' },
+            m.avatar
+              ? h('img', { class: 'pav', src: m.avatar, alt: '', referrerpolicy: 'no-referrer', loading: 'lazy' })
+              : h('span', { class: 'pav pav-none', 'aria-hidden': 'true' }, (m.nick || m.name).charAt(0).toUpperCase()),
+            h(
+              'div',
+              { class: 'pwho' },
+              h('strong', {}, m.nick || m.name),
+              h(
+                'small',
+                {},
+                m.nick ? `${m.name} · ` : '',
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'pid',
+                    title: 'Copy ID',
+                    onclick: async () => {
+                      try {
+                        await navigator.clipboard.writeText(m.id);
+                        toast('ID copied.');
+                      } catch {
+                        toast(m.id);
+                      }
+                    },
+                  },
+                  `ID ${m.id}`,
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { class: 'proles' },
+              out
+                ? h(
+                    'span',
+                    { class: 'ptag bad' },
+                    `Timed out until ${new Date(m.timed_out_until).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`,
+                  )
+                : null,
+              roles.slice(0, 4).map((r) => h('span', { class: 'rchip' }, roleDot(r), r.name)),
+              roles.length > 4 ? h('span', { class: 'rchip more' }, `+${roles.length - 4}`) : null,
+            ),
+            m.rank === 'owner'
+              ? h('span', { class: 'muted small pnote' }, 'The owner')
+              : h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'btn quiet',
+                    'aria-expanded': 'false',
+                    onclick: (e) => {
+                      const open = panel.hidden;
+                      panel.hidden = !open;
+                      e.currentTarget.setAttribute('aria-expanded', String(open));
+                      e.currentTarget.textContent = open ? 'Close' : 'Manage';
+                      if (open) panel.replaceChildren(...manage(m, roles, roleOf));
+                    },
+                  },
+                  'Manage',
+                ),
+          ),
+          panel,
+        );
+        return li;
+      }
+      // what each action did comes back as a sentence; the list reloads so it shows the change
+      async function doAct(name, args) {
+        const r = await call(name, { guild, ...args });
+        toast(r?.said || 'Done.');
+        await load();
+      }
+      const act = (name, args, btn) => busy(btn, () => doAct(name, args));
+      function manage(m, roles, roleOf) {
+        const you = data.you;
+        const cant = (what) => h('p', { class: 'muted small' }, `Your role can't ${what} here.`);
+        const below = (r) => !r.managed && r.position < you.top_position;
+        const nick = h('input', {
+          type: 'text',
+          value: m.nick || '',
+          maxlength: 32,
+          placeholder: m.name,
+          'aria-label': 'Nickname',
+        });
+        const addable = data.roles
+          .filter((r) => below(r) && !m.roles.includes(r.id) && r.name !== '@everyone')
+          .sort((a, b) => b.position - a.position);
+        const addRole = h(
+          'select',
+          { 'aria-label': 'Add a role' },
+          h('option', { value: '' }, 'Add a role…'),
+          addable.map((r) => h('option', { value: r.id }, r.name)),
+        );
+        const length = h(
+          'select',
+          { 'aria-label': 'How long' },
+          TIMEOUTS.map(([v, l]) => h('option', { value: String(v), selected: v === 60 }, l)),
+        );
+        const why = h('input', {
+          type: 'text',
+          placeholder: 'Reason (shown in the mod log)',
+          maxlength: 400,
+          'aria-label': 'Reason',
+        });
+        const wipe = h(
+          'select',
+          { 'aria-label': 'Delete their recent messages' },
+          [
+            [0, 'Keep their messages'],
+            [1, 'Delete the last day of messages'],
+            [7, 'Delete the last week of messages'],
+          ].map(([v, l]) => h('option', { value: String(v) }, l)),
+        );
+        const out = m.timed_out_until && m.timed_out_until > Date.now();
+        const kickBtn = h('button', { type: 'button', class: 'btn danger' }, 'Kick');
+        kickBtn.onclick = () =>
+          confirmInline(kickBtn, `Kick ${m.nick || m.name}? They can join again with an invite.`, 'Kick them', () =>
+            doAct('member_kick', { user: m.id, reason: why.value }),
+          );
+        const banBtn = h('button', { type: 'button', class: 'btn danger' }, 'Ban');
+        banBtn.onclick = () =>
+          confirmInline(
+            banBtn,
+            `Ban ${m.nick || m.name}? They can't come back until someone unbans them.`,
+            'Ban them',
+            () => doAct('member_ban', { user: m.id, reason: why.value, delete_days: Number(wipe.value) }),
+          );
+        return [
+          h(
+            'div',
+            { class: 'pcol' },
+            h('h3', {}, 'Nickname'),
+            you.nick
+              ? h(
+                  'div',
+                  { class: 'prow-form' },
+                  nick,
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'btn',
+                      onclick: (e) => act('member_nick', { user: m.id, nick: nick.value.trim() }, e.currentTarget),
+                    },
+                    'Save',
+                  ),
+                )
+              : cant('change nicknames'),
+            h('h3', {}, 'Roles'),
+            h(
+              'div',
+              { class: 'proles edit' },
+              roles.length
+                ? roles.map((r) =>
+                    h(
+                      'span',
+                      { class: 'rchip' },
+                      roleDot(r),
+                      r.name,
+                      you.roles && below(r)
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              class: 'rx',
+                              'aria-label': `Take away ${r.name}`,
+                              title: `Take away ${r.name}`,
+                              onclick: (e) =>
+                                act('member_role', { user: m.id, role: r.id, add: false }, e.currentTarget),
+                            },
+                            '×',
+                          )
+                        : null,
+                    ),
+                  )
+                : h('span', { class: 'muted small' }, 'No roles yet.'),
+            ),
+            you.roles
+              ? h(
+                  'div',
+                  { class: 'prow-form' },
+                  addRole,
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'btn',
+                      onclick: (e) =>
+                        addRole.value
+                          ? act('member_role', { user: m.id, role: addRole.value, add: true }, e.currentTarget)
+                          : toast('Pick a role first.', true),
+                    },
+                    'Add',
+                  ),
+                )
+              : cant('change roles'),
+          ),
+          h(
+            'div',
+            { class: 'pcol' },
+            h('h3', {}, 'Time out, kick or ban'),
+            you.timeout || you.kick || you.ban ? why : null,
+            you.timeout
+              ? h(
+                  'div',
+                  { class: 'prow-form' },
+                  out
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          class: 'btn',
+                          onclick: (e) =>
+                            act('member_timeout', { user: m.id, minutes: 0, reason: why.value }, e.currentTarget),
+                        },
+                        'End the time out',
+                      )
+                    : [
+                        length,
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            class: 'btn',
+                            onclick: (e) =>
+                              act(
+                                'member_timeout',
+                                { user: m.id, minutes: Number(length.value), reason: why.value },
+                                e.currentTarget,
+                              ),
+                          },
+                          'Time out',
+                        ),
+                      ],
+                )
+              : cant('time out members'),
+            you.kick ? h('div', { class: 'prow-form' }, kickBtn) : null,
+            you.ban ? h('div', { class: 'prow-form' }, wipe, banBtn) : null,
+            !you.kick && !you.ban ? cant('kick or ban') : null,
+            h('p', { class: 'muted small' }, 'Every change is saved in the mod log under your name.'),
+          ),
+        ];
+      }
+      box.append(
+        h(
+          'div',
+          { class: 'card ptools' },
+          h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), find),
+          seg,
+        ),
+        listBox,
+      );
+      load();
+      return [box];
+    });
+  }
   function pageLeavers() {
     S.lvDays = S.lvDays || 30;
     S.lvFind = S.lvFind || '';
@@ -12060,6 +12428,7 @@
     panels: ['Panels', pagePanels, ''],
     tickets: ['Tickets', pageTickets, ''],
     server: ['Members', pageServer, ''],
+    people: ['Member list', pagePeople, ''],
     inactive: ['Quiet members', pageInactive, ''],
     leavers: ['Who left', pageLeavers, ''],
     cases: ['Moderation', pageCases, ''],

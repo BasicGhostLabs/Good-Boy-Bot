@@ -4,6 +4,7 @@
 (function () {
   const q = new URLSearchParams(location.search);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let PEOPLE_DB = null;
   const S = {
     roleMenus: [
       {
@@ -2359,6 +2360,80 @@
         return 'Closed.';
       }
       throw new Error('That is not something a ticket can do from here.');
+    },
+    members_list: async ({ q, rank }) => {
+      await wait(120);
+      const R = [
+        { id: 'r1', name: 'Owner', color: '#ffd54a', position: 9, managed: false },
+        { id: 'r2', name: 'Admin', color: '#ff6b7d', position: 8, managed: false },
+        { id: 'r3', name: 'Moderator', color: '#5ce1e6', position: 7, managed: false },
+        { id: 'r4', name: 'Good Boy', color: '#f5b83d', position: 10, managed: true },
+        { id: 'r5', name: 'Regular', color: '#62f0b4', position: 4, managed: false },
+        { id: 'r6', name: 'Gamer', color: '#a98bff', position: 3, managed: false },
+        { id: 'r7', name: 'Artist', color: '#ff9ad5', position: 2, managed: false },
+        { id: 'r8', name: 'New member', color: '#000000', position: 1, managed: false },
+      ];
+      const P = (PEOPLE_DB ||= [
+        { id: '210000000000000001', name: 'jamie', nick: 'Jamie', roles: ['r1'], rank: 'owner' },
+        { id: '210000000000000002', name: 'ari.k', nick: 'Ari', roles: ['r2', 'r5'], rank: 'admin' },
+        { id: '210000000000000003', name: 'mossy', nick: null, roles: ['r3', 'r5', 'r6'], rank: 'mod' },
+        { id: '210000000000000004', name: 'quinnplays', nick: 'Quinn', roles: ['r3', 'r7'], rank: 'mod' },
+        { id: '210000000000000005', name: 'pixelfox', nick: null, roles: ['r5', 'r6', 'r7'], rank: 'member' },
+        {
+          id: '210000000000000006',
+          name: 'sunny_d',
+          nick: 'Sunny',
+          roles: ['r6'],
+          rank: 'member',
+          timed_out_until: Date.now() + 3600e3,
+        },
+        { id: '210000000000000007', name: 'tobias', nick: null, roles: ['r8'], rank: 'member' },
+        { id: '210000000000000008', name: 'river', nick: 'River 🌊', roles: ['r5'], rank: 'member' },
+        { id: '210000000000000009', name: 'Good Boy', nick: null, roles: ['r4'], rank: 'bot' },
+      ]);
+      const ql = (q || '').toLowerCase();
+      const want = {
+        all: () => true,
+        staff: (m) => ['owner', 'admin', 'mod'].includes(m.rank),
+        members: (m) => m.rank === 'member',
+        bots: (m) => m.rank === 'bot',
+      }[rank || 'all'];
+      return {
+        members: P.filter(
+          (m) => want(m) && (!ql || `${m.name} ${m.nick || ''} ${m.id}`.toLowerCase().includes(ql)),
+        ).map((m) => ({ avatar: null, joined_at: Date.now() - 864e5 * 40, timed_out_until: null, ...m })),
+        roles: R,
+        you: { nick: true, roles: true, timeout: true, kick: true, ban: true, top_position: 9 },
+        next: null,
+      };
+    },
+    member_nick: async ({ user, nick }) => {
+      await wait(150);
+      const m = PEOPLE_DB.find((x) => x.id === user);
+      m.nick = nick || null;
+      return { said: nick ? `Nickname changed to ${nick}.` : 'Nickname reset.' };
+    },
+    member_role: async ({ user, role, add }) => {
+      await wait(150);
+      const m = PEOPLE_DB.find((x) => x.id === user);
+      m.roles = add ? [...m.roles, role] : m.roles.filter((r) => r !== role);
+      return { said: add ? 'Role added.' : 'Role taken away.' };
+    },
+    member_timeout: async ({ user, minutes }) => {
+      await wait(150);
+      const m = PEOPLE_DB.find((x) => x.id === user);
+      m.timed_out_until = minutes ? Date.now() + minutes * 60e3 : null;
+      return { said: minutes ? `Timed out for ${minutes} minutes.` : 'Time out ended.' };
+    },
+    member_kick: async ({ user }) => {
+      await wait(150);
+      PEOPLE_DB = PEOPLE_DB.filter((x) => x.id !== user);
+      return { said: 'Kicked.' };
+    },
+    member_ban: async ({ user }) => {
+      await wait(150);
+      PEOPLE_DB = PEOPLE_DB.filter((x) => x.id !== user);
+      return { said: 'Banned.' };
     },
     custom_commands: async () => {
       await wait(60);

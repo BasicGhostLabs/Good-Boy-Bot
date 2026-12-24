@@ -4088,3 +4088,190 @@ div.navgroup {
     flex: 1;
   }
 }
+
+/* the member list: staff first, each person with their roles, ID and a Manage panel */
+.ptools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.ptools .msearch {
+  flex: 1;
+  min-width: 240px;
+}
+.pgroup h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.pgroup h2 small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2);
+  background: var(--hover);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.pgroup.rank-owner h2,
+.pgroup.rank-admin h2,
+.pgroup.rank-mod h2 {
+  color: var(--accent);
+}
+.plist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.prow {
+  border-top: 1px solid var(--line);
+}
+.plist .prow:first-child {
+  border-top: 0;
+}
+.pmain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.pav {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.pav-none {
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.pwho {
+  min-width: 160px;
+  flex: 0 1 240px;
+  display: grid;
+}
+.pwho small {
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pid {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: copy;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.proles {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+.rchip.more {
+  color: var(--ink-2);
+}
+.rdot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--rc);
+}
+.rx {
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 0 0 2px;
+  cursor: pointer;
+}
+.rx:hover {
+  color: var(--bad);
+}
+.ptag {
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+.ptag.bad {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+}
+.pnote {
+  flex: none;
+}
+.pmanage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin: 0 0 14px 50px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--hover);
+  border: 1px solid var(--line);
+}
+.pmanage[hidden] {
+  display: none;
+}
+.pcol {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.pcol h3 {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.prow-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.prow-form > input,
+.prow-form > select {
+  flex: 1;
+  min-width: 160px;
+}
+@media (max-width: 760px) {
+  .pmain {
+    flex-wrap: wrap;
+  }
+  .pwho {
+    flex: 1;
+  }
+  .pmain .proles {
+    order: 3;
+    flex-basis: 100%;
+    padding-left: 50px;
+  }
+  .pwho small {
+    white-space: normal;
+  }
+  .pmanage {
+    grid-template-columns: 1fr;
+    margin-left: 0;
+  }
+}
