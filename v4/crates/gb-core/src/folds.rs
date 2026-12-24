@@ -27,6 +27,7 @@ pub const GROUPS: &[(&str, &str, &[&str])] = &[
             "slots",
             "blackjack",
             "coinflip",
+            "poker",
             "tower",
             "wires",
             "bingo",

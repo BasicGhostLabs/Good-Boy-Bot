@@ -67,6 +67,7 @@ pub mod panels;
 pub mod partyfinder;
 pub mod perms;
 pub mod plural;
+pub mod poker;
 pub mod pulse;
 pub mod quests;
 pub mod quotes;

@@ -630,7 +630,7 @@ window.GBGuide = [
       [
         'list',
         [
-          'Levels with rank cards, Money with a shop, pets, treasury and exchange, and games (slots, blackjack, the arcade and fishing)',
+          'Levels with rank cards, Money with a shop, pets, treasury and exchange, and games (slots, blackjack, poker, the arcade and fishing)',
           'Moderation with AutoMod, the strike ladder, server logs and appeals; Tickets with search and transcripts',
           'Welcome, Role menus, Reminders, Giveaways, Custom commands, Counting, Fun, Family, Parties and image Quotes',
           'Music with playlists, a sound filter, autoplay and vote skip, and a Music page that joins the call you are in',
@@ -661,6 +661,7 @@ window.GBGroups = {
     'slots',
     'blackjack',
     'coinflip',
+    'poker',
     'tower',
     'wires',
     'bingo',

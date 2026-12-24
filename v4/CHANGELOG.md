@@ -59,6 +59,10 @@ the new year's update is here 🎆 good boy now catches hacked accounts, checks 
 
 **🧮 Math mode.** When a counting channel gets busy, a 2-minute math round can start at random. Counting pauses and Good Boy asks math problems, from quick sums to algebra and science. The first right answer earns double XP, harder problems are worth more, and wrong answers never break the count. Turn it off or space rounds out in the Counting settings.
 
+### Poker
+
+**🃏 Multiplayer poker.** `/poker` opens a Texas Hold'em table in the channel for 2 to 8 players. Press **Join** to sit down with the buy-in, then **Deal**. Your two cards stay private under **My cards**, which also tells you your best hand so far. Fold, check, call, raise or go all in, with side pots handled for you. It's play money only, and Good Boy takes no cut of the pot. A player who runs out of time checks if they can and folds if they can't. **Cash out** puts your chips back in your wallet, and a table left quiet for 30 minutes closes and pays everyone back.
+
 ### Fishing
 
 **🐠 Aquarium.** Keep the fish you love. Move them from your bag into your aquarium, and the sell buttons leave them alone. It holds 10 fish at first and grows as you level up.

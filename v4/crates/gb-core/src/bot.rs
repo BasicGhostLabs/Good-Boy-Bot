@@ -508,7 +508,7 @@ pub const MODULES: &[ModuleInfo] = &[
     ModuleInfo { id: invites::MODULE, name: "Invites", about: "Who invited each new member, with counts (still here, left, new accounts) and a leaderboard. /invites. Needs Manage Server to read invites." },
     ModuleInfo { id: roleplay::MODULE, name: "Roleplay", about: "Hug, pat, boop, bonk and more with a GIF to pick, a count for each pair, and a button to do it back. /rp. GIFs need the bot owner's Tenor key." },
     ModuleInfo { id: utility::MODULE, name: "Utility", about: "Highlights (a DM when someone says your word) and Translate on any message. /highlight, right-click > Apps > Translate. Highlights need Message Content." },
-    ModuleInfo { id: casino::MODULE, name: "Games", about: "Slots with a growing jackpot, wild cards and hot streaks; blackjack with split, double, insurance and surrender; coin flip; fishing; and the arcade: Treasure Climb, Bomb Squad, Bingo, Memory, Balloon Rescue, Trivia and Paddle Duel. Played with economy coins. /slots, /blackjack, /coinflip, /fish, /tower, /wires, /bingo, /memory, /hangman, /trivia, /pong, /arcade." },
+    ModuleInfo { id: casino::MODULE, name: "Games", about: "Slots with a growing jackpot, wild cards and hot streaks; blackjack with split, double, insurance and surrender; coin flip; multiplayer Texas Hold'em poker; fishing; and the arcade: Treasure Climb, Bomb Squad, Bingo, Memory, Balloon Rescue, Trivia and Paddle Duel. Played with economy coins. /slots, /blackjack, /coinflip, /poker, /fish, /tower, /wires, /bingo, /memory, /hangman, /trivia, /pong, /arcade." },
     ModuleInfo { id: music::MODULE, name: "Music", about: "A player with buttons in voice: a queue, repeat, shuffle, seek, volume, playlists, lyrics, move the bot between channels, 24/7 mode, and extra music bots so several channels can play at once. Audio file links and radio stations always work; YouTube and similar sites only once the bot's owner turns on media links. /music." },
 ];
 
@@ -2335,6 +2335,12 @@ impl Bot {
             Some(crate::forms::Answered::Say(out)) => return out,
             None => {}
         }
+        if ev.id.starts_with("pkr:") {
+            if let Some(no) = self.refused(&ev.guild, casino::MODULE, &ev.place, &ev.member) {
+                return vec![no];
+            }
+            return crate::poker::raise_form(&self.games(&ev.guild), ev);
+        }
         if ev.id == "plu:switch" {
             if let Some(no) = self.refused(&ev.guild, plural::MODULE, &ev.place, &ev.member) {
                 return vec![no];
@@ -3214,8 +3220,8 @@ impl Bot {
             ("work", _) => Some("work"),
             ("rep", Some("give")) => Some("rep"),
             (
-                "slots" | "blackjack" | "coinflip" | "tower" | "wires" | "bingo" | "memory" | "hangman" | "trivia"
-                | "pong",
+                "slots" | "blackjack" | "coinflip" | "poker" | "tower" | "wires" | "bingo" | "memory" | "hangman"
+                | "trivia" | "pong",
                 _,
             ) => Some("game"),
             _ => None,
@@ -3313,9 +3319,12 @@ impl Bot {
                 }
                 return self.fishing(&ev.guild).command(&ev.member, ev.at_ms);
             }
-            ("slots" | "blackjack" | "coinflip", _) => {
+            ("slots" | "blackjack" | "coinflip" | "poker", _) => {
                 if !self.on(&ev.guild, money::MODULE) {
                     return vec![private("Games need the **economy** module. An admin can turn it on.")];
+                }
+                if ev.name == "poker" {
+                    return crate::poker::command(&self.games(&ev.guild), ev);
                 }
                 return self.games(&ev.guild).command(ev, &mut |n| roll(0, n as i64 - 1) as u32);
             }
@@ -3593,6 +3602,7 @@ impl Bot {
         let all = self.db.get().guilds().unwrap_or_default();
         for g in all.into_iter().filter(|g| self.on(&g.id, casino::MODULE)) {
             self.games(&g.id).due(now_ms, &mut |n| roll(0, n as i64 - 1) as u32);
+            out.extend(crate::poker::due(&self.games(&g.id), now_ms).into_iter().map(|a| (g.id.clone(), a)));
             self.games(&g.id).arcade_due(now_ms);
             self.fishing(&g.id).due(now_ms);
         }
@@ -3840,7 +3850,9 @@ impl Bot {
             "mpurge" | "mapp" | "mapr" | "mrep" | "mban" => moderation::MODULE,
             "rsnz" | "remsave" => reminders::MODULE,
             "hk" | "sec" | "pa" => moderation::MODULE,
-            "sl" | "cf" | "bj" | "fh" | "fr" | "fsel" | "ftk" | "frod" | "fs" | "fdx" | "ar" | "pg" => casino::MODULE,
+            "sl" | "cf" | "bj" | "pk" | "fh" | "fr" | "fsel" | "ftk" | "frod" | "fs" | "fdx" | "ar" | "pg" => {
+                casino::MODULE
+            }
             "gw" => giveaways::MODULE,
             "tagbtn" => tags::MODULE,
             "fun" => fun::MODULE,
@@ -3911,6 +3923,12 @@ impl Bot {
             ("fh" | "fr", _) => return self.fishing(&ev.guild).press(ev, roll),
             ("fsel" | "ftk" | "frod" | "fs" | "fdx", _) => return self.fishing(&ev.guild).select(ev),
             ("sl" | "cf" | "bj", _) => return self.games(&ev.guild).press(ev, &mut |n| roll(0, n as i64 - 1) as u32),
+            ("pk", _) => {
+                if !self.on(&ev.guild, money::MODULE) {
+                    return vec![private("Games need the **economy** module. An admin can turn it on.")];
+                }
+                return crate::poker::press(&self.games(&ev.guild), ev, &mut |n| roll(0, n as i64 - 1) as u32);
+            }
             ("ar" | "pg", _) => {
                 if !self.on(&ev.guild, money::MODULE) {
                     return vec![private("Games need the **economy** module. An admin can turn it on.")];

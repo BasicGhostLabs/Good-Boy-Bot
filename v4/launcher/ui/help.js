@@ -44,6 +44,8 @@ window.GBHelp = {
   'games.slotsEnabled': 'Turns the slots game on or off for this server.',
   'games.blackjackEnabled': 'Turns blackjack on or off for this server.',
   'games.coinflipEnabled': 'Turns coin flip on or off for this server.',
+  'games.pokerEnabled': 'Turns poker on or off for this server. Members open a Texas Hold\'em table with /poker, and up to 8 can sit down. It uses economy coins as play money, and Good Boy takes no cut of the pot.',
+  'games.pokerTurnSeconds': 'How long each player has to act before Good Boy acts for them. They check when they can, and fold when they can\'t.',
   'games.towerEnabled':
     'Treasure Climb: members climb a tower and cash out before they hit a trap. Turns it on or off.',
   'games.wiresEnabled': 'Bomb Squad: members cut wires and try not to pick the wrong one. Turns it on or off.',

@@ -22,6 +22,8 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "slotsEnabled", label: "Slots", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "blackjackEnabled", label: "Blackjack", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "coinflipEnabled", label: "Coin flip", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "pokerEnabled", label: "Poker", kind: Kind::Toggle, default: Fallback::Bool(true) },
+    Def { key: "pokerTurnSeconds", label: "Seconds each poker player has to act", kind: Kind::Number { min: 15, max: 600 }, default: Fallback::Int(60) },
     Def { key: "towerEnabled", label: "Treasure Climb", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "wiresEnabled", label: "Bomb Squad", kind: Kind::Toggle, default: Fallback::Bool(true) },
     Def { key: "bingoEnabled", label: "Bingo", kind: Kind::Toggle, default: Fallback::Bool(true) },
@@ -127,6 +129,18 @@ pub const COMMANDS: &[CommandSpec] = &[
                 required: true,
             },
         ],
+        subs: &[],
+    },
+    CommandSpec {
+        name: "poker",
+        about: "Open a Texas Hold'em table for up to 8 players",
+        module: MODULE,
+        options: &[Opt {
+            name: "buyin",
+            about: "Coins each player brings to the table (1,000 if left empty)",
+            takes: Takes::Text,
+            required: false,
+        }],
         subs: &[],
     },
 ];
