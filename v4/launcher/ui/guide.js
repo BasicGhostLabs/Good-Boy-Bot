@@ -464,7 +464,7 @@ window.GBGuide = [
           'Links straight to an audio file (ending in .mp3, .ogg and so on) and the radio stations you add in Music settings always work.',
           "YouTube, SoundCloud and similar sites, and searching by name, are off until the bot's owner presses 🔗 Media links on the player. Those sites' rules forbid it, so the owner decides. Good Boy then downloads a free program called yt-dlp into its tools folder.",
           'Whoever added a song can skip it. So can the DJ role, anyone with Manage Channels, or anyone alone with the bot.',
-          '/music save keeps the queue as a playlist. Playlists from version 3 are kept and show up in /music playlists.',
+          '/music playlist save keeps the queue as a playlist. Playlists from version 3 are kept and show up in /music playlist list.',
           'Lyrics come from LRCLIB, a free lyrics library. Only the person who asked sees them.',
         ],
       ],

@@ -205,7 +205,7 @@
       icon: '🎵',
       name: 'Music',
       what: "A player with buttons in a voice channel: a queue, repeat, shuffle, volume, the server's playlists and the words to the song. Links to audio files and your radio stations always work. YouTube and similar sites only work once the bot's owner turns on media links, because those sites' rules forbid it.",
-      cmds: ['/music player', '/music play', '/music queue', '/music lyrics', '/music playlists'],
+      cmds: ['/music player', '/music play', '/music queue', '/music lyrics', '/music playlist list'],
       demo: msg(
         box(
           '#eb459e',

@@ -457,7 +457,7 @@
       {
         name: 'music',
         about: 'Music in voice: the player, the queue, playlists and lyrics',
-        subs: ['player', 'play', 'queue', 'skip', 'stop', 'volume', 'lyrics', 'playlists', 'save'],
+        subs: ['player', 'play', 'queue', 'skip', 'stop', 'volume', 'lyrics', 'playlist'],
       },
     ],
   };
