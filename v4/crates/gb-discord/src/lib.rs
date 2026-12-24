@@ -698,6 +698,15 @@ impl Link {
                     req.await.map_err(|e| format!("Could not change role {r}: {e}"))?;
                 }
             }
+            Action::Nick { user, nick, reason } => {
+                let u = user.parse::<Id<UserMarker>>().map_err(|_| "That member is gone.".to_string())?;
+                self.http
+                    .update_guild_member(guild, u)
+                    .nick(nick.as_deref())
+                    .reason(&reason)
+                    .await
+                    .map_err(|e| format!("Could not change the nickname (the bot needs Manage Nicknames and a higher role): {e}"))?;
+            }
             Action::RolePerms { role, perms, reason } => {
                 let r = role.parse::<Id<RoleMarker>>().map_err(|_| "That role is gone.".to_string())?;
                 self.http

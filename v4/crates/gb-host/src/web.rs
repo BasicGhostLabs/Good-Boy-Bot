@@ -283,6 +283,7 @@ const LOOKS: &[&str] = &[
     "inactive_view",
     "commands_view",
     "custom_commands",
+    "members_list",
     "commands_guide",
     "directory",
     "images_view",
@@ -520,6 +521,25 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
         "pulse" => desk.pulse(&g()?),
         "commands_view" => desk.commands_view(),
         "custom_commands" => desk.custom_commands(&g()?),
+        "members_list" => desk.members_list(
+            &g()?,
+            a.get("q").and_then(Value::as_str).unwrap_or(""),
+            a.get("rank").and_then(Value::as_str).unwrap_or("all"),
+            int(a, "cursor").unwrap_or(0).max(0) as usize,
+            (!who.owner).then_some(who.user.as_str()),
+        ),
+        "member_nick" | "member_role" | "member_timeout" | "member_kick" | "member_ban" => desk.member_change(
+            &g()?,
+            (!who.owner).then_some(who.user.as_str()),
+            name.trim_start_matches("member_"),
+            &text(a, "user")?,
+            a.get(if name == "member_nick" { "nick" } else { "reason" }).and_then(Value::as_str).unwrap_or(""),
+            a.get("role").and_then(Value::as_str).unwrap_or(""),
+            flag(a, "add").unwrap_or(false),
+            int(a, "minutes").unwrap_or(0),
+            int(a, "delete_days").unwrap_or(0),
+        ),
+
         "directory" => desk.directory_view(&g()?),
         "command_run" => {
             let values: std::collections::BTreeMap<String, String> = a

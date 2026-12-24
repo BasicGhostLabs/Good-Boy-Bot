@@ -126,6 +126,32 @@ impl Store {
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
+    /// Everyone still in the server whose name matches `q` (empty: everyone), by name, with their roles as last
+    /// seen: (id, name, avatar, bot, joined at, roles). At most `limit`.
+    #[allow(clippy::type_complexity)]
+    pub fn roster_list(
+        &self,
+        guild: &str,
+        q: &str,
+        limit: usize,
+    ) -> Result<Vec<(String, String, Option<String>, bool, Option<i64>, Vec<String>)>> {
+        let q = q.trim().to_lowercase().replace(['%', '_', '\\'], "");
+        let mut st = self.conn().prepare(
+            "SELECT user_id, name, avatar, bot, joined_at, roles FROM roster_members WHERE guild_id = ?1 AND left_at IS NULL AND (?2 = '' OR LOWER(name) LIKE '%' || ?2 || '%' OR user_id = ?2)
+             ORDER BY LOWER(name) LIMIT ?3")?;
+        let rows = st.query_map(params![guild, q, limit as i64], |r| {
+            let roles: Option<String> = r.get(5)?;
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get::<_, i64>(3)? != 0,
+                r.get(4)?,
+                roles.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default(),
+            ))
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
     /// How many members hold each of these roles (as far as the roster knows their roles).
     pub fn roster_role_counts(&self, guild: &str, roles: &[String]) -> Result<HashMap<String, i64>> {
         let mut out = HashMap::new();

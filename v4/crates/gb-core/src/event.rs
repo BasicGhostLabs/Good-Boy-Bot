@@ -318,6 +318,12 @@ pub enum Action {
         role: String,
         reason: String,
     },
+    /// Change a member's nickname (None: back to their own name).
+    Nick {
+        user: String,
+        nick: Option<String>,
+        reason: String,
+    },
     /// Set a role's permissions (security fixes, and undoing a risky permission change).
     RolePerms {
         role: String,

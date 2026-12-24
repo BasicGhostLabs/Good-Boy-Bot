@@ -194,6 +194,10 @@ impl Directory {
         let mine = self.my_roles.read().unwrap_or_else(|p| p.into_inner()).get(guild).cloned()?;
         Some(self.power_of(guild, "\u{0}bot", &mine))
     }
+    /// The bot's own roles in a server.
+    pub fn my_roles(&self, guild: &str) -> Vec<String> {
+        self.my_roles.read().unwrap_or_else(|p| p.into_inner()).get(guild).cloned().unwrap_or_default()
+    }
     pub fn set_my_roles(&self, guild: &str, roles: Vec<String>) {
         self.my_roles.write().unwrap_or_else(|p| p.into_inner()).insert(guild.to_string(), roles);
     }

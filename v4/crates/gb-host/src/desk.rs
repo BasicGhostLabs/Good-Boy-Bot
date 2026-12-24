@@ -2146,6 +2146,37 @@ impl Desk {
     pub fn permission_set(&self, guild: &str, key: &str, roles: &[String]) -> Result<(), String> {
         self.bot()?.permission_set(guild, key, roles)
     }
+    // The member list. `user`: who is signed in on the web dashboard (None: the person running the bot).
+    pub fn members_list(&self, guild: &str, q: &str, rank: &str, cursor: usize, user: Option<&str>) -> Result<Value, String> {
+        self.bot()?.members_list(guild, q, rank, cursor, caller(user))
+    }
+    /// One change to a member: "nick", "role", "timeout", "kick" or "ban". Gives the sentence to show.
+    #[allow(clippy::too_many_arguments)]
+    pub fn member_change(
+        &self,
+        guild: &str,
+        user: Option<&str>,
+        what: &str,
+        target: &str,
+        text: &str,
+        role: &str,
+        add: bool,
+        minutes: i64,
+        delete_days: i64,
+    ) -> Result<Value, String> {
+        if !self.runner.is_running() {
+            return Err("Start the bot first: changes to members are made in Discord.".into());
+        }
+        let bot = self.bot()?;
+        let who = caller(user);
+        let (actions, said) = match what {
+            "nick" => bot.member_nick(guild, who, target, text)?,
+            "role" => bot.member_role(guild, who, target, role, add)?,
+            other => bot.member_punish(guild, who, target, other, minutes, text, delete_days)?,
+        };
+        self.runner.act(guild, actions)?;
+        Ok(serde_json::json!({ "said": said }))
+    }
     // Role menus
     pub fn role_menus(&self, guild: &str) -> Result<Value, String> {
         Ok(self.bot()?.role_menus(guild))
@@ -2267,6 +2298,13 @@ fn not_a_token(t: &str) -> String {
         "That looks like a client secret, not a bot token. The token is on the Bot page: press Reset Token and copy what appears.".into()
     } else {
         "That does not look like a bot token (it has three parts separated by dots). Press Reset Token on the Bot page and copy it again.".into()
+    }
+}
+
+fn caller(user: Option<&str>) -> gb_core::members::Caller<'_> {
+    match user {
+        Some(u) => gb_core::members::Caller::User(u),
+        None => gb_core::members::Caller::Owner,
     }
 }
 

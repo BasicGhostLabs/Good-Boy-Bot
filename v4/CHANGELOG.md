@@ -1,29 +1,51 @@
 # Good Boy changes
 
 ## 4.5.0
+<!-- name: The New Year's Update -->
+<!-- tagline: Safer servers, an easier dashboard and a lot more to play with. -->
 <!-- members -->
-good boy now spots hacked accounts 🚨 when an account starts posting the same scam everywhere, its posts disappear and it gets locked until staff check. there's also a security check-up, alerts when someone hands out admin, a server that locks itself during an attack, and a panic button
+the new year's update is here 🎆 good boy now catches hacked accounts, checks your server's security, locks itself during an attack and has a panic button. the dashboard got easier too, with a member list and one search for everything
 <!-- /members -->
 
-**Hacked accounts are stopped.** A stolen account usually posts the same scam link or pictures in channel after channel within seconds. Good Boy now notices that, removes those posts, warns the channel not to click, and keeps removing anything new from that account for a day. It also locks the account until staff check it: a timeout, and its roles with dangerous permissions taken away. Staff get an alert with **It's safe, undo**, **Kick** and **Ban** buttons, and the member gets a DM telling them how to secure their account. Staff accounts only count with a scam link or in twice as many channels, so announcements in a few channels are left alone. Choose what happens, or turn it off, under Moderation, **When an account looks hacked**.
+**⬇️ Updates work again.** If you're on 4.4.0 or 4.4.1, install this version once by hand. From then on, updates come by themselves again.
 
-**What Good Boy can't do for the server owner.** Discord doesn't let any bot time out, kick, ban or take roles from the server owner, or time out an administrator. If the owner's account is the one posting scams, Good Boy still removes the posts for a day and tells staff what to do: lock the server, reach the owner another way and report it to Discord. With anti-nuke on, staff are also warned when the owner's account starts deleting channels or roles fast, and `/backup restore` can bring them back.
+### Security
 
-**Automatic updates.** This version includes the 4.4.2 fix. If you're on 4.4.0 or 4.4.1, install this version once by hand; those two versions can't update themselves. From then on, updates come by themselves again.
+**🚨 Hacked accounts are stopped.** When an account starts posting the same scam link or picture in channel after channel, Good Boy removes the posts, locks the account until staff check it, and DMs the member how to secure it. Choose what happens under Moderation, **When an account looks hacked**.
 
-**Chat can be put back after a wipe.** Good Boy keeps a copy of the newest 200 messages in each channel (change the number, or turn it off, under Moderation). When a lockdown starts, it also saves older messages from each channel's history and makes a server backup, and nothing saved is thrown away until the lockdown ends. If channels get deleted, `/backup restore` makes them again and posts their messages back under each person's name and picture, with the time they were first sent. If a channel was emptied, `/backup messages` refills it. Files are listed by name, because Discord's file links stop working after a day.
+**👑 Help when the owner's account is stolen.** Discord doesn't let any bot lock the server owner, so Good Boy removes their scam posts for a day and tells staff what to do. With anti-nuke on, staff are also warned when the owner's account starts deleting channels or roles fast.
 
-**Lockdown covers voice.** `/lockdown on` now locks voice and stage channels as well as text ones: nobody new can join, and people already in a call can't talk, share their screen or use its chat. Pick **Text only** or **Voice only** if you want just one, and turn on **empty_voice** to move everyone who isn't staff out of voice. `/lockdown off` puts every channel back exactly as it was.
+**🛡️ Security check-up.** `/security check` scores your server's protection out of 100 and lists what to fix, from risky @everyone permissions to staff roles above Good Boy's. Most problems have a button that fixes them on the spot.
 
-**Security check-up.** `/security check` looks over the server and scores its protection out of 100: risky permissions on @everyone, too many Administrator roles, other bots with Administrator, staff roles above Good Boy's (it can't stop those), Discord's verification level and picture scan, two-factor sign-in for moderators, a log channel, backups and each of Good Boy's own protections. Most problems have a button that fixes them on the spot.
+**⚠️ Alerts when someone hands out power.** Staff are told when a role gets dangerous permissions such as Administrator, when someone is given such a role, or when a bot is added, with an **Undo it** button. The person who made the change can't wave it through themselves.
 
-**Alerts when someone hands out power.** Staff are told when a role gets dangerous permissions such as Administrator, when someone is given a role that has them, or when a bot is added, with **Undo it** and **It's fine** buttons. The person who made the change can't wave it through themselves. Choose **Undo it at once** to have Good Boy put it back straight away unless the owner or a trusted role did it.
+**🔒 The server locks itself during an attack.** When anti-nuke goes off, every channel is locked, a backup is saved and staff are told. It opens again by itself after 30 minutes, or sooner with `/lockdown off`.
 
-**The server locks itself during an attack.** When anti-nuke goes off, every channel is locked, a backup is saved and staff are told. It opens again by itself after 30 minutes, or sooner with `/lockdown off`. Raids can lock it too; choose under Moderation, **Lock the server by itself when**.
+**🆘 Panic button.** `/security panic` locks every text and voice channel, moves everyone who isn't staff out of voice, and pauses invites and DMs between members for a day. `/security calm` undoes all of it.
 
-**Panic button.** `/security panic` does everything at once: locks every text and voice channel, moves everyone who isn't staff out of voice, pauses invites and DMs between members for 24 hours, and saves a backup with every channel's messages. `/security calm` undoes all of it.
+**🎙️ Lockdown covers voice.** `/lockdown on` now locks voice and stage channels too, and **empty_voice** moves everyone who isn't staff out of them. `/lockdown off` puts every channel back exactly as it was.
 
-**"Why isn't this working?"** `/server why` checks a command or feature step by step, for you or (staff) for a member, in this channel or another one: is the feature on, is it switched off in that channel, does the person have the permission, does it use a channel or role that was deleted or sits above Good Boy's role, and does Good Boy have the Discord permissions it needs. It leads with the most likely cause. When something is turned off or switched off in a channel, Good Boy now also says who can change it and where.
+**💾 Chat can be put back after a wipe.** Good Boy keeps a copy of the newest 200 messages in each channel, and a lockdown saves more. If channels are deleted, `/backup restore` makes them again and posts their messages back under each person's name and picture.
+
+**🔎 "Why isn't this working?"** `/server why` checks a command or feature step by step and leads with the most likely cause, such as a feature that's off, a missing permission or a deleted channel.
+
+### The dashboard
+
+**🧭 Easy setup for every module.** Each module shows only the few settings it needs, as steps that tick off. Everything else is under **Advanced settings**.
+
+**🔍 One search for everything.** Press Ctrl+K to find any module or setting and jump straight to it.
+
+**👥 Member list.** See everyone in the server with staff first, and change nicknames and roles, time out, kick or ban, with the same rights you have in Discord. Each action is logged as a case.
+
+**📋 Commands page.** Every command, grouped by module, with new ones marked, plus your server's own custom commands and what they reply.
+
+**⭐ Modules sorted your way.** Modules that need setup come first, and you can sort them or pin favorites to the top.
+
+**🎨 Your own colors everywhere.** Custom colors now reach the side menu, so light themes stay readable. The old Classic look is gone.
+
+### Smaller fixes
+
+- When a feature is off or switched off in a channel, Good Boy now says who can change it and where.
 
 ## 4.4.2
 
