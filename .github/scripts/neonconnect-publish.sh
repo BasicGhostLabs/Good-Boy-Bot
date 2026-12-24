@@ -29,7 +29,17 @@ done
 # the check below needs the published keys.json (signed by a root key, which never leaves the owner's drive). It is
 # taken from the update server, the same file installed copies read, and not uploaded again.
 curl -fsSL --retry 4 "${base}keys.json" -o "$out/site/keys.json"
+# The list can also hold programs published by another build of this version (Windows and Linux build separately).
+# Their files are already on the server, not here, so the check would miss them: fetch those for the check, and
+# leave them out of the upload.
+fetched=()
+while read -r url; do
+  [ -n "$url" ] && [ ! -e "$out/site/$url" ] || continue
+  mkdir -p "$(dirname "$out/site/$url")"
+  curl -fsSL --retry 4 "${base}${url}" -o "$out/site/$url"
+  fetched+=("$out/site/$url")
+done < <(python3 -c 'import json,re,sys; e=json.load(open(sys.argv[1])); print("\n".join(sorted(set(re.findall(r"blobs/[A-Za-z0-9._-]+", e["body"])))))' "$out/site/stable.json")
 "$NC" verify --roots "$NEONCONNECT_ROOT_KEYS" --app goodboy --channel stable --out "$out/site"
-rm -f "$out/site/keys.json"
+rm -f "$out/site/keys.json" "${fetched[@]}"
 bash vendor/neonconnect/tools/upload-r2.sh "$out/site" "$bucket" goodboy stable
 echo "Good Boy $VERSION is out for automatic updates ($*)."
