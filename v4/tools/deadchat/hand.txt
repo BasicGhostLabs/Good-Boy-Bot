@@ -1,0 +1,287 @@
+# topic|question. Hand-written conversation starters. Keep them friendly, safe for work and easy to answer.
+life|What is something small that made your week better?
+life|What are you looking forward to this week?
+life|What is a skill you picked up this year?
+life|What is the best advice you have ever been given?
+life|What is your comfort show when you are having a bad day?
+life|What is something you are weirdly good at?
+life|What does your perfect lazy Sunday look like?
+life|What is a hill you will die on?
+life|What is the last thing that made you laugh out loud?
+life|Morning person or night owl? Defend your choice.
+life|What is your go-to karaoke song?
+life|What is one thing on your bucket list?
+life|What is the most useful thing you own?
+life|What is a smell that instantly takes you back?
+life|What app do you open first every morning?
+life|What is the best compliment you have ever gotten?
+life|What is something you changed your mind about recently?
+life|What is the weirdest dream you remember?
+life|What is a small habit that improved your life?
+life|What would your theme song be?
+life|What is the best gift you have ever given someone?
+life|What is a word you always spell wrong?
+life|What is your favorite way to spend a rainy day?
+life|What is a hobby you dropped and want to pick back up?
+life|What is the best purchase you made under $20?
+life|What is something you are proud of that nobody asked about?
+life|What is the strangest thing in your room right now?
+life|What would you name a boat?
+life|What is your favorite season, and why is it the right answer?
+life|What is the most random fact you know?
+life|What is your most used emoji?
+life|What is the best thing you have learned from the internet?
+life|What is something you wish more people knew about you?
+life|Tea, coffee, hot chocolate or none of the above?
+life|What is your ideal pizza night setup?
+life|What is the longest you have ever gone without your phone?
+life|What is a movie, game or song that you can quote all of?
+life|What is something you always forget to buy?
+life|What was the highlight of your day so far?
+life|What is your favorite sound in the world?
+life|If today had a title, what would it be?
+life|What is the last photo you took that you are allowed to share?
+life|What is the most "you" thing you have done this week?
+life|What is a tiny win you had today?
+life|What is your favorite thing about this server?
+hypothetical|If you could instantly master one skill, what would it be?
+hypothetical|If you could have any superpower but only on Tuesdays, what would you pick?
+hypothetical|If animals could talk, which would be the rudest?
+hypothetical|You can live in any video game world. Which one, and why?
+hypothetical|If you had to eat one meal for the rest of your life, what is it?
+hypothetical|You wake up as a cat for a day. What is the first thing you do?
+hypothetical|If you could add one law that everyone had to follow, what would it be?
+hypothetical|You get $1,000 that must be spent today. Go.
+hypothetical|If you could teleport anywhere right now, where are you going?
+hypothetical|You can only keep three apps on your phone. Which three?
+hypothetical|If your life were a video game, what would the loading screen tips say?
+hypothetical|You are the main character of a movie. What genre is it?
+hypothetical|If you could talk to your 10-year-old self for one minute, what would you say?
+hypothetical|If you started a band, what would it be called?
+hypothetical|You can bring one fictional pet into the real world. Which one?
+hypothetical|If you were a ghost, who or what would you haunt?
+hypothetical|If you had a personal robot, what would you name it and what would it do?
+hypothetical|You can redesign one everyday object. Which one, and how?
+hypothetical|If you could know the answer to one question, what would you ask?
+hypothetical|If you opened a restaurant, what would be on the menu?
+hypothetical|You get to invent a new holiday. What do people celebrate?
+hypothetical|If you could swap lives with a fictional character for a week, who?
+hypothetical|You are stuck on an island with three people from this server. Who and why?
+hypothetical|If you had your own TV channel, what would be on at 3 AM?
+hypothetical|If you could make one food calorie-free, which would it be?
+hypothetical|You can time travel once, only to watch. Where and when?
+hypothetical|If your pet could text you, what would they send?
+hypothetical|If you could have any job for one day, what would it be?
+hypothetical|You can turn one game mechanic into real life. Which one?
+hypothetical|If this server were a country, what would its flag look like?
+hypothetical|You can rename every day of the week. What are the new names?
+hypothetical|If you were a villain, what would your evil plan be?
+hypothetical|You can only speak in quotes from one movie for a day. Which movie?
+hypothetical|If you had a museum about your life, what would be in the main room?
+hypothetical|If you could shrink to the size of an ant for an hour, what would you explore?
+wyr|Would you rather fight one horse-sized duck or a hundred duck-sized horses?
+wyr|Would you rather always be ten minutes late or always be twenty minutes early?
+wyr|Would you rather have no internet for a month or no music for a year?
+wyr|Would you rather be able to fly or breathe underwater?
+wyr|Would you rather live in the city or in the middle of nowhere?
+wyr|Would you rather know every language or be able to talk to animals?
+wyr|Would you rather never play video games again or never watch a movie again?
+wyr|Would you rather have a rewind button or a pause button for your life?
+wyr|Would you rather be famous for something embarrassing or unknown for something amazing?
+wyr|Would you rather live without cheese or without chocolate?
+wyr|Would you rather explore space or the deep ocean?
+wyr|Would you rather have a dragon or be a dragon?
+wyr|Would you rather only eat breakfast foods or only eat dinner foods?
+wyr|Would you rather always have to sing or always have to dance when you walk?
+wyr|Would you rather have perfect aim or perfect timing?
+wyr|Would you rather win the lottery or get your dream job?
+wyr|Would you rather live in a treehouse or a houseboat?
+wyr|Would you rather have unlimited snacks or unlimited sleep?
+wyr|Would you rather be a wizard or a superhero?
+wyr|Would you rather replay your favorite game for the first time or see the sequel early?
+wyr|Would you rather have a pet dinosaur or a pet dragon the size of a cat?
+wyr|Would you rather be stuck in a horror game or a puzzle game?
+wyr|Would you rather your fursona come to life or your favorite game character?
+wyr|Would you rather have summer all year or winter all year?
+wyr|Would you rather have a personal chef or a personal driver?
+wyr|Would you rather only use a controller or only use a keyboard and mouse forever?
+wyr|Would you rather be the funniest or the smartest person in the room?
+wyr|Would you rather never get stuck in traffic again or never get a cold again?
+wyr|Would you rather live 200 years in the past or 200 years in the future?
+wyr|Would you rather have a voice like a cartoon character or a laugh like a goose?
+nostalgia|What is a game you played as a kid that nobody else remembers?
+nostalgia|What snack from your childhood do you miss the most?
+nostalgia|What cartoon did you rush home to watch?
+nostalgia|What was your first video game console?
+nostalgia|What toy did you want so badly as a kid?
+nostalgia|What was your first email address like? You don't have to share it.
+nostalgia|What song takes you straight back to being a kid?
+nostalgia|What was the first website you were obsessed with?
+nostalgia|What was your first phone?
+nostalgia|What is a trend from when you were younger that you secretly miss?
+nostalgia|What was the best field trip you ever went on?
+nostalgia|What was your favorite school lunch?
+nostalgia|What game did you play at sleepovers?
+nostalgia|Which old game would you love a remake of?
+nostalgia|What was your first username online?
+nostalgia|What is a movie that scared you as a kid but is funny now?
+tech|What is the best piece of tech you own?
+tech|Phone with a headphone jack or without? Was it a mistake to remove it?
+tech|What is your PC or console setup like right now?
+tech|What is one app you could not live without?
+tech|Dark mode or light mode? There is a right answer.
+tech|What is the oldest piece of tech you still use?
+tech|What gadget do you want next?
+tech|What is your hottest take about AI?
+tech|What is the most useful keyboard shortcut you know?
+tech|Mechanical keyboard people: what switches do you use?
+tech|What is your favorite mouse or controller of all time?
+tech|How many browser tabs do you have open right now? Be honest.
+tech|What is the best thing you have ever built or fixed yourself?
+tech|What is a piece of tech that was way ahead of its time?
+tech|If you could uninvent one piece of technology, which would it be?
+tech|Android or iPhone, and why?
+tech|What is the most annoying password rule you have seen?
+tech|What is the coolest thing you have 3D printed or want to print?
+science|If you could ask an astronaut one question, what would it be?
+science|What is the most mind-blowing science fact you know?
+science|Would you go to Mars if it was a one-way trip?
+science|Which dinosaur would be the best pet?
+science|What is a science experiment you always wanted to try?
+science|Do you think there is life on other planets?
+science|What is the coolest animal adaptation you know?
+science|What would you research if you had unlimited money?
+science|What is the most beautiful thing you have seen in the night sky?
+science|Which planet would you visit first if travel were safe?
+science|What is an invention you wish existed?
+science|What is the deepest rabbit hole you have gone down on Wikipedia?
+work|What was your first job?
+work|What is the most interesting job you can imagine?
+work|What is your dream job, realistically?
+work|What subject in school was secretly the most useful?
+work|What is the best teacher or boss you ever had like?
+work|What is the weirdest job interview question you have been asked?
+work|If you could master any trade overnight, which one?
+work|What is your favorite study or work music?
+work|What does your desk look like right now?
+work|What is one thing that makes a workday better instantly?
+seasons|What is your favorite holiday tradition?
+seasons|What is the best holiday food?
+seasons|Summer or winter: which is better and why?
+seasons|What is your favorite fall activity?
+seasons|What is the best Halloween costume you have seen?
+seasons|What is your New Year's resolution, if you have one?
+seasons|What is the best gift you have ever gotten?
+seasons|What is a holiday movie you watch every year?
+seasons|Snow day plans: what are you doing?
+seasons|What is the perfect summer day?
+seasons|What is the best thing about spring?
+seasons|What is your favorite way to celebrate your birthday?
+seasons|Hot cocoa or iced coffee weather right now?
+furry|How did you first find the furry fandom?
+furry|What is your fursona's name and species?
+furry|If you have a fursona, what does their reference sheet look like?
+furry|What is the best furry convention you have been to or want to go to?
+furry|Who is your favorite furry artist right now?
+furry|What is the best piece of art you have commissioned or made?
+furry|Partial, full suit or no suit: what is your fursuit dream?
+furry|What is your fursona's favorite food?
+furry|What would your fursona's theme song be?
+furry|What is the best furry character in a video game?
+furry|Which animated movie made the most people furries, do you think?
+furry|What is your fursona's job or hobby?
+furry|Does your fursona have a backstory? Share it.
+furry|What accessory would your fursona never leave home without?
+furry|If your fursona met you, what would they think?
+furry|Which species do you think is the most fun to draw?
+furry|What is your favorite thing about the furry community?
+furry|Badge art: what is on yours, or what would you put on one?
+furry|What would your fursona do on a lazy day?
+furry|What is the best fursuit you have ever seen?
+furry|What colors would you never put on your fursona?
+furry|If your fursona had a superpower, what would it be?
+furry|Who here would be the best fursuit performer?
+furry|What is the best furry comic or story you have read?
+furry|What is something you learned from being in the fandom?
+furry|Fluffy tail or long ears: which is the better feature?
+furry|What does your fursona sound like?
+furry|Would your fursona be a cat person or a dog person?
+gaming|What is the first game you ever beat?
+gaming|What game has the best story of all time?
+gaming|What game are you playing right now?
+gaming|What is a game you love that everyone else hates?
+gaming|What is the hardest boss you have ever beaten?
+gaming|What is the best video game soundtrack?
+gaming|What game have you put the most hours into?
+gaming|What is your favorite multiplayer game to play with friends?
+gaming|Which game has the best character creator?
+gaming|What game would you erase from your memory to play again fresh?
+gaming|Controller, keyboard and mouse, or touchscreen?
+gaming|What is your gaming setup like?
+gaming|What is your most embarrassing gaming moment?
+gaming|What is a game you rage quit and never went back to?
+gaming|What is the best game you have played this year?
+gaming|What upcoming game are you most excited about?
+gaming|What is the best indie game you have played?
+gaming|Speedrunners in chat: what game do you run?
+gaming|Which game has the best world to explore?
+gaming|What is the best co-op game for two people?
+gaming|What is the scariest game you have ever played?
+gaming|What is your favorite Pokémon and why?
+gaming|What game should get a TV show next?
+gaming|Do you finish your backlog or keep buying new games?
+gaming|What is the best free game right now?
+gaming|What is the most satisfying sound in any game?
+gaming|What is your main in any fighting or hero game?
+gaming|Which game character would you trust with your life?
+gaming|What is a video game food you wish you could eat?
+gaming|What game would you play if you could only play one for a year?
+food|What is the best snack of all time? Wrong answers only.
+food|Pineapple on pizza: yes or no?
+food|What is a food combo that sounds gross but is amazing?
+food|What is the spiciest thing you have ever eaten?
+food|What is your go-to late night snack?
+food|What is a food you hated as a kid but love now?
+food|What is your signature dish?
+food|What is the best fast food place?
+food|Cereal before milk or milk before cereal?
+food|What is the best sandwich you have ever had?
+food|What is your comfort food?
+food|What is the best candy?
+food|What is a food you refuse to eat?
+food|What is the best thing to dip fries in?
+food|What is your favorite pizza topping?
+food|What is your ideal breakfast?
+food|What food do you always order when you try a new restaurant?
+food|What is the best ice cream flavor?
+food|Hot dog: is it a sandwich?
+food|What is your favorite thing to cook for friends?
+cars|What was your first car, or what do you want it to be?
+cars|What is your dream car?
+cars|Manual or automatic, and why?
+cars|What is the best-sounding engine you have ever heard?
+cars|What is the best car from a movie or game?
+cars|What is your favorite car color?
+cars|What is the best road trip you have been on?
+cars|JDM, Euro or American muscle?
+cars|What is the most underrated car ever made?
+cars|Electric cars: are you in or out?
+cars|What car would you build if you had unlimited money?
+cars|What is the worst car you have ever driven or ridden in?
+cars|What is the best car game of all time?
+cars|What car do you think will be a classic in 20 years?
+cars|What is the best car modification for the money?
+cars|What is your favorite racing series to watch?
+music|Recommend one song everyone here should hear.
+music|What song is stuck in your head right now?
+music|What was the first album you ever bought?
+music|What is your favorite concert you have been to?
+music|What song would you play at full volume with the windows down?
+music|What is a song that always makes you cry?
+music|What is your most played song this year?
+music|What song would you want played at your birthday party?
+music|What instrument do you wish you could play?
+music|What is the best song from a video game?
+music|What artist would you love to see live?
+music|What is a song you love that nobody else knows?
+music|What is the best cover of a song you have ever heard?

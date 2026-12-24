@@ -44,11 +44,80 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "starters",
-        label: "Conversation starters",
+        label: "Your own conversation starters",
+        kind: Kind::List,
+        default: Fallback::None,
+    },
+    Def {
+        key: "topics",
+        label: "Question topics (empty means all)",
         kind: Kind::List,
         default: Fallback::None,
     },
 ];
+/// The built-in questions' topics: (id, what people see).
+pub const TOPICS: &[(&str, &str)] = &[
+    ("gaming", "Gaming"),
+    ("furry", "Furry"),
+    ("food", "Food"),
+    ("cars", "Cars"),
+    ("movies", "Movies and shows"),
+    ("anime", "Anime"),
+    ("music", "Music"),
+    ("animals", "Animals and pets"),
+    ("travel", "Travel"),
+    ("sports", "Sports"),
+    ("hobbies", "Hobbies"),
+    ("books", "Books"),
+    ("life", "Life and you"),
+    ("hypothetical", "What if"),
+    ("wyr", "Would you rather"),
+    ("nostalgia", "Nostalgia"),
+    ("tech", "Tech"),
+    ("science", "Science and space"),
+    ("work", "School and work"),
+    ("seasons", "Holidays and seasons"),
+];
+const QUESTIONS_TSV: &str = include_str!("../assets/deadchat.tsv");
+/// Every built-in question: (topic, question). Made by v4/tools/deadchat/make-questions.py.
+pub fn questions() -> &'static [(&'static str, &'static str)] {
+    static Q: OnceLock<Vec<(&'static str, &'static str)>> = OnceLock::new();
+    Q.get_or_init(|| {
+        QUESTIONS_TSV
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+            .filter_map(|l| l.split_once('\t'))
+            .collect()
+    })
+}
+/// The `k`th question of a server's own order. Each server goes through every question in its own shuffled order
+/// (a new order each time round), so no question comes up twice until all of them have.
+fn nth_in_order(guild: &str, round: u64, k: usize, total: usize) -> usize {
+    // a shuffle that needs no list: a small keyed Feistel permutation over enough bits for `total`, walking again
+    // whenever it lands past the end (so every k below total lands on a different question)
+    let mut key = round.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xCBF2_9CE4_8422_2325;
+    for b in guild.bytes() {
+        key = (key ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+    }
+    let bits = (usize::BITS - total.max(2).saturating_sub(1).leading_zeros()).max(2);
+    let half = bits.div_ceil(2);
+    let mask = (1u64 << half) - 1;
+    let shuffle = |x: u64| {
+        let (mut l, mut r) = (x >> half, x & mask);
+        for i in 0..4u64 {
+            let f = (r ^ key.rotate_left((i * 16) as u32)).wrapping_mul(0x2545_F491_4F6C_DD1D) >> 40;
+            (l, r) = (r, (l ^ f) & mask);
+        }
+        (l << half) | r
+    };
+    let mut x = k as u64 % total.max(1) as u64;
+    loop {
+        x = shuffle(x);
+        if x < total as u64 {
+            return x as usize;
+        }
+    }
+}
 pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
     name: "deadchat",
     about: "Set up the dead chat ping (opens a form)",
@@ -77,6 +146,10 @@ fn last_seen() -> std::sync::MutexGuard<'static, HashMap<String, i64>> {
 }
 fn private(text: impl Into<String>) -> Vec<Action> {
     vec![Action::Reply { card: Card::new(Area::General).line(text).private() }]
+}
+/// The "Another question" button under a ping.
+fn another(card: Card) -> Card {
+    card.button_with("deadchat:another", "Another question", ButtonStyle::Plain, Some("🎲".into()))
 }
 fn opt_in(card: Card) -> Card {
     card.button_with("deadchat:toggle", "Ping me when chat dies / stop", ButtonStyle::Plain, Some("🔔".into()))
@@ -178,6 +251,23 @@ impl DeadChat<'_> {
                         ..Default::default()
                     },
                 ],
+            }];
+        }
+        // "Another question": anyone in the channel can ask for a new one, at most once a minute
+        if ev.id == "deadchat:another" {
+            let last = self.data().get("anotherAt").and_then(|v| v.as_i64()).unwrap_or(0);
+            if ev.at_ms - last < MIN {
+                return private("Give the last question a minute first!");
+            }
+            self.data().set("anotherAt", &json!(ev.at_ms));
+            let q = self.next_question();
+            return vec![Action::Send {
+                channel: ev.place.channel.clone(),
+                card: another(
+                    Card::new(Area::General).line(format!("🎲 <@{}> asked for another one:\n{q}", ev.member.id)),
+                ),
+                ping: Vec::new(),
+                roles: Vec::new(),
             }];
         }
         // the opt-in button: anyone can press it for themselves
@@ -288,7 +378,7 @@ impl DeadChat<'_> {
         }
     }
     /// Every minute or so: ping when the channel has been quiet long enough (Good Boy 3's check).
-    pub fn check(&self, now: i64, roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
+    pub fn check(&self, now: i64, _roll: &mut dyn FnMut(i64, i64) -> i64) -> Vec<Action> {
         if !self.settings.bool(self.guild, MODULE, "enabled") {
             return Vec::new();
         }
@@ -309,11 +399,7 @@ impl DeadChat<'_> {
             return Vec::new();
         }
         let mins = (now - last + MIN / 2) / MIN;
-        let custom: Vec<String> =
-            self.settings.list(self.guild, MODULE, "starters").into_iter().filter(|s| !s.is_empty()).collect();
-        let pool: Vec<String> =
-            if custom.is_empty() { DEFAULT_STARTERS.iter().map(|s| s.to_string()).collect() } else { custom };
-        let starter = pool[roll(0, pool.len() as i64 - 1).clamp(0, pool.len() as i64 - 1) as usize].clone();
+        let starter = self.next_question();
         let role = self.text("role");
         let quiet = if mins >= 120 { format!("{} hours", (mins + 30) / 60) } else { format!("{mins} minutes") };
         d.set("lastPingAt", &json!(now)); // first: a failed send must not turn into a ping every minute
@@ -321,7 +407,92 @@ impl DeadChat<'_> {
             "{}💬 **Chat has been quiet for {quiet}!**\n{starter}",
             role.as_ref().map(|r| format!("<@&{r}> ")).unwrap_or_default()
         ));
-        let card = if role.is_some() { opt_in(card) } else { card };
+        let card = another(if role.is_some() { opt_in(card) } else { card });
         vec![Action::Send { channel, card, ping: Vec::new(), roles: role.into_iter().collect() }]
+    }
+    /// The next conversation starter: the server's own ones take every other turn (when it has some), the
+    /// built-in ones the rest, each in turn so none repeats until all have been asked.
+    pub fn next_question(&self) -> String {
+        let d = self.data();
+        let own: Vec<String> =
+            self.settings.list(self.guild, MODULE, "starters").into_iter().filter(|s| !s.trim().is_empty()).collect();
+        let turn = d.get("turn").and_then(|v| v.as_i64()).unwrap_or(0);
+        d.set("turn", &json!(turn + 1));
+        if !own.is_empty() && turn % 2 == 0 {
+            let at = d.get("ownAt").and_then(|v| v.as_i64()).unwrap_or(0);
+            d.set("ownAt", &json!(at + 1));
+            return own[(at as usize) % own.len()].clone();
+        }
+        let all = questions();
+        let topics: Vec<String> = self
+            .settings
+            .list(self.guild, MODULE, "topics")
+            .into_iter()
+            .map(|t| t.trim().to_lowercase())
+            .filter(|t| TOPICS.iter().any(|(id, _)| id == t))
+            .collect();
+        let mut at = d.get("askedAt").and_then(|v| v.as_i64()).unwrap_or(0).max(0) as usize;
+        let mut round = d.get("round").and_then(|v| v.as_i64()).unwrap_or(0).max(0) as u64;
+        // walk this server's order to the next question in a chosen topic (at most once round)
+        let mut found = None;
+        for _ in 0..all.len() {
+            if at >= all.len() {
+                at = 0;
+                round += 1;
+            }
+            let (topic, q) = all[nth_in_order(self.guild, round, at, all.len())];
+            at += 1;
+            if topics.is_empty() || topics.iter().any(|t| t == topic) {
+                found = Some(q);
+                break;
+            }
+        }
+        d.set("askedAt", &json!(at));
+        d.set("round", &json!(round));
+        let q = found.unwrap_or(DEFAULT_STARTERS[0]).to_string();
+        d.set("lastQuestion", &json!(q));
+        q
+    }
+}
+
+#[cfg(test)]
+mod question_tests {
+    use super::*;
+
+    #[test]
+    fn there_are_over_ten_thousand_questions_and_none_repeat() {
+        let all = questions();
+        assert!(all.len() >= 10_000, "{}", all.len());
+        let mut seen = std::collections::HashSet::new();
+        for (topic, q) in all {
+            assert!(TOPICS.iter().any(|(id, _)| id == topic), "{topic}");
+            assert!(seen.insert(q.to_lowercase()), "twice: {q}");
+            assert!(q.len() <= 200 && (q.ends_with('?') || q.ends_with('.') || q.ends_with('!')), "{q}");
+            assert!(q.chars().next().is_some_and(|c| c.is_uppercase() || c.is_ascii_digit()), "{q}");
+        }
+        // every topic has some
+        for (id, _) in TOPICS {
+            assert!(all.iter().filter(|(t, _)| t == id).count() >= 10, "{id}");
+        }
+    }
+    #[test]
+    fn each_server_order_reaches_every_question_once() {
+        for total in [7usize, 100, questions().len()] {
+            for guild in ["700000000000000001", "123"] {
+                for round in [0u64, 1, 5] {
+                    let mut hit = vec![false; total];
+                    for k in 0..total {
+                        let i = nth_in_order(guild, round, k, total);
+                        assert!(!hit[i], "{guild} round {round}: {i} twice");
+                        hit[i] = true;
+                    }
+                }
+            }
+        }
+        // two servers (and two rounds) start differently
+        let n = questions().len();
+        let first: Vec<usize> = (0..5).map(|k| nth_in_order("1", 0, k, n)).collect();
+        assert_ne!(first, (0..5).map(|k| nth_in_order("2", 0, k, n)).collect::<Vec<_>>());
+        assert_ne!(first, (0..5).map(|k| nth_in_order("1", 1, k, n)).collect::<Vec<_>>());
     }
 }

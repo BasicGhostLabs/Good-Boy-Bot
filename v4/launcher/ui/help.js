@@ -93,7 +93,10 @@ window.GBHelp = {
   'deadchat.role': 'The role that gets pinged. Members join it with a button, so only people who want the ping get it.',
   'deadchat.quietMinutes': 'How long the channel must be silent before the ping.',
   'deadchat.cooldownMinutes': 'The shortest time between two pings, so the role is never spammed.',
-  'deadchat.starters': 'Questions or prompts the bot picks from when it pings. Add one per line.',
+  'deadchat.starters':
+    'Your own questions or prompts. When you add some, they take every other ping and the built-in questions fill the rest.',
+  'deadchat.topics':
+    'Good Boy has over 11,000 built-in questions. Tick the topics you want, or leave them all unticked for every topic. Each question is asked once before any comes back.',
   // eclipse id
   'eclipseid.autoDetect':
     'Fills in the games members play from their Discord status. Each member can turn this off for themselves.',

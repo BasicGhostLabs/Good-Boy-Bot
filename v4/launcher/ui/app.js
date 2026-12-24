@@ -7605,6 +7605,28 @@
   };
   // Lists with a fixed set of choices: ticks.
   const TICK_LISTS = {
+    'deadchat.topics': [
+      ['gaming', 'Gaming'],
+      ['furry', 'Furry'],
+      ['food', 'Food'],
+      ['cars', 'Cars'],
+      ['movies', 'Movies and shows'],
+      ['anime', 'Anime'],
+      ['music', 'Music'],
+      ['animals', 'Animals and pets'],
+      ['travel', 'Travel'],
+      ['sports', 'Sports'],
+      ['hobbies', 'Hobbies'],
+      ['books', 'Books'],
+      ['life', 'Life and you'],
+      ['hypothetical', 'What if'],
+      ['wyr', 'Would you rather'],
+      ['nostalgia', 'Nostalgia'],
+      ['tech', 'Tech'],
+      ['science', 'Science and space'],
+      ['work', 'School and work'],
+      ['seasons', 'Holidays and seasons'],
+    ],
     'support.hiddenCategories': [
       ['scam', 'Scam or hacked account'],
       ['safety', 'Safety concern'],

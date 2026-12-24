@@ -45,6 +45,10 @@ the new year's update is here 🎆 good boy now catches hacked accounts, checks 
 
 **🏷️ Music bots are named for you.** Extra music bots are renamed after your bot, such as "Good Boy Music", or "Good Boy Music 1" and "Good Boy Music 2" when there are more.
 
+### Dead chat
+
+**💬 Over 11,000 conversation starters.** The dead chat ping now has 11,386 built-in questions across 20 topics, from gaming, furry and food to cars, anime, travel and "would you rather". Each server gets its own order, and no question repeats until every one has been asked. Pick the topics you want in the settings. Your own starters take every other turn, and an **Another question** button under each ping gives a fresh one.
+
 ### Counting
 
 **🧮 Math mode.** When a counting channel gets busy, a 2-minute math round can start at random. Counting pauses and Good Boy asks math problems, from quick sums to algebra and science. The first right answer earns double XP, harder problems are worth more, and wrong answers never break the count. Turn it off or space rounds out in the Counting settings.
