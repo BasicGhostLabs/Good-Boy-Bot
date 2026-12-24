@@ -79,7 +79,7 @@ pub mod roleplay;
 pub mod roles;
 pub mod roster;
 pub mod seasons;
-mod servermove;
+pub mod servermove;
 pub mod settings;
 pub mod setup;
 pub mod shield;

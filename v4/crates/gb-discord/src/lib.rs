@@ -2297,7 +2297,10 @@ impl Link {
     /// waits (up to an hour and a bit) for the new bot to fetch it, deletes this copy, tells the admin and leaves.
     async fn move_out(self: &Arc<Self>, guild: Id<GuildMarker>, by: &str) -> Result<Card, String> {
         let g = guild.to_string();
-        let package = self.bot.db.get().export_server(&g, now_ms()).map_err(|e| e.to_string())?;
+        let mut package = self.bot.db.get().export_server(&g, now_ms()).map_err(|e| e.to_string())?;
+        // pictures, rank backgrounds, greeting images and songs go too, as much as fits
+        let (files, left) = self.bot.server_files(&g, gb_core::servermove::FILES_MOST);
+        package["files"] = files;
         let code = servermove::new_code()?;
         let key = servermove::tidy(&code).ok_or("Could not make a code.")?;
         let locked = servermove::lock(&key, &serde_json::to_vec(&package).map_err(|e| e.to_string())?)?;
@@ -2307,6 +2310,7 @@ impl Link {
             .web
             .put(&url)
             .header("Content-Type", "application/octet-stream")
+            .header("X-Move-Check", servermove::proof_check(&key))
             .body(locked)
             .timeout(std::time::Duration::from_secs(120))
             .send()
@@ -2343,10 +2347,25 @@ impl Link {
                 } // the hour ran out and nobody fetched it: nothing changes here
             }
         });
-        Ok(gb_core::Bot::move_code_card(&code))
+        let mut card = gb_core::Bot::move_code_card(&code);
+        if !left.is_empty() {
+            card = card.line(format!(
+                "-# {} too big to send this way and stay with me: {}. Copy them across by hand if you need them.",
+                if left.len() == 1 { "One file is".to_string() } else { format!("{} files are", left.len()) },
+                left.iter().take(5).cloned().collect::<Vec<_>>().join(", ")
+            ));
+        }
+        Ok(card)
     }
     /// /server move with a code on the new bot: the data is fetched, opened and saved in place of what this bot had.
     async fn move_in(self: &Arc<Self>, guild: Id<GuildMarker>, code: &str) -> Result<Card, String> {
+        if code.trim().eq_ignore_ascii_case("undo") {
+            let (card, actions) = self.bot.restore_kept(&guild.to_string())?;
+            for a in actions {
+                self.spawn(guild, a);
+            }
+            return Ok(card);
+        }
         let key =
             servermove::tidy(code).ok_or("That doesn't look like a move code. It looks like GB-ABCD-EFGH-JKLM.")?;
         let url = format!("{}/v1/goodboy/move/{}", servermove::site(), servermove::id(&key));
@@ -2373,9 +2392,35 @@ impl Link {
             .map_err(|_| "That data could not be read.".to_string())?;
         let g = guild.to_string();
         let moved = self.bot.db.get().import_server(&g, &package)?;
-        let (card, actions) = self.bot.moved_in(&g, moved.rows);
+        let files = self.bot.put_server_files(&g, &package["files"]);
+        let (mut card, actions) = self.bot.moved_in(&g, moved.rows);
         for a in actions {
             self.spawn(guild, a);
+        }
+        if files > 0 {
+            card = card.line(format!(
+                "-# {} came across too.",
+                if files == 1 { "One file".to_string() } else { format!("{files} files") }
+            ));
+        }
+        // only now, with everything saved here, is the old bot told it may let go of its copy
+        let mut told = false;
+        for wait in [0u64, 5, 20] {
+            tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
+            let r = self
+                .web
+                .post(format!("{url}/done"))
+                .json(&serde_json::json!({ "proof": servermove::proof(&key) }))
+                .timeout(std::time::Duration::from_secs(30))
+                .send()
+                .await;
+            if r.is_ok_and(|r| r.status().is_success()) {
+                told = true;
+                break;
+            }
+        }
+        if !told {
+            card = card.line("⚠️ I couldn't tell the old bot the move is finished, so it stays in the server with its copy. Remove it by hand once you've checked everything is here.");
         }
         Ok(card)
     }

@@ -37,6 +37,14 @@ pub fn tidy(code: &str) -> Option<String> {
 fn hash(what: &str, code: &str) -> [u8; 32] {
     Sha256::digest(format!("goodboy-move-{what}:{code}").as_bytes()).into()
 }
+/// What the new bot sends the website once the data is saved: only someone with the code can make it.
+pub fn proof(code: &str) -> String {
+    hash("done", code).iter().map(|b| format!("{b:02x}")).collect()
+}
+/// What the old bot leaves with the data, so the website can check the new bot's proof without knowing the code.
+pub fn proof_check(code: &str) -> String {
+    Sha256::digest(proof(code).as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+}
 /// What the website files the data under.
 pub fn id(code: &str) -> String {
     hash("id", code).iter().take(16).map(|b| format!("{b:02x}")).collect()
@@ -91,5 +99,7 @@ mod tests {
         assert_ne!(id(&t), id(&other));
         assert_eq!(id(&t).len(), 32);
         assert!(!id(&t).contains(&t.to_lowercase()), "the website never sees the code");
+        assert_eq!(proof_check(&t).len(), 64);
+        assert_ne!(proof(&t), proof_check(&t), "the website can check the proof but not make it");
     }
 }

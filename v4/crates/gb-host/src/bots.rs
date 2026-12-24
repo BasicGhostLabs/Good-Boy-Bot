@@ -232,15 +232,16 @@ impl Bots {
         let new_bot = new.bot()?;
         let package = old_bot.db.get().export_server(guild, now_ms()).map_err(|e| e.to_string())?;
         let moved = new_bot.db.get().import_server(guild, &package)?;
+        let files = new_bot.copy_server_files(&old_bot, guild);
         let (_, actions) = new_bot.moved_in(guild, moved.rows);
         let reposted = actions.len();
         if !actions.is_empty() {
             new.runner.act(guild, actions)?;
         }
-        // the copy reached the new bot, so the old one lets go of it and leaves
+        // the copy is saved in the new bot, so the old one lets go of it (keeping a copy for 30 days) and leaves
         old_bot.moved_out(guild)?;
         old.runner.act(guild, vec![gb_core::Action::LeaveServer])?;
-        Ok(json!({ "rows": moved.rows, "panels": reposted }))
+        Ok(json!({ "rows": moved.rows, "panels": reposted, "files": files }))
     }
     /// The link that adds one of the app's bots to a server (that server picked already).
     pub async fn invite(&self, id: &str, guild: &str) -> Result<String, String> {
