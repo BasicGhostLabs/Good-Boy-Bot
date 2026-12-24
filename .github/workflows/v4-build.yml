@@ -12,7 +12,7 @@
 name: Good Boy test build
 on:
   push:
-    paths: ['v4/**', '.github/workflows/v4-build.yml']
+    paths: ['v4/**', '.github/workflows/v4-build.yml', '.github/scripts/**']
   workflow_dispatch:
 permissions:
   contents: write
