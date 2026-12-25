@@ -56,7 +56,8 @@ pub struct Prefs {
     pub colours: Colours,
 }
 
-/// The dashboard's own colors, each a #rrggbb color. They show only while `on` and the licence is a paid one.
+/// The dashboard's own theme: five #rrggbb colors and a few choices of style. They show only while `on` and the
+/// licence is a paid one.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Colours {
@@ -65,15 +66,37 @@ pub struct Colours {
     pub bg: String,
     pub panel: String,
     pub ink: String,
+    /// a second color for links, highlights and the backdrop's glow
+    pub accent2: String,
+    /// glow, paws, dots or plain
+    pub backdrop: String,
+    /// sharp, soft or round
+    pub corners: String,
+    /// standard, rounded or typewriter
+    pub font: String,
+    /// pop (a hard shadow under buttons and cards) or flat
+    pub buttons: String,
 }
+/// The choices for each style setting of the own theme; the first is the default.
+pub const THEME_CHOICES: &[(&str, &[&str])] = &[
+    ("backdrop", &["glow", "paws", "dots", "plain"]),
+    ("corners", &["soft", "sharp", "round"]),
+    ("font", &["standard", "rounded", "typewriter"]),
+    ("buttons", &["pop", "flat"]),
+];
 impl Default for Colours {
     fn default() -> Self {
         Colours {
             on: false,
-            accent: "#fd78f7".into(),
-            bg: "#222222".into(),
-            panel: "#2a2a2d".into(),
-            ink: "#f6f2f7".into(),
+            accent: "#ff7ad9".into(),
+            bg: "#1c1424".into(),
+            panel: "#2a1d36".into(),
+            ink: "#fff0fa".into(),
+            accent2: "#9b8cff".into(),
+            backdrop: "dots".into(),
+            corners: "round".into(),
+            font: "rounded".into(),
+            buttons: "pop".into(),
         }
     }
 }
@@ -324,13 +347,31 @@ impl Desk {
                     for (k, v) in c {
                         match k.as_str() {
                             "on" => own.on = v.as_bool().ok_or("\"on\" must be true or false.")?,
-                            "accent" | "bg" | "panel" | "ink" => {
+                            "accent" | "bg" | "panel" | "ink" | "accent2" => {
                                 let colour = hex_colour(v).ok_or("Colors must look like #ff78f7.")?;
                                 match k.as_str() {
                                     "accent" => own.accent = colour,
                                     "bg" => own.bg = colour,
                                     "panel" => own.panel = colour,
+                                    "accent2" => own.accent2 = colour,
                                     _ => own.ink = colour,
+                                }
+                            }
+                            "backdrop" | "corners" | "font" | "buttons" => {
+                                let allowed = THEME_CHOICES
+                                    .iter()
+                                    .find(|(n, _)| *n == k.as_str())
+                                    .map(|(_, c)| *c)
+                                    .unwrap_or(&[]);
+                                let pick = v
+                                    .as_str()
+                                    .filter(|s| allowed.contains(s))
+                                    .ok_or_else(|| format!("\"{k}\" must be one of: {}.", allowed.join(", ")))?;
+                                match k.as_str() {
+                                    "backdrop" => own.backdrop = pick.into(),
+                                    "corners" => own.corners = pick.into(),
+                                    "font" => own.font = pick.into(),
+                                    _ => own.buttons = pick.into(),
                                 }
                             }
                             "reset" if v == &Value::Bool(true) => own = Colours { on: own.on, ..Colours::default() },
@@ -2398,6 +2439,7 @@ mod tests {
         assert!(d.prefs_set(&json!({ "colours": { "accent": "#00ff00" } })).is_err());
         assert!(d.prefs_set(&json!({ "colours": { "accent": "red" } })).is_err());
         assert!(d.prefs_set(&json!({ "colours": { "glow": "#00ff00" } })).is_err());
+        assert!(d.prefs_set(&json!({ "colours": { "corners": "wobbly" } })).is_err());
         d.prefs_set(&json!({ "colours": { "on": false } })).unwrap();
         assert_eq!(d.overview()["perks"]["own_colours"], false);
         let again = desk(tmp.path());

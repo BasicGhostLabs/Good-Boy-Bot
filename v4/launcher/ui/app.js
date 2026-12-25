@@ -165,7 +165,8 @@
   function theme() {
     document.documentElement.dataset.theme = 'dark';
   }
-  // Your own colors: a perk for paid supporters. Four colors are picked; the rest of the look is worked out from them.
+  // Your own theme: a perk for paid supporters. Five colors and four style choices are picked; everything else is
+  // worked out from them, and text is checked against what it sits on so every box, menu and switch stays readable.
   const OWN_VARS = [
     '--bg',
     '--panel',
@@ -186,19 +187,187 @@
     '--navy',
     '--sky',
     '--sky-soft',
+    '--glow',
+    '--ring',
     '--good',
     '--warn',
     '--bad',
+    '--text',
+    '--r-lg',
+    '--r',
+    '--r-sm',
+    '--r-xs',
+    '--shadow-hard',
+    '--shadow-hard-up',
+    '--shadow-hard-down',
     'color-scheme',
   ];
+  const OWN_ATTRS = ['data-own-backdrop', 'data-own-buttons'];
   const OWN_PRESETS = [
-    ['Bubblegum', { accent: '#fd78f7', bg: '#222222', panel: '#2a2a2d', ink: '#f6f2f7' }],
-    ['Ocean', { accent: '#5ce1e6', bg: '#0c1824', panel: '#13243a', ink: '#e6f4ff' }],
-    ['Forest', { accent: '#62f0b4', bg: '#0f1a14', panel: '#17271e', ink: '#e8f5ec' }],
-    ['Sunset', { accent: '#ffb057', bg: '#1f1320', panel: '#2c1a2c', ink: '#fff0e6' }],
-    ['Grape', { accent: '#b68cff', bg: '#15112a', panel: '#211a40', ink: '#efeaff' }],
-    ['Paper', { accent: '#e4407a', bg: '#f6f1ea', panel: '#ffffff', ink: '#2a2230' }],
+    [
+      'Good Boy',
+      {
+        accent: '#ffd84a',
+        accent2: '#8cc4ff',
+        bg: '#13102e',
+        panel: '#1d1947',
+        ink: '#f7f3ea',
+        backdrop: 'paws',
+        corners: 'soft',
+        font: 'standard',
+        buttons: 'pop',
+      },
+    ],
+    [
+      'Bubblegum',
+      {
+        accent: '#ff7ad9',
+        accent2: '#9b8cff',
+        bg: '#1c1424',
+        panel: '#2a1d36',
+        ink: '#fff0fa',
+        backdrop: 'dots',
+        corners: 'round',
+        font: 'rounded',
+        buttons: 'pop',
+      },
+    ],
+    [
+      'Ocean',
+      {
+        accent: '#3ee0d0',
+        accent2: '#4f9dff',
+        bg: '#071a2b',
+        panel: '#0e2a42',
+        ink: '#e6f6ff',
+        backdrop: 'glow',
+        corners: 'soft',
+        font: 'standard',
+        buttons: 'flat',
+      },
+    ],
+    [
+      'Forest',
+      {
+        accent: '#7be495',
+        accent2: '#e6c36a',
+        bg: '#0d1a12',
+        panel: '#15281c',
+        ink: '#ecf7ee',
+        backdrop: 'glow',
+        corners: 'soft',
+        font: 'standard',
+        buttons: 'flat',
+      },
+    ],
+    [
+      'Sunset',
+      {
+        accent: '#ff9a4d',
+        accent2: '#ff5e8a',
+        bg: '#24111f',
+        panel: '#35182c',
+        ink: '#fff1e8',
+        backdrop: 'glow',
+        corners: 'round',
+        font: 'rounded',
+        buttons: 'pop',
+      },
+    ],
+    [
+      'Arcade',
+      {
+        accent: '#39ff88',
+        accent2: '#ff3df2',
+        bg: '#0a0614',
+        panel: '#160d28',
+        ink: '#f1ecff',
+        backdrop: 'dots',
+        corners: 'sharp',
+        font: 'typewriter',
+        buttons: 'pop',
+      },
+    ],
+    [
+      'Midnight',
+      {
+        accent: '#e8e8f0',
+        accent2: '#8f9bff',
+        bg: '#0b0b0f',
+        panel: '#16161d',
+        ink: '#f2f2f7',
+        backdrop: 'plain',
+        corners: 'soft',
+        font: 'standard',
+        buttons: 'flat',
+      },
+    ],
+    [
+      'Cherry Blossom',
+      {
+        accent: '#d63a72',
+        accent2: '#8a5cf6',
+        bg: '#fbeef3',
+        panel: '#ffffff',
+        ink: '#2b1a24',
+        backdrop: 'paws',
+        corners: 'round',
+        font: 'rounded',
+        buttons: 'flat',
+      },
+    ],
+    [
+      'Lemonade',
+      {
+        accent: '#ffcc00',
+        accent2: '#2f80ed',
+        bg: '#fff8dc',
+        panel: '#ffffff',
+        ink: '#1f1a05',
+        backdrop: 'dots',
+        corners: 'round',
+        font: 'standard',
+        buttons: 'pop',
+      },
+    ],
+    [
+      'Paper',
+      {
+        accent: '#2f6fed',
+        accent2: '#e4407a',
+        bg: '#f4f1ea',
+        panel: '#fffdf8',
+        ink: '#23201c',
+        backdrop: 'plain',
+        corners: 'sharp',
+        font: 'typewriter',
+        buttons: 'flat',
+      },
+    ],
   ];
+  const OWN_DEFAULT = OWN_PRESETS[1][1];
+  const OWN_CHOICES = {
+    backdrop: [
+      ['glow', 'Glow'],
+      ['paws', 'Paw prints'],
+      ['dots', 'Dots'],
+      ['plain', 'Plain'],
+    ],
+    corners: [
+      ['soft', 'Soft'],
+      ['sharp', 'Sharp'],
+      ['round', 'Round'],
+    ],
+    font: [
+      ['standard', 'Standard'],
+      ['rounded', 'Rounded'],
+      ['typewriter', 'Typewriter'],
+    ],
+    buttons: [
+      ['pop', 'Pop'],
+      ['flat', 'Flat'],
+    ],
+  };
   const rgb = (hex) => {
     const n = parseInt(String(hex).slice(1), 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -226,42 +395,96 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   const paid = () => !!(S.o && S.o.perks && S.o.perks.own_colours);
+  const isHex = (v) => /^#[0-9a-f]{6}$/i.test(String(v || ''));
+  const contrast = (a, b) => {
+    const [x, y] = [light(a), light(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+  /** `fg`, moved toward white or black just far enough to reach `min` contrast on `bg`. */
+  function readable(fg, bg, min) {
+    if (contrast(fg, bg) >= min) return fg;
+    const toward = light(bg) < 0.4 ? '#ffffff' : '#000000';
+    for (let t = 0.1; t <= 1.0001; t += 0.1) {
+      const c = mix(fg, toward, t);
+      if (contrast(c, bg) >= min) return c;
+    }
+    return toward;
+  }
+  /** The theme's colors filled in and made readable: the page, cards and boxes always carry legible text. */
+  function themeColours(raw) {
+    const c = Object.assign({}, OWN_DEFAULT, raw);
+    for (const k of ['accent', 'accent2', 'bg', 'panel', 'ink']) if (!isHex(c[k])) c[k] = OWN_DEFAULT[k];
+    const notes = [];
+    const ink = readable(c.ink, c.panel, 7);
+    if (ink !== c.ink) notes.push('text on cards');
+    // the page behind the cards follows the text: if the text can't be read on it, it's shaded until it can
+    let bg = c.bg;
+    if (contrast(ink, bg) < 4.5) {
+      const toward = light(ink) > 0.4 ? '#000000' : '#ffffff';
+      for (let t = 0.1; t <= 1.0001 && contrast(ink, bg) < 4.5; t += 0.1) bg = mix(c.bg, toward, t);
+      notes.push('the background');
+    }
+    return { ...c, ink, bg, notes };
+  }
   function ownColours(preview) {
-    const c = preview || (S.o && S.o.prefs.colours),
-      st = document.documentElement.style;
-    const on = !!c && (preview ? true : c.on && paid());
+    const raw = preview || (S.o && S.o.prefs.colours),
+      root = document.documentElement,
+      st = root.style;
+    const on = !!raw && (preview ? true : raw.on && paid());
     for (const k of OWN_VARS) st.removeProperty(k);
-    document.documentElement.toggleAttribute('data-own-colours', on);
-    if (!on) return;
-    const dim = light(c.bg) < 0.35;
+    for (const a of OWN_ATTRS) root.removeAttribute(a);
+    root.toggleAttribute('data-own-colours', on);
+    if (!on) return null;
+    const c = themeColours(raw);
+    const dark = light(c.panel) < 0.4;
+    const pageDark = light(c.bg) < 0.4;
+    const sky = readable(c.accent2, c.panel, 3);
+    const R = { sharp: [6, 5, 4, 3], soft: [20, 16, 11, 7], round: [28, 22, 999, 12] }[c.corners] || [20, 16, 11, 7];
+    const pop = c.buttons !== 'flat';
+    const navy = pageDark ? mix(c.bg, '#000000', 0.55) : mix(c.ink, c.bg, 0.25);
     const set = {
       '--bg': c.bg,
       '--panel': c.panel,
-      '--raised': mix(c.panel, c.ink, 0.07),
-      '--field': mix(c.bg, dim ? '#000000' : '#ffffff', 0.25),
-      '--line': alpha(c.ink, 0.12),
+      '--raised': mix(c.panel, c.ink, dark ? 0.07 : 0.04),
+      // boxes, menus and switch tracks sit on cards, so they are a shade of the card, never of the page
+      '--field': dark ? mix(c.panel, '#000000', 0.32) : mix(c.panel, c.ink, 0.045),
+      '--line': alpha(c.ink, dark ? 0.13 : 0.14),
+      '--line-2': alpha(c.ink, dark ? 0.24 : 0.26),
       '--ink': c.ink,
-      '--ink-2': mix(c.ink, c.panel, 0.3),
-      '--ink-3': mix(c.ink, c.panel, 0.5),
+      '--ink-2': readable(mix(c.ink, c.panel, 0.28), c.panel, 4.5),
+      '--ink-3': readable(mix(c.ink, c.panel, 0.45), c.panel, 3),
       '--accent': c.accent,
-      '--accent-soft': alpha(c.accent, 0.16),
-      '--accent-ink': light(c.accent) > 0.4 ? '#0b0b12' : '#ffffff',
-      '--accent-hi': mix(c.accent, dim ? '#ffffff' : '#000000', 0.15),
-      '--line-2': alpha(c.ink, 0.22),
+      '--accent-soft': alpha(c.accent, dark ? 0.16 : 0.14),
+      '--accent-ink': contrast('#ffffff', c.accent) >= contrast('#0b0b12', c.accent) ? '#ffffff' : '#0b0b12',
+      '--accent-hi': mix(c.accent, dark ? '#ffffff' : '#000000', 0.15),
       '--hover': alpha(c.ink, 0.07),
-      // the side menu is a shade of the page, so its text is as readable as the page's
-      '--side': mix(c.bg, c.ink, dim ? 0.04 : 0.05),
+      '--side': mix(c.bg, c.panel, 0.35),
       '--side-phone': mix(c.panel, c.ink, 0.03),
-      '--navy': dim ? mix(c.bg, '#000000', 0.5) : mix(c.ink, c.bg, 0.15),
-      '--sky': c.accent,
-      '--sky-soft': alpha(c.accent, 0.16),
-      // status colors stay readable on light backgrounds too
-      '--good': dim ? '#62f0b4' : '#137a52',
-      '--warn': dim ? '#ffb057' : '#a85800',
-      '--bad': dim ? '#ff6b7d' : '#c2263d',
-      'color-scheme': dim ? 'dark' : 'light',
+      '--navy': navy,
+      '--sky': sky,
+      '--sky-soft': alpha(sky, 0.16),
+      '--glow': alpha(c.accent2, pageDark ? 0.24 : 0.18),
+      '--ring': `0 0 0 3px ${alpha(sky, 0.3)}`,
+      '--good': readable(dark ? '#62f0b4' : '#137a52', c.panel, 4.5),
+      '--warn': readable(dark ? '#ffb057' : '#a85800', c.panel, 4.5),
+      '--bad': readable(dark ? '#ff6b7d' : '#c2263d', c.panel, 4.5),
+      '--text': {
+        rounded: "'Nunito', 'Varela Round', ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, sans-serif",
+        typewriter: "ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'Courier New', monospace",
+      }[c.font],
+      '--r-lg': `${R[0]}px`,
+      '--r': `${R[1]}px`,
+      '--r-sm': `${R[2] === 999 ? 14 : R[2]}px`,
+      '--r-xs': `${R[3]}px`,
+      '--shadow-hard': pop ? `3px 3px 0 ${navy}` : 'none',
+      '--shadow-hard-up': pop ? `5px 5px 0 ${navy}` : `0 6px 18px ${alpha('#000000', pageDark ? 0.3 : 0.08)}`,
+      '--shadow-hard-down': pop ? `1px 1px 0 ${navy}` : 'none',
+      'color-scheme': dark ? 'dark' : 'light',
     };
-    for (const [k, v] of Object.entries(set)) st.setProperty(k, v);
+    for (const [k, v] of Object.entries(set)) if (v) st.setProperty(k, v);
+    root.setAttribute('data-own-backdrop', c.backdrop);
+    root.setAttribute('data-own-buttons', pop ? 'pop' : 'flat');
+    return c;
   }
   async function setColours(patch, msg) {
     try {
@@ -273,9 +496,33 @@
       toast(e.message, true);
     }
   }
+  /** A small picture of the app in a theme: a side menu, a card with text, a box, a switch and a button. */
+  function themeMini(p) {
+    const c = themeColours(p);
+    const dark = light(c.panel) < 0.4;
+    const field = dark ? mix(c.panel, '#000000', 0.32) : mix(c.panel, c.ink, 0.045);
+    const accInk = contrast('#ffffff', c.accent) >= contrast('#0b0b12', c.accent) ? '#ffffff' : '#0b0b12';
+    return h(
+      'span',
+      {
+        class: `tmini corners-${c.corners}`,
+        style: `--b:${c.bg};--p:${c.panel};--i:${c.ink};--a:${c.accent};--a2:${c.accent2};--f:${field};--ai:${accInk}`,
+        'aria-hidden': 'true',
+      },
+      h('i', { class: 'tm-side' }),
+      h(
+        'i',
+        { class: 'tm-card' },
+        h('b', {}),
+        h('i', { class: 'tm-line' }),
+        h('i', { class: 'tm-box' }),
+        h('i', { class: 'tm-btn' }),
+      ),
+    );
+  }
   function coloursCard() {
     const o = S.o,
-      c = Object.assign({}, o.prefs.colours || {});
+      c = Object.assign({}, OWN_DEFAULT, o.prefs.colours || {});
     if (!paid()) {
       return h(
         'div',
@@ -286,11 +533,11 @@
           h(
             'div',
             { class: 'text' },
-            h('h2', {}, 'Your own colors ', h('span', { class: 'tag' }, 'Supporter')),
+            h('h2', {}, 'Your own theme ', h('span', { class: 'tag' }, 'Supporter')),
             h(
               'p',
               { class: 'muted' },
-              'Supporters can give this dashboard their own colors: pick an accent, a background, cards and text, or start from a ready-made set. They show in the app and on the phone and web dashboard, and the right-click menu follows them.',
+              'Supporters pick a ready-made theme or build their own: colors, backdrop, corners, font and button style, on the app and the phone and web dashboard.',
             ),
           ),
           h(
@@ -305,13 +552,19 @@
         ),
         h(
           'div',
-          { class: 'own-swatches', 'aria-hidden': 'true' },
-          OWN_PRESETS.map(([n, p]) =>
-            h('span', { class: 'own-swatch', title: n, style: `--a:${p.accent};--b:${p.bg};--p:${p.panel}` }),
-          ),
+          { class: 'tgallery locked' },
+          OWN_PRESETS.slice(0, 6).map(([n, p]) => h('span', { class: 'tpick' }, themeMini(p), h('span', {}, n))),
         ),
       );
     }
+    const note = h('p', { class: 'muted small tnote', 'aria-live': 'polite' });
+    const live = (patch) => {
+      Object.assign(c, patch);
+      const used = ownColours(c);
+      note.textContent =
+        used && used.notes.length ? `To keep things readable, Good Boy adjusted ${listed(used.notes)}.` : '';
+    };
+    const save = (patch) => setColours({ ...patch, on: true });
     const pick = (key, label) =>
       h(
         'label',
@@ -319,14 +572,27 @@
         h('input', {
           type: 'color',
           value: c[key],
-          oninput: (e) => {
-            c[key] = e.target.value;
-            ownColours(c);
-          },
-          onchange: (e) => setColours({ [key]: e.target.value, on: true }),
+          oninput: (e) => live({ [key]: e.target.value }),
+          onchange: (e) => save({ [key]: e.target.value }),
         }),
         h('span', {}, label),
       );
+    const choice = (key, label) =>
+      h(
+        'div',
+        { class: 'tchoice' },
+        h('span', { class: 'muted small' }, label),
+        h(
+          'div',
+          { class: 'seg', role: 'group', 'aria-label': label },
+          OWN_CHOICES[key].map(([v, l]) =>
+            h('button', { type: 'button', 'aria-pressed': String(c[key] === v), onclick: () => save({ [key]: v }) }, l),
+          ),
+        ),
+      );
+    const same = (p) => ['accent', 'accent2', 'bg', 'panel', 'ink'].every((k) => String(c[k]).toLowerCase() === p[k]);
+    const on = !!(o.prefs.colours && o.prefs.colours.on);
+    queueMicrotask(() => live({}));
     return h(
       'div',
       { class: 'card own-colours', id: 'own-colours' },
@@ -336,62 +602,75 @@
         h(
           'div',
           { class: 'text' },
-          h('h2', {}, 'Your own colors ', h('span', { class: 'tag' }, 'Supporter')),
+          h('h2', {}, 'Your own theme ', h('span', { class: 'tag' }, 'Supporter')),
           h(
             'p',
             { class: 'muted' },
-            'Thanks for supporting Good Boy. Pick your own colors, light or dark, for the app and the phone and web dashboard.',
+            'Thanks for supporting Good Boy. Pick a theme, then make it yours. It shows on the app and the phone and web dashboard.',
           ),
         ),
         h('input', {
           type: 'checkbox',
           class: 'toggle',
           role: 'switch',
-          'aria-label': 'Use my own colors',
-          checked: o.prefs.colours && o.prefs.colours.on ? true : null,
+          'aria-label': 'Use my own theme',
+          checked: on ? true : null,
           onchange: (e) =>
             setColours(
               { on: e.target.checked },
-              e.target.checked ? 'Your colors are on.' : 'Back to the regular colors.',
+              e.target.checked ? 'Your theme is on.' : 'Back to the Good Boy theme.',
             ),
         }),
       ),
+      h('h3', { class: 'tsub' }, 'Themes'),
+      h(
+        'div',
+        { class: 'tgallery' },
+        OWN_PRESETS.map(([n, p]) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'tpick',
+              'aria-pressed': String(on && same(p)),
+              onclick: () => setColours(Object.assign({ on: true }, p), `${n} theme on.`),
+            },
+            themeMini(p),
+            h('span', {}, n),
+          ),
+        ),
+      ),
+      h('h3', { class: 'tsub' }, 'Colors'),
       h(
         'div',
         { class: 'own-picks' },
         pick('accent', 'Accent'),
+        pick('accent2', 'Second color'),
         pick('bg', 'Background'),
         pick('panel', 'Cards'),
         pick('ink', 'Text'),
       ),
+      note,
+      h('h3', { class: 'tsub' }, 'Style'),
       h(
         'div',
-        { class: 'stack' },
-        h('span', { class: 'muted small' }, 'Start from a set'),
+        { class: 'tchoices' },
+        choice('backdrop', 'Backdrop'),
+        choice('corners', 'Corners'),
+        choice('font', 'Font'),
+        choice('buttons', 'Buttons'),
+      ),
+      h(
+        'div',
+        { class: 'btns' },
         h(
-          'div',
-          { class: 'btns' },
-          OWN_PRESETS.map(([n, p]) =>
-            h(
-              'button',
-              {
-                class: 'btn quiet small own-preset',
-                type: 'button',
-                onclick: () => setColours(Object.assign({ on: true }, p), `${n} colors on.`),
-              },
-              h('span', { class: 'own-swatch', style: `--a:${p.accent};--b:${p.bg};--p:${p.panel}` }),
-              n,
-            ),
-          ),
-          h(
-            'button',
-            {
-              class: 'btn quiet small',
-              type: 'button',
-              onclick: () => setColours({ reset: true }, 'Colors put back to the first set.'),
-            },
-            'Reset',
-          ),
+          'button',
+          {
+            class: 'btn quiet small',
+            type: 'button',
+            onclick: () => setColours({ reset: true }, 'Theme put back to the first one.'),
+          },
+          'Reset',
         ),
       ),
     );
@@ -9229,7 +9508,6 @@
     ['setup', 'Needs setup first'],
     ['az', 'A to Z'],
     ['on', 'Turned on first'],
-    ['type', 'By type'],
   ];
   function sortMods(list, how) {
     const fav = favMods(),
@@ -9252,6 +9530,7 @@
     if (!S.mods) {
       try {
         S.mods = localStorage.getItem('gb-mod-sort') || 'setup';
+        if (!MOD_SORTS.some(([k]) => k === S.mods)) S.mods = 'setup';
       } catch {
         S.mods = 'setup';
       }
@@ -9292,21 +9571,64 @@
         ),
       ),
     );
-    const cats = h(
-      'label',
-      { class: 'mcat' },
-      h('span', { class: 'sr-only' }, 'Type'),
-      h(
-        'select',
-        {
-          'aria-label': 'Type of module',
-          onchange: (e) => {
-            S.modc = Number(e.target.value);
-            paint();
+    S.modView ??= (() => {
+      try {
+        return localStorage.getItem('gb-mod-view') || 'cats';
+      } catch {
+        return 'cats';
+      }
+    })();
+    const catBar = h('div', { class: 'catbar', role: 'group', 'aria-label': 'Kind of module' });
+    function paintCats() {
+      const count = (k) => g.modules.filter((m) => k < 0 || (MOD_CAT[m.id] ?? 9) === k).length;
+      catBar.replaceChildren(
+        ...[[-1, 'All'], ...MOD_CATS.map((c, k) => [k, c])]
+          .filter(([k]) => count(k) > 0)
+          .map(([k, label]) =>
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'catchip',
+                'data-cat': String(k),
+                'aria-pressed': String(S.modc === k),
+                onclick: () => {
+                  S.modc = k;
+                  paintCats();
+                  paint();
+                },
+              },
+              label,
+              h('small', {}, String(count(k))),
+            ),
+          ),
+      );
+    }
+    paintCats();
+    const viewSeg = h(
+      'div',
+      { class: 'seg', role: 'group', 'aria-label': 'Layout' },
+      [
+        ['cats', 'By category'],
+        ['list', 'One list'],
+      ].map(([k, l]) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            'aria-pressed': String(S.modView === k),
+            onclick: (e) => {
+              S.modView = k;
+              try {
+                localStorage.setItem('gb-mod-view', k);
+              } catch {
+                /* not kept */
+              }
+              for (const b of viewSeg.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+              paint();
+            },
           },
-        },
-        [[-1, 'All types'], ...MOD_CATS.map((c, k) => [k, c])].map(([k, label]) =>
-          h('option', { value: String(k), selected: S.modc === k }, label),
+          l,
         ),
       ),
     );
@@ -9420,72 +9742,78 @@
             (S.modf === 'setup' && m.needs_setup)),
       );
       const shown = sortMods(filtered, S.mods);
+      const tile = (m) =>
+        h(
+          'div',
+          {
+            class: 'tile',
+            role: 'button',
+            tabindex: '0',
+            onclick: () => {
+              S.open = m.id;
+              S.modTab = null;
+              S.advq = '';
+              draw();
+            },
+            onkeydown: (e) => {
+              if (e.key === 'Enter') {
+                S.open = m.id;
+                S.modTab = null;
+                S.advq = '';
+                draw();
+              }
+            },
+          },
+          h(
+            'div',
+            { class: 'ttop' },
+            h('span', { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' }, modIcon(m.id)),
+            h(
+              'span',
+              { class: 'tname' },
+              h('strong', {}, m.name),
+              h('small', { class: 'tcat' }, MOD_CATS[MOD_CAT[m.id] ?? 9] || ''),
+            ),
+            h(
+              'button',
+              {
+                class: 'favbtn',
+                type: 'button',
+                'aria-pressed': String(fav.has(m.id)),
+                'aria-label': fav.has(m.id) ? `Unpin ${m.name}` : `Pin ${m.name} to the top`,
+                title: fav.has(m.id) ? 'Pinned to the top' : 'Pin to the top',
+                onclick: (e) => {
+                  e.stopPropagation();
+                  toggleFav(m.id);
+                  paint();
+                },
+                onkeydown: (e) => e.stopPropagation(),
+              },
+              fav.has(m.id) ? '★' : '☆',
+            ),
+          ),
+          h('p', { class: 'tdesc' }, m.about),
+          h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
+        );
+      // By category: pinned modules first, then one titled group for each kind of module. Searching, or picking one
+      // kind, shows a single list.
+      const grouped = S.modView !== 'list' && S.modc < 0 && !S.modq.trim();
+      const groups = grouped
+        ? [
+            ['★ Pinned', shown.filter((m) => fav.has(m.id))],
+            ...MOD_CATS.map((c, k) => [c, shown.filter((m) => !fav.has(m.id) && (MOD_CAT[m.id] ?? 9) === k)]),
+          ].filter(([, l]) => l.length)
+        : [[null, shown]];
       list.replaceChildren(
         ...(shown.length
-          ? [
+          ? groups.map(([title, l]) =>
               h(
-                'div',
-                { class: 'tiles' },
-                shown.map((m) =>
-                  h(
-                    'div',
-                    {
-                      class: 'tile',
-                      role: 'button',
-                      tabindex: '0',
-                      onclick: () => {
-                        S.open = m.id;
-                        S.modTab = null;
-                        S.advq = '';
-                        draw();
-                      },
-                      onkeydown: (e) => {
-                        if (e.key === 'Enter') {
-                          S.open = m.id;
-                          S.modTab = null;
-                          S.advq = '';
-                          draw();
-                        }
-                      },
-                    },
-                    h(
-                      'div',
-                      { class: 'ttop' },
-                      h(
-                        'span',
-                        { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
-                        modIcon(m.id),
-                      ),
-                      h(
-                        'span',
-                        { class: 'tname' },
-                        h('strong', {}, m.name),
-                        h('small', { class: 'tcat' }, MOD_CATS[MOD_CAT[m.id] ?? 9] || ''),
-                      ),
-                      h(
-                        'button',
-                        {
-                          class: 'favbtn',
-                          type: 'button',
-                          'aria-pressed': String(fav.has(m.id)),
-                          'aria-label': fav.has(m.id) ? `Unpin ${m.name}` : `Pin ${m.name} to the top`,
-                          title: fav.has(m.id) ? 'Pinned to the top' : 'Pin to the top',
-                          onclick: (e) => {
-                            e.stopPropagation();
-                            toggleFav(m.id);
-                            paint();
-                          },
-                          onkeydown: (e) => e.stopPropagation(),
-                        },
-                        fav.has(m.id) ? '★' : '☆',
-                      ),
-                    ),
-                    h('p', { class: 'tdesc' }, m.about),
-                    h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
-                  ),
-                ),
+                'section',
+                { class: 'mgroup' },
+                title ? h('h2', { class: 'mgrouphead' }, title, h('small', {}, String(l.length))) : null,
+                h('div', { class: 'tiles' }, l.map(tile)),
               ),
-            ]
+            )
           : S.modq.trim().length >= 2
             ? []
             : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]),
@@ -9508,11 +9836,12 @@
           picker,
           h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), search),
           sorter,
-          cats,
+          viewSeg,
           seg,
           invite,
           move,
         ),
+        catBar,
       ),
       hits,
       list,

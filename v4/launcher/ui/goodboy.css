@@ -1763,3 +1763,186 @@
   background: var(--raised);
   border: 2px solid var(--navy);
 }
+
+/* 14. a supporter's own theme: the backdrop, dropdown arrows and the Home banner follow its colors */
+:root[data-look='goodboy'][data-own-colours] body {
+  background: var(--bg);
+}
+:root[data-look='goodboy'][data-own-backdrop='glow'] body {
+  background:
+    radial-gradient(1000px 520px at 100% -10%, var(--glow), transparent 60%),
+    radial-gradient(800px 460px at -10% 110%, var(--accent-soft), transparent 60%), var(--bg);
+  background-attachment: fixed;
+}
+:root[data-look='goodboy'][data-own-backdrop='dots'] body {
+  background:
+    radial-gradient(circle, var(--line-2) 1px, transparent 1.6px) 0 0 / 22px 22px,
+    radial-gradient(900px 480px at 100% -10%, var(--glow), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+:root[data-look='goodboy'][data-own-backdrop='paws'] body {
+  background: radial-gradient(900px 480px at 100% -10%, var(--glow), transparent 60%), var(--bg);
+  background-attachment: fixed;
+}
+:root[data-look='goodboy'][data-own-backdrop='paws'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--accent);
+  opacity: 0.07;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg transform='rotate(-18 30 30)'%3E%3Cellipse cx='30' cy='36' rx='9' ry='8'/%3E%3Ccircle cx='19' cy='25' r='4'/%3E%3Ccircle cx='26' cy='19' r='4'/%3E%3Ccircle cx='34' cy='19' r='4'/%3E%3Ccircle cx='41' cy='25' r='4'/%3E%3C/g%3E%3Cg transform='rotate(14 90 90)'%3E%3Cellipse cx='90' cy='96' rx='9' ry='8'/%3E%3Ccircle cx='79' cy='85' r='4'/%3E%3Ccircle cx='86' cy='79' r='4'/%3E%3Ccircle cx='94' cy='79' r='4'/%3E%3Ccircle cx='101' cy='85' r='4'/%3E%3C/g%3E%3C/svg%3E")
+    0 0 / 120px 120px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg transform='rotate(-18 30 30)'%3E%3Cellipse cx='30' cy='36' rx='9' ry='8'/%3E%3Ccircle cx='19' cy='25' r='4'/%3E%3Ccircle cx='26' cy='19' r='4'/%3E%3Ccircle cx='34' cy='19' r='4'/%3E%3Ccircle cx='41' cy='25' r='4'/%3E%3C/g%3E%3Cg transform='rotate(14 90 90)'%3E%3Cellipse cx='90' cy='96' rx='9' ry='8'/%3E%3Ccircle cx='79' cy='85' r='4'/%3E%3Ccircle cx='86' cy='79' r='4'/%3E%3Ccircle cx='94' cy='79' r='4'/%3E%3Ccircle cx='101' cy='85' r='4'/%3E%3C/g%3E%3C/svg%3E")
+    0 0 / 120px 120px;
+}
+:root[data-look='goodboy'][data-own-backdrop='paws'] #app {
+  position: relative;
+  z-index: 1;
+}
+/* the dropdown arrow is drawn in the theme's accent */
+:root[data-look='goodboy'][data-own-colours] select:not([multiple]):not([size]) {
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--accent) 50%),
+    linear-gradient(135deg, var(--accent) 50%, transparent 50%);
+  background-position:
+    right 19px center,
+    right 14px center;
+  background-size:
+    5px 5px,
+    5px 5px;
+}
+:root[data-look='goodboy'][data-own-colours] .hero {
+  background: radial-gradient(
+    90% 140% at 88% 50%,
+    color-mix(in srgb, var(--sky) 45%, var(--panel)) 0,
+    var(--panel) 55%,
+    var(--bg) 100%
+  );
+}
+:root[data-look='goodboy'][data-own-buttons='flat'] h1 {
+  text-shadow: none;
+}
+
+/* the theme picker: a little picture of the app in each theme */
+.tsub {
+  margin: 18px 0 8px;
+  font-size: 14px;
+}
+.tgallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+}
+.tpick {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: 600 13px var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+.tpick:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-2);
+}
+.tpick[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.tgallery.locked .tpick {
+  cursor: default;
+  opacity: 0.85;
+}
+.tmini {
+  position: relative;
+  display: block;
+  height: 72px;
+  border-radius: 9px;
+  overflow: hidden;
+  background:
+    radial-gradient(80px 50px at 100% 0, color-mix(in srgb, var(--a2) 40%, transparent), transparent), var(--b);
+}
+.tm-side {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 22%;
+  background: color-mix(in srgb, var(--b) 65%, var(--p));
+}
+.tm-card {
+  position: absolute;
+  left: 30%;
+  right: 8%;
+  top: 12px;
+  bottom: 10px;
+  border-radius: 7px;
+  background: var(--p);
+  padding: 7px 8px;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+}
+.corners-sharp .tm-card {
+  border-radius: 2px;
+}
+.corners-round .tm-card {
+  border-radius: 12px;
+}
+.tm-card b {
+  display: block;
+  width: 60%;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--i);
+}
+.tm-line {
+  display: block;
+  width: 85%;
+  height: 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--i) 50%, transparent);
+}
+.tm-box {
+  display: block;
+  height: 9px;
+  border-radius: 4px;
+  background: var(--f);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--i) 25%, transparent);
+}
+.tm-btn {
+  display: block;
+  width: 40%;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--a);
+}
+.tchoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 12px;
+}
+.tchoice {
+  display: grid;
+  gap: 6px;
+}
+.tchoice .seg {
+  justify-self: start;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.tchoice .seg button {
+  white-space: nowrap;
+}
+.tnote:empty {
+  display: none;
+}
