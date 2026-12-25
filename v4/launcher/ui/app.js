@@ -920,31 +920,6 @@
             h('button', { class: 'btn', type: 'button', onclick: () => next(2) }, 'Continue'),
           ),
         ];
-      } else if (o.old_data) {
-        body = [
-          h(
-            'div',
-            { class: 'head' },
-            h('h1', {}, 'Good Boy version 3 was found'),
-            h(
-              'p',
-              { class: 'muted' },
-              `It has ${plural(o.old_data.servers || 0, 'server', 'servers')} and ${plural(o.old_data.records || 0, 'saved record', 'saved records')} (levels, coins, settings and more).`,
-            ),
-          ),
-          h(
-            'p',
-            { class: 'note' },
-            'Copying only reads the version 3 data. Nothing there is changed, and Good Boy version 3 keeps working as before.',
-          ),
-          h(
-            'div',
-            { class: 'row end' },
-            h('button', { class: 'btn quiet', type: 'button', onclick: () => next(0) }, 'Back'),
-            h('button', { class: 'btn quiet', type: 'button', onclick: go(false) }, 'Start fresh instead'),
-            h('button', { class: 'btn', type: 'button', onclick: go(true) }, 'Copy my data across'),
-          ),
-        ];
       } else {
         body = [
           h(
@@ -954,7 +929,7 @@
             h(
               'p',
               { class: 'muted' },
-              'No version 3 data was found on this computer, so Good Boy starts with a clean slate.',
+              'Good Boy starts with a clean slate. Your levels, coins and settings build up from here.',
             ),
           ),
           h('p', { class: 'small muted' }, `Your data will be kept in ${o.data_folder}`),
@@ -1005,7 +980,7 @@
         h(
           'p',
           { class: 'note warn' },
-          'Two programs cannot run the same bot at once. If Good Boy version 3 is running this bot, close it first, or this one cannot connect.',
+          'Two programs cannot run the same bot at once. If another program is running this bot, close it first, or Good Boy cannot connect.',
         ),
         o.token_saved ? h('p', { class: 'msg good' }, 'A bot token is already saved on this computer.') : null,
         h(
@@ -12144,254 +12119,6 @@
       ),
     );
   }
-  function pageSwitch() {
-    const box = h('div', { class: 'stack big' });
-    let st = null,
-      checked = null;
-    S.swOk = S.swOk || { stopped: false, token: false };
-    async function load() {
-      st = await call('v3_status');
-      paint();
-    }
-    const step = (n, title, ...kids) => h('div', { class: 'card pad' }, h('h2', {}, `${n}. ${title}`), ...kids);
-    const tile = (n, l) => h('div', { class: 'stat' }, h('b', {}, (n ?? 0).toLocaleString()), h('span', {}, l));
-    function paint() {
-      const tick = (key, label) =>
-        h(
-          'label',
-          { class: 'chk' },
-          h('input', {
-            type: 'checkbox',
-            checked: S.swOk[key],
-            onchange: (e) => {
-              S.swOk[key] = e.target.checked;
-              paint();
-            },
-          }),
-          ` ${label}`,
-        );
-      const ready = S.swOk.stopped && S.swOk.token && !st.running;
-      let asked = false;
-      box.replaceChildren(
-        ...[
-          h(
-            'div',
-            { class: 'stats' },
-            tile(st.v3?.servers, 'Servers in version 3'),
-            tile(st.v3?.records, 'Saved records in version 3'),
-            tile(st.v4?.servers, 'Servers now'),
-            tile(st.v4?.records, 'Saved records now'),
-          ),
-          h(
-            'div',
-            { class: 'card pad' },
-            h('h2', {}, st.found ? 'Where the version 3 data is' : 'The version 3 data was not found'),
-            st.found
-              ? h('p', { class: 'muted small' }, st.folder)
-              : h(
-                  'p',
-                  { class: 'muted' },
-                  `Looked in ${st.looked_in || 'the usual place'}. If Good Boy version 3 keeps its data somewhere else, paste the folder that holds the file eclipse.db (it is usually called bot-data).`,
-                ),
-            (() => {
-              const inp = h('input', {
-                type: 'text',
-                placeholder: 'C:\\Users\\you\\AppData\\Roaming\\Good Boy\\bot-data',
-                spellcheck: 'false',
-                style: { width: '100%' },
-              });
-              return h(
-                'div',
-                { class: 'field' },
-                h('label', {}, st.found ? 'Use a different folder' : 'Folder with eclipse.db'),
-                inp,
-                h(
-                  'div',
-                  { class: 'row' },
-                  h(
-                    'button',
-                    {
-                      class: 'btn',
-                      type: 'button',
-                      onclick: (e) =>
-                        busy(e.currentTarget, async () => {
-                          st = await call('v3_folder_set', { path: inp.value });
-                          toast('Found it.');
-                          paint();
-                        }),
-                    },
-                    'Use this folder',
-                  ),
-                ),
-              );
-            })(),
-          ),
-          step(
-            1,
-            'Copy your version 3 data',
-            h(
-              'p',
-              { class: 'muted' },
-              'This only reads the version 3 data; nothing there is changed, and Good Boy version 3 keeps working. Copy again any time to bring in what happened since. Whatever Good Boy has now is set aside in a dated folder, never deleted.',
-            ),
-            st.running ? h('p', { class: 'note warn' }, 'Good Boy is running. Stop it on Home first.') : null,
-            h(
-              'div',
-              { class: 'row' },
-              h(
-                'button',
-                {
-                  class: 'btn',
-                  type: 'button',
-                  disabled: !st.found || st.running,
-                  onclick: (e) => {
-                    const b = e.currentTarget;
-                    if (st.v4 && b.dataset.sure !== '1') {
-                      b.dataset.sure = '1';
-                      b.textContent = 'Set my current copy aside and copy again?';
-                      setTimeout(() => {
-                        b.dataset.sure = '';
-                        b.textContent = 'Copy my version 3 data again';
-                      }, 6000);
-                      return;
-                    }
-                    busy(b, async () => {
-                      const r = await call('v3_recopy');
-                      checked = null;
-                      toast(r.kept ? `Copied. The previous copy is kept in ${r.kept}` : 'Copied.');
-                      await load();
-                    });
-                  },
-                },
-                st.v4 ? 'Copy my version 3 data again' : 'Copy my version 3 data',
-              ),
-            ),
-          ),
-          step(
-            2,
-            'Check the copy',
-            h(
-              'p',
-              { class: 'muted' },
-              'Compares every table in version 3 with the copy. More rows in the copy is fine (new activity). Fewer or missing means something did not carry across.',
-            ),
-            h(
-              'div',
-              { class: 'row' },
-              h(
-                'button',
-                {
-                  class: 'btn',
-                  type: 'button',
-                  disabled: !st.v4 || !st.found,
-                  onclick: (e) =>
-                    busy(e.currentTarget, async () => {
-                      checked = await call('v3_check');
-                      paint();
-                    }),
-                },
-                'Check the copy',
-              ),
-            ),
-            checked
-              ? [
-                  h(
-                    'p',
-                    { class: checked.problems || !checked.v3_ok || !checked.v4_ok ? 'msg bad' : 'msg good' },
-                    !checked.v3_ok || !checked.v4_ok
-                      ? 'One of the databases did not pass its own integrity check. Do not switch yet.'
-                      : checked.problems
-                        ? `${plural(checked.problems, 'table has', 'tables have')} fewer rows than Good Boy version 3 (listed below).`
-                        : `Everything from version 3 is in the copy (${plural(checked.rows.length, 'table', 'tables')} checked).`,
-                  ),
-                  checked.rows.some((r) => r.state !== 'same')
-                    ? h(
-                        'div',
-                        { class: 'list' },
-                        checked.rows
-                          .filter((r) => r.state !== 'same')
-                          .map((r) =>
-                            h(
-                              'div',
-                              { class: 'case' },
-                              h(
-                                'div',
-                                { class: 'text' },
-                                h('b', {}, r.table),
-                                h(
-                                  'p',
-                                  { class: 'muted small' },
-                                  `Version 3: ${r.v3.toLocaleString()} · Now: ${r.v4 == null ? 'missing' : r.v4.toLocaleString()} · ${{ fewer: 'fewer in the copy', missing: 'not in the copy', more: 'more in the copy (new activity)' }[r.state]}`,
-                                ),
-                              ),
-                            ),
-                          ),
-                      )
-                    : null,
-                ]
-              : null,
-          ),
-          step(
-            3,
-            'Switch over',
-            h(
-              'p',
-              { class: 'muted' },
-              'Two programs must never run the same bot at once: members would get every answer twice. Tick both, then start.',
-            ),
-            tick('stopped', 'Good Boy version 3 is closed completely (not just minimised).'),
-            tick('token', 'Settings has the token of the bot I want this Good Boy to run.'),
-            h(
-              'div',
-              { class: 'row' },
-              h(
-                'button',
-                {
-                  class: 'btn',
-                  type: 'button',
-                  disabled: !ready,
-                  onclick: (e) =>
-                    busy(e.currentTarget, async () => {
-                      await call('bot_start');
-                      toast('Good Boy is starting. Watch Home for the green light.');
-                      await refresh();
-                      await load();
-                    }),
-                },
-                st.running ? 'Good Boy is running' : 'Start Good Boy now',
-              ),
-            ),
-          ),
-          step(
-            4,
-            'Going back to version 3',
-            h(
-              'p',
-              { class: 'muted' },
-              'Stop Good Boy on Home, close this app, and open Good Boy version 3 again. Its data was never changed, so it carries on where it was. Anything members earned or did while this version was running stays in this copy and will not appear in version 3.',
-            ),
-          ),
-        ].filter(Boolean),
-      );
-      void asked;
-    }
-    load().catch((e) => box.replaceChildren(h('div', { class: 'card note' }, e.message || String(e))));
-    return [
-      h(
-        'div',
-        { class: 'head' },
-        h('h1', {}, 'From version 3'),
-        h(
-          'p',
-          { class: 'muted' },
-          'Try the new version on a copy of your data, check it, and switch when you are happy. You can always go back.',
-        ),
-      ),
-      box,
-    ];
-  }
-
-  // Check-up: what would stop the bot working, in plain words
   function pageCheckup() {
     const box = h('div', { class: 'stack big' });
     async function run(btn) {
@@ -13194,47 +12921,6 @@
             },
             'Back up now',
           ),
-          !window.GB.web
-            ? h(
-                'button',
-                {
-                  class: 'btn quiet',
-                  type: 'button',
-                  title: 'Use this if Good Boy shows old levels or coins instead of what Good Boy version 3 had',
-                  onclick: (e) =>
-                    confirmInline(
-                      e.currentTarget,
-                      'This puts the version 3 data here in place of what this app holds now. What is here now is kept in a dated folder, not deleted. The bot is stopped for a moment.',
-                      'Copy it again',
-                      async () => {
-                        try {
-                          await call('bot_stop');
-                        } catch {
-                          /* not running */
-                        }
-                        try {
-                          const r = await call('v3_recopy');
-                          toast(
-                            r.kept
-                              ? `Copied the version 3 data. The old data is kept in ${r.kept}`
-                              : 'Copied the version 3 data.',
-                          );
-                        } catch (err) {
-                          toast(err.message || String(err), true);
-                        }
-                        try {
-                          await call('bot_start');
-                        } catch {
-                          /* the Home page says why */
-                        }
-                        await refresh();
-                        draw();
-                      },
-                    ),
-                },
-                'Copy the version 3 data again',
-              )
-            : null,
           h(
             'button',
             {
@@ -13973,7 +13659,6 @@
     permissions: ['Permissions', pagePermissions, ''],
     music: ['Music', pageMusic, ''],
     checkup: ['Check-up', pageCheckup, 'Bot'],
-    switch: ['From version 3', pageSwitch, 'Bot'],
     activity: ['Logs', pageActivity, 'Bot'],
     updates: ['Updates', pageUpdates, 'Bot'],
     whatsnew: ["What's new", pageWhatsNew, 'Bot'],
@@ -14122,12 +13807,11 @@
     caseItems: (el) => (S.page === 'cases' && S.caseMenu ? S.caseMenu(el) : []),
     toast,
   };
-  // On the web some things stay on the computer (tokens, the move from version 3, this computer's settings), and only the
+  // On the web some things stay on the computer (tokens, this computer's settings), and only the
   // person who runs the bot sees the bot's own controls.
   function visiblePages() {
-    // the move from version 3 happens by itself now, so its page is not in the menu
     // Access and Support are web pages: the owner's list of who else comes in, and a Basic Ghost Labs support visit
-    const all = Object.keys(PAGES).filter((id) => !['switch', 'access', 'support'].includes(id));
+    const all = Object.keys(PAGES).filter((id) => !['access', 'support'].includes(id));
     if (!window.GB.web) return all;
     if (S.o && S.o.web && S.o.web.support) return ['support', 'checkup', 'updates'];
     if (S.o && S.o.web && S.o.web.owner) all.push('access');
