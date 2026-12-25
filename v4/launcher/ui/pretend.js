@@ -1633,7 +1633,6 @@
       prefs: S.prefs,
       data_folder: 'C:\\Users\\you\\AppData\\Roaming\\Good Boy 4\\data',
       data: S.data,
-      old_data: S.data ? null : S.old,
       licence: LICENCE(),
       perks: { own_colours: !!S.licence },
       web_status: {
@@ -2171,43 +2170,6 @@
             detail: 'The bot lacks: Manage Roles, Speak (music). Some commands will fail.',
           },
         ],
-      };
-    },
-    v3_status: () => ({
-      found: true,
-      folder: 'C:\\Users\\you\\AppData\\Roaming\\Good Boy\\bot-data',
-      v3: { servers: 2, records: 12840, settings: 148 },
-      v4: S.data ? { servers: 2, records: 12840, settings: 148 } : null,
-      running: !!(S.live && S.live.phase === 'online'),
-      data_folder: 'C:\\Users\\you\\AppData\\Roaming\\Good Boy 4\\data',
-    }),
-    v3_folder_set: async ({ path }) => {
-      await wait(200);
-      if (!/eclipse|bot-data/i.test(path)) throw 'There is no eclipse.db in that folder.';
-      return A.v3_status();
-    },
-    v3_recopy: async () => {
-      await wait(700);
-      const had = !!S.data;
-      S.data = { servers: 2, modules_on: 31, settings: 148, records: 12840 };
-      return {
-        servers: 2,
-        settings: 148,
-        records: 12840,
-        kept: had ? 'C:\\Users\\you\\AppData\\Roaming\\Good Boy 4\\data\\before-recopy\\1794900000' : null,
-      };
-    },
-    v3_check: async () => {
-      await wait(500);
-      return {
-        rows: [
-          { table: 'levels', v3: 5120, v4: 5120, state: 'same' },
-          { table: 'economy_wallets', v3: 1900, v4: 1912, state: 'more' },
-          { table: 'mod_cases', v3: 240, v4: 240, state: 'same' },
-        ],
-        problems: 0,
-        v3_ok: true,
-        v4_ok: true,
       };
     },
     token_test: async ({ token }) => {

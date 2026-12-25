@@ -2413,7 +2413,7 @@ mark {
 /* your own colors (Settings, for supporters) */
 .own-picks {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 10px;
 }
 .own-pick {
@@ -2425,6 +2425,10 @@ mark {
   border-radius: var(--r-sm);
   background: var(--field);
   cursor: pointer;
+}
+.own-pick span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .own-pick input[type='color'] {
   width: 34px;
