@@ -1505,6 +1505,41 @@ impl Bot {
         }
         serde_json::json!({ "menus": menus })
     }
+    /// The Social alerts page: every alert with its channel's name, and the kinds of alerts there are.
+    pub fn feeds_view(&self, guild: &str) -> serde_json::Value {
+        let names: std::collections::HashMap<String, String> =
+            self.directory.channels(guild).into_iter().map(|c| (c.id, c.name)).collect();
+        let mut feeds = self.integrations(guild).dash_list();
+        for f in feeds.iter_mut() {
+            let n = f["channel"].as_str().and_then(|c| names.get(c)).cloned();
+            f["channel_name"] = serde_json::json!(n);
+        }
+        let kinds: Vec<serde_json::Value> = integrations::PROVIDER_CHOICES
+            .iter()
+            .map(|(label, id)| serde_json::json!({ "id": id, "label": label.split_once(" - ").map(|x| x.1).unwrap_or(label) }))
+            .collect();
+        serde_json::json!({ "on": self.on(guild, integrations::MODULE), "feeds": feeds, "kinds": kinds, "most": integrations::MAX_SUBS })
+    }
+    pub fn feed_change(
+        &self,
+        guild: &str,
+        id: i64,
+        channel: Option<&str>,
+        template: Option<&str>,
+        paused: Option<bool>,
+    ) -> Result<String, String> {
+        self.integrations(guild).dash_change(id, channel, template, paused)
+    }
+    /// The alerts of a server that are due a check now.
+    pub fn integrations_due(&self, guild: &str, now: i64) -> Vec<Action> {
+        self.integrations(guild).due(now)
+    }
+    pub fn feed_remove(&self, guild: &str, id: i64) -> Result<(), String> {
+        self.integrations(guild).dash_remove(id)
+    }
+    pub fn feed_test(&self, guild: &str, id: i64, now: i64) -> Result<Vec<Action>, String> {
+        self.integrations(guild).dash_test(id, now)
+    }
     /// Makes or changes a role menu from the dashboard. Gives what to say and what to do in Discord.
     pub fn role_menu_save(
         &self,

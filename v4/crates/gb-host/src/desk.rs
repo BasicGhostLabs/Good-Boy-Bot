@@ -2198,6 +2198,36 @@ impl Desk {
         self.bot()?.automation_on(guild, id, on)
     }
     // Role menus
+    // Social alerts
+    pub fn feeds(&self, guild: &str) -> Result<Value, String> {
+        Ok(self.bot()?.feeds_view(guild))
+    }
+    pub fn feed_change(
+        &self,
+        guild: &str,
+        id: i64,
+        channel: Option<&str>,
+        template: Option<&str>,
+        paused: Option<bool>,
+    ) -> Result<Value, String> {
+        Ok(json!({ "said": self.bot()?.feed_change(guild, id, channel, template, paused)? }))
+    }
+    pub fn feed_remove(&self, guild: &str, id: i64) -> Result<(), String> {
+        self.bot()?.feed_remove(guild, id)
+    }
+    /// Checks one alert now and posts its newest item, so staff see how it looks.
+    pub fn feed_test(&self, guild: &str, id: i64) -> Result<Value, String> {
+        if !self.runner.is_running() {
+            return Err("Start the bot first: the test posts in Discord.".into());
+        }
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        let actions = self.bot()?.feed_test(guild, id, now)?;
+        self.runner.act(guild, actions)?;
+        Ok(json!({ "said": "Checking now. The newest post goes to its channel in a few seconds." }))
+    }
     pub fn role_menus(&self, guild: &str) -> Result<Value, String> {
         Ok(self.bot()?.role_menus(guild))
     }

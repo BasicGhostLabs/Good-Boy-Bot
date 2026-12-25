@@ -5861,6 +5861,12 @@ async fn clear_helper_commands(token: String) {
             eprintln!("Could not clear a music bot's old commands: {e}");
         }
     }
+    // and the ones it has in single servers (one look per server it is in, up to 200)
+    let Ok(answer) = http.current_user_guilds().limit(200).await else { return };
+    let Ok(guilds) = answer.models().await else { return };
+    for g in guilds {
+        clear_old_server_commands(&http, application.id, g.id).await;
+    }
 }
 
 /// Connects to Discord and runs until it is told to stop. `bot` already holds the open database.

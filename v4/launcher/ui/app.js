@@ -67,6 +67,7 @@
     more: 'M5 12h.01M12 12h.01M19 12h.01',
     panels: 'M4 4h16v16H4zM4 10h16M10 10v10',
     build: 'M14 4h6v6h-6zM4 14h6v6H4zM10 17h4a3 3 0 0 0 3-3v-4',
+    alerts: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.300 21a1.940 1.940 0 0 0 3.400 0',
   };
   function icon(name) {
     const svg = document.createElementNS(SVG, 'svg');
@@ -7091,6 +7092,330 @@
     return box;
   }
 
+  // Social alerts: YouTube, Twitch, TikTok and the rest, set up and looked after here instead of with /server feed
+  function pageAlerts() {
+    return withServer(
+      'Social alerts',
+      'Posts in your channels when someone uploads, posts or goes live',
+      async (guild) => [alertsEditor(guild)],
+    );
+  }
+  function alertsEditor(guild) {
+    const box = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
+    let v = null,
+      roles = [],
+      channels = [],
+      adding = null,
+      editing = null;
+    // what to type for each kind, shown under the box
+    const TARGET_HINT = {
+      youtube: 'A channel link, @handle or channel ID.',
+      twitch: 'The Twitch name, like shroud.',
+      kick: 'The Kick name.',
+      tiktok: 'The TikTok name, like @name.',
+      instagram: 'The Instagram name.',
+      x: 'The X name, like @name. Posts with a GIF or video are linked through vxtwitter.',
+      bluesky: 'The Bluesky handle, like name.bsky.social.',
+      reddit: 'The subreddit, like r/gaming.',
+      mastodon: 'The full handle, like @name@mastodon.social.',
+      freegames: 'Leave it as "all", or type epic, steam or gog.',
+      github: 'owner/repo, for new releases.',
+      rss: 'The feed address (RSS or Atom).',
+    };
+    const kindName = (id) => v.kinds.find((k) => k.id === id)?.label || id;
+    const chanName = (id) => channels.find((c) => c.id === id)?.name;
+    const field = (label, el, hint) =>
+      h('div', { class: 'field' }, h('label', {}, label), el, hint ? h('span', { class: 'hint' }, hint) : null);
+    const texts = () => channels.filter((c) => c.kind === 'text');
+    const channelSelect = (value, onPick) =>
+      h(
+        'select',
+        { onchange: (e) => onPick(e.target.value) },
+        h('option', { value: '' }, texts().length ? 'Pick a channel…' : 'Start the bot to pick a channel'),
+        texts().map((c) => h('option', { value: c.id, selected: c.id === value }, `# ${c.name}`)),
+      );
+    const templateBox = (value, onType) => {
+      const el = h('textarea', {
+        rows: 3,
+        maxlength: 300,
+        placeholder: '**{title}**\n{url}',
+      });
+      el.value = value || '';
+      el.addEventListener('input', () => onType(el.value));
+      return el;
+    };
+    const TEMPLATE_HINT = 'Leave it empty for the title and link. You can use {title}, {url}, {author} and {provider}.';
+    // the role to ping goes at the start of the message, as Discord writes it
+    const PING = /^<@&(\d+)>\s*/;
+    const pingOf = (t) => (t || '').match(PING)?.[1] || '';
+    const withPing = (t, role) => (role ? `<@&${role}> ` : '') + (t || '').replace(PING, '');
+    const pingSelect = (value, onPick) =>
+      h(
+        'select',
+        { onchange: (e) => onPick(e.target.value) },
+        h('option', { value: '' }, 'Nobody'),
+        roles
+          .filter((r) => !r.managed && r.id !== guild)
+          .map((r) => h('option', { value: r.id, selected: r.id === value }, `@${r.name}`)),
+      );
+    const status = (f) =>
+      f.paused
+        ? h('span', { class: 'pill' }, 'Paused')
+        : f.warned || f.failures >= 3
+          ? h('span', { class: 'pill bad' }, `Not answering (${f.failures} tries)`)
+          : h('span', { class: 'pill good' }, 'Working');
+    function addForm() {
+      const f = adding;
+      const target = h('input', { type: 'text', maxlength: 200, placeholder: '' });
+      target.value = f.target;
+      target.addEventListener('input', () => (f.target = target.value));
+      const hint = h('span', { class: 'hint' }, TARGET_HINT[f.provider] || '');
+      const kind = h(
+        'select',
+        {
+          onchange: (e) => {
+            f.provider = e.target.value;
+            hint.textContent = TARGET_HINT[f.provider] || '';
+          },
+        },
+        v.kinds.map((k) => h('option', { value: k.id, selected: k.id === f.provider }, k.label)),
+      );
+      return h(
+        'div',
+        { class: 'card stack' },
+        h('h2', {}, 'New alert'),
+        field('What to follow', kind),
+        h('div', { class: 'field' }, h('label', {}, 'Who or what'), target, hint),
+        field(
+          'Post in',
+          channelSelect(f.channel, (c) => (f.channel = c)),
+        ),
+        field(
+          'Ping',
+          pingSelect(f.ping, (r) => (f.ping = r)),
+          'A role to ping with each post.',
+        ),
+        field(
+          'Message',
+          templateBox(f.message, (t) => (f.message = t)),
+          TEMPLATE_HINT,
+        ),
+        h(
+          'div',
+          { class: 'btns' },
+          h(
+            'button',
+            {
+              class: 'btn',
+              type: 'button',
+              onclick: (e) =>
+                busy(e.currentTarget, async () => {
+                  if (!f.target.trim()) throw new Error('Type who or what to follow.');
+                  if (!f.channel) throw new Error('Pick the channel to post in.');
+                  const values = { provider: f.provider, target: f.target.trim(), channel: f.channel };
+                  const message = withPing(f.message.trim() || (f.ping ? '**{title}**\n{url}' : ''), f.ping).trim();
+                  if (message) values.message = message;
+                  const r = await call('command_run', { guild, name: 'feed', sub: 'add', values });
+                  toast(r.note || (r.said || []).join(' ') || 'Adding it…');
+                  adding = null;
+                  // the bot looks the account up first, so the new alert shows up a moment later
+                  await new Promise((ok) => setTimeout(ok, 2500));
+                  await load();
+                }),
+            },
+            'Add alert',
+          ),
+          h('button', { class: 'btn quiet', type: 'button', onclick: () => ((adding = null), paint()) }, 'Cancel'),
+        ),
+      );
+    }
+    function row(f) {
+      const open = editing && editing.id === f.id;
+      const act = (label, fn, cls) =>
+        h(
+          'button',
+          { class: cls === '' ? 'btn' : 'btn quiet small', type: 'button', onclick: (e) => busy(e.currentTarget, fn) },
+          label,
+        );
+      let sure = false;
+      const remove = h(
+        'button',
+        {
+          class: 'btn quiet small',
+          type: 'button',
+          onclick: (e) =>
+            busy(e.currentTarget, async () => {
+              if (!sure) {
+                sure = true;
+                remove.textContent = 'Press again to remove';
+                return;
+              }
+              await call('feed_remove', { guild, id: f.id });
+              toast('Removed.');
+              await load();
+            }),
+        },
+        'Remove',
+      );
+      const head = h(
+        'div',
+        { class: 'row' },
+        h(
+          'div',
+          { class: 'grow' },
+          h('b', {}, `${kindName(f.provider)}: ${f.target}`),
+          h(
+            'div',
+            { class: 'muted small' },
+            [
+              chanName(f.channel) ? `Posts in #${chanName(f.channel)}` : 'Its channel is gone. Pick another one.',
+              f.lastPost ? `last post ${ago(f.lastPost)} ago` : null,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          ),
+        ),
+        status(f),
+      );
+      const buttons = h(
+        'div',
+        { class: 'btns' },
+        act(open ? 'Close' : 'Edit', async () => {
+          editing = open
+            ? null
+            : {
+                id: f.id,
+                channel: f.channel,
+                ping: pingOf(f.template),
+                template: (f.template || '').replace(PING, ''),
+              };
+          paint();
+        }),
+        act(f.paused ? 'Turn on' : 'Pause', async () => {
+          const r = await call('feed_change', { guild, id: f.id, paused: !f.paused });
+          toast(r.said);
+          await load();
+        }),
+        act('Test', async () => {
+          const r = await call('feed_test', { guild, id: f.id });
+          toast(r.said);
+        }),
+        remove,
+      );
+      const edit = open
+        ? h(
+            'div',
+            { class: 'stack' },
+            field(
+              'Post in',
+              channelSelect(editing.channel, (c) => (editing.channel = c)),
+            ),
+            field(
+              'Ping',
+              pingSelect(editing.ping, (r) => (editing.ping = r)),
+              'A role to ping with each post.',
+            ),
+            field(
+              'Message',
+              templateBox(editing.template, (t) => (editing.template = t)),
+              TEMPLATE_HINT,
+            ),
+            h(
+              'div',
+              { class: 'btns' },
+              act(
+                'Save',
+                async () => {
+                  if (!editing.channel) throw new Error('Pick the channel to post in.');
+                  const r = await call('feed_change', {
+                    guild,
+                    id: f.id,
+                    channel: editing.channel,
+                    template: withPing(
+                      editing.template.trim() || (editing.ping ? '**{title}**\n{url}' : ''),
+                      editing.ping,
+                    ).trim(),
+                  });
+                  toast(r.said);
+                  editing = null;
+                  await load();
+                },
+                '',
+              ),
+            ),
+          )
+        : null;
+      return h('div', { class: 'card stack' }, head, buttons, edit);
+    }
+    function paint() {
+      if (!v.on) {
+        box.replaceChildren(
+          h(
+            'div',
+            { class: 'card empty' },
+            h('h2', {}, 'Social alerts are turned off'),
+            h('p', { class: 'muted' }, 'Turn on the Integrations module on the Modules page to use them.'),
+          ),
+        );
+        return;
+      }
+      const full = v.feeds.length >= v.most;
+      const top = h(
+        'div',
+        { class: 'row' },
+        h(
+          'p',
+          { class: 'muted grow' },
+          `${v.feeds.length} of ${v.most} alerts used. New posts only: old ones are never reposted.`,
+        ),
+        h(
+          'button',
+          {
+            class: 'btn',
+            type: 'button',
+            disabled: full || adding ? true : null,
+            onclick: () => {
+              adding = { provider: 'youtube', target: '', channel: '', message: '', ping: '' };
+              paint();
+            },
+          },
+          'New alert',
+        ),
+      );
+      const list = v.feeds.length
+        ? h('div', { class: 'stack' }, v.feeds.map(row))
+        : adding
+          ? null
+          : h(
+              'div',
+              { class: 'card empty' },
+              h('h2', {}, 'No alerts yet'),
+              h(
+                'p',
+                { class: 'muted' },
+                'Press New alert to post in a channel when someone uploads, posts or goes live.',
+              ),
+            );
+      box.replaceChildren(top, adding ? addForm() : null, list);
+    }
+    async function load() {
+      try {
+        const [feeds, r] = await Promise.all([
+          call('feeds', { guild }),
+          call('settings', { guild, module: 'integrations' }),
+        ]);
+        v = feeds;
+        channels = r.channels || [];
+        roles = r.roles || [];
+        paint();
+      } catch (e) {
+        box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e)));
+      }
+    }
+    load();
+    return box;
+  }
+
   // Build: the server's own modules, made with no code as "When / Only if / Then" rules
   function pageBuild() {
     return withServer('Build your own', 'Make modules of your own with no code', async (guild) => [buildEditor(guild)]);
@@ -13310,6 +13635,7 @@
     economy: ['Economy', pageEconomy, ''],
     shop: ['Shop', pageShop, ''],
     rolemenus: ['Role menus', pageRoleMenus, ''],
+    alerts: ['Social alerts', pageAlerts, ''],
     build: ['Build your own', pageBuild, ''],
     setup: ['Server setup', pageSetup, ''],
     images: ['Images', pageImages, ''],
@@ -13332,7 +13658,7 @@
   // The menu on the left, in sections that fold away so it never gets long. The section you are in stays open.
   const SECTIONS = [
     ['', ['home', 'servers']],
-    ['People', ['server', 'tickets', 'music', 'rolemenus', 'images']],
+    ['People', ['server', 'tickets', 'music', 'rolemenus', 'alerts', 'images']],
     ['Safety', ['cases', 'automod', 'permissions']],
     ['Money', ['economy', 'shop']],
     ['Tools', ['setup', 'panels', 'build', 'lists', 'commands']],

@@ -291,6 +291,7 @@ const LOOKS: &[&str] = &[
     "panel",
     "permissions",
     "role_menus",
+    "feeds",
     "role_menu_preview",
     "automations",
     "shop",
@@ -601,6 +602,16 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
         "automation_on" => desk
             .automation_on(&g()?, a["id"].as_i64().ok_or("Which module?")?, a["on"].as_bool().unwrap_or(true))
             .map(|_| Value::Null),
+        "feeds" => desk.feeds(&g()?),
+        "feed_change" => desk.feed_change(
+            &g()?,
+            a["id"].as_i64().ok_or("Which alert?")?,
+            a["channel"].as_str(),
+            a["template"].as_str(),
+            a["paused"].as_bool(),
+        ),
+        "feed_remove" => desk.feed_remove(&g()?, a["id"].as_i64().ok_or("Which alert?")?).map(|_| Value::Null),
+        "feed_test" => desk.feed_test(&g()?, a["id"].as_i64().ok_or("Which alert?")?),
         "role_menus" => desk.role_menus(&g()?),
         "role_menu_delete" => desk.role_menu_delete(&g()?, &text(a, "message")?).map(|_| Value::Null),
         "role_menu_save" => desk.role_menu_save(&g()?, a["message"].as_str().filter(|m| !m.is_empty()), &a["menu"]),

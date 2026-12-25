@@ -6,6 +6,56 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let PEOPLE_DB = null;
   const S = {
+    feeds: [
+      {
+        id: 1,
+        provider: 'youtube',
+        target: 'UCX6OQ3DkcsbYNE6H8uQQuVA',
+        channel: '200000000000000002',
+        template: '**{title}**\n{url}',
+        paused: false,
+        failures: 0,
+        warned: false,
+        lastPoll: Date.now() - 300000,
+        lastPost: Date.now() - 7200000,
+      },
+      {
+        id: 2,
+        provider: 'twitch',
+        target: 'basicghost',
+        channel: '200000000000000002',
+        template: '<@&300000000000000003> {author} is live! {url}',
+        paused: false,
+        failures: 0,
+        warned: false,
+        lastPoll: Date.now() - 60000,
+        lastPost: Date.now() - 86400000 * 2,
+      },
+      {
+        id: 3,
+        provider: 'tiktok',
+        target: 'goodboybot',
+        channel: '200000000000000001',
+        template: null,
+        paused: true,
+        failures: 0,
+        warned: false,
+        lastPoll: Date.now() - 900000,
+        lastPost: null,
+      },
+      {
+        id: 4,
+        provider: 'reddit',
+        target: 'r/discordapp',
+        channel: '200000000000000001',
+        template: null,
+        paused: false,
+        failures: 14,
+        warned: true,
+        lastPoll: Date.now() - 600000,
+        lastPost: Date.now() - 86400000 * 5,
+      },
+    ],
     roleMenus: [
       {
         message: '555000000000000001',
@@ -2808,8 +2858,66 @@
         ],
       };
     },
+    feeds: async () => {
+      await wait(100);
+      return {
+        on: true,
+        most: 15,
+        feeds: S.feeds.map((f) => ({ ...f })),
+        kinds: [
+          ['youtube', 'YouTube channel'],
+          ['twitch', 'Twitch live alerts'],
+          ['tiktok', 'TikTok videos and lives'],
+          ['instagram', 'Instagram posts and reels'],
+          ['x', 'X (Twitter) posts'],
+          ['kick', 'Kick live alerts'],
+          ['bluesky', 'Bluesky account'],
+          ['reddit', 'Subreddit'],
+          ['rss', 'RSS / Atom feed'],
+          ['freegames', 'Free game alerts (Epic, Steam, GOG)'],
+        ].map(([id, label]) => ({ id, label })),
+      };
+    },
+    feed_change: async ({ id, channel, template, paused }) => {
+      await wait(80);
+      const f = S.feeds.find((x) => x.id === id);
+      if (channel !== undefined) f.channel = channel;
+      if (template !== undefined) f.template = template || null;
+      if (paused !== undefined) f.paused = paused;
+      return {
+        said:
+          paused === true
+            ? `Alert #${id} is paused.`
+            : paused === false
+              ? `Alert #${id} is on again.`
+              : `Alert #${id} is saved.`,
+      };
+    },
+    feed_remove: async ({ id }) => {
+      await wait(80);
+      S.feeds = S.feeds.filter((x) => x.id !== id);
+    },
+    feed_test: async () => {
+      await wait(80);
+      return { said: 'Checking now. The newest post goes to its channel in a few seconds.' };
+    },
     command_run: async ({ name, sub, values }) => {
       await wait(150);
+      if (name === 'feed' && sub === 'add') {
+        S.feeds.push({
+          id: S.feeds.length + 10,
+          provider: values.provider,
+          target: values.target,
+          channel: values.channel,
+          template: values.message || null,
+          paused: false,
+          failures: 0,
+          warned: false,
+          lastPoll: Date.now(),
+          lastPost: null,
+        });
+        return { said: [], note: null };
+      }
       if (name === 'ban' && !values.member) throw new Error('Fill in **Member**.');
       return {
         said: [

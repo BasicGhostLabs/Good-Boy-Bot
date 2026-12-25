@@ -595,6 +595,29 @@ fn automation_on(bots: Held, guild: String, id: i64, on: bool) -> Result<(), Str
     bots.current().automation_on(&guild, id, on)
 }
 #[tauri::command]
+fn feeds(bots: Held, guild: String) -> Result<Value, String> {
+    bots.current().feeds(&guild)
+}
+#[tauri::command]
+fn feed_change(
+    bots: Held,
+    guild: String,
+    id: i64,
+    channel: Option<String>,
+    template: Option<String>,
+    paused: Option<bool>,
+) -> Result<Value, String> {
+    bots.current().feed_change(&guild, id, channel.as_deref(), template.as_deref(), paused)
+}
+#[tauri::command]
+fn feed_remove(bots: Held, guild: String, id: i64) -> Result<(), String> {
+    bots.current().feed_remove(&guild, id)
+}
+#[tauri::command]
+fn feed_test(bots: Held, guild: String, id: i64) -> Result<Value, String> {
+    bots.current().feed_test(&guild, id)
+}
+#[tauri::command]
 fn role_menus(bots: Held, guild: String) -> Result<Value, String> {
     let desk = bots.current();
     desk.role_menus(&guild)
@@ -927,6 +950,10 @@ fn main() {
             automation_save,
             automation_delete,
             automation_on,
+            feeds,
+            feed_change,
+            feed_remove,
+            feed_test,
             role_menus,
             role_menu_delete,
             role_menu_save,
