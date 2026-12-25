@@ -365,7 +365,7 @@ Stop following	Parar de seguir
 Feed number	Número do feed
 Show feeds	Ver feeds
 Check all feeds now	Verificar todos os feeds agora
-(Bot owner) Add Twitch keys for live alerts	(Dono do bot) Adicionar chaves da Twitch para alertas de live
+(Bot owner, optional) Your own Twitch keys, as a backup	(Dono do bot, opcional) Suas próprias chaves da Twitch, como reserva
 Minecraft server status	Status de servidor de Minecraft
 e.g. play.example.com	ex.: play.example.com
 Inbound webhooks that post into a channel	Webhooks de entrada que postam em um canal

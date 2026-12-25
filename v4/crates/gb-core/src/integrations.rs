@@ -123,7 +123,7 @@ pub const COMMANDS: &[CommandSpec] = &[
             },
             Sub { name: "list", about: "Show feeds", options: &[] },
             Sub { name: "check", about: "Check all feeds now", options: &[] },
-            Sub { name: "twitch-keys", about: "(Bot owner) Add Twitch keys for live alerts", options: &[] },
+            Sub { name: "twitch-keys", about: "(Bot owner, optional) Your own Twitch keys, as a backup", options: &[] },
         ],
     },
     CommandSpec {

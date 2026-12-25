@@ -365,7 +365,7 @@ Stop following	Nicht mehr folgen
 Feed number	Feed-Nummer
 Show feeds	Feeds zeigen
 Check all feeds now	Alle Feeds jetzt prüfen
-(Bot owner) Add Twitch keys for live alerts	(Bot-Besitzer) Twitch-Schlüssel für Live-Hinweise hinzufügen
+(Bot owner, optional) Your own Twitch keys, as a backup	(Bot-Besitzer, optional) Eigene Twitch-Schlüssel als Reserve
 Minecraft server status	Status eines Minecraft-Servers
 e.g. play.example.com	z. B. play.example.com
 Inbound webhooks that post into a channel	Eingehende Webhooks, die in einen Kanal posten
