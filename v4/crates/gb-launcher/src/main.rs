@@ -90,38 +90,13 @@ fn prefs_set(bots: Held, patch: Value) -> Result<Value, String> {
     Ok(out)
 }
 #[tauri::command]
-async fn setup_data(bots: Held<'_>, copy: bool) -> Result<Value, String> {
-    let desk = bots.current();
-    let desk = desk.clone();
-    // copying a large Good Boy 3 database takes a moment, so it is kept off the window's own thread
-    tauri::async_runtime::spawn_blocking(move || desk.setup_data(copy)).await.map_err(|e| e.to_string())?
+fn setup_data(bots: Held) -> Result<Value, String> {
+    bots.current().setup_data()
 }
 #[tauri::command]
 fn health(bots: Held) -> Value {
     let desk = bots.current();
     desk.health()
-}
-#[tauri::command]
-fn v3_folder_set(bots: Held, path: String) -> Result<Value, String> {
-    let desk = bots.current();
-    desk.v3_folder_set(&path)
-}
-#[tauri::command]
-fn v3_status(bots: Held) -> Value {
-    let desk = bots.current();
-    desk.v3_status()
-}
-#[tauri::command]
-async fn v3_recopy(bots: Held<'_>) -> Result<Value, String> {
-    let desk = bots.current();
-    let desk = desk.clone();
-    tauri::async_runtime::spawn_blocking(move || desk.v3_recopy()).await.map_err(|e| e.to_string())?
-}
-#[tauri::command]
-async fn v3_check(bots: Held<'_>) -> Result<Value, String> {
-    let desk = bots.current();
-    let desk = desk.clone();
-    tauri::async_runtime::spawn_blocking(move || desk.v3_check()).await.map_err(|e| e.to_string())?
 }
 #[tauri::command]
 async fn token_test(bots: Held<'_>, token: Option<String>) -> Result<Value, String> {
@@ -969,10 +944,6 @@ fn main() {
             setup_list_change,
             role_menu_preview,
             health,
-            v3_status,
-            v3_folder_set,
-            v3_recopy,
-            v3_check,
             token_test,
             token_save,
             token_forget,

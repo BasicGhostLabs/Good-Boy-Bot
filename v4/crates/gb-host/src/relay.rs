@@ -213,7 +213,7 @@ mod tests {
 
     fn web(tmp: &std::path::Path) -> Arc<Web> {
         let desk = Arc::new(Desk::new(Folders { data: tmp.join("gb4"), old_app_data: Some(tmp.join("none")) }));
-        desk.setup_data(false).unwrap();
+        desk.setup_data().unwrap();
         let bot = desk.bot().unwrap();
         bot.on_server("700000000000000001", "Ghost Town");
         bot.directory.set_bot_owner(Some("42".into()));
@@ -305,7 +305,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let desk =
             Arc::new(Desk::new(Folders { data: tmp.path().join("gb4"), old_app_data: Some(tmp.path().join("none")) }));
-        desk.setup_data(false).unwrap();
+        desk.setup_data().unwrap();
         let bot = desk.bot().unwrap();
         bot.on_server("700000000000000001", "Ghost Town");
         bot.directory.set_bot_owner(Some("42".into()));

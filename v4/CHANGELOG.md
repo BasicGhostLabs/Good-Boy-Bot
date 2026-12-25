@@ -1,14 +1,54 @@
 # Good Boy changes
 
-## 4.5.1
-<!-- tagline: Moving a server to another bot is safe, and brings its pictures and songs. -->
+## 4.6.0
+<!-- name: The New Year's Update -->
+<!-- tagline: Server setup in the dashboard, Twitch alerts with no keys, better themes and safer server moves. -->
+<!-- members -->
+Happy New Year! This update is mostly for server staff, with a few fixes for everyone.
 
-### SERVER MOVES
+### FIXES
+- Discord no longer says "This command is outdated" after Good Boy updates.
+- Music bots added to Good Boy no longer show their own leftover commands.
+- Music bots now wear Good Boy's profile picture, not just its name.
+<!-- /members -->
+
+### SERVER SETUP IN THE DASHBOARD
+- More setup that used to need a Discord command now has a place in the dashboard. The commands still work, and both change the same settings.
+- New **Social alerts** page for YouTube, Twitch, TikTok, Instagram, X, Kick, Bluesky, Reddit, RSS and free game alerts.
+  - Add an alert, change its channel or message, and pick a role to ping with each post.
+  - Pause an alert and turn it back on, or press **Test** to post its newest item right away.
+  - Each alert shows whether it's working, paused or not answering, and when it last posted.
+- New **Roles and counters** page with four lists:
+  - **Roles on join**: up to 10 roles for new members and 10 for new bots.
+  - **Level rewards**: a role for reaching a level from 1 to 200.
+  - **Reaction roles**: paste a message's link, pick an emoji and a role, and Good Boy adds the reaction for you.
+  - **Counters**: channels whose names show a live number, like members, people online or boosts.
+- The same safety checks as the commands apply. Good Boy won't hand out roles with powerful permissions or roles above its own.
+
+### OTHER NEW STUFF
+- Twitch alerts work without your own Twitch keys. Good Boy asks Basic Ghost Labs whether a channel is live, so bot owners no longer need to make a Twitch app.
+  - Your own keys still work as a backup if you already set them up.
+- The Modules page is grouped by category again (Safety & support, Welcome & members, Levels & stats, Money and more), with a bar to jump between them. Prefer it the old way? Switch to **One list**.
+- Themes were redone:
+  - 10 new ready-made themes: Good Boy, Bubblegum, Ocean, Forest, Sunset, Arcade, Midnight, Cherry Blossom, Lemonade and Paper.
+  - More to make your own: a second color, a backdrop (glow, paws, dots or plain), corners (soft, sharp or round), a font (standard, rounded or typewriter) and a button style (pop or flat).
+
+### CHANGES
 - Moving a server to another bot with `/server move` is safer. The old bot only deletes its copy once the new bot says everything is saved, so a move that fails halfway can simply be tried again.
   - Pictures, songs, rank backgrounds and greeting images now come across too.
   - The old bot keeps a copy for 30 days. Changed your mind? Use `/server move` with the code `undo` on the old bot.
   - **Move to another bot** in the app brings the files across and keeps the same 30-day copy.
-  - Both bots need 4.5.1.
+  - Both bots need 4.6.0.
+- Windows and Linux bots now get each update at the same time. Both are built and tested first, then released together.
+- Starting colors of your own theme: pink on gray -> Bubblegum.
+- Removed copying data from Good Boy version 3: the From version 3 page, the Settings button that copied it again, and the first-run step that offered it.
+
+### FIXES
+- Every text box, menu and switch is readable in every theme. Light themes used to make some boxes unreadable.
+- Discord no longer says "This command is outdated". Good Boy only sends its commands to Discord when they change, instead of on every start.
+- Music bots added to Good Boy have their own old commands cleared, in every server, so only Good Boy's commands show.
+- Automatic updates reach Windows bots again.
+- Music bots now take the main bot's profile picture as well as its name. It's set once for each new picture, and a new picture reaches them the next time the bot starts.
 
 ## 4.5.0
 <!-- name: The Christmas Update -->

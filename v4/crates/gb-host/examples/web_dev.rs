@@ -9,7 +9,7 @@ async fn main() {
     let tmp = std::env::temp_dir().join(format!("gb-web-dev-{port}"));
     let _ = std::fs::remove_dir_all(&tmp);
     let desk = Arc::new(Desk::new(Folders { data: tmp.join("data"), old_app_data: None }));
-    desk.setup_data(false).unwrap();
+    desk.setup_data().unwrap();
     let bot = desk.bot().unwrap();
     bot.on_server("700000000000000001", "Ghost Town");
     bot.on_server("700000000000000002", "Other Place");

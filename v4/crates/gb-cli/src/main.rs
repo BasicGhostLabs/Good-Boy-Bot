@@ -252,7 +252,7 @@ fn serve(folder: Option<&str>) -> Result<(), String> {
         return Err("The saved bot token does not look like a bot token (three parts separated by dots).".into());
     }
     let desk = gb_host::Desk::new(gb_host::Folders { data: data.clone(), old_app_data: None });
-    desk.setup_data(false)?;
+    desk.setup_data()?;
     println!("Good Boy {} (server version). Data in {}.", env!("CARGO_PKG_VERSION"), data.display());
     drop(desk);
     match std::env::var("GOODBOY_WEB_ADDRESS").ok().map(|a| a.trim().to_string()).filter(|a| !a.is_empty()) {

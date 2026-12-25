@@ -222,10 +222,6 @@ const DESKTOP_ONLY: &[&str] = &[
     "secret_save",
     "secret_forget",
     "signin_check",
-    "v3_status",
-    "v3_folder_set",
-    "v3_recopy",
-    "v3_check",
     "backup_now",
     "open",
     "prefs_set",
@@ -370,7 +366,7 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
             let mut o = desk.overview();
             // what a browser is told: not where things are kept, not whether secrets exist
             if let Some(m) = o.as_object_mut() {
-                for k in ["data_folder", "old_data", "secret_saved", "keeps_secrets", "secret_store"] {
+                for k in ["data_folder", "secret_saved", "keeps_secrets", "secret_store"] {
                     m.remove(k);
                 }
                 if let Some(p) = m.get_mut("prefs").and_then(Value::as_object_mut) {
@@ -1182,7 +1178,7 @@ mod tests {
 
     fn web(tmp: &std::path::Path) -> Arc<Web> {
         let desk = Arc::new(Desk::new(Folders { data: tmp.join("gb4"), old_app_data: Some(tmp.join("none")) }));
-        desk.setup_data(false).unwrap();
+        desk.setup_data().unwrap();
         let bot = desk.bot().unwrap();
         bot.on_server("700000000000000001", "Ghost Town");
         bot.on_server("700000000000000002", "Other Place");
@@ -1241,7 +1237,7 @@ mod tests {
         let (code, body, _) = ask(&app, "POST", "/api/overview", Some(&cookie), None, true).await;
         assert_eq!(code, StatusCode::OK, "{body}");
         let o = &body["result"];
-        for secret in ["data_folder", "old_data", "secret_saved", "secret_store"] {
+        for secret in ["data_folder", "secret_saved", "secret_store"] {
             assert!(o.get(secret).is_none(), "{secret} must not go to a browser");
         }
         assert_eq!((o["web"]["owner"].as_bool(), o["prefs"]["setup_done"].as_bool()), (Some(true), Some(true)));
@@ -1278,7 +1274,7 @@ mod tests {
             .unwrap()
             .contains("runs the bot"));
         let owner = w.sign_in(session(true, &["700000000000000001", "700000000000000002"]));
-        for name in ["token_save", "token_forget", "secret_save", "helper_add", "open", "prefs_set", "v3_recopy"] {
+        for name in ["token_save", "token_forget", "secret_save", "helper_add", "open", "prefs_set", "setup_data"] {
             let (code, body, _) = ask(
                 &app,
                 "POST",

@@ -5696,6 +5696,35 @@ async fn rename_bot(token: &str, name: &str) -> Result<(), String> {
     let http = Client::new(token.to_string());
     http.update_current_user().username(name).await.map(|_| ()).map_err(|e| refusal(&e))
 }
+/// Gives a music bot the main bot's profile picture, so they look like one family. Done once per picture: the main
+/// bot's picture id is kept in `music-bot-<slot>-picture.txt`, and only a new picture is sent again (Discord allows
+/// few picture changes an hour). A music bot whose owner set their own picture on purpose still gets it replaced,
+/// the same as its name.
+async fn match_music_bot_picture(
+    token: &str,
+    slot: usize,
+    main_id: Id<UserMarker>,
+    main_picture: Option<twilight_model::util::ImageHash>,
+    data: &std::path::Path,
+) -> Result<bool, String> {
+    let Some(hash) = main_picture else { return Ok(false) };
+    let marker = data.join(format!("music-bot-{slot}-picture.txt"));
+    let id = hash.to_string();
+    if std::fs::read_to_string(&marker).is_ok_and(|t| t.trim() == id) {
+        return Ok(false);
+    }
+    let (ext, mime) = if hash.is_animated() { ("gif", "image/gif") } else { ("png", "image/png") };
+    let url = format!("https://cdn.discordapp.com/avatars/{main_id}/{id}.{ext}?size=1024");
+    let web = reqwest::Client::builder().user_agent("GoodBoy/4 (+Discord bot)").build().map_err(|e| e.to_string())?;
+    let got = web.get(&url).send().await.and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?;
+    let bytes = got.bytes().await.map_err(|e| e.to_string())?;
+    use base64::Engine as _;
+    let picture = format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes));
+    let http = Client::new(token.to_string());
+    http.update_current_user().avatar(Some(&picture)).await.map_err(|e| refusal(&e))?;
+    let _ = std::fs::write(&marker, &id);
+    Ok(true)
+}
 pub async fn identify(token: &str) -> Result<Identity, String> {
     let _ = rustls::crypto::ring::default_provider().install_default();
     let http = Client::new(token.to_string());
@@ -5912,6 +5941,15 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                 Ok(()) => who.name = want,
                 Err(why) => eprintln!("Music bot {slot} could not be renamed to {want}: {why}"),
             }
+        }
+        // and wears the same picture
+        {
+            let (token, slot, data, picture) = (helper_token.clone(), *slot, data.clone(), me_user.avatar);
+            tokio::spawn(async move {
+                if let Err(why) = match_music_bot_picture(&token, slot, me, picture, &data).await {
+                    eprintln!("Music bot {slot} could not take the main bot's picture: {why}");
+                }
+            });
         }
         let Some(id) = who.id.parse::<Id<UserMarker>>().ok() else { continue };
         let v = voice::Voice::new(id, *slot, &data, heard_tx.clone());
