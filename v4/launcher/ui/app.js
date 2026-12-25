@@ -67,6 +67,7 @@
     more: 'M5 12h.01M12 12h.01M19 12h.01',
     panels: 'M4 4h16v16H4zM4 10h16M10 10v10',
     build: 'M14 4h6v6h-6zM4 14h6v6H4zM10 17h4a3 3 0 0 0 3-3v-4',
+    autoroles: 'M15 19v-1a5 5 0 0 0-10 0v1M10 10a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM19 8v6M16 11h6',
     alerts: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.300 21a1.940 1.940 0 0 0 3.400 0',
   };
   function icon(name) {
@@ -7695,6 +7696,340 @@
     return box;
   }
 
+  // Roles and counters: the setup that used to be only /roles autorole, /roles reactionrole, /server levels reward-add
+  // and /server counter. The commands still work; both change the same lists.
+  function pageAutoRoles() {
+    S.autoTab = S.autoTab || 'join';
+    return withServer(
+      'Roles and counters',
+      'Roles given on join, at a level or for a reaction, and channels that show live numbers',
+      async (guild) => [autoRolesEditor(guild)],
+    );
+  }
+  function autoRolesEditor(guild) {
+    const box = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
+    let v = null,
+      roles = [],
+      channels = [];
+    const TABS = [
+      ['join', 'Roles on join'],
+      ['levels', 'Level rewards'],
+      ['reactions', 'Reaction roles'],
+      ['counters', 'Counters'],
+    ];
+    const field = (label, el, hint) =>
+      h('div', { class: 'field' }, h('label', {}, label), el, hint ? h('span', { class: 'hint' }, hint) : null);
+    const roleName = (id) => roles.find((r) => r.id === id)?.name;
+    const chanName = (id) => channels.find((c) => c.id === id)?.name;
+    const givable = () => roles.filter((r) => !r.managed && r.id !== guild);
+    const roleSelect = (value, onPick, empty = 'Pick a role…') =>
+      h(
+        'select',
+        { onchange: (e) => onPick(e.target.value) },
+        h('option', { value: '' }, givable().length ? empty : 'Start the bot to pick a role'),
+        givable().map((r) => h('option', { value: r.id, selected: r.id === value }, `@${r.name}`)),
+      );
+    const save = async (change) => {
+      const r = await call('setup_list_change', { guild, change });
+      toast(r.said);
+      await load();
+    };
+    const btn = (label, fn, cls = 'btn quiet small') =>
+      h('button', { class: cls, type: 'button', onclick: (e) => busy(e.currentTarget, fn) }, label);
+    // press once to arm, again to remove
+    const removeBtn = (fn) => {
+      let sure = false;
+      const b = h(
+        'button',
+        {
+          class: 'btn quiet small',
+          type: 'button',
+          onclick: (e) =>
+            busy(e.currentTarget, async () => {
+              if (!sure) {
+                sure = true;
+                b.textContent = 'Press again to remove';
+                return;
+              }
+              await fn();
+            }),
+        },
+        'Remove',
+      );
+      return b;
+    };
+    const off = (what, module) =>
+      h(
+        'div',
+        { class: 'card empty' },
+        h('h2', {}, `${what} are turned off`),
+        h('p', { class: 'muted' }, `Turn on the ${module} module on the Modules page to use them.`),
+      );
+    const item = (title, sub, ...buttons) =>
+      h(
+        'div',
+        { class: 'card row' },
+        h('div', { class: 'grow' }, h('b', {}, title), sub ? h('div', { class: 'muted small' }, sub) : null),
+        h('div', { class: 'btns' }, buttons),
+      );
+    const empty = (title, text) =>
+      h('div', { class: 'card empty' }, h('h2', {}, title), h('p', { class: 'muted' }, text));
+
+    function joinTab() {
+      if (!v.on.roles) return off('Roles on join', 'Roles');
+      const group = (who, label, hint) => {
+        const list = [...(v.autoroles[who] || [])];
+        let pick = '';
+        const chips = h(
+          'div',
+          { class: 'chips' },
+          list.length
+            ? list.map((id) =>
+                h(
+                  'span',
+                  { class: 'chip' },
+                  `@${roleName(id) || 'deleted role'}`,
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'chip-x',
+                      'aria-label': `Stop giving ${roleName(id) || 'this role'}`,
+                      onclick: (e) =>
+                        busy(e.currentTarget, () =>
+                          save({ what: 'autoroles_save', for: who, roles: list.filter((r) => r !== id) }),
+                        ),
+                    },
+                    '×',
+                  ),
+                ),
+              )
+            : h('span', { class: 'muted' }, 'None yet.'),
+        );
+        return h(
+          'div',
+          { class: 'card stack' },
+          h('h2', {}, label),
+          h('p', { class: 'muted' }, hint),
+          chips,
+          h(
+            'div',
+            { class: 'row', style: 'justify-content: flex-start' },
+            roleSelect('', (r) => (pick = r), 'Add a role…'),
+            btn(
+              'Add',
+              async () => {
+                if (!pick) throw new Error('Pick a role to add.');
+                if (list.includes(pick)) throw new Error('That role is already on the list.');
+                if (list.length >= 10) throw new Error('Up to 10 roles each.');
+                await save({ what: 'autoroles_save', for: who, roles: [...list, pick] });
+              },
+              'btn',
+            ),
+          ),
+        );
+      };
+      return h(
+        'div',
+        { class: 'stack' },
+        group('members', 'New members', 'Given to every person who joins. Up to 10 roles.'),
+        group('bots', 'New bots', 'Given to every bot that is added. Up to 10 roles.'),
+      );
+    }
+
+    function levelsTab() {
+      if (!v.on.rewards) return off('Level rewards', 'Levels');
+      const f = { level: '', role: '' };
+      const level = h('input', { type: 'number', min: 1, max: 200, step: 1, placeholder: '10' });
+      level.addEventListener('input', () => (f.level = level.value));
+      const add = h(
+        'div',
+        { class: 'card stack' },
+        h('h2', {}, 'New reward'),
+        h(
+          'div',
+          { class: 'grid2' },
+          field('At level', level, '1 to 200'),
+          field(
+            'Give',
+            roleSelect('', (r) => (f.role = r)),
+          ),
+        ),
+        h(
+          'div',
+          { class: 'btns' },
+          btn(
+            'Add reward',
+            async () => {
+              const n = Number(f.level);
+              if (!Number.isInteger(n) || n < 1 || n > 200)
+                throw new Error('The level must be a whole number from 1 to 200.');
+              if (!f.role) throw new Error('Pick a role.');
+              await save({ what: 'reward_save', level: n, role: f.role });
+            },
+            'btn',
+          ),
+        ),
+      );
+      const list = v.rewards.length
+        ? v.rewards.map((r) =>
+            item(
+              `Level ${r.level}`,
+              `Gives @${roleName(r.role) || 'deleted role'}`,
+              removeBtn(() => save({ what: 'reward_remove', level: r.level })),
+            ),
+          )
+        : [
+            empty(
+              'No level rewards yet',
+              'Members get these roles when they reach a level. Setting a level again replaces its role.',
+            ),
+          ];
+      return h('div', { class: 'stack' }, add, ...list);
+    }
+
+    function reactionsTab() {
+      if (!v.on.roles) return off('Reaction roles', 'Roles');
+      const f = { link: '', emoji: '', role: '' };
+      const link = h('input', { type: 'text', placeholder: 'https://discord.com/channels/…' });
+      link.addEventListener('input', () => (f.link = link.value));
+      const emoji = h('input', { type: 'text', maxlength: 80, placeholder: '🎮' });
+      emoji.addEventListener('input', () => (f.emoji = emoji.value));
+      const add = h(
+        'div',
+        { class: 'card stack' },
+        h('h2', {}, 'New reaction role'),
+        field('Message', link, 'Right-click the message in Discord > Copy Message Link, then paste it here.'),
+        h(
+          'div',
+          { class: 'grid2' },
+          field('Emoji', emoji, 'Type or paste it. For a server emoji, paste it as <:name:id>.'),
+          field(
+            'Gives',
+            roleSelect('', (r) => (f.role = r)),
+          ),
+        ),
+        h(
+          'div',
+          { class: 'btns' },
+          btn(
+            'Add reaction role',
+            async () => {
+              if (!f.link.trim()) throw new Error('Paste the message link.');
+              if (!f.emoji.trim()) throw new Error('Type the emoji.');
+              if (!f.role) throw new Error('Pick a role.');
+              await save({ what: 'reaction_add', link: f.link.trim(), emoji: f.emoji.trim(), role: f.role });
+            },
+            'btn',
+          ),
+        ),
+      );
+      const list = v.reaction_roles.length
+        ? v.reaction_roles.map((r) =>
+            item(
+              `${r.custom ? 'Server emoji' : r.emoji} gives @${roleName(r.role) || 'deleted role'}`,
+              [chanName(r.channel) ? `In #${chanName(r.channel)}` : null, `Message ${r.message}`]
+                .filter(Boolean)
+                .join(' · '),
+              removeBtn(() => save({ what: 'reaction_remove', message: r.message, emoji: r.emoji })),
+            ),
+          )
+        : [
+            empty(
+              'No reaction roles yet',
+              'Members react to a message to get a role and remove the reaction to lose it. For buttons or a menu instead, use Role menus.',
+            ),
+          ];
+      return h('div', { class: 'stack' }, add, ...list);
+    }
+
+    function countersTab() {
+      if (!v.on.counters) return off('Counters', 'Stats');
+      const words = v.counter_words.map((w) => `{${w}}`).join(' ');
+      const f = { channel: '', template: 'Members: {members}' };
+      const named = channels.filter((c) => c.kind !== 'category');
+      const pick = h(
+        'select',
+        { onchange: (e) => (f.channel = e.target.value) },
+        h('option', { value: '' }, named.length ? 'Pick a channel…' : 'Start the bot to pick a channel'),
+        named.map((c) => h('option', { value: c.id }, c.kind === 'voice' ? `Voice: ${c.name}` : `# ${c.name}`)),
+      );
+      const tpl = h('input', { type: 'text', maxlength: 90 });
+      tpl.value = f.template;
+      tpl.addEventListener('input', () => (f.template = tpl.value));
+      const add = h(
+        'div',
+        { class: 'card stack' },
+        h('h2', {}, 'New counter'),
+        h(
+          'p',
+          { class: 'muted' },
+          'Good Boy renames the channel to show the number. A voice channel nobody can join works best.',
+        ),
+        h('div', { class: 'grid2' }, field('Channel', pick), field('Name', tpl, `Use at least one of ${words}.`)),
+        h(
+          'div',
+          { class: 'btns' },
+          btn(
+            'Add counter',
+            async () => {
+              if (!f.channel) throw new Error('Pick a channel.');
+              await save({ what: 'counter_save', channel: f.channel, template: f.template });
+            },
+            'btn',
+          ),
+        ),
+      );
+      const list = v.counters.length
+        ? v.counters.map((c) =>
+            item(
+              c.template,
+              chanName(c.channel) ? `Renames ${chanName(c.channel)} every 10 minutes` : 'Its channel is gone.',
+              removeBtn(() => save({ what: 'counter_remove', channel: c.channel })),
+            ),
+          )
+        : [empty('No counters yet', 'A counter is a channel whose name shows a live number, like Members: 1,204.')];
+      return h('div', { class: 'stack' }, add, ...list);
+    }
+
+    function paint() {
+      const tabs = h(
+        'div',
+        { class: 'segs', role: 'group', 'aria-label': 'List', style: 'align-self: flex-start' },
+        TABS.map(([id, label]) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'seg',
+              'aria-pressed': String(S.autoTab === id),
+              onclick: () => ((S.autoTab = id), paint()),
+            },
+            label,
+          ),
+        ),
+      );
+      const body = { join: joinTab, levels: levelsTab, reactions: reactionsTab, counters: countersTab }[S.autoTab]();
+      box.replaceChildren(tabs, body);
+    }
+    async function load() {
+      try {
+        const [lists, r] = await Promise.all([
+          call('setup_lists', { guild }),
+          call('settings', { guild, module: 'roles' }),
+        ]);
+        v = lists;
+        roles = r.roles || [];
+        channels = r.channels || [];
+        paint();
+      } catch (e) {
+        box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e)));
+      }
+    }
+    load();
+    return box;
+  }
+
   // Build: the server's own modules, made with no code as "When / Only if / Then" rules
   function pageBuild() {
     return withServer('Build your own', 'Make modules of your own with no code', async (guild) => [buildEditor(guild)]);
@@ -13965,6 +14300,7 @@
     shop: ['Shop', pageShop, ''],
     rolemenus: ['Role menus', pageRoleMenus, ''],
     alerts: ['Social alerts', pageAlerts, ''],
+    autoroles: ['Roles and counters', pageAutoRoles, ''],
     build: ['Build your own', pageBuild, ''],
     setup: ['Server setup', pageSetup, ''],
     images: ['Images', pageImages, ''],
@@ -13987,7 +14323,7 @@
   // The menu on the left, in sections that fold away so it never gets long. The section you are in stays open.
   const SECTIONS = [
     ['', ['home', 'servers']],
-    ['People', ['server', 'tickets', 'music', 'rolemenus', 'alerts', 'images']],
+    ['People', ['server', 'tickets', 'music', 'rolemenus', 'autoroles', 'alerts', 'images']],
     ['Safety', ['cases', 'automod', 'permissions']],
     ['Money', ['economy', 'shop']],
     ['Tools', ['setup', 'panels', 'build', 'lists', 'commands']],

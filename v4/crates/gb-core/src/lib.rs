@@ -82,6 +82,7 @@ pub mod seasons;
 pub mod servermove;
 pub mod settings;
 pub mod setup;
+pub mod setuplists;
 pub mod shield;
 pub mod social;
 pub mod stats;

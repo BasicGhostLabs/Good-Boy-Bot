@@ -4705,3 +4705,27 @@ html[data-motion='less'] .nfixes {
   height: 1px;
   background: var(--line);
 }
+
+/* Roles and counters: a role on a list, with its remove button */
+.chip:has(.chip-x) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: default;
+  padding-right: 6px;
+}
+.chip-x {
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font: 600 16px/1 var(--text);
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.chip-x:hover,
+.chip-x:focus-visible {
+  background: var(--field);
+  color: var(--bad);
+}

@@ -530,6 +530,7 @@ impl Roles<'_> {
                 }
                 let emoji = arg("emoji").unwrap_or("").trim().to_string();
                 d.set(&format!("rr:{mid}:{}", emoji_key(&emoji)), &json!(role));
+                d.set(&format!("rrch:{mid}"), &json!(ev.place.channel));
                 let mut out =
                     private(format!("Reacting with {emoji} on that message now gives **{}**.", self.name(role)));
                 out.push(Action::React { channel: ev.place.channel.clone(), message: mid, emoji });

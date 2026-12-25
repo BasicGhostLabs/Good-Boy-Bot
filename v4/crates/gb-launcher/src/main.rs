@@ -618,6 +618,14 @@ fn feed_test(bots: Held, guild: String, id: i64) -> Result<Value, String> {
     bots.current().feed_test(&guild, id)
 }
 #[tauri::command]
+fn setup_lists(bots: Held, guild: String) -> Result<Value, String> {
+    bots.current().setup_lists(&guild)
+}
+#[tauri::command]
+fn setup_list_change(bots: Held, guild: String, change: Value) -> Result<Value, String> {
+    bots.current().setup_list_change(&guild, &change)
+}
+#[tauri::command]
 fn role_menus(bots: Held, guild: String) -> Result<Value, String> {
     let desk = bots.current();
     desk.role_menus(&guild)
@@ -957,6 +965,8 @@ fn main() {
             role_menus,
             role_menu_delete,
             role_menu_save,
+            setup_lists,
+            setup_list_change,
             role_menu_preview,
             health,
             v3_status,

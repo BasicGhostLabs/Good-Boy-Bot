@@ -6,6 +6,17 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let PEOPLE_DB = null;
   const S = {
+    lists: {
+      counters: [{ channel: '200000000000000001', template: 'Members: {members}' }],
+      rewards: [
+        { level: 5, role: '1' },
+        { level: 20, role: '2' },
+      ],
+      autoroles: { members: ['3'], bots: [] },
+      reaction_roles: [
+        { message: '300000000000000042', channel: '200000000000000001', emoji: '🎮', custom: false, role: '4' },
+      ],
+    },
     feeds: [
       {
         id: 1,
@@ -2907,6 +2918,60 @@
     feed_remove: async ({ id }) => {
       await wait(80);
       S.feeds = S.feeds.filter((x) => x.id !== id);
+    },
+    setup_lists: async () => {
+      await wait(100);
+      const L = S.lists;
+      return {
+        on: { counters: true, rewards: true, roles: true },
+        counters: L.counters.map((c) => ({ ...c })),
+        counter_words: ['members', 'humans', 'bots', 'online', 'boosts', 'voice'],
+        rewards: [...L.rewards].sort((a, b) => a.level - b.level),
+        autoroles: { members: [...L.autoroles.members], bots: [...L.autoroles.bots] },
+        reaction_roles: L.reaction_roles.map((r) => ({ ...r })),
+      };
+    },
+    setup_list_change: async ({ change: c }) => {
+      await wait(80);
+      const L = S.lists;
+      const roleName = (id) => PRETEND_ROLES.find((r) => r.id === id)?.name || 'that role';
+      switch (c.what) {
+        case 'counter_save':
+          if (!/\{(members|humans|bots|online|boosts|voice)\}/.test(c.template))
+            throw new Error(
+              'Put at least one number in the name: {members} {humans} {bots} {online} {boosts} {voice}.',
+            );
+          L.counters = L.counters
+            .filter((x) => x.channel !== c.channel)
+            .concat({ channel: c.channel, template: c.template });
+          return {
+            said: "Saved. The channel's name updates within 10 minutes (Discord's limit for renaming channels).",
+          };
+        case 'counter_remove':
+          L.counters = L.counters.filter((x) => x.channel !== c.channel);
+          return { said: 'Removed. The channel stays; delete it in Discord if you want.' };
+        case 'reward_save':
+          L.rewards = L.rewards.filter((x) => x.level !== c.level).concat({ level: c.level, role: c.role });
+          return { said: `Reaching level ${c.level} now gives ${roleName(c.role)}.` };
+        case 'reward_remove':
+          L.rewards = L.rewards.filter((x) => x.level !== c.level);
+          return { said: 'Removed.' };
+        case 'autoroles_save':
+          L.autoroles[c.for === 'bots' ? 'bots' : 'members'] = c.roles;
+          return {
+            said: `Saved. New ${c.for === 'bots' ? 'bots' : 'members'} get ${c.roles.length} role${c.roles.length === 1 ? '' : 's'} when they join.`,
+          };
+        case 'reaction_add': {
+          const m = c.link.match(/(\d{15,21})\/(\d{15,21})\/(\d{15,21})\/?$/);
+          if (!m) throw new Error("Paste the message's link: right-click the message in Discord > Copy Message Link.");
+          L.reaction_roles.push({ message: m[3], channel: m[2], emoji: c.emoji, custom: false, role: c.role });
+          return { said: `Reacting with ${c.emoji} on that message now gives ${roleName(c.role)}.` };
+        }
+        case 'reaction_remove':
+          L.reaction_roles = L.reaction_roles.filter((x) => !(x.message === c.message && x.emoji === c.emoji));
+          return { said: "Removed. Good Boy's own reaction stays on the message; remove it in Discord if you want." };
+      }
+      throw new Error('Unknown change.');
     },
     feed_test: async () => {
       await wait(80);

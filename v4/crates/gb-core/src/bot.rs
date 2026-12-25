@@ -1540,6 +1540,53 @@ impl Bot {
     pub fn feed_test(&self, guild: &str, id: i64, now: i64) -> Result<Vec<Action>, String> {
         self.integrations(guild).dash_test(id, now)
     }
+    /// The Server lists page: counters, level rewards, roles on join and reaction roles.
+    pub fn setup_lists(&self, guild: &str) -> serde_json::Value {
+        let mut v = crate::setuplists::view(&self.db, guild);
+        v["on"] = serde_json::json!({
+            "counters": self.on(guild, crate::stats::MODULE),
+            "rewards": self.on(guild, crate::levels::MODULE),
+            "roles": self.on(guild, roles::MODULE),
+        });
+        v
+    }
+    /// One change on the Server lists page. Gives what to say and what to do in Discord.
+    pub fn setup_list_change(&self, guild: &str, c: &serde_json::Value) -> Result<(String, Vec<Action>), String> {
+        use crate::setuplists as l;
+        let s = |k: &str| c[k].as_str().unwrap_or("").trim().to_string();
+        let level =
+            || c["level"].as_i64().or_else(|| c["level"].as_str().and_then(|x| x.trim().parse().ok())).unwrap_or(0);
+        match s("what").as_str() {
+            "counter_save" => l::counter_save(&self.db, guild, &s("channel"), &s("template")),
+            "counter_remove" => {
+                l::counter_remove(&self.db, guild, &s("channel"));
+                Ok(("Removed. The channel stays; delete it in Discord if you want.".into(), vec![]))
+            }
+            "reward_save" => Ok((l::reward_save(&self.db, &self.directory, guild, level(), &s("role"))?, vec![])),
+            "reward_remove" => {
+                l::reward_remove(&self.db, guild, level());
+                Ok(("Removed.".into(), vec![]))
+            }
+            "autoroles_save" => {
+                let list: Vec<String> = c["roles"]
+                    .as_array()
+                    .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+                    .unwrap_or_default();
+                Ok((l::autoroles_save(&self.db, &self.directory, guild, s("for") == "bots", &list)?, vec![]))
+            }
+            "reaction_add" => {
+                l::reaction_role_add(&self.db, &self.directory, guild, &s("link"), &s("emoji"), &s("role"))
+            }
+            "reaction_remove" => {
+                l::reaction_role_remove(&self.db, guild, &s("message"), &s("emoji"))?;
+                Ok((
+                    "Removed. Good Boy's own reaction stays on the message; remove it in Discord if you want.".into(),
+                    vec![],
+                ))
+            }
+            _ => Err("Unknown change.".into()),
+        }
+    }
     /// Makes or changes a role menu from the dashboard. Gives what to say and what to do in Discord.
     pub fn role_menu_save(
         &self,

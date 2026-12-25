@@ -2269,6 +2269,22 @@ impl Desk {
         self.runner.act(guild, actions)?;
         Ok(json!({ "said": "Checking now. The newest post goes to its channel in a few seconds." }))
     }
+    pub fn setup_lists(&self, guild: &str) -> Result<Value, String> {
+        Ok(self.bot()?.setup_lists(guild))
+    }
+    /// One change on the Server lists page. Saved even while the bot is off, except a reaction role, which
+    /// needs the bot to add its reaction in Discord.
+    pub fn setup_list_change(&self, guild: &str, change: &Value) -> Result<Value, String> {
+        let running = self.runner.is_running();
+        if change["what"] == "reaction_add" && !running {
+            return Err("Start the bot first: it adds the reaction in Discord.".into());
+        }
+        let (said, actions) = self.bot()?.setup_list_change(guild, change)?;
+        if running && !actions.is_empty() {
+            self.runner.act(guild, actions)?;
+        }
+        Ok(json!({ "said": said }))
+    }
     pub fn role_menus(&self, guild: &str) -> Result<Value, String> {
         Ok(self.bot()?.role_menus(guild))
     }
