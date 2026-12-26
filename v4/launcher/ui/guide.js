@@ -716,6 +716,7 @@ window.GBGroups = {
     'setup',
     'features',
     'move',
+    'language',
     'config',
     'channel',
     'health',

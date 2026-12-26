@@ -29,6 +29,7 @@ use twilight_model::user::User;
 mod dsp;
 mod feeds;
 pub mod hub;
+mod icons;
 mod lookup;
 pub mod speech;
 mod stream;
@@ -429,6 +430,7 @@ impl Link {
     async fn perform(&self, guild: Id<GuildMarker>, mut action: Action) -> Result<(), String> {
         // posts nobody asked for in words (a welcome, a reminder) are in the server's language
         gb_core::lang::localize(&self.bot.settings, &guild.to_string(), None, std::slice::from_mut(&mut action));
+        gb_core::card::dress(&self.bot.settings, &guild.to_string(), std::slice::from_mut(&mut action));
         // pictures kept on Discord (an uploaded avatar) come with a link that runs out: a fresh one is asked for first
         if let Some(card) = card_of(&mut action) {
             if let Some(p) = card.picture.take() {
@@ -4610,6 +4612,7 @@ impl Link {
         // the server's language (or the member's own, when the server lets each member have theirs)
         let mut actions = actions;
         gb_core::lang::localize(&self.bot.settings, &guild.to_string(), i.locale.as_deref(), &mut actions);
+        gb_core::card::dress(&self.bot.settings, &guild.to_string(), &mut actions);
         // A popup is the whole answer. Discord cannot open a popup in answer to a popup, so then a button opens it.
         if let Some(Action::Form { id, title, fields }) = actions.first() {
             if matches!(&i.data, Some(InteractionData::ModalSubmit(_)))
@@ -5916,6 +5919,13 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
             .or_else(|| application.owner.as_ref().map(|u| u.id.to_string())),
     );
     register_commands(&http, app, &bot).await?;
+    // Good Boy's own icons, on the bot's application: checked in the background, so the bot comes online at once
+    tokio::spawn(icons::sync(
+        reqwest::Client::new(),
+        token.clone(),
+        app.get(),
+        bot.db.get().path().parent().map(std::path::Path::to_path_buf).unwrap_or_default(),
+    ));
     let me_user = http.current_user().await.map_err(|e| refusal(&e))?.model().await.map_err(|e| e.to_string())?;
     let me = me_user.id;
     let data = bot.db.get().path().parent().map(std::path::Path::to_path_buf).unwrap_or_default();

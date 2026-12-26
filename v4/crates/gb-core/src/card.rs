@@ -53,7 +53,7 @@ pub struct Select {
     pub placeholder: String,
     pub min: u8,
     pub max: u8,
-    /// (label, value, emoji)
+    /// (label, value, emoji). A label with a line break shows the rest as a small description under it.
     pub options: Vec<(String, String, Option<String>)>,
 }
 /// A picture the Discord layer draws and sends in place of the card (the card's own text is the fallback).
@@ -128,6 +128,8 @@ pub struct Card {
     pub ping: Vec<String>,
     /// Buttons in a row (0: five). A game board sets this to get a square grid of buttons.
     pub per_row: usize,
+    /// The words are a person's own (a `/say` message, a custom command): their emoji are shown as they wrote them.
+    pub verbatim: bool,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -173,6 +175,7 @@ impl Card {
             accent: None,
             ping: Vec::new(),
             per_row: 0,
+            verbatim: false,
         }
     }
     pub fn title(mut self, text: impl Into<String>) -> Card {
@@ -260,6 +263,11 @@ impl Card {
     }
     pub fn private(mut self) -> Card {
         self.private = true;
+        self
+    }
+    /// The words are someone's own: Good Boy's icons are not swapped in for their emoji.
+    pub fn own_words(mut self) -> Card {
+        self.verbatim = true;
         self
     }
 
@@ -444,7 +452,10 @@ impl Card {
                 .options
                 .iter()
                 .map(|(label, value, emoji)| {
-                    let mut o = json!({ "label": label, "value": value });
+                    let mut o = match label.split_once('\n') {
+                        Some((l, d)) => json!({ "label": l, "value": value, "description": short_to(d, 100) }),
+                        None => json!({ "label": label, "value": value }),
+                    };
                     if let Some(e) = emoji {
                         o["emoji"] = emoji_json(e);
                     }
@@ -455,12 +466,231 @@ impl Card {
         }
         const COMPONENTS_V2: u64 = 1 << 15;
         const ONLY_YOU: u64 = 1 << 6;
+        let mut card = json!({ "type": 17, "accent_color": self.accent.unwrap_or_else(|| self.area.colour()), "components": inside });
+        if !self.verbatim {
+            card = with_icons(card);
+        }
         Ok(json!({
             "flags": COMPONENTS_V2 | if self.private { ONLY_YOU } else { 0 },
-            "components": [{ "type": 17, "accent_color": self.accent.unwrap_or_else(|| self.area.colour()), "components": inside }],
+            "components": [card],
         }))
     }
 }
+
+/// Standard emoji and the Good Boy icon shown in their place (the bot's words keep the standard ones, so a bot
+/// without its icons, a translation or a log still reads the same). Longest first, so a pair wins over its part.
+#[rustfmt::skip]
+pub const ICONS: &[(&str, &str)] = &[
+    ("✔️", "check"),
+    ("✖️", "cross"),
+    ("⚠️", "warn"),
+    ("🛡️", "shield"),
+    ("🗑️", "trash"),
+    ("↩️", "undo"),
+    ("✉️", "mail"),
+    ("▶️", "play"),
+    ("⏸️", "pause"),
+    ("⏭️", "next"),
+    ("⏮️", "prev"),
+    ("⏹️", "stop"),
+    ("🕹️", "game"),
+    ("🎟️", "ticket"),
+    ("🛠️", "tools"),
+    ("⏱️", "clock"),
+    ("🗓️", "calendar"),
+    ("✏️", "edit"),
+    ("⚙️", "gear"),
+    ("◀️", "back"),
+    ("➡️", "forward"),
+    ("⬆️", "up"),
+    ("⬇️", "down"),
+    ("❤️", "heart"),
+    ("👁️", "eye"),
+    ("✅", "check"),
+    ("❌", "cross"),
+    ("🪙", "coin"),
+    ("🎉", "party"),
+    ("🎊", "party"),
+    ("⭐", "star"),
+    ("🌟", "star"),
+    ("★", "star"),
+    ("🔥", "flame"),
+    ("🏆", "trophy"),
+    ("🎣", "rod"),
+    ("🐟", "fish"),
+    ("🐠", "fish"),
+    ("🔒", "lock"),
+    ("🔐", "lock"),
+    ("🔓", "unlock"),
+    ("💬", "chat"),
+    ("⚡", "bolt"),
+    ("✨", "sparkle"),
+    ("🎁", "gift"),
+    ("🎵", "note"),
+    ("🎶", "notes"),
+    ("🧹", "broom"),
+    ("📨", "mail"),
+    ("📬", "mail"),
+    ("📩", "mail"),
+    ("➕", "plus"),
+    ("💰", "moneybag"),
+    ("💸", "moneybag"),
+    ("📜", "list"),
+    ("📋", "list"),
+    ("⏳", "wait"),
+    ("⌛", "wait"),
+    ("👋", "wave"),
+    ("🔊", "volup"),
+    ("🔉", "voldown"),
+    ("🔈", "voldown"),
+    ("🔁", "repeat"),
+    ("🔂", "repeat1"),
+    ("🔀", "shuffle"),
+    ("🚨", "alert"),
+    ("📊", "chart"),
+    ("📈", "chart"),
+    ("🎮", "game"),
+    ("🐶", "paw"),
+    ("🐾", "paw"),
+    ("🔗", "link"),
+    ("🎫", "ticket"),
+    ("💡", "idea"),
+    ("🔔", "bell"),
+    ("🔧", "tools"),
+    ("⏰", "clock"),
+    ("🕒", "clock"),
+    ("📅", "calendar"),
+    ("📣", "megaphone"),
+    ("📢", "megaphone"),
+    ("🎤", "mic"),
+    ("🔎", "search"),
+    ("🔍", "search"),
+    ("📌", "pin"),
+    ("📍", "pin"),
+    ("📝", "edit"),
+    ("👑", "crown"),
+    ("🎂", "cake"),
+    ("🥇", "gold"),
+    ("🥈", "silver"),
+    ("🥉", "bronze"),
+    ("💎", "gem"),
+    ("📦", "box"),
+    ("🛒", "cart"),
+    ("🎒", "bag"),
+    ("🔨", "hammer"),
+    ("💳", "card"),
+    ("🚩", "flag"),
+    ("🎲", "dice"),
+    ("👥", "people"),
+    ("🤖", "robot"),
+    ("▰", "bar_on"),
+    ("▱", "bar_off"),
+];
+/// The bot's own uploaded icons: name (without `gb_`) to Discord's emoji id. Empty until the Discord layer has them.
+static UPLOADED: std::sync::RwLock<Vec<(&'static str, String)>> = std::sync::RwLock::new(Vec::new());
+/// Tells the cards which icons the bot has on Discord (name to id). Any left out stay standard emoji.
+pub fn use_icons(ids: &std::collections::HashMap<String, String>) {
+    let mut list: Vec<(&'static str, String)> = Vec::new();
+    for (_, name) in ICONS {
+        if let Some(id) = ids.get(*name) {
+            if !list.iter().any(|(n, _)| n == name) {
+                list.push((name, id.clone()));
+            }
+        }
+    }
+    *UPLOADED.write().unwrap_or_else(|p| p.into_inner()) = list;
+}
+/// The names of every icon the cards can use (the Discord layer uploads these).
+pub fn icon_names() -> Vec<&'static str> {
+    let mut v: Vec<&'static str> = ICONS.iter().map(|(_, n)| *n).collect();
+    v.sort_unstable();
+    v.dedup();
+    v
+}
+/// The card with Good Boy's icons in place of standard emoji: in its words, on its buttons and in its menu. When the
+/// longer words would pass Discord's limit, the card stays as it was.
+fn with_icons(card: Value) -> Value {
+    let up = UPLOADED.read().unwrap_or_else(|p| p.into_inner());
+    if up.is_empty() {
+        return card;
+    }
+    let id_of = |name: &str| up.iter().find(|(n, _)| *n == name).map(|(_, id)| id.as_str());
+    let text = |t: &str| -> String {
+        let mut out = t.to_string();
+        for (std, name) in ICONS {
+            if out.contains(std) {
+                if let Some(id) = id_of(name) {
+                    out = out.replace(std, &format!("<:gb_{name}:{id}>"));
+                }
+            }
+        }
+        out
+    };
+    fn walk(v: &mut Value, text: &dyn Fn(&str) -> String, id_of: &dyn Fn(&str) -> Option<String>, total: &mut usize) {
+        match v {
+            Value::Object(o) => {
+                if o.get("type").and_then(Value::as_u64) == Some(10) {
+                    if let Some(Value::String(c)) = o.get_mut("content") {
+                        *c = text(c);
+                        *total += c.chars().count();
+                    }
+                }
+                if let Some(Value::Object(e)) = o.get_mut("emoji") {
+                    if e.get("id").is_none() {
+                        let name = e.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                        if let Some((_, icon)) =
+                            ICONS.iter().find(|(s, _)| *s == name || s.trim_end_matches('\u{fe0f}') == name)
+                        {
+                            if let Some(id) = id_of(icon) {
+                                *e = serde_json::Map::from_iter([
+                                    ("id".to_string(), json!(id)),
+                                    ("name".to_string(), json!(format!("gb_{icon}"))),
+                                ]);
+                            }
+                        }
+                    }
+                }
+                for (_, x) in o.iter_mut() {
+                    walk(x, text, id_of, total);
+                }
+            }
+            Value::Array(a) => a.iter_mut().for_each(|x| walk(x, text, id_of, total)),
+            _ => {}
+        }
+    }
+    let mut out = card.clone();
+    let mut total = 0;
+    walk(&mut out, &text, &|n| id_of(n).map(str::to_string), &mut total);
+    if total > 4000 {
+        card
+    } else {
+        out
+    }
+}
+fn short_to(s: &str, most: usize) -> String {
+    if s.chars().count() <= most {
+        s.to_string()
+    } else {
+        format!("{}…", s.chars().take(most - 1).collect::<String>())
+    }
+}
+
+/// The server's own color for its cards (Server setup), or Good Boy gold. Cards that set their own color keep it, and
+/// moderation cards stay red so a warning still looks like one.
+pub fn dress(settings: &crate::Settings, guild: &str, actions: &mut [crate::Action]) {
+    let pick = settings.text(guild, crate::lang::MODULE, "messageColor").unwrap_or_default();
+    let colour =
+        u32::from_str_radix(pick.trim().trim_start_matches('#'), 16).ok().filter(|c| *c <= 0xffffff).unwrap_or(GOLD);
+    for a in actions {
+        if let Some(card) = a.card_mut() {
+            if card.accent.is_none() && card.area != Area::Moderation {
+                card.accent = Some(colour);
+            }
+        }
+    }
+}
+/// Good Boy's gold, the color of every card until a server picks its own.
+pub const GOLD: u32 = 0xf5b82e;
 
 /// A thin line between parts of a card.
 fn separator() -> Value {

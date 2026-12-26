@@ -670,3 +670,19 @@ pub enum Action {
         case: i64,
     },
 }
+impl Action {
+    /// The card this action shows, if it shows one.
+    pub fn card_mut(&mut self) -> Option<&mut Card> {
+        match self {
+            Action::Send { card, .. }
+            | Action::Post { card, .. }
+            | Action::Edit { card, .. }
+            | Action::EditOrPost { card, .. }
+            | Action::FollowUp { card }
+            | Action::Reply { card }
+            | Action::Update { card }
+            | Action::Dm { card, .. } => Some(card),
+            _ => None,
+        }
+    }
+}

@@ -3563,7 +3563,7 @@ impl Bot {
             ("whatsnew" | "about", _) => {
                 return crate::about::command(&ev.name, MODULES.iter().filter(|m| self.on(&ev.guild, m.id)).count())
             }
-            ("health" | "features" | "modules" | "module" | "channel" | "config" | "move", _) => {
+            ("health" | "features" | "modules" | "module" | "channel" | "config" | "move" | "language", _) => {
                 return self.info_command(ev)
             }
             ("migrate", _) => return self.migrate_command(ev),
