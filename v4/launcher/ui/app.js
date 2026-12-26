@@ -5881,7 +5881,8 @@
       ];
     });
   }
-  /** The language Good Boy speaks in this server: one choice for the whole server, so it sits on Server setup. */
+  /** The language Good Boy speaks in this server and the color of its messages: one choice each for the whole
+   * server, so they sit on Server setup. */
   async function languageCard(guild) {
     let r;
     try {
@@ -5889,10 +5890,14 @@
     } catch {
       return null;
     }
-    const d = (r?.settings || []).find((x) => x.key === 'language');
-    if (!d) return null;
-    const row = settingRow(guild, 'core', d, r);
-    return row ? h('div', { class: 'card' }, row) : null;
+    const rows = ['language', 'messageColor']
+      .map((k) => (r?.settings || []).find((x) => x.key === k))
+      .filter(Boolean)
+      .map((d) => settingRow(guild, 'core', d, r))
+      .filter(Boolean);
+    return rows.length
+      ? h('div', { class: 'card' }, h('h2', {}, 'Language and messages'), h('div', { class: 'stack' }, rows))
+      : null;
   }
   function pageSetup() {
     return withServer(

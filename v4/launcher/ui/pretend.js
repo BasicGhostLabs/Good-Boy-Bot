@@ -340,6 +340,7 @@
         options: ['en', 'pl', 'es', 'pt-BR', 'fr', 'de', 'auto'],
         default: 'en',
       },
+      { key: 'messageColor', label: 'Message color', kind: 'colour', default: '#f5b82e' },
     ],
     community: [
       { key: 'xpMin', label: 'Least XP per message', kind: 'number', min: 1, max: 500, default: 15 },

@@ -42,6 +42,8 @@ window.GBHelp = {
   'botnews.communityModules':
     'When a module members can use is turned on for the first time, posts a short introduction to it in the announcements channel.',
   // games
+  'core.messageColor':
+    'The color down the side of every message Good Boy posts in this server. Good Boy gold until you pick your own. Warnings and other moderation messages stay red, so they still stand out.',
   'core.language':
     "The language Good Boy writes in on this server: English, Polski (Polish), Español (Spanish), Português (Brasil) (Brazilian Portuguese), Français (French) or Deutsch (German). It switches replies, buttons, pop-ups and menus. \"Each member's Discord language\" (auto) answers each member in the language their Discord is set to, and English for anyone whose language isn't one of these. Text that isn't translated yet stays in English.",
   'games.slotsEnabled': 'Turns the slots game on or off for this server.',
