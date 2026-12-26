@@ -459,6 +459,8 @@ pub enum MusicCmd {
     /// one got ready before.
     Preload {
         track: Option<Box<Track>>,
+        /// The songs after it (up to 2), downloaded ahead too when sound is smooth, so they start at once later.
+        later: Vec<Track>,
         smooth: bool,
         filter: String,
     },
@@ -507,7 +509,7 @@ pub struct Player {
     pub resume_at: Option<u64>,
     /// When the queue was last written down, so it can carry on after a restart.
     pub saved_ms: i64,
-    /// The song the voice layer was asked to get ready next (its uid).
+    /// The songs the voice layer was asked to get ready next (their uids, the next song first).
     pub preloaded: Option<String>,
     /// Shuffle is on: the queue is kept mixed up, and songs added later go in at random places.
     pub shuffle: bool,
@@ -747,16 +749,27 @@ impl Music<'_> {
     /// Asks the voice layer to get the song after this one ready, when that has changed (a song was added, removed,
     /// moved or shuffled, or repeat was changed).
     fn plan_next(&self) -> Option<Action> {
-        let want = self.players.with(&self.key(), |p| {
+        let smooth = self.smooth();
+        let (want, later) = self.players.with(&self.key(), |p| {
             let upcoming = upcoming(p);
-            let uid = upcoming.as_ref().map(|t| t.uid.clone());
-            if uid == p.preloaded || p.voice.is_none() || (p.now.is_none() && p.preloaded.is_none()) {
+            // the two after it, downloaded ahead with smooth sound, when the queue simply goes on (not when one
+            // song repeats)
+            let later: Vec<Track> = match (&upcoming, p.repeat) {
+                (Some(_), "off" | "all") if smooth => {
+                    p.queue.iter().skip(1).filter(|t| t.source != "radio").take(2).cloned().collect()
+                }
+                _ => Vec::new(),
+            };
+            let sig = upcoming
+                .as_ref()
+                .map(|t| std::iter::once(t).chain(later.iter()).map(|t| t.uid.as_str()).collect::<Vec<_>>().join(" "));
+            if sig == p.preloaded || p.voice.is_none() || (p.now.is_none() && p.preloaded.is_none()) {
                 return None;
             }
-            p.preloaded = uid;
-            Some(upcoming)
+            p.preloaded = sig;
+            Some((upcoming, later))
         })?;
-        Some(self.music(MusicCmd::Preload { track: want.map(Box::new), smooth: self.smooth(), filter: self.filter() }))
+        Some(self.music(MusicCmd::Preload { track: want.map(Box::new), later, smooth, filter: self.filter() }))
     }
     fn smooth(&self) -> bool {
         self.settings.bool(self.guild, MODULE, "smooth")

@@ -1655,12 +1655,14 @@ impl Link {
                 gb_core::music::MusicCmd::Lyrics { .. } => {}
                 mut cmd => {
                     // a song uploaded to Discord (kept in a playlist) plays from a fresh link: Discord's run out
-                    let track = match &mut cmd {
-                        gb_core::music::MusicCmd::Play { track, .. } => Some(track),
-                        gb_core::music::MusicCmd::Preload { track: Some(track), .. } => Some(track),
-                        _ => None,
+                    let tracks: Vec<&mut gb_core::music::Track> = match &mut cmd {
+                        gb_core::music::MusicCmd::Play { track, .. } => vec![&mut **track],
+                        gb_core::music::MusicCmd::Preload { track, later, .. } => {
+                            track.iter_mut().map(|t| &mut **t).chain(later.iter_mut()).collect()
+                        }
+                        _ => Vec::new(),
                     };
-                    if let Some(t) = track {
+                    for t in tracks {
                         if let Some(u) = t.url.clone().filter(|u| is_discord_upload(u)) {
                             t.url = Some(self.fresh_link(&u).await);
                         }

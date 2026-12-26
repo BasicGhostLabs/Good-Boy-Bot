@@ -912,6 +912,18 @@ fn preloaded(actions: &[Action]) -> Option<Option<String>> {
     })
 }
 
+fn later(actions: &[Action]) -> Vec<String> {
+    actions
+        .iter()
+        .find_map(|a| match a {
+            Action::Music { cmd: MusicCmd::Preload { later, .. }, .. } => {
+                Some(later.iter().map(|t| t.title.clone()).collect())
+            }
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
 #[test]
 fn the_next_song_is_got_ready_while_one_plays_and_follows_the_queue_and_repeat() {
     let (_tmp, bot) = bot();
@@ -925,8 +937,12 @@ fn the_next_song_is_got_ready_while_one_plays_and_follows_the_queue_and_repeat()
     // once it starts, the next song in the queue is got ready
     let out = bot.on_music(G, 0, Heard::Started(a.clone()), NOW + 1000);
     assert_eq!(preloaded(&out), Some(Some("b".into())), "{out:?}");
+    // a song added after it is downloaded ahead too (smooth sound is on by default), with the same next song
+    let out = play(&bot, &kai, "https://example.com/c.mp3", NOW + 2000);
+    assert_eq!(preloaded(&out), Some(Some("b".into())), "{out:?}");
+    assert_eq!(later(&out), vec!["c".to_string()]);
     // asked only once, not on every change to the card
-    assert_eq!(preloaded(&play(&bot, &kai, "https://example.com/c.mp3", NOW + 2000)), None);
+    assert_eq!(preloaded(&press(&bot, &kai, "mu:up", NOW + 2500)), None);
     // shuffling or removing can change what's next; then the new next song is got ready instead
     bot.players.with(G, |p| p.queue.swap(0, 1));
     let out = press(&bot, &kai, "mu:up", NOW + 3000);
