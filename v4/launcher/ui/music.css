@@ -663,7 +663,8 @@
   border-radius: 8px;
   padding: 4px 6px;
   font-size: 12px;
-  max-width: 120px;
+  max-width: none;
+  flex: none;
 }
 .gbm-filter option {
   color: #111;
