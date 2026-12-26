@@ -232,10 +232,11 @@ fn render(c: &Value, who: &Who, args: &str, uses: i64, roll: &mut dyn FnMut(i64,
     let text = tagscript::run(replies.get(pick).map(String::as_str).unwrap_or(""), &vars, roll);
     let text = if text.trim().is_empty() { "\u{200b}".to_string() } else { text };
     let mut card = match c["title"].as_str().filter(|t| !t.is_empty()) {
-        Some(title) => {
-            Card::new(Area::General).title(short(&tagscript::run(title, &vars, roll), 256)).line(short(&text, 3500))
-        }
-        None => Card::new(Area::General).line(short(&text, 2000)),
+        Some(title) => Card::new(Area::General)
+            .own_words()
+            .title(short(&tagscript::run(title, &vars, roll), 256))
+            .line(short(&text, 3500)),
+        None => Card::new(Area::General).own_words().line(short(&text, 2000)),
     };
     if let Some(img) = c["image"].as_str().filter(|u| u.starts_with("https://")) {
         card = card.image(img);

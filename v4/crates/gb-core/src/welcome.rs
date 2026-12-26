@@ -619,15 +619,16 @@ impl Members<'_> {
     pub fn greeting(&self, kind: &str, member: &Member, text: String, count: Option<u64>) -> Card {
         if self.text(&format!("{kind}Look")).as_deref() == Some("card") {
             let mention = if kind == "welcome" { format!("<@{}>\n", member.id) } else { String::new() };
-            let mut card = Card::new(Area::General).line(format!("{mention}{text}"));
+            let mut card = Card::new(Area::General).line(format!("{mention}{text}")).own_words();
             card.art = Some(crate::Art::Greeting(self.greeting_art(kind, member, count, &Value::Null)));
             return card;
         }
         match self.greeting_picture(kind, member) {
-            None => Card::new(Area::General).line(text),
+            None => Card::new(Area::General).line(text).own_words(),
             Some((name, bytes)) => {
                 let mention = if kind == "welcome" { format!("<@{}>\n", member.id) } else { String::new() };
                 Card::new(Area::General)
+                    .own_words()
                     .line(format!("{mention}{text}"))
                     .picture(member.avatar.clone())
                     .file(&name, bytes)

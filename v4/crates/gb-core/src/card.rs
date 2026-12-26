@@ -64,7 +64,28 @@ pub enum Art {
     Family(Box<crate::family::FamilyArt>),
     /// A welcome or goodbye picture: the server's background, the member's picture and two lines of words.
     Greeting(GreetingArt),
+    /// A drawn banner on top of the card (a wallet, a level-up, a giveaway). When it is drawn, the card shows it
+    /// first and its words become `keep`; when it can't be, the card's own words are shown as they are.
+    Banner(BannerArt),
 }
+/// What goes on a banner (see `gb_art::Banner`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BannerArt {
+    pub kicker: String,
+    pub title: String,
+    pub sub: String,
+    pub avatar_url: Option<String>,
+    /// "gift" or "coin" in place of a picture.
+    pub icon: Option<String>,
+    /// Big on the right: (label, number); in a circle when `round`.
+    pub badge: Option<(String, String)>,
+    pub round: bool,
+    pub stats: Vec<(String, String)>,
+    /// The card's lines once the banner says the rest (the title goes too).
+    pub keep: Vec<String>,
+}
+/// The name a drawn banner is attached under: the card shows it before its words.
+pub const BANNER_FILE: &str = "banner.png";
 /// What goes on a welcome or goodbye picture. The background is the server's own picture, carried as it is kept.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GreetingArt {
@@ -353,10 +374,11 @@ impl Card {
                 || sel.options.len() > 25
                 || sel.id.is_empty()
                 || sel.max < sel.min
-                || sel
-                    .options
-                    .iter()
-                    .any(|(l, v, _)| l.is_empty() || l.chars().count() > 100 || v.is_empty() || v.len() > 100)
+                || sel.options.iter().any(|(l, v, _)| {
+                    // a line break starts the small description, which has its own limit
+                    let name = l.split('\n').next().unwrap_or("");
+                    name.trim().is_empty() || name.chars().count() > 100 || v.is_empty() || v.len() > 100
+                })
             {
                 return Err(CardError::BadButton(sel.placeholder.clone()));
             }
@@ -390,6 +412,10 @@ impl Card {
             .collect();
         pictures.extend(self.images.iter().map(|u| json!({ "media": { "url": u } })));
         let mut inside: Vec<Value> = Vec::new();
+        // a drawn banner goes on top, before the words
+        if let Some(k) = pictures.iter().position(|p| p["media"]["url"] == format!("attachment://{BANNER_FILE}")) {
+            inside.push(json!({ "type": 12, "items": [pictures.remove(k)] }));
+        }
         // a game's picture sits between the title and the lines under it (the slot window, the table, the water)
         let game = self.area == Area::Games && self.title.is_some() && !pictures.is_empty() && self.picture.is_none();
         if game {

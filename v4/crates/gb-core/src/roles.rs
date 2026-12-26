@@ -380,7 +380,9 @@ pub fn menu_card(dir: &Directory, guild: &str, menu: &Value, counts: &std::colle
         body.push(format!("🔒 Opens at level {at}."));
     }
     body.push(format!("-# {}", foot.join(" ")));
+    // the menu's emoji are the ones staff picked for each role, so they are shown as picked
     let mut card = Card::new(Area::General)
+        .own_words()
         .title(short(menu["title"].as_str().filter(|t| !t.is_empty()).unwrap_or("Pick your roles"), 200))
         .line(short(&body.join("\n\n"), 3800));
     if roles.is_empty() {

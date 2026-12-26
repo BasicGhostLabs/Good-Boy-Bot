@@ -138,7 +138,7 @@ pub fn build(text: &str, title: Option<&str>, color: Option<&str>, image: Option
     if title.is_none() && accent.is_none() && image.is_none() && text.is_empty() {
         return Err("Write something to post.".into());
     }
-    let mut card = Card::new(Area::General);
+    let mut card = Card::new(Area::General).own_words();
     if let Some(t) = title {
         card = card.title(short(t, 256));
     }

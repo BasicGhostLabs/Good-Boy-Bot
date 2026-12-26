@@ -431,6 +431,7 @@ impl Link {
         // posts nobody asked for in words (a welcome, a reminder) are in the server's language
         gb_core::lang::localize(&self.bot.settings, &guild.to_string(), None, std::slice::from_mut(&mut action));
         gb_core::card::dress(&self.bot.settings, &guild.to_string(), std::slice::from_mut(&mut action));
+        self.draw_banners(std::slice::from_mut(&mut action), 6000).await;
         // pictures kept on Discord (an uploaded avatar) come with a link that runs out: a fresh one is asked for first
         if let Some(card) = card_of(&mut action) {
             if let Some(p) = card.picture.take() {
@@ -3057,6 +3058,55 @@ impl Link {
         .ok()
         .flatten()
     }
+    /// Draws each card's banner and puts it on top of the card (the words it says are then left off). The member's
+    /// picture is fetched within `wait_ms`; without it the banner shows their initials. If drawing fails, the card's
+    /// own words stay.
+    async fn draw_banners(&self, actions: &mut [Action], wait_ms: u64) {
+        for a in actions.iter_mut() {
+            let Some(card) = a.card_mut() else { continue };
+            let Some(gb_core::Art::Banner(art)) = card.art.clone() else { continue };
+            card.art = None;
+            let avatar = match &art.avatar_url {
+                Some(url) => {
+                    let fetch = async {
+                        let r = self.web.get(url).send().await.ok().filter(|r| r.status().is_success())?;
+                        let b = r.bytes().await.ok()?;
+                        (b.len() <= 8 << 20).then(|| b.to_vec())
+                    };
+                    tokio::time::timeout(std::time::Duration::from_millis(wait_ms), fetch).await.ok().flatten()
+                }
+                None => None,
+            };
+            let accent = card.accent.map(|c| format!("#{c:06x}"));
+            let a2 = art.clone();
+            let drawn = tokio::task::spawn_blocking(move || {
+                let stats: Vec<(&str, &str)> = a2.stats.iter().map(|(l, v)| (l.as_str(), v.as_str())).collect();
+                gb_art::banner(&gb_art::Banner {
+                    kicker: &a2.kicker,
+                    title: &a2.title,
+                    sub: &a2.sub,
+                    avatar: avatar.as_deref(),
+                    icon: a2.icon.as_deref(),
+                    badge: a2.badge.as_ref().map(|(l, v)| (l.as_str(), v.as_str())),
+                    round: a2.round,
+                    stats: &stats,
+                    accent: accent.as_deref(),
+                })
+            })
+            .await
+            .ok()
+            .flatten();
+            if let Some(png) = drawn {
+                if !art.keep.is_empty() {
+                    card.title = None;
+                    card.lines = art.keep.clone();
+                    card.picture = None;
+                    card.bar = None;
+                }
+                card.files.insert(0, gb_core::CardFile { name: gb_core::card::BANNER_FILE.into(), data: png.into() });
+            }
+        }
+    }
     /// Draws a rank card (the member's own theme, colors and background; a moving profile picture gives a moving card).
     async fn draw_rank(&self, guild: &str, art: &gb_core::RankArt) -> Option<(&'static str, Vec<u8>)> {
         let guild = guild.to_string();
@@ -4613,6 +4663,8 @@ impl Link {
         let mut actions = actions;
         gb_core::lang::localize(&self.bot.settings, &guild.to_string(), i.locale.as_deref(), &mut actions);
         gb_core::card::dress(&self.bot.settings, &guild.to_string(), &mut actions);
+        // an answer has three seconds: a picture that can't be fetched quickly is left out of the banner
+        self.draw_banners(&mut actions, 1200).await;
         // A popup is the whole answer. Discord cannot open a popup in answer to a popup, so then a button opens it.
         if let Some(Action::Form { id, title, fields }) = actions.first() {
             if matches!(&i.data, Some(InteractionData::ModalSubmit(_)))
@@ -7230,10 +7282,13 @@ mod tests {
         let Component::Container(c) = &parts[0] else { panic!("one container") };
         let buttons: usize =
             c.components.iter().map(|x| if let Component::ActionRow(r) = x { r.components.len() } else { 0 }).sum();
-        assert_eq!(
-            buttons, 13,
-            "back, pause, skip, stop, add, quieter, louder, repeat, shuffle, queue, playlists, lyrics, media links"
-        );
+        // and the menu with the rest: one row of five buttons plus one row with the menu
+        let menus = c
+            .components
+            .iter()
+            .filter(|x| matches!(x, Component::ActionRow(r) if r.components.iter().any(|y| matches!(y, Component::SelectMenu(_)))))
+            .count();
+        assert_eq!((buttons, menus), (6, 1), "back, pause, skip, stop, add a song, and the menu");
         let _ = std::fs::remove_dir_all(dir);
     }
     fn names_all(list: &[Command]) -> Vec<String> {

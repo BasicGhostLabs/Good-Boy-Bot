@@ -822,44 +822,61 @@ impl Music<'_> {
                 Some(t) => {
                     let paused = p.paused_at.is_some();
                     let at = ((p.paused_at.unwrap_or(now_ms) - p.started_ms - p.paused_ms).max(0) / 1000).min(t.seconds.unwrap_or(i64::MAX));
-                    c = c.title(if paused { "⏸️ Paused" } else if p.loading { "⏳ Getting it ready" } else { "🎵 Now playing" }).line(t.label());
-                    match t.seconds { Some(total) if total > 0 => c = c.line(format!("{} {} / {}", crate::card::bar_text(at, total, 14), clock(at), clock(total))), _ => c = c.line("🔴 live".to_string()) }
-                    let mut facts = vec![format!("Added by <@{}>", t.by)];
-                    if let Some(site) = &t.site { facts.push(site.clone()); }
-                    c = c.line(facts.join(" · "));
-                    if let Some(credit) = &t.credit { c = c.line(format!("-# {}", short(credit, 200))); }
-                    // the album cover, big, like a music app
-                    if let Some(art) = t.cover() { c = c.image(art); }
+                    // where and how: the small line on top
+                    let state = if p.loading { "⏳ Getting it ready" } else if paused { "⏸️ Paused" } else { "🔊 Playing" };
+                    let place = p.voice.as_ref().map(|v| format!(" in <#{v}>")).unwrap_or_default();
+                    c = c.line(format!("-# {state}{place}")).line(format!("### {}", short(&t.title, 100)));
+                    let mut who = Vec::new();
+                    if let Some(a) = t.artist.as_ref().filter(|a| !a.is_empty()) { who.push(short(a, 50)); }
+                    who.push(format!("added by <@{}>", t.by));
+                    if let Some(site) = &t.site { who.push(site.clone()); }
+                    c = c.line(who.join(" · "));
+                    match t.seconds {
+                        Some(total) if total > 0 => c = c.line(format!("`{}` {} `{}`", clock(at), crate::card::bar_text(at, total, 12), clock(total))),
+                        _ => c = c.line("🔴 Live".to_string()),
+                    }
+                    // the album cover, small beside the song (a big one pushes the chat up)
+                    c = c.picture(t.cover());
                 }
-                None => c = c.title("🎵 Music").line(if p.queue.is_empty() { "Nothing is playing yet. Join a voice channel, then press **Add** and type a song name or paste a link. `/music play` works too." } else { "Starting…" }),
+                None => c = c.title("🎵 Music").line(if p.queue.is_empty() { "Nothing is playing yet. Join a voice channel, then press **Add a song** and type a song name or paste a link. `/music play` works too." } else { "Starting…" }),
             }
+            let playing = p.now.is_some();
+            // the five things people press most; the rest is in the menu under the queue
+            c = c.button_with(self.mu("back"), "", ButtonStyle::Plain, Some("⏮️".into()))
+                .button_with(self.mu("pause"), "", ButtonStyle::Primary, Some(if p.paused_at.is_some() || !playing { "▶️" } else { "⏸️" }.into()))
+                .button_with(self.mu("skip"), "", ButtonStyle::Plain, Some("⏭️".into()))
+                .button_with(self.mu("stop"), "", ButtonStyle::Danger, Some("⏹️".into()))
+                .button_with(self.mu("add"), "Add a song", ButtonStyle::Good, Some("➕".into()));
             if !p.queue.is_empty() {
-                let next: Vec<String> = p.queue.iter().take(3).enumerate().map(|(k, t)| format!("{}. {}", k + 1, t.label())).collect();
-                let more = if p.queue.len() > 3 { format!("\n…and {} more", p.queue.len() - 3) } else { String::new() };
+                let next: Vec<String> = p.queue.iter().take(3).enumerate().map(|(k, t)| {
+                    let len = t.seconds.filter(|s| *s > 0).map(|s| format!(" · {}", clock(s))).unwrap_or_default();
+                    format!("{}. {}{len}", k + 1, t.label())
+                }).collect();
+                let left: i64 = p.queue.iter().filter_map(|t| t.seconds).filter(|s| *s > 0).sum();
+                let mut more = Vec::new();
+                if p.queue.len() > 3 { more.push(format!("+{} more", p.queue.len() - 3)); }
+                if left >= 60 { more.push(format!("{} min left in the queue", left / 60)); }
+                let more = if more.is_empty() { String::new() } else { format!("\n-# {}", more.join(" · ")) };
                 c = c.line("---").line(format!("**Up next**\n{}{more}", next.join("\n")));
             }
             if !others.is_empty() {
                 let here = match (&p.voice, &p.now) { (Some(v), Some(_)) => format!("The song above is in <#{v}>. "), _ => String::new() };
-                c = c.line("---").line(format!("**Also playing**\n{}\n-# {here}The buttons work on the music in your own voice channel. Press **Add** from another call and a free music bot comes to you.", others.join("\n")));
+                c = c.line("---").line(format!("**Also playing**\n{}\n-# {here}The buttons work on the music in your own voice channel. Press **Add a song** from another call and a free music bot comes to you.", others.join("\n")));
             }
-            let repeat = match p.repeat { "one" => "🔂 Repeat one", "all" => "🔁 Repeat all", _ => "Repeat off" };
-            let shuffle = if p.shuffle { " · 🔀 Shuffle on" } else { "" };
-            c = c.line(format!("-# 🔊 {vol}% · {repeat}{shuffle} · {} in queue", p.queue.len()));
-            let playing = p.now.is_some();
-            c = c.button_with(self.mu("back"), "Back", ButtonStyle::Plain, Some("⏮️".into()))
-                .button_with(self.mu("pause"), if p.paused_at.is_some() { "Play" } else { "Pause" }, ButtonStyle::Primary, Some(if p.paused_at.is_some() { "▶️" } else { "⏸️" }.into()))
-                .button_with(self.mu("skip"), "Skip", ButtonStyle::Plain, Some("⏭️".into()))
-                .button_with(self.mu("stop"), "Stop", ButtonStyle::Danger, Some("⏹️".into()))
-                .button_with(self.mu("add"), "Add", ButtonStyle::Good, Some("➕".into()))
-                .button_with(self.mu("down"), "Quieter", ButtonStyle::Plain, Some("🔉".into()))
-                .button_with(self.mu("up"), "Louder", ButtonStyle::Plain, Some("🔊".into()))
-                .button_with(self.mu("repeat"), "Repeat", ButtonStyle::Plain, Some("🔁".into()))
-                .button_with(self.mu("shuffle"), "Shuffle", ButtonStyle::Plain, Some("🔀".into()))
-                .button_with(self.mu("queue"), "Queue", ButtonStyle::Plain, Some("📜".into()))
-                .button_with(self.mu("lists"), "Playlists", ButtonStyle::Plain, Some("🎶".into()));
-            if playing { c = c.button_with(self.mu("lyrics"), "Lyrics", ButtonStyle::Plain, Some("🎤".into())); }
-            if !media { c = c.button_with(self.mu("media"), "Media links", ButtonStyle::Plain, Some("🔗".into())); }
-            c
+            let repeat = match p.repeat { "one" => "🔂 Repeat this song", "all" => "🔁 Repeat the queue", _ => "Repeat off" };
+            let shuffle = if p.shuffle { "🔀 Shuffle on" } else { "Shuffle off" };
+            c = c.line(format!("-# 🔊 {vol}% · {repeat} · {shuffle}"));
+            let mut more: Vec<(String, String, Option<String>)> = vec![
+                ("Queue\nSee, reorder or remove songs".into(), "queue".into(), Some("📜".into())),
+                ("Playlists\nPlay or save a playlist".into(), "lists".into(), Some("🎶".into())),
+            ];
+            if playing { more.push(("Lyrics\nThe words of this song".into(), "lyrics".into(), Some("🎤".into()))); }
+            more.push(("Repeat\nOff, this song, or the whole queue".into(), "repeat".into(), Some("🔁".into())));
+            more.push(("Shuffle\nMix up the queue".into(), "shuffle".into(), Some("🔀".into())));
+            more.push(("Louder".into(), "up".into(), Some("🔊".into())));
+            more.push(("Quieter".into(), "down".into(), Some("🔉".into())));
+            if !media { more.push(("Media links\nLet YouTube and other sites play".into(), "media".into(), Some("🔗".into()))); }
+            c.select(crate::Select { id: self.mu("more"), placeholder: "Queue, playlists, lyrics, repeat, shuffle, volume…".into(), min: 1, max: 1, options: more })
         })
     }
     /// This bot as another one of the server's music bots.
@@ -1211,6 +1228,11 @@ impl Music<'_> {
         }
     }
     pub fn button(&self, ev: &ButtonEvent, rest: &str) -> Vec<Action> {
+        // the player's menu: each choice does what its old button did
+        if rest == "more" {
+            let Some(what) = ev.values.first() else { return Vec::new() };
+            return self.press(&ev.member, what, ev.at_ms, true);
+        }
         if rest == "pl" {
             let Some(id) = ev.values.first() else { return private("Pick a playlist.") };
             return self.song_picker(&ev.member, id, 0);

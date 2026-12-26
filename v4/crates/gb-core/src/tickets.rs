@@ -774,9 +774,13 @@ impl Tickets<'_> {
             .collect::<Vec<_>>()
             .join("\n");
         if self.menu_style() {
-            let card = Card::new(Area::General).title(short(title.unwrap_or("Need help?"), 200))
-                .line(short(&format!("{}\n\n{list}", description.unwrap_or("Press **Make a ticket** and pick what you need. A private channel opens for you and our staff.")), 4000));
-            return Some(card.button_with("ticket:pick", "Make a ticket", ButtonStyle::Primary, Some("🎫".into())));
+            // one step: the kinds of ticket are in the menu itself, each with a short line saying what it is for
+            let mut card = Card::new(Area::General).title(short(title.unwrap_or("Need a hand?"), 200)).line(short(
+                description.unwrap_or("Pick what it's about below. A private channel opens for you and the staff."),
+                4000,
+            ));
+            card.select = Some(self.kinds_menu(&all, "What do you need help with?"));
+            return Some(card);
         }
         let mut card = Card::new(Area::General).title(short(title.unwrap_or("Need help?"), 200)).line(short(
             &format!(
@@ -810,18 +814,37 @@ impl Tickets<'_> {
         }
         let mut card =
             Card::new(Area::General).line("**What do you need?** Pick one and a short form opens.").private();
-        card.select = Some(crate::card::Select {
+        card.select = Some(self.kinds_menu(&all, "Pick what you need"));
+        Some(card)
+    }
+    /// The menu of ticket kinds: each with its emoji and a line on what it is for (urgent ones say they go first).
+    fn kinds_menu(&self, all: &[R::Category], placeholder: &str) -> crate::card::Select {
+        crate::card::Select {
             id: "ticket:choose".into(),
-            placeholder: "Pick what you need".into(),
+            placeholder: placeholder.into(),
             min: 1,
             max: 1,
             options: all
                 .iter()
                 .take(25)
-                .map(|c| (short(&c.label, 100), c.id.clone(), (!c.emoji.is_empty()).then(|| c.emoji.clone())))
+                .map(|c| {
+                    let mut about = c.description.trim().to_string();
+                    if R::urgency(&c.urgency).2 >= 3 {
+                        about = if about.is_empty() {
+                            "Answered first".into()
+                        } else {
+                            format!("{about} · answered first")
+                        };
+                    }
+                    let label = if about.is_empty() {
+                        short(&c.label, 100)
+                    } else {
+                        format!("{}\n{}", short(&c.label, 100), short(&about, 100))
+                    };
+                    (label, c.id.clone(), (!c.emoji.is_empty()).then(|| c.emoji.clone()))
+                })
                 .collect(),
-        });
-        Some(card)
+        }
     }
     pub fn post_panel(&self, channel: &str, title: Option<&str>, description: Option<&str>) -> Vec<Action> {
         let Some(card) = self.panel_card(title, description) else {

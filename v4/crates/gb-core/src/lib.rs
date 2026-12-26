@@ -102,7 +102,7 @@ pub mod when;
 pub mod why;
 
 pub use bot::Bot;
-pub use card::{Area, Art, Button, ButtonStyle, Card, CardFile, GreetingArt, RankArt, Select};
+pub use card::{Area, Art, BannerArt, Button, ButtonStyle, Card, CardFile, GreetingArt, RankArt, Select};
 pub use event::{
     Action, ButtonEvent, CommandEvent, Field, FieldKind, FormEvent, KeepFile, Member, MessageEvent, Place, SetupJob,
     SetupStep, TranscriptHead, TranscriptTo,

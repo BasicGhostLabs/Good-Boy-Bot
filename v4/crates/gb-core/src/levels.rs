@@ -165,18 +165,20 @@ pub(crate) fn level_up(
         "level",
         &format!("{} reached level {level}", if who.name.is_empty() { "A member" } else { who.name.as_str() }),
     );
+    let reward = rewards(db, settings, g, &who.roles, level);
     if settings.bool(g, MODULE, "levelUpEnabled") {
+        let unlocked = reward.as_ref().map(|r| r.0.clone()).unwrap_or_default();
         let channel = settings.text(g, MODULE, "levelUpChannel").unwrap_or_else(|| here.to_string());
         let style = settings.text(g, MODULE, "levelUpStyle").unwrap_or_else(|| "ping".into());
         let ping = if style == "ping" { vec![who.id.clone()] } else { Vec::new() };
         actions.push(Action::Send {
             channel,
-            card: level_up_card(db, settings, g, who, level, total_xp, &style),
+            card: level_up_card(db, settings, g, who, level, total_xp, &style, &unlocked),
             ping,
             roles: Vec::new(),
         });
     }
-    if let Some(roles) = rewards(db, settings, g, &who.roles, level) {
+    if let Some(roles) = reward {
         actions.push(Action::Roles {
             user: who.id.clone(),
             add: roles.0,
@@ -218,6 +220,7 @@ pub(crate) fn grant(
     gained.map(|_| (level_of(xp).level, level_of(total).level, total))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn level_up_card(
     db: &Db,
     settings: &Settings,
@@ -226,6 +229,7 @@ fn level_up_card(
     level: u32,
     total_xp: i64,
     style: &str,
+    unlocked: &[String],
 ) -> Card {
     let now = level_of(total_xp);
     if style == "card" {
@@ -257,7 +261,36 @@ fn level_up_card(
             format!("🎉 <@{}>", who.id)
         }),
     };
-    if let Ok(Some((rank, total))) = db.get().xp_rank(g, &who.id) {
+    let place = db.get().xp_rank(g, &who.id).ok().flatten();
+    // the drawn banner says who and which level; under it, what they unlocked and how far to the next
+    let mut keep: Vec<String> = card.lines.clone();
+    if !unlocked.is_empty() {
+        keep.push(format!(
+            "👑 Unlocked {}",
+            unlocked.iter().map(|r| format!("<@&{r}>")).collect::<Vec<_>>().join(", ")
+        ));
+    }
+    keep.push(format!(
+        "{} {} / {} XP to level {}",
+        crate::card::bar_text(now.into, now.needed, 12),
+        group(now.into),
+        group(now.needed),
+        level + 1
+    ));
+    card.art = Some(crate::Art::Banner(crate::BannerArt {
+        kicker: "Level up".into(),
+        title: format!("{} is now level {level}", who.name),
+        sub: place
+            .map(|(r, t)| format!("Rank #{} of {} in the server", group(r as i64), group(t as i64)))
+            .unwrap_or_default(),
+        avatar_url: who.avatar.clone(),
+        icon: None,
+        badge: Some(("Level".into(), level.to_string())),
+        round: true,
+        stats: Vec::new(),
+        keep,
+    }));
+    if let Some((rank, total)) = place {
         card = card.line(format!("Rank {} of {} in the server", group(rank as i64), group(total as i64)));
     }
     card.bar(now.into, now.needed, format!("XP to level {}", level + 1)).button(
