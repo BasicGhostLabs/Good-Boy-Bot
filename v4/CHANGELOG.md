@@ -10,6 +10,7 @@ Happy New Year! This update is mostly for server staff, with a few fixes for eve
 - Discord no longer says "This command is outdated" after Good Boy updates.
 - Music bots added to Good Boy no longer show their own leftover commands.
 - Music bots now wear Good Boy's profile picture, not just its name.
+- A new look for Good Boy's messages: its own icons, a drawn banner for `/balance`, level-ups and giveaways, and a simpler music player.
 - Songs start faster and no longer get stuck loading.
 <!-- /members -->
 
@@ -25,6 +26,15 @@ Happy New Year! This update is mostly for server staff, with a few fixes for eve
   - **Reaction roles**: paste a message's link, pick an emoji and a role, and Good Boy adds the reaction for you.
   - **Counters**: channels whose names show a live number, like members, people online or boosts.
 - The same safety checks as the commands apply. Good Boy won't hand out roles with powerful permissions or roles above its own.
+
+### NEW LOOK IN DISCORD
+- Good Boy's messages use its own icons instead of standard emoji. Messages your server writes itself (`/say`, tags, welcomes, role menus and automations) keep their own emoji.
+- Each server can pick one color for Good Boy's messages, next to the language on Server setup. Moderation messages stay red.
+- The music player shows a small album cover, five buttons, and everything else in one menu. Up next shows each song's length.
+- `/balance`, level-ups and giveaways get drawn banners.
+- Giveaways have a **Who entered** button.
+- Ticket panels let members pick the kind of ticket from a menu, with a line about each.
+- Added `/server language`.
 
 ### OTHER NEW STUFF
 - Twitch alerts work without your own Twitch keys. Good Boy asks Basic Ghost Labs whether a channel is live, so bot owners no longer need to make a Twitch app.
