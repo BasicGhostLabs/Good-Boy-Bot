@@ -10,6 +10,7 @@ Happy New Year! This update is mostly for server staff, with a few fixes for eve
 - Discord no longer says "This command is outdated" after Good Boy updates.
 - Music bots added to Good Boy no longer show their own leftover commands.
 - Music bots now wear Good Boy's profile picture, not just its name.
+- Songs start faster and no longer get stuck loading.
 <!-- /members -->
 
 ### SERVER SETUP IN THE DASHBOARD
@@ -39,6 +40,10 @@ Happy New Year! This update is mostly for server staff, with a few fixes for eve
   - The old bot keeps a copy for 30 days. Changed your mind? Use `/server move` with the code `undo` on the old bot.
   - **Move to another bot** in the app brings the files across and keeps the same 30-day copy.
   - Both bots need 4.6.0.
+- Songs are got ready further ahead. With **Download each song before it plays** on (the default):
+  - Songs downloaded ahead: 1 -> 3 (the next song and the two after it, one at a time so the next song comes first)
+  - A song asked to play that is still downloading starts by streaming after 5 seconds, instead of waiting for the whole download (up to 4 minutes, tried twice)
+  - Songs with a sound filter still wait for their download, so the filter is never skipped.
 - Windows and Linux bots now get each update at the same time. Both are built and tested first, then released together.
 - Starting colors of your own theme: pink on gray -> Bubblegum.
 - Removed copying data from Good Boy version 3: the From version 3 page, the Settings button that copied it again, and the first-run step that offered it.
@@ -47,6 +52,10 @@ Happy New Year! This update is mostly for server staff, with a few fixes for eve
 - Every text box, menu and switch is readable in every theme. Light themes used to make some boxes unreadable.
 - Discord no longer says "This command is outdated". Good Boy only sends its commands to Discord when they change, instead of on every start.
 - Music bots added to Good Boy have their own old commands cleared, in every server, so only Good Boy's commands show.
+- Songs no longer get stuck loading. A song asked to play while it was still being got ready next was downloaded a second time from the start, so it could load for minutes. Now it waits for the download already going.
+  - A song that still can't play after 90 seconds is skipped, so the queue moves on.
+- The player bar on the dashboard's Music page no longer disappears. A click on the volume or song slider that didn't move it used to leave the bar blank until the app restarted.
+- The sound filter menu on the Music page shows its whole name.
 - Automatic updates reach Windows bots again.
 - Music bots now take the main bot's profile picture as well as its name. It's set once for each new picture, and a new picture reaches them the next time the bot starts.
 
