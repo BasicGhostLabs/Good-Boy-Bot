@@ -66,6 +66,8 @@ Happy New Year! This update is mostly for server staff, with a few fixes for eve
   - A song that still can't play after 90 seconds is skipped, so the queue moves on.
 - The player bar on the dashboard's Music page no longer disappears. A click on the volume or song slider that didn't move it used to leave the bar blank until the app restarted.
 - The sound filter menu on the Music page shows its whole name.
+- Long command descriptions no longer run out of their card on the Commands page. The same fix covers the Moderation log and Economy on smaller windows.
+- Commands that are always on are listed under **Always on** on the Commands page, instead of "core".
 - Automatic updates reach Windows bots again.
 - Music bots now take the main bot's profile picture as well as its name. It's set once for each new picture, and a new picture reaches them the next time the bot starts.
 
