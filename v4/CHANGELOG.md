@@ -56,6 +56,7 @@ Happy New Year! This update is mostly for server staff, with a few fixes for eve
   - Songs with a sound filter still wait for their download, so the filter is never skipped.
 - Windows and Linux bots now get each update at the same time. Both are built and tested first, then released together.
 - Starting colors of your own theme: pink on gray -> Bubblegum.
+- Settings named "every N minutes" now have plain names, like "Minutes between feed checks" and "Minutes of quiet before leaving".
 - Removed copying data from Good Boy version 3: the From version 3 page, the Settings button that copied it again, and the first-run step that offered it.
 
 ### FIXES
