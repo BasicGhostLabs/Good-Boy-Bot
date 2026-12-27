@@ -158,6 +158,15 @@ jobs:
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' v4/Cargo.toml | head -1)
           case "$v" in 4.*) ;; *) echo "::error::Version $v is not a version 4."; exit 1;; esac
           echo "v=$v" >> "$GITHUB_OUTPUT"
+          # v4/release-at.txt holds a release for a set time (one line, UTC, like 2027-01-01T05:05:00Z): until then the
+          # releases are hidden drafts and the automatic update waits beside them. v4-release-at.yml puts them out.
+          hold=false
+          if [ -f v4/release-at.txt ]; then
+            at=$(tr -d '[:space:]' < v4/release-at.txt)
+            when=$(date -u -d "$at" +%s) || { echo "::error::v4/release-at.txt must hold a time like 2027-01-01T05:05:00Z."; exit 1; }
+            if [ "$(date -u +%s)" -lt "$when" ]; then hold=true; echo "Held until $at: the releases are made as drafts."; fi
+          fi
+          echo "hold=$hold" >> "$GITHUB_OUTPUT"
           python3 .github/scripts/v4-notes.py "$v" > notes.md
           ls -la out linux nc/*
       # 1. Sign and check the automatic update for every system. Nothing is uploaded yet, so a problem here stops the
@@ -190,6 +199,8 @@ jobs:
           THIS_REPO: ${{ github.repository }}
           REPO: BasicGhostLabs/Good-Boy-Bot
           v: ${{ steps.v.outputs.v }}
+          HOLD: ${{ steps.v.outputs.hold }}
+          NC_SITE: ${{ runner.temp }}/nc-site
         run: |
           set -euo pipefail
           # In Good-Boy-Bot itself the built-in token can publish; from another repository a personal token is needed.
@@ -197,6 +208,8 @@ jobs:
           if [ -z "${GH_TOKEN}" ]; then echo "::error::The RELEASES_TOKEN secret is missing. Add it in Settings > Secrets and variables > Actions, or build from Good-Boy-Bot."; exit 1; fi
           # a version with a dash in it (4.0.0-dev.8) is a pre-release: Good Boy 3 never moves anyone to it
           pre=""; case "$v" in *-*) pre="--prerelease";; esac
+          # held for a set time: hidden drafts, which nobody sees until they are published
+          if [ "$HOLD" = true ]; then pre="$pre --draft"; fi
           # never replace the files of a published version: Good Boy 3 checks them against the checksum GitHub recorded
           if gh release view "v$v" -R "$REPO" >/dev/null 2>&1; then
             echo "v$v is already published, so it is not changed."
@@ -210,8 +223,15 @@ jobs:
             gh release create "linux-v$v" linux/* -R "$REPO" --target "${{ github.sha }}" --latest=false $pre --title "Good Boy $v for Linux servers" --notes "The server version of Good Boy $v. Download the file for your processor (x86_64 for most servers, aarch64 for ARM and Raspberry Pi), unpack it and run: sudo bash install.sh. See README.md inside."
             echo "Published https://github.com/$REPO/releases/tag/linux-v$v"
           fi
+          # the automatic update, signed and checked above, waits on the Windows draft until the set time
+          if [ "$HOLD" = true ] && [ -f "$NC_SITE/stable.json" ]; then
+            tar -czf neonconnect-held.tar.gz -C "$NC_SITE" .
+            gh release upload "v$v" neonconnect-held.tar.gz -R "$REPO" --clobber
+            echo "Both releases are drafts, and the automatic update waits beside them, until $(cat v4/release-at.txt)."
+          fi
       # 3. Last, the automatic update that was checked in step 1.
       - name: Send it to installed copies
+        if: steps.v.outputs.hold != 'true'
         env:
           VERSION: ${{ steps.v.outputs.v }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
