@@ -413,7 +413,7 @@ name, then the reply under it; --- on its own line between commands	nom, puis la
 The user	L'utilisateur
 Reason - leave empty to type it in a popup	Raison - laisse vide pour l'écrire dans une fenêtre
 e.g. 10m, 2h, 1d (max 28d) - leave empty to use a popup	ex. 10m, 2h, 1d (max 28d) - laisse vide pour utiliser une fenêtre
-Also delete their messages from the last N days (0-7)	Supprimer aussi ses messages des N derniers jours (0-7)
+Also delete their messages from the past few days (0 to 7 days)	Supprimer aussi ses messages des derniers jours (de 0 à 7 jours)
 Ban for how long, like 7d or 12h (empty = for good)	Bannir pour combien de temps, comme 7d ou 12h (vide = définitivement)
 The user's ID	L'identifiant de l'utilisateur
 How many (empty = all of them)	Combien (vide = tous)
@@ -916,7 +916,7 @@ You're not married any more, so there is no family wallet.	Tu n'es plus marié, 
 🃏 Poker table	🃏 Table de poker
 📄 Making the transcript…	📄 Création de la transcription…
 📬 Modmail	📬 Modmail
-**At most once every N minutes** must be at least 30 and at most 10080.	**Au plus une fois toutes les N minutes** doit être d'au moins 30 et au plus 10080.
+**Minutes between pings** must be at least 30 and at most 10080.	**Minutes entre deux mentions** doit être d'au moins 30 et au plus 10080.
 **Fully upgraded**	**Amélioré au maximum**
 **How did the report turn out?** This is recorded on the staff watch log.	**Comment s'est terminé le signalement ?** C'est noté dans le journal de surveillance du staff.
 **Looks good**	**Tout va bien**
@@ -1027,8 +1027,8 @@ Anti-nuke response	Réponse anti-nuke
 Anti-nuke: counted over this many seconds	Anti-nuke : compté sur ce nombre de secondes
 Anti-nuke: destructive actions by one person that set it off	Anti-nuke : actions destructrices d'une seule personne qui le déclenchent
 Ask for a star rating when a ticket closes	Demander une note en étoiles à la fermeture d'un ticket
-At most once every N minutes	Au plus une fois toutes les N minutes
-At most one ping every N minutes	Au plus une mention toutes les N minutes
+Minutes between pings (30 or more)	Minutes entre deux mentions (30 ou plus)
+Minutes between pings	Minutes entre deux mentions
 Auto-ban at this many warnings	Bannir automatiquement à ce nombre d'avertissements
 Auto-close tickets after this many quiet hours	Fermer automatiquement les tickets après ce nombre d'heures calmes
 Auto-kick at this many warnings	Expulser automatiquement à ce nombre d'avertissements
@@ -1106,7 +1106,7 @@ Channel where reported messages are sent	Salon où sont envoyés les messages si
 Channels or categories that are not counted	Salons ou catégories qui ne sont pas comptés
 Channels the starboard ignores	Salons ignorés par le starboard
 Check again	Revérifier
-Check feeds every N minutes	Vérifier les flux toutes les N minutes
+Minutes between feed checks	Minutes entre deux vérifications des flux
 Check member announcements in the admin channel first	Relire d'abord dans le salon des admins les annonces aux membres
 Check that Roblox usernames exist	Vérifier que les noms d'utilisateur Roblox existent
 Choices - one per line (2 to 5)	Choix - un par ligne (de 2 à 5)
@@ -1171,7 +1171,7 @@ Dead chat ping on	Alerte de chat mort activée
 Default member limit	Limite de membres par défaut
 Default rank card background	Fond par défaut de la carte de niveau
 Delete the original message once the proxied one is up	Supprimer le message d'origine une fois celui du proxy publié
-Delete their messages from the last N days (0-7)	Supprimer ses messages des N derniers jours (0-7)
+Delete their messages from the past few days (0 to 7 days)	Supprimer ses messages des derniers jours (de 0 à 7 jours)
 Delete unfounded entries after this many days	Supprimer les entrées infondées après ce nombre de jours
 Deleted messages go to	Les messages supprimés vont dans
 Description, or what using the item says	Description, ou ce que dit l'utilisation de l'objet
@@ -1320,7 +1320,7 @@ Keep watch-log entries for this many days	Garder les entrées du journal de surv
 Kicks go to	Les expulsions vont dans
 Language	Langue
 Least XP per message	XP minimum par message
-Leave after N idle minutes	Partir après N minutes d'inactivité
+Minutes of quiet before leaving	Minutes de silence avant de partir
 Leave voice after this many minutes with nothing playing	Quitter le vocal après ce nombre de minutes sans rien jouer
 Legendary	Légendaire
 Let hosts ask for a voice channel	Permettre aux hôtes de demander un salon vocal
@@ -1777,7 +1777,7 @@ Start a giveaway	Lancer un giveaway
 Start time (optional)	Heure de début (facultatif)
 Status	Statut
 Stay in voice when nothing is playing	Rester en vocal quand rien ne joue
-Sticky: repost at most once every N seconds	Épinglé : republier au plus une fois toutes les N secondes
+Sticky: seconds between reposts	Épinglé : secondes entre deux republications
 Sticky: wait this many seconds of quiet before reposting	Épinglé : attendre ce nombre de secondes de calme avant de republier
 Stock must be a whole number (or empty for unlimited).	Le stock doit être un nombre entier (ou vide pour illimité).
 Stopped. Nothing more is picked up about you, and what was picked up is erased.	Arrêté. Plus rien n'est collecté sur toi, et ce qui l'a été est effacé.

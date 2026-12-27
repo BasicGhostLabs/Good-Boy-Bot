@@ -172,7 +172,7 @@ pub static SETTINGS: &[Def] = &[
     Def { key: "noMicSkipPrefixes", label: "No-mic: do not read messages that start like a bot command", kind: Kind::Text { max_len: 60 }, default: Fallback::Str("! / . ? $ ; ~ -") },
     Def { key: "maxChars", label: "Max characters per message", kind: Kind::Number { min: 20, max: 1000 }, default: Fallback::Int(300) },
     Def { key: "userCooldownSeconds", label: "Seconds between a member's TTS messages", kind: Kind::Number { min: 0, max: 600 }, default: Fallback::Int(3) },
-    Def { key: "autoLeaveMinutes", label: "Leave after N idle minutes", kind: Kind::Number { min: 1, max: 60 }, default: Fallback::Int(5) },
+    Def { key: "autoLeaveMinutes", label: "Minutes of quiet before leaving", kind: Kind::Number { min: 1, max: 60 }, default: Fallback::Int(5) },
 ];
 pub const COMMANDS: &[CommandSpec] = &[CommandSpec {
     name: "tts",

@@ -429,7 +429,7 @@
     { key: 'logJoins', label: 'Log members joining and leaving', kind: 'toggle', default: false },
     {
       key: 'warnTimeoutThreshold',
-      label: 'Auto-timeout every N warnings (0 = off)',
+      label: 'Auto-timeout every this many warnings',
       kind: 'number',
       min: 0,
       max: 20,
@@ -667,7 +667,7 @@
     { key: 'maxOpenPerUser', label: 'Max open tickets per member', kind: 'number', min: 1, max: 10, default: 2 },
     {
       key: 'autoCloseHours',
-      label: 'Auto-close tickets after N hours without a message (0 = never)',
+      label: 'Auto-close tickets after this many quiet hours',
       kind: 'number',
       min: 0,
       max: 720,

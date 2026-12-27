@@ -17,7 +17,7 @@ pub const USE: Perm = Perm { key: "integrations.use", level: Level::Everyone };
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "pollMinutes",
-        label: "Check feeds every N minutes",
+        label: "Minutes between feed checks",
         kind: Kind::Number { min: 5, max: 120 },
         default: Fallback::Int(10),
     },

@@ -2253,7 +2253,7 @@ fn reason_popups_like_good_boy_3() {
     };
     assert_eq!(
         fields.last().map(|f| (f.label.as_str(), f.value.as_deref())),
-        Some(("Delete their messages from the last N days (0-7)", Some("0")))
+        Some(("Delete their messages from the past few days (0 to 7 days)", Some("0")))
     );
     assert!(text(&send(id, &[("reason", "Raid"), ("days", "9")])[0])
         .contains("Days of messages to delete must be a whole number from 0 to 7."));
@@ -3537,7 +3537,7 @@ fn dead_chat_ping_like_good_boy_3() {
             "Channel to watch",
             "Role to ping (optional)",
             "Quiet for how many minutes?",
-            "At most once every N minutes"
+            "Minutes between pings (30 or more)"
         ]
     );
     let done = bot.on_form(

@@ -22,7 +22,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "stickyCooldownSeconds",
-        label: "Sticky: repost at most once every N seconds",
+        label: "Sticky: seconds between reposts",
         kind: Kind::Number { min: 10, max: 3600 },
         default: Fallback::Int(30),
     },

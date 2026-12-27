@@ -38,7 +38,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "cooldownMinutes",
-        label: "At most one ping every N minutes",
+        label: "Minutes between pings",
         kind: Kind::Number { min: 30, max: 10080 },
         default: Fallback::Int(240),
     },
@@ -256,7 +256,7 @@ impl DeadChat<'_> {
                     },
                     Field {
                         id: "cooldown".into(),
-                        label: "At most once every N minutes".into(),
+                        label: "Minutes between pings (30 or more)".into(),
                         required: true,
                         max: 5,
                         value: Some(self.int("cooldownMinutes").to_string()),
@@ -319,7 +319,7 @@ impl DeadChat<'_> {
             return private("**Quiet for how many minutes?** must be at least 10 and at most 10080.");
         }
         if !(30..=10080).contains(&cooldown) {
-            return private("**At most once every N minutes** must be at least 30 and at most 10080.");
+            return private("**Minutes between pings** must be at least 30 and at most 10080.");
         }
         let set = |k: &str, val: serde_json::Value| {
             let _ = self.settings.set(self.guild, MODULE, k, &val);

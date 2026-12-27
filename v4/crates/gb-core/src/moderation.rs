@@ -179,7 +179,7 @@ pub const COMMANDS: &[CommandSpec] = &[
             REASON,
             Opt {
                 name: "delete_days",
-                about: "Also delete their messages from the last N days (0-7)",
+                about: "Also delete their messages from the past few days (0 to 7 days)",
                 takes: Takes::Whole { min: 0, max: 7 },
                 required: false,
             },
@@ -452,7 +452,7 @@ pub fn action_form(action: &str, user: &str, extra: &str, presets: &[String]) ->
     if action == "ban" {
         fields.push(crate::Field {
             id: "days".into(),
-            label: "Delete their messages from the last N days (0-7)".into(),
+            label: "Delete their messages from the past few days (0 to 7 days)".into(),
             max: 1,
             value: Some(extra.split_once('~').map(|(_, d)| d).unwrap_or("0").to_string()),
             ..Default::default()
