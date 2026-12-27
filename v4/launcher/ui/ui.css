@@ -236,6 +236,8 @@ a {
   padding: 20px;
   display: grid;
   gap: 14px;
+  /* one column that may shrink: a long line ends in "…" or wraps instead of pushing out past the card's edge */
+  grid-template-columns: minmax(0, 1fr);
 }
 .row {
   display: flex;
@@ -2572,10 +2574,11 @@ mark {
 }
 .modlog {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .logrow {
   display: grid;
-  grid-template-columns: 96px 52px 130px minmax(110px, 1fr) minmax(160px, 2fr) minmax(90px, 1fr);
+  grid-template-columns: 84px 44px 112px minmax(80px, 1fr) minmax(100px, 2fr) minmax(70px, 1fr);
   gap: 12px;
   align-items: center;
   padding: 10px 8px;
@@ -2709,7 +2712,7 @@ details.fold > .card > h3 {
 }
 .spreadrow {
   display: grid;
-  grid-template-columns: minmax(120px, 1.2fr) minmax(60px, 2fr) auto 40px;
+  grid-template-columns: minmax(84px, 1.2fr) minmax(40px, 2fr) auto 36px;
   align-items: center;
   gap: 10px;
   font-size: 14px;
@@ -3924,9 +3927,15 @@ div.navgroup {
 }
 .cmdgroups {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
   gap: 14px;
   align-items: start;
+}
+.cmdgroup {
+  /* a grid card is as wide as its longest line unless told otherwise: keep long descriptions inside the card */
+  min-width: 0;
+  /* the card is a grid too: its one column may shrink below the longest description, which then ends in "…" */
+  grid-template-columns: minmax(0, 1fr);
 }
 .cmdgroup h2 {
   display: flex;

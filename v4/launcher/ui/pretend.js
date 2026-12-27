@@ -2763,6 +2763,19 @@
       return {
         commands: [
           {
+            name: 'migrate',
+            about: 'Move from Carl-bot, MEE6, Dyno, YAGPDB and others without setting everything up again (admins)',
+            module: 'core',
+            module_name: 'Always on',
+            discord: '/migrate',
+            own_popup: false,
+            fields: [],
+            subs: [
+              { name: 'from', about: 'Bring settings over from another bot', fields: [] },
+              { name: 'check', about: 'See what would come over', fields: [] },
+            ],
+          },
+          {
             name: 'balance',
             about: 'See your coins',
             module: 'economy',

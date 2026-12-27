@@ -3075,7 +3075,14 @@ impl Bot {
         serde_json::json!({ "commands": list })
     }
     fn module_name(&self, id: &str) -> String {
-        MODULES.iter().find(|m| m.id == id).map(|m| m.name.to_string()).unwrap_or_else(|| id.to_string())
+        // the commands that belong to no module (help, setup, whatsnew...) are always there
+        MODULES.iter().find(|m| m.id == id).map(|m| m.name.to_string()).unwrap_or_else(|| {
+            if id == "core" {
+                "Always on".into()
+            } else {
+                id.to_string()
+            }
+        })
     }
     /// Runs a command from the launcher as the bot's owner, with the answers typed into its boxes. Returns what it
     /// said (in plain text) and whatever it wants done in Discord.
