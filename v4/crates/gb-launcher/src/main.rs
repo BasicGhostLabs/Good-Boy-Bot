@@ -524,6 +524,18 @@ fn ticket_transcript(bots: Held, guild: String, number: i64, html: Option<bool>)
     desk.ticket_transcript(&guild, number, html.unwrap_or(true))
 }
 #[tauri::command]
+fn case_by_hand(bots: Held, guild: String, spec: Value) -> Result<Value, String> {
+    bots.current().case_by_hand(&guild, &spec, None)
+}
+#[tauri::command]
+fn ticket_by_hand(bots: Held, guild: String, spec: Value) -> Result<Value, String> {
+    bots.current().ticket_by_hand(&guild, &spec, None)
+}
+#[tauri::command]
+fn ticket_file(bots: Held, guild: String, number: i64, stored: String) -> Result<Value, String> {
+    bots.current().ticket_file(&guild, number, &stored)
+}
+#[tauri::command]
 fn ticket_view(bots: Held, guild: String, number: i64) -> Result<Value, String> {
     let desk = bots.current();
     desk.ticket_view(&guild, number)
@@ -962,6 +974,9 @@ fn main() {
             setting_set,
             off_channels_set,
             ticket_view,
+            ticket_file,
+            case_by_hand,
+            ticket_by_hand,
             ticket_transcript,
             commands_view,
             custom_commands,

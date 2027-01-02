@@ -271,6 +271,7 @@ const LOOKS: &[&str] = &[
     "cases",
     "tickets",
     "ticket_view",
+    "ticket_file",
     "ticket_transcript",
     "economy",
     "members_lookup",
@@ -304,7 +305,16 @@ const LOOKS: &[&str] = &[
     "music_api",
 ];
 /// All that ticket staff (who do not manage the server) may ask for: the tickets, and what the page needs to start.
-const STAFF_CALLS: &[&str] = &["overview", "servers", "tickets", "ticket_view", "ticket_transcript", "ticket_action"];
+const STAFF_CALLS: &[&str] = &[
+    "overview",
+    "servers",
+    "tickets",
+    "ticket_view",
+    "ticket_file",
+    "ticket_transcript",
+    "ticket_action",
+    "ticket_by_hand",
+];
 
 fn text(a: &Value, k: &str) -> Result<String, String> {
     a.get(k).and_then(Value::as_str).map(str::to_string).ok_or_else(|| format!("Missing \"{k}\"."))
@@ -513,6 +523,9 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
             )
             .map(|s| json!(s)),
         "ticket_view" => desk.ticket_view(&g()?, int(a, "number").ok_or("Missing \"number\".")?),
+        "case_by_hand" => desk.case_by_hand(&g()?, &a["spec"], Some((who.user.as_str(), who.name.as_str()))),
+        "ticket_by_hand" => desk.ticket_by_hand(&g()?, &a["spec"], Some((who.user.as_str(), who.name.as_str()))),
+        "ticket_file" => desk.ticket_file(&g()?, int(a, "number").ok_or("Missing \"number\".")?, &text(a, "stored")?),
         "ticket_transcript" => desk.ticket_transcript(
             &g()?,
             int(a, "number").ok_or("Missing \"number\".")?,

@@ -4742,3 +4742,25 @@ html[data-motion='less'] .nfixes {
   background: var(--field);
   color: var(--bad);
 }
+
+/* Ticket files: pictures sent in a ticket, shown small, bigger on a click */
+.tfiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  align-items: flex-start;
+}
+.tpic {
+  max-width: 220px;
+  max-height: 160px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  cursor: zoom-in;
+  background: var(--field);
+}
+.tpic.big {
+  max-width: 100%;
+  max-height: 70vh;
+  cursor: zoom-out;
+}

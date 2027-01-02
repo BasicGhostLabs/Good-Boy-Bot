@@ -278,5 +278,9 @@ fn grammar(v: &serde_json::Value) -> serde_json::Value {
     });
     let after_dot = regex::Regex::new(r" · ([a-z])").unwrap();
     let t = after_dot.replace_all(&t, |c: &regex::Captures| format!(" · {}", c[1].to_uppercase()));
-    serde_json::Value::String(t.into_owned())
+    // files are "Attached:" (no emoji), and pictures kept for the ticket are shown inside the page
+    let t = t
+        .replace(r#"<div class="att">📎 "#, r#"<div class="att">Attached: "#)
+        .replace(".att{font-size:13px;margin-top:4px}a{", ".att{font-size:13px;margin-top:4px}.msg img.pic{width:auto;height:auto;max-width:100%;max-height:420px;border-radius:6px;display:block}a{");
+    serde_json::Value::String(t)
 }

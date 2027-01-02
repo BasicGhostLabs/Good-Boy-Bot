@@ -1726,6 +1726,40 @@ impl Desk {
         json!({ "version": gb_core::botnews::VERSION, "sections": list })
     }
     /// A ticket's transcript as a file: {file, content}. `html`: the styled page; otherwise plain text.
+    /// Adds a moderation case by hand, for something that happened while the bot was off. Works with the bot off.
+    pub fn case_by_hand(&self, guild: &str, spec: &Value, actor: Option<(&str, &str)>) -> Result<Value, String> {
+        let by = actor.map(|(id, name)| (Some(id), name)).unwrap_or((None, "the bot's owner"));
+        let entry = self.bot()?.case_by_hand(guild, spec, by, Self::now_ms())?;
+        Ok(
+            json!({ "said": format!("Added case #{} to {}'s record.", entry["id"], entry["targetTag"].as_str().unwrap_or("their")), "case": entry }),
+        )
+    }
+    /// Adds a ticket by hand, with up to 10 files sent as {name, data (base64)}. Works with the bot off.
+    pub fn ticket_by_hand(&self, guild: &str, spec: &Value, actor: Option<(&str, &str)>) -> Result<Value, String> {
+        use base64::Engine as _;
+        let by = actor.map(|(id, name)| (Some(id), name)).unwrap_or((None, "the bot's owner"));
+        let mut files = Vec::new();
+        for f in spec["files"].as_array().into_iter().flatten().take(11) {
+            let name = f["name"].as_str().unwrap_or("file").to_string();
+            let data = base64::engine::general_purpose::STANDARD
+                .decode(f["data"].as_str().unwrap_or(""))
+                .map_err(|_| format!("{name} could not be read."))?;
+            files.push((name, data));
+        }
+        let number = self.bot()?.ticket_by_hand(guild, spec, by, &files, Self::now_ms())?;
+        Ok(json!({ "said": format!("Added ticket #{number}."), "number": number }))
+    }
+    /// A file kept for a ticket, such as a picture sent as evidence: its name, its type and its bytes (base64), so
+    /// the dashboard can show it, even after the ticket closed.
+    pub fn ticket_file(&self, guild: &str, number: i64, stored: &str) -> Result<Value, String> {
+        use base64::Engine as _;
+        let (name, bytes) = self
+            .bot()?
+            .ticket_file(guild, number, stored)
+            .ok_or("That file was not kept (the bot may have been off, or it was too big).")?;
+        let mime = gb_core::tickets::image_mime(&name).unwrap_or("application/octet-stream");
+        Ok(json!({ "name": name, "mime": mime, "data": base64::engine::general_purpose::STANDARD.encode(bytes) }))
+    }
     pub fn ticket_transcript(&self, guild: &str, number: i64, html: bool) -> Result<Value, String> {
         let (file, content) = self
             .bot()?

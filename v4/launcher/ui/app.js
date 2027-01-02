@@ -2048,6 +2048,7 @@
     unban: 'Unban',
     purge: 'Bulk delete',
     automod: 'AutoMod',
+    note: 'Note',
   };
   const CASE_DOT = { warn: 'warn', timeout: 'warn', kick: 'bad', ban: 'bad', automod: 'info' };
   // people are shown by name, never by number: names are asked for once and kept
@@ -2495,6 +2496,178 @@
       reason.focus();
     };
     return card;
+  }
+  // Records added by hand, for what happened while the bot was off
+  /** A member from the list, or a pasted user ID (for someone who already left or was banned). */
+  function memberOrId(guild, label) {
+    const pick = memberPicker(guild, label);
+    const raw = h('input', {
+      type: 'text',
+      inputmode: 'numeric',
+      placeholder: 'Or paste their user ID',
+      'aria-label': `${label}: user ID`,
+    });
+    const typed = h('input', {
+      type: 'text',
+      maxlength: 80,
+      placeholder: 'Their name (optional)',
+      'aria-label': `${label}: name`,
+    });
+    const pasted = () => raw.value.trim();
+    return {
+      el: h('div', { class: 'stack tight' }, pick.el, h('div', { class: 'grid2' }, raw, typed)),
+      id: () => pick.id() || pasted() || null,
+      name: () => pick.name() || typed.value.trim() || null,
+      clear: () => {
+        pick.clear();
+        raw.value = '';
+        typed.value = '';
+      },
+    };
+  }
+  /** A date and time box, set to now. Gives milliseconds. */
+  function whenBox(label) {
+    const el = h('input', { type: 'datetime-local', 'aria-label': label });
+    const now = new Date();
+    now.setSeconds(0, 0);
+    el.value = new Date(now.getTime() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    el.max = el.value;
+    return { el, ms: () => (el.value ? new Date(el.value).getTime() : null) };
+  }
+  function handCaseForm(guild, after) {
+    const f = (label, el, hint) =>
+      h('div', { class: 'field' }, h('label', {}, label), el, hint ? h('p', { class: 'muted small' }, hint) : null);
+    const kind = h(
+      'select',
+      { 'aria-label': 'What happened' },
+      [
+        ['warn', 'Warning'],
+        ['timeout', 'Timeout'],
+        ['kick', 'Kick'],
+        ['ban', 'Ban'],
+        ['note', 'Note'],
+      ].map(([v, l]) => h('option', { value: v }, l)),
+    );
+    const member = memberOrId(guild, 'Member');
+    const at = whenBox('When it happened');
+    const reason = h('textarea', { rows: 2, maxlength: 1000, placeholder: 'What happened, for their record' });
+    const go = h('button', { class: 'btn', type: 'button' }, 'Add to their record');
+    go.addEventListener('click', () => {
+      if (!member.id()) {
+        toast('Pick the member, or paste their user ID.', true);
+        return;
+      }
+      busy(go, async () => {
+        const r = await call('case_by_hand', {
+          guild,
+          spec: {
+            kind: kind.value,
+            member: member.id(),
+            member_name: member.name(),
+            reason: reason.value,
+            at: at.ms(),
+          },
+        });
+        toast(r.said);
+        reason.value = '';
+        member.clear();
+        after();
+      });
+    });
+    return h(
+      'div',
+      { class: 'stack' },
+      h(
+        'p',
+        { class: 'muted small' },
+        'For something that happened while the bot was off, like a warning given by hand or a ban done in Discord. This works with the bot off. It is only written down: nothing is done to the member, and no one is messaged. A hand-added warning counts toward the strike ladder.',
+      ),
+      h('div', { class: 'grid2' }, f('What happened', kind), f('When', at.el)),
+      f('Member', member.el),
+      f('Reason', reason),
+      h('div', { class: 'btns' }, go),
+    );
+  }
+  const readFile = (file) =>
+    new Promise((ok, bad) => {
+      const r = new FileReader();
+      r.onload = () => ok(String(r.result).split(',')[1] || '');
+      r.onerror = () => bad(new Error(`${file.name} could not be read.`));
+      r.readAsDataURL(file);
+    });
+  function handTicketForm(guild, after) {
+    const f = (label, el, hint) =>
+      h('div', { class: 'field' }, h('label', {}, label), el, hint ? h('p', { class: 'muted small' }, hint) : null);
+    const kind = h('select', { 'aria-label': 'Kind of ticket' });
+    call('ticket_kinds', { guild })
+      .then((r) => kind.replaceChildren(...(r.kinds || []).map((k) => h('option', { value: k.id }, k.label))))
+      .catch(() => {});
+    const opener = memberOrId(guild, 'Who opened it');
+    const about = memberOrId(guild, 'Who it was about');
+    const aboutRow = f('Who it was about (optional)', about.el);
+    const opened = whenBox('When it was opened');
+    const closed = whenBox('When it was closed');
+    const what = h('textarea', { rows: 3, maxlength: 1000, placeholder: 'What the member said or asked' });
+    const resolution = h('textarea', { rows: 2, maxlength: 1000, placeholder: 'How staff resolved it' });
+    const files = h('input', { type: 'file', multiple: true, 'aria-label': 'Pictures or files' });
+    const go = h('button', { class: 'btn', type: 'button' }, 'Add the ticket');
+    go.addEventListener('click', () => {
+      if (!opener.id()) {
+        toast('Pick who opened it, or paste their user ID.', true);
+        return;
+      }
+      const list = [...files.files];
+      if (list.length > 10) {
+        toast('Up to 10 files.', true);
+        return;
+      }
+      if (list.reduce((a, x) => a + x.size, 0) > 10 * 1024 * 1024) {
+        toast('The files add up to more than 10 MB. Add fewer, or smaller ones.', true);
+        return;
+      }
+      busy(go, async () => {
+        const sent = [];
+        for (const x of list) sent.push({ name: x.name, data: await readFile(x) });
+        const r = await call('ticket_by_hand', {
+          guild,
+          spec: {
+            kind: kind.value,
+            opener: opener.id(),
+            opener_name: opener.name(),
+            about: about.id(),
+            about_name: about.name(),
+            what: what.value,
+            resolution: resolution.value,
+            opened_at: opened.ms(),
+            closed_at: closed.ms(),
+            files: sent,
+          },
+        });
+        toast(r.said);
+        what.value = '';
+        resolution.value = '';
+        files.value = '';
+        opener.clear();
+        about.clear();
+        after();
+      });
+    });
+    return h(
+      'div',
+      { class: 'stack' },
+      h(
+        'p',
+        { class: 'muted small' },
+        'For a ticket handled while the bot was off, in DMs or a channel made by hand. It goes into the list as closed, with its pictures, and is in its saved transcript. This works with the bot off.',
+      ),
+      h('div', { class: 'grid2' }, f('Kind of ticket', kind), f('Who opened it', opener.el)),
+      aboutRow,
+      h('div', { class: 'grid2' }, f('Opened', opened.el), f('Closed', closed.el)),
+      f('What it was about', what),
+      f('How it was resolved', resolution),
+      f('Pictures or files (optional)', files, 'Up to 10 files, 10 MB in all.'),
+      h('div', { class: 'btns' }, go),
+    );
   }
   // The moderation log: numbers, a month at a glance, who acts and who gets acted on, and every case in full
   const KIND_COLOUR = {
@@ -3143,11 +3316,28 @@
         h('div', { class: 'two' }, modsCard, membersCard),
         logCard,
         formBox,
+        h(
+          'details',
+          { class: 'card fold' },
+          h(
+            'summary',
+            {},
+            h('h3', {}, 'Add a case by hand'),
+            h('span', { class: 'muted small' }, 'For what happened while the bot was off'),
+          ),
+          handCaseForm(guild, () => draw()),
+        ),
       ];
     });
   }
 
-  const CLOSED = { staff: 'Closed by staff', opener: 'Closed by the member', idle: 'Closed for being quiet' };
+  const CLOSED = {
+    staff: 'Closed by staff',
+    opener: 'Closed by the member',
+    idle: 'Closed for being quiet',
+    'by-hand': 'Added by hand',
+    'no-notes': 'Channel deleted',
+  };
   const span = (ms) => {
     const m = Math.round(ms / 60000);
     return m < 1 ? 'under a minute' : m < 60 ? `${m} min` : `${Math.round(m / 60)} h`;
@@ -3463,7 +3653,7 @@
                         m.deleted ? h('span', { class: 'muted small' }, 'deleted') : null,
                       ),
                       h('div', { class: 'msgtext' }, m.text || (m.files.length ? '' : '…')),
-                      m.files.length ? h('div', { class: 'muted small' }, `Files: ${m.files.join(', ')}`) : null,
+                      m.files.length ? ticketFiles(guild, t.number, m.files) : null,
                     ),
                   )
                 : [
@@ -3725,6 +3915,17 @@
             r.total > r.tickets.length
               ? h('p', { class: 'muted small' }, `Showing the newest ${r.tickets.length} of ${r.total}.`)
               : null,
+          ),
+          h(
+            'details',
+            { class: 'card fold' },
+            h(
+              'summary',
+              {},
+              h('h3', {}, 'Add a ticket by hand'),
+              h('span', { class: 'muted small' }, 'For a ticket handled while the bot was off'),
+            ),
+            handTicketForm(guild, () => draw()),
           ),
         ];
       },
@@ -7349,6 +7550,41 @@
       }
     }
     load();
+    return box;
+  }
+
+  // A ticket message's files: pictures are shown (even after the ticket closed, from the copy the bot kept), and
+  // any file can be saved. A file the bot didn't keep (it was off, or the file was too big) shows its name only.
+  function ticketFiles(guild, number, files) {
+    const box = h('div', { class: 'tfiles' });
+    for (const f of files) {
+      const file = typeof f === 'string' ? { name: f } : f;
+      if (!file.stored) {
+        box.append(h('span', { class: 'muted small' }, `${file.name} (not kept)`));
+        continue;
+      }
+      const get = () => call('ticket_file', { guild, number, stored: file.stored });
+      if (file.image) {
+        const img = h('img', { class: 'tpic', alt: file.name, title: `${file.name} (click to make it bigger)` });
+        img.addEventListener('click', () => img.classList.toggle('big'));
+        get()
+          .then((r) => (img.src = `data:${r.mime};base64,${r.data}`))
+          .catch(() => img.replaceWith(h('span', { class: 'muted small' }, `${file.name} (not kept)`)));
+        box.append(img);
+      } else {
+        const save = h('button', { class: 'btn quiet small', type: 'button' }, `Save ${file.name}`);
+        save.addEventListener('click', () =>
+          busy(save, async () => {
+            const r = await get();
+            const a = h('a', { href: `data:${r.mime};base64,${r.data}`, download: r.name });
+            document.body.append(a);
+            a.click();
+            a.remove();
+          }),
+        );
+        box.append(save);
+      }
+    }
     return box;
   }
 

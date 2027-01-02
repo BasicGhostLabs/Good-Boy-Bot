@@ -2589,8 +2589,12 @@
             id: 'a',
             author: t.opener,
             bot: false,
-            text: 'Hi, I need some help with this. Can someone look?',
-            files: [],
+            text: 'Hi, I need some help with this. Here is what they sent me.',
+            files: [
+              { name: 'screenshot.png', stored: 'a-0-screenshot.png', size: 48213, image: true },
+              { name: 'chat-log.txt', stored: 'a-1-chat-log.txt', size: 812, image: false },
+              { name: 'video.mp4', stored: null, size: 90000000, image: false },
+            ],
             at: t.opened_at + 1000,
             deleted: false,
           },
@@ -2605,6 +2609,68 @@
           },
         ]).map((m) => Object.assign({}, m, { author: m.author })),
       };
+    },
+    ticket_file: async ({ stored }) => {
+      await wait(80);
+      if (stored.endsWith('.png')) {
+        // a small drawn "screenshot"
+        const c = document.createElement('canvas');
+        c.width = 480;
+        c.height = 270;
+        const x = c.getContext('2d');
+        x.fillStyle = '#313338';
+        x.fillRect(0, 0, 480, 270);
+        x.fillStyle = '#f23f43';
+        x.font = 'bold 22px sans-serif';
+        x.fillText('@everyone FREE NITRO >> bit.ly/...', 24, 130);
+        return { name: 'screenshot.png', mime: 'image/png', data: c.toDataURL('image/png').split(',')[1] };
+      }
+      return { name: 'chat-log.txt', mime: 'application/octet-stream', data: btoa('12:01 spammer: free nitro\n') };
+    },
+    case_by_hand: async ({ spec }) => {
+      await wait(150);
+      if (!spec.member) throw new Error('Pick the member, or paste their user ID (right-click them > Copy User ID).');
+      if (!String(spec.reason || '').trim()) throw new Error("Say what happened: it's kept on their record.");
+      const id = Math.max(...CASES.map((c) => c.id)) + 1;
+      const c = {
+        id,
+        type: spec.kind,
+        targetId: spec.member,
+        targetTag: spec.member_name || 'a member',
+        modId: 'me',
+        reason: spec.reason.trim(),
+        at: spec.at,
+        notes: 'Added by hand by Mod Maya (Good Boy was off when it happened).',
+        byHand: true,
+      };
+      CASES.unshift(c);
+      CASES.sort((a, b) => b.at - a.at);
+      return { said: `Added case #${id} to ${c.targetTag}'s record.`, case: c };
+    },
+    ticket_by_hand: async ({ spec }) => {
+      await wait(200);
+      if (!spec.opener) throw new Error('Pick who opened it, or paste their user ID.');
+      if (!String(spec.what || '').trim()) throw new Error('Say what the ticket was about.');
+      if (!String(spec.resolution || '').trim())
+        throw new Error('Say how it was resolved: it is kept in the staff log.');
+      const number = Math.max(...TK().map((t) => t.number)) + 1;
+      TK().unshift({
+        number,
+        open: false,
+        channel: 'by-hand-' + number,
+        opener: { id: spec.opener, name: spec.opener_name || 'a member' },
+        about: spec.about || spec.about_name ? { id: spec.about, name: spec.about_name || 'a member' } : null,
+        severity: { id: 'normal', label: '🔵 normal', rank: 1 },
+        category: spec.kind,
+        category_label: spec.kind,
+        opened_at: spec.opened_at,
+        closed_at: spec.closed_at,
+        kind: 'by-hand',
+        resolution: spec.resolution.trim(),
+        first_response_ms: null,
+        claimed_by: { id: 'me', name: 'Mod Maya' },
+      });
+      return { said: `Added ticket #${number}.`, number };
     },
     ticket_action: async ({ number, what, text }) => {
       await wait(150);

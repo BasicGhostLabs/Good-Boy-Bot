@@ -12,6 +12,7 @@ Happy New Year! This update is mostly for server staff, with a few fixes for eve
 - Music bots now wear Good Boy's profile picture, not just its name.
 - A new look for Good Boy's messages: its own icons, a drawn banner for `/balance`, level-ups and giveaways, and a simpler music player.
 - Songs start faster and no longer get stuck loading.
+- Counting keeps going when Good Boy is offline. When it comes back, it picks up from the last right number you counted. A wrong number from that time doesn't reset the count; whoever sent it gets a DM saying it didn't count.
 <!-- /members -->
 
 ### SERVER SETUP IN THE DASHBOARD
@@ -26,6 +27,18 @@ Happy New Year! This update is mostly for server staff, with a few fixes for eve
   - **Reaction roles**: paste a message's link, pick an emoji and a role, and Good Boy adds the reaction for you.
   - **Counters**: channels whose names show a live number, like members, people online or boosts.
 - The same safety checks as the commands apply. Good Boy won't hand out roles with powerful permissions or roles above its own.
+
+### FOR WHEN GOOD BOY IS OFFLINE
+- Staff can add records by hand on the dashboard, for things that happened while Good Boy was off. This works with the bot off.
+  - **Add a case by hand** on the Moderation page: a warning, timeout, kick, ban or note, with the member (picked, or a pasted user ID for someone who left), the reason and when it happened.
+  - A hand-added case is only written down. Nothing is done to the member and no one is messaged. It is marked as added by hand, and a hand-added warning counts toward the strike ladder.
+  - **Add a ticket by hand** on the Tickets page: who opened it, what kind, who it was about, what happened, how it was resolved, when it was opened and closed, and up to 10 pictures or files.
+  - A hand-added ticket shows in the list as closed, with a number of its own, and its pictures are in the dashboard and in its saved transcript.
+- Counting and word chains carry on from what members posted while Good Boy was off.
+  - When it comes back, Good Boy reads up to 500 messages posted since the last move it counted and follows the game by the usual rules.
+  - Wrong moves from that time are skipped instead of breaking the game, since nobody was there to say so. Each person who made one gets one DM listing theirs.
+  - Moves that counted earn their XP and count toward saves, as if Good Boy had been there.
+  - A math round that was going on is left alone.
 
 ### NEW LOOK IN DISCORD
 - Good Boy's messages use its own icons instead of standard emoji. Messages your server writes itself (`/say`, tags, welcomes, role menus and automations) keep their own emoji.
@@ -60,6 +73,11 @@ Happy New Year! This update is mostly for server staff, with a few fixes for eve
 - Removed copying data from Good Boy version 3: the From version 3 page, the Settings button that copied it again, and the first-run step that offered it.
 
 ### FIXES
+- Pictures members send in tickets, like screenshots for a report, can be seen on the dashboard. The ticket view used to list only the file names.
+  - Pictures show in the ticket's conversation. Press one to see it bigger. Other files have a **Save** button.
+  - Saved HTML transcripts have the pictures inside them, so they still show after the ticket closes and Discord's links expire (up to 20 MB of pictures).
+  - Transcripts Good Boy sends when a ticket closes have the pictures inside too (up to 7 MB).
+  - Files each server keeps for its tickets are now in a folder of their own, so two servers can't mix up ticket numbers. Files kept before this update are still found.
 - Every text box, menu and switch is readable in every theme. Light themes used to make some boxes unreadable.
 - Discord no longer says "This command is outdated". Good Boy only sends its commands to Discord when they change, instead of on every start.
 - Music bots added to Good Boy have their own old commands cleared, in every server, so only Good Boy's commands show.

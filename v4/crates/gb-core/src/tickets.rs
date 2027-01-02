@@ -262,6 +262,33 @@ pub struct Tickets<'a> {
     pub guild: &'a str,
 }
 impl Tickets<'_> {
+    /// Where a ticket's files are kept, inside the bot's data folder (each server has its own, so two servers'
+    /// ticket #5 never share one).
+    pub fn files_dir(&self, number: i64) -> String {
+        format!("tickets/{}/{number}", self.guild)
+    }
+    /// A file kept for one of this server's tickets, found by the name it was kept under: (its name, where it is).
+    /// Only files the ticket's archive lists are given, so no other file can be asked for. Files kept before 4.6.0
+    /// are in the older shared folder.
+    pub fn kept_file(
+        &self,
+        data_dir: &std::path::Path,
+        number: i64,
+        stored: &str,
+    ) -> Option<(String, std::path::PathBuf)> {
+        let thread = self.launcher_thread(number)?;
+        let name = thread["messages"]
+            .as_array()?
+            .iter()
+            .flat_map(|m| m["files"].as_array().cloned().unwrap_or_default())
+            .find(|f| f["stored"] == stored)?["name"]
+            .as_str()?
+            .to_string();
+        [data_dir.join(self.files_dir(number)).join(stored), data_dir.join(format!("tickets/{number}")).join(stored)]
+            .into_iter()
+            .find(|p| p.is_file())
+            .map(|p| (name, p))
+    }
     fn data(&self) -> Data<'_> {
         Data { db: self.db, guild: self.guild, module: MODULE }
     }
@@ -874,6 +901,118 @@ impl Tickets<'_> {
                 Some(Action::Edit { channel: channel.into(), message: message.into(), card })
             })
             .collect()
+    }
+
+    // Tickets added by hand
+    /// A ticket added by hand on the dashboard, for one handled while Good Boy was off (in DMs, or in a channel
+    /// staff made themselves). It goes straight into the history as closed, with what happened, how it ended, and
+    /// any pictures or files (kept like a ticket's own, so they show in the dashboard and in its transcript).
+    /// `spec`: opener, opener_name, kind, about (optional), about_name, what, resolution, opened_at, closed_at (ms).
+    /// `files`: (name, bytes), up to 10, 25 MB each. Gives the new ticket's number.
+    pub fn add_by_hand(
+        &self,
+        spec: &Value,
+        by: (Option<&str>, &str),
+        files: &[(String, Vec<u8>)],
+        data_dir: &std::path::Path,
+        now: i64,
+    ) -> Result<i64, String> {
+        let s = |k: &str| spec[k].as_str().map(str::trim).filter(|v| !v.is_empty());
+        let is_id = |v: &str| (15..=21).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_digit());
+        let opener = s("opener").filter(|o| is_id(o)).ok_or("Pick who opened it, or paste their user ID.")?;
+        let cat = self.cat(s("kind").unwrap_or("")).ok_or("Pick the kind of ticket.")?;
+        let what = s("what").ok_or("Say what the ticket was about.")?;
+        let resolution = s("resolution").ok_or("Say how it was resolved: it is kept in the staff log.")?;
+        let opened = spec["opened_at"].as_i64().ok_or("Pick when it was opened.")?;
+        let closed = spec["closed_at"].as_i64().unwrap_or(opened);
+        if opened < 1_420_070_400_000 || opened > now + 60_000 {
+            return Err("Pick when it was opened (not in the future).".into());
+        }
+        if closed < opened || closed > now + 60_000 {
+            return Err("It can't be closed before it was opened, or in the future.".into());
+        }
+        if files.len() > 10 {
+            return Err("Up to 10 files.".into());
+        }
+        if let Some((n, _)) = files.iter().find(|(_, b)| b.len() as u64 > MAX_FILE) {
+            return Err(format!("{n} is over 25 MB."));
+        }
+        let about = s("about").filter(|a| is_id(a));
+        let seen = self.db.seen();
+        let opener_name = s("opener_name").map(str::to_string).unwrap_or_else(|| seen.name_or(self.guild, opener));
+        let about_name = s("about_name").map(str::to_string).or_else(|| about.map(|a| seen.name_or(self.guild, a)));
+        let number = self.data().next("counter");
+        let t = json!({
+            "number": number, "opener": opener, "openerTag": opener_name, "type": cat.id, "category": cat.id,
+            "typeLabel": cat.label, "priority": cat.urgency, "createdAt": opened, "status": "closed",
+            "claimedBy": by.0, "answers": [{ "q": "What happened", "a": short(what, 1000) }],
+            "report": (about.is_some() || about_name.is_some()).then(|| json!({ "id": about, "name": about_name })),
+            "byHand": true,
+        });
+        // no channel: it was never a ticket channel
+        let channel = format!("by-hand-{number}");
+        let store = self.db.get();
+        store.history_ensure(self.guild, &t, &channel).map_err(|e| e.to_string())?;
+        let _ = store.history_details(self.guild, &t);
+        let note = format!("Added by hand by {} (Good Boy was off when it was handled).", by.1);
+        store
+            .history_close(
+                self.guild,
+                &t,
+                &channel,
+                &Closing {
+                    at: closed,
+                    by: by.0,
+                    kind: "by-hand",
+                    resolution: Some(resolution),
+                    notes: Some(&note),
+                    ..Default::default()
+                },
+            )
+            .map_err(|e| e.to_string())?;
+        // the archive: what happened, from the opener, with the files; and how it ended, from staff
+        let dir = data_dir.join(self.files_dir(number));
+        let mut kept = Vec::new();
+        if !files.is_empty() {
+            std::fs::create_dir_all(&dir).map_err(|e| format!("The files could not be kept: {e}"))?;
+        }
+        for (k, (name, bytes)) in files.iter().enumerate() {
+            let name = safe_name(name);
+            let stored = format!("hand-{number}-{k}-{name}");
+            std::fs::write(dir.join(&stored), bytes).map_err(|e| format!("The files could not be kept: {e}"))?;
+            kept.push(json!({ "name": name, "stored": stored, "size": bytes.len() }));
+        }
+        let _ = store.archive_put(
+            self.guild,
+            number,
+            &format!("hand-{number}-a"),
+            &channel,
+            Some(opener),
+            &opener_name,
+            None,
+            false,
+            what,
+            &json!([]),
+            &json!(kept),
+            opened,
+        );
+        let _ = store.archive_put(
+            self.guild,
+            number,
+            &format!("hand-{number}-b"),
+            &channel,
+            by.0,
+            by.1,
+            None,
+            false,
+            &format!("Resolved: {resolution}\n{note}"),
+            &json!([]),
+            &json!([]),
+            closed,
+        );
+        drop(store);
+        self.bump("closed");
+        Ok(number)
     }
 
     // The button editor on the dashboard
@@ -1964,13 +2103,25 @@ impl Tickets<'_> {
     pub fn launcher_thread(&self, number: i64) -> Option<Value> {
         let ticket = self.launcher_rows().into_iter().find(|t| t["number"].as_i64() == Some(number))?;
         let messages: Vec<Value> = self.db.get().archive_messages(self.guild, number, 300).unwrap_or_default().into_iter().map(|m| {
-            let files: Vec<String> = serde_json::from_str::<Value>(&m.attachments).ok().and_then(|v| v.as_array().map(|a| a.iter().filter_map(|f| f["name"].as_str().or(f["filename"].as_str()).map(str::to_string)).collect())).unwrap_or_default();
+            let files: Vec<Value> = serde_json::from_str::<Value>(&m.attachments).ok().and_then(|v| v.as_array().map(|a| a.iter().filter_map(|f| {
+                let name = f["name"].as_str().or(f["filename"].as_str())?;
+                Some(json!({ "name": name, "stored": f["stored"], "size": f["size"], "image": image_mime(name).is_some() }))
+            }).collect())).unwrap_or_default();
             json!({ "id": m.id, "author": { "id": m.author_id, "name": m.author_name }, "bot": m.bot, "text": m.content, "files": files, "at": m.at, "deleted": m.deleted })
         }).collect();
         Some(json!({ "ticket": ticket, "messages": messages }))
     }
     /// The transcript file for the dashboard's Save button, as text or as Good Boy's HTML page: (file name, contents).
-    pub fn launcher_transcript(&self, number: i64, html: bool, guild_name: &str) -> Option<(String, String)> {
+    /// With `data_dir`, pictures kept for the ticket are put inside the HTML page, so they can still be seen after
+    /// the ticket closed (up to 20 MB of them; the rest are listed by name).
+    pub fn launcher_transcript(
+        &self,
+        number: i64,
+        html: bool,
+        guild_name: &str,
+        data_dir: Option<&std::path::Path>,
+    ) -> Option<(String, String)> {
+        let mut budget: usize = 20 << 20;
         let thread = self.launcher_thread(number)?;
         let t = &thread["ticket"];
         let msgs: Vec<TranscriptMsg> = thread["messages"]
@@ -1993,7 +2144,21 @@ impl Tickets<'_> {
                         files: m["files"]
                             .as_array()
                             .map(|f| {
-                                f.iter().filter_map(|n| n.as_str()).map(|n| (n.to_string(), String::new())).collect()
+                                f.iter()
+                                    .filter_map(|x| {
+                                        let name = x["name"].as_str()?.to_string();
+                                        let pic = (html && x["image"] == true)
+                                            .then(|| self.kept_file(data_dir?, number, x["stored"].as_str()?))
+                                            .flatten()
+                                            .and_then(|(_, path)| std::fs::read(path).ok())
+                                            .filter(|b| b.len() <= budget)
+                                            .map(|b| {
+                                                budget -= b.len();
+                                                picture_uri(&name, &b)
+                                            });
+                                        Some((name, pic.unwrap_or_default()))
+                                    })
+                                    .collect()
                             })
                             .unwrap_or_default(),
                         boxes: Vec::new(),
@@ -2513,7 +2678,7 @@ impl Tickets<'_> {
                 text.push_str(&format!("\nCould not keep: {}", missed.join(", ")));
             }
             out.push(Action::KeepFiles {
-                dir: format!("tickets/{}", t["number"].as_i64().unwrap_or(0)),
+                dir: self.files_dir(t["number"].as_i64().unwrap_or(0)),
                 files: keep,
                 post: Some((channel.into(), text)),
             });
@@ -2864,7 +3029,7 @@ impl Tickets<'_> {
                         stored: format!("{}-{k}-{}", ev.id, safe_name(name)),
                     })
                     .collect();
-                out.push(Action::KeepFiles { dir: format!("tickets/{number}"), files: keep, post: None });
+                out.push(Action::KeepFiles { dir: self.files_dir(number), files: keep, post: None });
             }
         }
         if ev.author.bot || t["status"] != "open" {
@@ -3070,7 +3235,13 @@ fn html_esc(s: &str) -> String {
 pub fn transcript_file(head: &TranscriptHead, msgs: &[TranscriptMsg]) -> (String, Vec<u8>) {
     if head.format == "html" {
         let rows: Vec<String> = msgs.iter().map(|m| {
-            let files: String = m.files.iter().map(|(n, u)| format!(r#"<div class="att">📎 <a href="{}">{}</a></div>"#, html_esc(u), html_esc(n))).collect();
+            let files: String = m.files.iter().map(|(n, u)| if u.starts_with("data:image/") {
+                format!(r#"<div class="att"><a href="{u}" download="{n}"><img class="pic" src="{u}" alt="{n}"></a></div>"#, u = html_esc(u), n = html_esc(n))
+            } else if u.is_empty() {
+                format!(r#"<div class="att">Attached: {}</div>"#, html_esc(n))
+            } else {
+                format!(r#"<div class="att">Attached: <a href="{}">{}</a></div>"#, html_esc(u), html_esc(n))
+            }).collect();
             let boxes: String = m.boxes.iter().map(|t| format!(r#"<div class="box">{}</div>"#, html_esc(t))).collect();
             format!(r#"<div class="msg"><img src="{}" alt=""><div><b>{}</b> <span class="t">{} UTC</span><div class="c">{}</div>{files}{boxes}</div></div>"#, html_esc(m.avatar.as_deref().unwrap_or("")), html_esc(&m.author_tag), iso_minute(m.at_ms), html_esc(&m.content))
         }).collect();
@@ -3090,7 +3261,7 @@ pub fn transcript_file(head: &TranscriptHead, msgs: &[TranscriptMsg]) -> (String
 body{{background:#1e1f22;color:#dbdee1;font:14px system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px}}
 h1{{font-size:20px}}.meta{{color:#949ba4;margin-bottom:16px}}.msg{{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #2b2d31}}
 .msg img{{width:36px;height:36px;border-radius:50%;background:#2b2d31}}.t{{color:#949ba4;font-size:12px}}.c{{white-space:pre-wrap;word-break:break-word}}
-.att{{font-size:13px;margin-top:4px}}a{{color:#00a8fc}}
+.att{{font-size:13px;margin-top:4px}}.msg img.pic{{width:auto;height:auto;max-width:100%;max-height:420px;border-radius:6px;display:block}}a{{color:#00a8fc}}
 .box{{white-space:pre-wrap;border-left:3px solid #5865f2;background:#2b2d31;border-radius:4px;padding:8px 10px;margin-top:6px}}
 .why{{background:#2b2d31;border-radius:8px;padding:12px 16px;margin-bottom:18px}}.why h2{{font-size:15px;margin:0 0 8px}}
 .why dl{{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}}.why dt{{color:#949ba4}}.why dd{{margin:0;white-space:pre-wrap;word-break:break-word}}</style></head><body>
@@ -3120,10 +3291,38 @@ h1{{font-size:20px}}.meta{{color:#949ba4;margin-bottom:16px}}.msg{{display:flex;
         let files = if m.files.is_empty() {
             String::new()
         } else {
-            format!(" {}", m.files.iter().map(|(_, u)| u.as_str()).collect::<Vec<_>>().join(" "))
+            format!(
+                " {}",
+                m.files
+                    .iter()
+                    .map(|(n, u)| if u.is_empty() || u.starts_with("data:") { format!("[{n}]") } else { u.clone() })
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            )
         };
         lines.push(format!("[{}] {}: {}{files}{boxes}", iso_minute(m.at_ms), m.author_tag, m.content));
     }
     lines.push(String::new());
     (format!("ticket-{:03}.txt", head.number), lines.join("\n").into_bytes())
+}
+
+/// The picture type of a file, by its name: png, jpg, gif or webp.
+pub fn image_mime(name: &str) -> Option<&'static str> {
+    let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();
+    Some(match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        _ => return None,
+    })
+}
+/// A picture as a data address, to put inside a transcript page.
+pub fn picture_uri(name: &str, bytes: &[u8]) -> String {
+    use base64::Engine as _;
+    format!(
+        "data:{};base64,{}",
+        image_mime(name).unwrap_or("image/png"),
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    )
 }

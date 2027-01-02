@@ -1395,7 +1395,77 @@ impl Bot {
     }
     /// A ticket's transcript as a file (text or HTML), for the dashboard's Save button.
     pub fn ticket_transcript(&self, guild: &str, number: i64, html: bool) -> Option<(String, String)> {
-        self.tickets(guild).launcher_transcript(number, html, &self.server_name(guild))
+        let dir = self.db.get().path().parent().map(std::path::Path::to_path_buf);
+        self.tickets(guild).launcher_transcript(number, html, &self.server_name(guild), dir.as_deref())
+    }
+    /// A file kept for a ticket (a picture sent as evidence, say), for the dashboard: (its name, its bytes).
+    pub fn ticket_file(&self, guild: &str, number: i64, stored: &str) -> Option<(String, Vec<u8>)> {
+        let dir = self.db.get().path().parent()?.to_path_buf();
+        let (name, path) = self.tickets(guild).kept_file(&dir, number, stored)?;
+        std::fs::read(path).ok().map(|b| (name, b))
+    }
+    /// The counting and word chain channels to catch up on after the bot was off: (channel, the last move counted).
+    pub fn counting_catch_up_from(&self, guild: &str) -> Vec<(String, String)> {
+        if !self.on(guild, counting::MODULE) {
+            return Vec::new();
+        }
+        counting::catch_up_from(&self.db, guild)
+    }
+    /// What was posted in a game channel while the bot was off (see `counting::catch_up`). Moves that counted earn
+    /// their XP as if the bot had been there.
+    pub fn counting_catch_up(
+        &self,
+        guild: &str,
+        channel: &str,
+        missed: &[MessageEvent],
+        roll: &mut dyn FnMut(i64, i64) -> i64,
+    ) -> Vec<Action> {
+        if !self.on(guild, counting::MODULE) {
+            return Vec::new();
+        }
+        let (mut out, counted) = counting::catch_up(&self.db, &self.settings, guild, channel, missed);
+        for k in counted {
+            let ev = &missed[k];
+            if self.runs(guild, levels::MODULE, &ev.place) {
+                out.extend(levels::on_message(&self.db, &self.settings, ev, roll));
+            }
+        }
+        out
+    }
+    /// A moderation case added by hand (see `Mod::add_by_hand`). `by`: who added it (their id, when known) and name.
+    pub fn case_by_hand(
+        &self,
+        guild: &str,
+        spec: &serde_json::Value,
+        by: (Option<&str>, &str),
+        now: i64,
+    ) -> Result<serde_json::Value, String> {
+        let s = |k: &str| spec[k].as_str().unwrap_or("");
+        let at = spec["at"].as_i64().ok_or("Pick when it happened.")?;
+        let name = self.server_name(guild);
+        self.moderation(guild, &name).add_by_hand(
+            s("kind"),
+            s("member"),
+            s("member_name"),
+            by.0,
+            by.1,
+            s("reason"),
+            at,
+            now,
+        )
+    }
+    /// A ticket added by hand (see `Tickets::add_by_hand`). Gives its number.
+    pub fn ticket_by_hand(
+        &self,
+        guild: &str,
+        spec: &serde_json::Value,
+        by: (Option<&str>, &str),
+        files: &[(String, Vec<u8>)],
+        now: i64,
+    ) -> Result<i64, String> {
+        let dir =
+            self.db.get().path().parent().map(std::path::Path::to_path_buf).ok_or("The data folder is unknown.")?;
+        self.tickets(guild).add_by_hand(spec, by, files, &dir, now)
     }
     /// One ticket with its conversation, for the dashboard's ticket view.
     pub fn ticket_thread(&self, guild: &str, number: i64) -> Option<serde_json::Value> {

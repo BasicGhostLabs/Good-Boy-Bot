@@ -2687,6 +2687,54 @@ impl Link {
     fn voice_for(&self, slot: usize) -> &Arc<voice::Voice> {
         self.helper_voices.get(slot).and_then(|v| v.as_ref()).unwrap_or(&self.voice)
     }
+    /// Counting and word chains carry on from what members posted while the bot was off: each game channel is read
+    /// from the last move the bot counted (up to 500 messages), and the bot follows the game from there.
+    async fn catch_up_games(self: Arc<Self>, guild: Id<GuildMarker>) {
+        const MOST: usize = 500;
+        let gid = guild.to_string();
+        for (channel, after) in self.bot.counting_catch_up_from(&gid) {
+            let (Ok(cid), Ok(mut after)) = (channel.parse::<u64>(), after.parse::<u64>()) else { continue };
+            let Some(cid) = Id::<ChannelMarker>::new_checked(cid) else { continue };
+            let mut missed = Vec::new();
+            while missed.len() < MOST {
+                let Some(from) = Id::<twilight_model::id::marker::MessageMarker>::new_checked(after) else { break };
+                let Ok(page) = self.http.channel_messages(cid).after(from).limit(100).await else { break };
+                let Ok(mut list) = page.models().await else { break };
+                if list.is_empty() {
+                    break;
+                }
+                list.sort_by_key(|m| m.id.get());
+                after = list.last().map(|m| m.id.get()).unwrap_or(after);
+                let full = list.len() == 100;
+                for m in list {
+                    let mut author = member_from(&m.author, m.member.as_ref(), guild);
+                    author.perms = self.bot.directory.power_of(&gid, &author.id, &author.roles);
+                    missed.push(MessageEvent {
+                        guild: gid.clone(),
+                        place: self.places.lock().unwrap_or_else(|p| p.into_inner()).place(cid),
+                        author,
+                        id: m.id.to_string(),
+                        text: m.content.clone(),
+                        mentions: m.mentions.len() + m.mention_roles.len(),
+                        mentioned: Vec::new(),
+                        files: Vec::new(),
+                        at_ms: m.timestamp.as_micros() / 1000,
+                    });
+                }
+                if !full {
+                    break;
+                }
+            }
+            if missed.is_empty() {
+                continue;
+            }
+            let actions =
+                self.bot.counting_catch_up(&gid, &channel, &missed, &mut |lo, hi| fastrand::i64(lo..=hi.max(lo)));
+            for action in actions {
+                self.spawn(guild, action);
+            }
+        }
+    }
     fn spawn(self: &Arc<Self>, guild: Id<GuildMarker>, action: Action) {
         let link = self.clone();
         // wait, then ask the bot what to do (a sticky message's quiet moment)
@@ -3833,6 +3881,29 @@ impl Link {
                     .collect(),
             })
             .collect();
+        // pictures go inside an HTML transcript, so they can still be seen once Discord's links run out (up to 7 MB
+        // of them, so the file stays under what a bot may upload)
+        let mut lines = lines;
+        if head.format == "html" {
+            let mut budget: usize = 7 << 20;
+            for line in lines.iter_mut() {
+                for (name, url) in line.files.iter_mut() {
+                    if gb_core::tickets::image_mime(name).is_none() || budget == 0 {
+                        continue;
+                    }
+                    let got = tokio::time::timeout(std::time::Duration::from_secs(15), async {
+                        self.web.get(url.as_str()).send().await.ok()?.error_for_status().ok()?.bytes().await.ok()
+                    })
+                    .await
+                    .ok()
+                    .flatten();
+                    if let Some(b) = got.filter(|b| b.len() <= budget) {
+                        budget -= b.len();
+                        *url = gb_core::tickets::picture_uri(name, &b);
+                    }
+                }
+            }
+        }
         Some(gb_core::tickets::transcript_file(head, &lines))
     }
     /// Sends a transcript where it is meant to go. `asker`: the interaction to answer privately.
@@ -6393,6 +6464,14 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                     link.bot.directory.set_role_facts(&gid, facts, top);
                     if let Some(m) = guild.members.iter().find(|m| m.user.id == link.me) {
                         link.bot.directory.set_my_roles(&gid, m.roles.iter().map(|r| r.to_string()).collect());
+                    }
+                    // counting carries on from what members posted while the bot was off
+                    {
+                        let (link, id) = (link.clone(), guild.id);
+                        tokio::spawn(async move {
+                            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                            link.catch_up_games(id).await;
+                        });
                     }
                     link.bot.directory.set_guild_facts(
                         &gid,
