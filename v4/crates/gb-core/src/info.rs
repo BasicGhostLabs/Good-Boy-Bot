@@ -95,6 +95,26 @@ pub const COMMANDS: &[CommandSpec] = &[
         subs: &[],
     },
     CommandSpec {
+        name: "language",
+        about: "The language Good Boy speaks here, or each member's own Discord language (admins)",
+        module: MODULE,
+        options: &[Opt {
+            name: "language",
+            about: "Pick one (empty: see the language now)",
+            takes: Takes::Choice(&[
+                ("English", "en"),
+                ("Polski", "pl"),
+                ("Español", "es"),
+                ("Português (Brasil)", "pt-BR"),
+                ("Français", "fr"),
+                ("Deutsch", "de"),
+                ("Each member's own Discord language", "auto"),
+            ]),
+            required: false,
+        }],
+        subs: &[],
+    },
+    CommandSpec {
         name: "config",
         about: "See or change a feature's settings (admins)",
         module: MODULE,
@@ -225,6 +245,47 @@ impl Bot {
                     ));
                 }
                 self.info_command(&CommandEvent { name: "module".into(), args, ..ev.clone() })
+            }
+            "language" => {
+                let word = |code: &str| match code {
+                    "auto" => "each member's own Discord language".to_string(),
+                    "en" => "English".to_string(),
+                    c => crate::lang::LANGUAGES
+                        .iter()
+                        .find(|l| l.0 == c)
+                        .map(|l| l.1.to_string())
+                        .unwrap_or_else(|| c.to_string()),
+                };
+                let now = self.settings.text(g, crate::lang::MODULE, "language").unwrap_or_else(|| "en".into());
+                let Some(pick) = ev.args.get("language").map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) else {
+                    return private(format!(
+                        "Good Boy speaks **{}** here.{}\n-# Change it with `/server language`, or on the dashboard under Server setup.",
+                        word(&now),
+                        if now == "auto" { " Each member sees Good Boy in the language their Discord app is set to (User Settings, then Language)." } else { "" }
+                    ));
+                };
+                if !staff(ev) {
+                    return private("Only admins (or people with Manage Server) can change the language.");
+                }
+                match self.settings.set_by(
+                    g,
+                    crate::lang::MODULE,
+                    "language",
+                    &json!(pick),
+                    Some(&ev.member.id),
+                    ev.at_ms,
+                ) {
+                    Ok(_) => private(format!(
+                        "✅ Good Boy now speaks **{}** here.{}",
+                        word(&pick),
+                        if pick == "auto" {
+                            " Each member sees replies in the language their Discord app is set to (User Settings, then Language). Posts for everyone, like welcomes, stay in English."
+                        } else {
+                            ""
+                        }
+                    )),
+                    Err(e) => private(format!("❌ {e}")),
+                }
             }
             "move" => {
                 // the whole server's data leaves with it, so only admins (not Manage Server alone)

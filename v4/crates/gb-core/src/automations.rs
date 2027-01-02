@@ -599,7 +599,7 @@ impl Automations<'_> {
             "dm" => match who {
                 Some(u) if !text.trim().is_empty() => vec![Action::Dm {
                     user: u,
-                    card: Card::new(Area::General).line(text).line(format!("-# From {}", self.guild_name)),
+                    card: Card::new(Area::General).own_words().line(text).line(format!("-# From {}", self.guild_name)),
                     or_in: None,
                 }],
                 _ => Vec::new(),

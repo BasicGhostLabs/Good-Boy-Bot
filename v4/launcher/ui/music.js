@@ -535,7 +535,8 @@
         : null,
     );
     const main = h('section', { class: 'gbm-main' });
-    const bar = h('footer', { class: 'gbm-bar', 'aria-label': 'Player' });
+    // the player bar is carried over, so a slider someone is holding stays under their finger
+    const bar = M.root.querySelector('.gbm-bar') || h('footer', { class: 'gbm-bar', 'aria-label': 'Player' });
     // a repaint builds new panels, so where the old ones were scrolled to is kept and put back
     const was = ['.gbm-main', '.gbm-lib-list'].map((q) => [q, M.root.querySelector(q)?.scrollTop || 0]);
     M.root.replaceChildren(h('div', { class: 'gbm' }, lib, main, bar));
@@ -684,44 +685,41 @@
           h(
             'div',
             { class: 'gbm-cards' },
-            d.playlists
-              .slice(0, 12)
-              .map((p) =>
+            d.playlists.slice(0, 12).map((p) =>
+              h(
+                'div',
+                { class: 'gbm-card' },
+                h('button', {
+                  type: 'button',
+                  class: 'plain gbm-card-hit',
+                  'aria-label': `Open ${p.name}`,
+                  onclick: () => openPlaylist(p.id),
+                }),
                 h(
                   'div',
-                  { class: 'gbm-card' },
-                  h('button', {
-                    type: 'button',
-                    class: 'plain gbm-card-hit',
-                    'aria-label': `Open ${p.name}`,
-                    onclick: () => openPlaylist(p.id),
-                  }),
+                  { class: 'gbm-card-art' },
+                  cover(p, 160, p.art.length ? p.art : null),
                   h(
-                    'div',
-                    { class: 'gbm-card-art' },
-                    cover(p, 160, p.art.length ? p.art : null),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        class: 'plain gbm-play-fab',
-                        title: `Play ${p.name}`,
-                        'aria-label': `Play ${p.name}`,
-                        disabled: !p.count,
-                        onclick: () =>
-                          call('playlist', { op: 'play', id: p.id, ...voiceBody() }, `Playing “${p.name}”`),
-                      },
-                      icon('play', 22),
-                    ),
-                  ),
-                  h('b', {}, p.name),
-                  h(
-                    'small',
-                    { class: 'gbm-muted' },
-                    `${p.count} song${p.count === 1 ? '' : 's'}${p.seconds ? ` · ${longTime(p.seconds)}` : ''}`,
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'plain gbm-play-fab',
+                      title: `Play ${p.name}`,
+                      'aria-label': `Play ${p.name}`,
+                      disabled: !p.count,
+                      onclick: () => call('playlist', { op: 'play', id: p.id, ...voiceBody() }, `Playing “${p.name}”`),
+                    },
+                    icon('play', 22),
                   ),
                 ),
+                h('b', {}, p.name),
+                h(
+                  'small',
+                  { class: 'gbm-muted' },
+                  `${p.count} song${p.count === 1 ? '' : 's'}${p.seconds ? ` · ${longTime(p.seconds)}` : ''}`,
+                ),
               ),
+            ),
           ),
         );
       }
@@ -1445,9 +1443,7 @@
       { size: 20 },
     );
     const volNum = h('span', { class: 'gbm-volnum gbm-muted' }, `${d.volume ?? 70}%`);
-    vol.addEventListener('pointerdown', () => {
-      M.dragVol = true;
-    });
+    vol.addEventListener('pointerdown', () => hold('dragVol'));
     vol.addEventListener('input', () => {
       vol.style.setProperty('--p', `${vol.value}%`);
       volNum.textContent = `${vol.value}%`;
@@ -1523,6 +1519,20 @@
     if (now) send();
     else M.volTimer = setTimeout(send, 600);
   }
+  // A slider counts as held from press to release. Clicking without moving it fires no change event, and a release
+  // outside the window reaches no slider, so the hold ends on any release anywhere, and after 15 seconds at most.
+  function hold(key) {
+    M[key] = true;
+    clearTimeout(M.holdT);
+    M.holdT = setTimeout(letGo, 15000);
+  }
+  function letGo() {
+    clearTimeout(M.holdT);
+    if (!M.dragVol && !M.dragSeek) return;
+    M.dragVol = M.dragSeek = false;
+    paintBar();
+  }
+  for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, () => setTimeout(letGo), true);
   function seekRow() {
     const d = M.data,
       t = d.current;
@@ -1538,7 +1548,7 @@
       disabled: !d.canSeek,
     });
     range.addEventListener('pointerdown', () => {
-      if (d.canSeek) M.dragSeek = true;
+      if (d.canSeek) hold('dragSeek');
     });
     range.addEventListener('input', () => {
       range.style.setProperty('--p', `${(range.value / Math.max(1, total)) * 100}%`);
@@ -1593,6 +1603,7 @@
       M.root = root;
       M.opts = opts;
       M.data = null;
+      M.dragVol = M.dragSeek = false;
       if (M.opts.gid !== M.gid) {
         M.gid = M.opts.gid;
         M.view = 'home';

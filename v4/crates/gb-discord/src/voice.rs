@@ -24,6 +24,22 @@ use twilight_model::id::Id;
 /// The most a downloaded song may weigh.
 const MAX_MB: u64 = 150;
 const AGENT: &str = "GoodBoy/4 (+Discord bot)";
+/// A song asked to play now that is still downloading after this long starts by streaming instead.
+const HURRY: Duration = Duration::from_secs(5);
+/// A song that still can't play after this long is given up, so the queue moves on.
+const GIVE_UP: Duration = Duration::from_secs(90);
+/// The most songs kept getting ready at once in one server (the next song and the two after it).
+const MOST_AHEAD: usize = 3;
+
+/// A song being got ready, or ready: everyone who needs it waits on the same work, so a song is never fetched twice.
+type Prepared = tokio::sync::watch::Receiver<Option<Result<Source, String>>>;
+struct Prep {
+    rx: Prepared,
+    smooth: bool,
+    filter: String,
+    /// Which getting-ready this is, so news about an older one is not taken for it.
+    id: u64,
+}
 
 /// What a server's worker is asked to do.
 enum Job {
@@ -37,7 +53,7 @@ enum Job {
     /// The song to follow the one playing is ready (or could not be got ready).
     Preloaded {
         uid: String,
-        got: Result<Source, String>,
+        id: u64,
         turn: u64,
     },
     /// Discord says the bot is out of voice.
@@ -59,6 +75,7 @@ struct Found {
     page: Option<String>,
     art: Option<String>,
 }
+#[derive(Clone)]
 enum Source {
     File(PathBuf),
     /// An address, the headers it needs, and whether it's live radio (it never ends).
@@ -252,6 +269,8 @@ impl Voice {
         let mut howl: Option<Howl> = None;
         let leftovers: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
         let mut speaking: Option<TrackHandle> = None;
+        let mut preps: HashMap<String, Prep> = HashMap::new();
+        let mut prep_ids = 0u64;
         while let Some(job) = jobs.recv().await {
             // downloaded songs that have finished are deleted (a song still open is tried again next time)
             leftovers
@@ -281,22 +300,66 @@ impl Voice {
                         continue;
                     }
                     h.player.forget_next();
+                    // a song already being got ready (it was next) is waited for, not fetched a second time
+                    let main = match preps.remove(&track.uid) {
+                        Some(p) if p.smooth == smooth && p.filter == filter => p.rx,
+                        other => {
+                            if let Some(p) = other {
+                                discard(p.rx);
+                            }
+                            self.prep(guild, &track, smooth, &filter, false, None)
+                        }
+                    };
                     let me = self.clone();
                     let own = own.clone();
                     tokio::spawn(async move {
-                        let got = me.get_ready(guild, &track, smooth, &filter).await;
+                        let got = me.hurry(guild, &track, smooth, &filter, main).await;
                         own.send(Job::Ready { uid: track.uid.clone(), got, turn }).ok();
                     });
                 }
-                Job::Cmd(MusicCmd::Preload { track, smooth, filter }, turn) => {
+                Job::Cmd(MusicCmd::Preload { track, later, smooth, filter }, turn) => {
                     let Some(h) = &howl else { continue };
-                    h.forget_next();
-                    let Some(track) = track else { continue };
-                    let me = self.clone();
-                    let own = own.clone();
+                    // the song already waiting in the player stays when it's still the next one (only the songs
+                    // after it changed)
+                    let next_uid = track.as_ref().map(|t| t.uid.clone());
+                    if h.next_uid() != next_uid || next_uid.is_none() {
+                        h.forget_next();
+                    }
+                    // what is wanted ahead now: the next song, and the two after it when sound is smooth (a download
+                    // takes a while; a stream starts in a moment, and its address would run out while it waits)
+                    let mut want: Vec<Track> = track.iter().map(|t| (**t).clone()).collect();
+                    if smooth {
+                        want.extend(later);
+                    }
+                    want.truncate(MOST_AHEAD);
+                    let keep: Vec<String> = want.iter().map(|t| t.uid.clone()).collect();
+                    for uid in preps.keys().filter(|u| !keep.contains(u)).cloned().collect::<Vec<_>>() {
+                        if let Some(p) = preps.remove(&uid) {
+                            discard(p.rx);
+                        }
+                    }
+                    let mut before: Option<Prepared> = None;
+                    let in_player = h.next_uid();
+                    for t in want.iter().filter(|t| Some(&t.uid) != in_player.as_ref()) {
+                        let same = preps.get(&t.uid).is_some_and(|p| p.smooth == smooth && p.filter == filter);
+                        if !same {
+                            if let Some(p) = preps.remove(&t.uid) {
+                                discard(p.rx);
+                            }
+                            prep_ids += 1;
+                            let rx = self.prep(guild, t, smooth, &filter, false, before.clone());
+                            preps.insert(t.uid.clone(), Prep { rx, smooth, filter: filter.clone(), id: prep_ids });
+                        }
+                        // one song at a time, in queue order
+                        before = preps.get(&t.uid).map(|p| p.rx.clone());
+                    }
+                    // the next song goes into the player as soon as it's ready
+                    let Some(next) = want.first() else { continue };
+                    let Some(p) = preps.get(&next.uid) else { continue };
+                    let (mut rx, id, uid, own) = (p.rx.clone(), p.id, next.uid.clone(), own.clone());
                     tokio::spawn(async move {
-                        let got = me.get_ready(guild, &track, smooth, &filter).await;
-                        own.send(Job::Preloaded { uid: track.uid.clone(), got, turn }).ok();
+                        let _ = rx.wait_for(Option::is_some).await;
+                        own.send(Job::Preloaded { uid, id, turn }).ok();
                     });
                 }
                 Job::Ready { uid, got, turn } => {
@@ -316,16 +379,24 @@ impl Voice {
                     let (input, file) = self.input(source);
                     h.play(uid, input, file);
                 }
-                Job::Preloaded { uid, got, turn } => {
-                    let fresh = turn == self.current_turn(guild);
-                    match (howl.as_mut(), got) {
-                        (Some(h), Ok(source)) if fresh => {
+                Job::Preloaded { uid, id, turn } => {
+                    // only the getting-ready asked for last, and only while nothing else was played since; a song
+                    // that was asked to play meanwhile took it over, and one left waiting stays ready for later
+                    if turn != self.current_turn(guild) || preps.get(&uid).is_none_or(|p| p.id != id) {
+                        continue;
+                    }
+                    let Some(h) = howl.as_mut() else { continue };
+                    let got = preps[&uid].rx.borrow().clone();
+                    match got {
+                        Some(Ok(source)) => {
+                            preps.remove(&uid);
                             let (input, file) = self.input(&source);
                             h.preload(uid, input, file);
                         }
                         // a song that can't be got ready is tried again when it's its turn, and says why then
-                        (_, Ok(Source::File(f))) => leftovers.lock().unwrap_or_else(|p| p.into_inner()).push(f),
-                        _ => {}
+                        _ => {
+                            preps.remove(&uid);
+                        }
                     }
                 }
                 Job::Cmd(MusicCmd::Move { voice }, _) => {
@@ -410,12 +481,18 @@ impl Voice {
                     }
                 }
                 Job::Cmd(MusicCmd::Stop, _) => {
+                    for (_, p) in preps.drain() {
+                        discard(p.rx);
+                    }
                     if let Some(h) = &howl {
                         h.forget_next();
                         h.player.stop();
                     }
                 }
                 Job::Cmd(MusicCmd::Leave, _) => {
+                    for (_, p) in preps.drain() {
+                        discard(p.rx);
+                    }
                     if let Some(h) = howl.take() {
                         h.end();
                     }
@@ -613,6 +690,98 @@ impl Voice {
             Err(_) => {
                 *driver = None;
                 Err("Joining the voice channel took too long. Try again.".into())
+            }
+        }
+    }
+
+    /// Starts getting a song ready in the background. `stream` asks only for an address to stream from. With
+    /// `after`, it starts only once that song is ready, so songs further ahead never slow down the next one.
+    fn prep(
+        self: &Arc<Self>,
+        guild: Id<GuildMarker>,
+        track: &Track,
+        smooth: bool,
+        filter: &str,
+        stream: bool,
+        after: Option<Prepared>,
+    ) -> Prepared {
+        let (tx, rx) = tokio::sync::watch::channel(None);
+        let (me, track, filter) = (self.clone(), track.clone(), filter.to_string());
+        tokio::spawn(async move {
+            if let Some(mut before) = after {
+                let _ = before.wait_for(Option::is_some).await;
+            }
+            // forgotten while it waited its turn
+            if tx.is_closed() {
+                return;
+            }
+            let got = if stream {
+                me.get_ready(guild, &track, false, "").await
+            } else {
+                me.get_ready(guild, &track, smooth, &filter).await
+            };
+            // nobody waits any more: a downloaded file is not left behind
+            if let Err(tokio::sync::watch::error::SendError(Some(Ok(Source::File(f))))) = tx.send(Some(got)) {
+                let _ = std::fs::remove_file(f);
+            }
+        });
+        rx
+    }
+    /// A song asked to play now. When it's still downloading after a few seconds (smooth sound downloads the whole
+    /// song first), it starts by streaming instead, whichever is ready first; and a song that can't be got ready in
+    /// time is given up, so the queue moves on.
+    async fn hurry(
+        self: &Arc<Self>,
+        guild: Id<GuildMarker>,
+        track: &Track,
+        smooth: bool,
+        filter: &str,
+        mut main: Prepared,
+    ) -> Result<Source, String> {
+        let began = tokio::time::Instant::now();
+        if let Ok(Ok(got)) = tokio::time::timeout(HURRY, main.wait_for(Option::is_some)).await {
+            return got.clone().unwrap_or_else(|| Err("The song could not be got ready.".into()));
+        }
+        // a sound filter is put on the downloaded file, so a song with one waits for its download
+        let can_stream = smooth && can_stream(track) && crate::dsp::Filter::parse(filter) == crate::dsp::Filter::Off;
+        let mut quick = can_stream.then(|| self.prep(guild, track, smooth, filter, true, None));
+        let deadline = began + GIVE_UP;
+        let mut main_live = true;
+        let mut why: Option<String> = None;
+        loop {
+            let got = tokio::select! {
+                r = main.wait_for(Option::is_some), if main_live => Some((true, r.ok().and_then(|v| v.clone()))),
+                r = async { quick.as_mut().expect("checked").wait_for(Option::is_some).await.ok().and_then(|v| v.clone()) }, if quick.is_some() => Some((false, r)),
+                _ = tokio::time::sleep_until(deadline) => None,
+            };
+            let Some(got) = got else {
+                if main_live {
+                    discard(main);
+                }
+                return Err(why.unwrap_or_else(|| "That song took too long to load, so it was skipped.".into()));
+            };
+            match got {
+                (from_main, Some(Ok(src))) => {
+                    if !from_main && main_live {
+                        // streaming won: the download carries on, and its file is deleted when it's done
+                        discard(main);
+                    }
+                    return Ok(src);
+                }
+                (true, other) => {
+                    main_live = false;
+                    why =
+                        Some(other.and_then(Result::err).unwrap_or_else(|| "The song could not be got ready.".into()));
+                }
+                (false, other) => {
+                    quick = None;
+                    if why.is_none() {
+                        why = other.and_then(Result::err);
+                    }
+                }
+            }
+            if !main_live && quick.is_none() {
+                return Err(why.unwrap_or_else(|| "The song could not be got ready.".into()));
             }
         }
     }
@@ -1141,6 +1310,11 @@ impl Howl {
         self.lock().insert(self.next_id, HowlSong { uid, ahead: true, started: false, file });
         self.player.preload(self.next_id, input);
     }
+    /// The song waiting in the player to follow the one playing.
+    fn next_uid(&self) -> Option<String> {
+        let id = self.player.next_id()?;
+        self.lock().get(&id).map(|s| s.uid.clone())
+    }
     /// Forgets the song got ready ahead (the queue changed).
     fn forget_next(&self) {
         if let Some(id) = self.player.next_id() {
@@ -1274,6 +1448,30 @@ fn plain_error(e: &str) -> String {
     } else {
         "the song stopped with an error".into()
     }
+}
+
+/// A song that can start by streaming while it downloads: a site's song, or a plain link to a file that can play
+/// while it streams in (not .m4a, which often keeps how to play it at the end of the file).
+fn can_stream(t: &Track) -> bool {
+    match t.source.as_str() {
+        "media" => true,
+        "link" => {
+            let url = t.url.as_deref().unwrap_or("");
+            let path = url.split(['?', '#']).next().unwrap_or(url).to_lowercase();
+            t.site.as_deref() != Some("BandLab") && !path.ends_with(".m4a") && !path.ends_with(".mp4")
+        }
+        _ => false,
+    }
+}
+/// A song got ready that nobody will play: its file is deleted once the work is done.
+fn discard(mut rx: Prepared) {
+    tokio::spawn(async move {
+        if let Ok(v) = rx.wait_for(Option::is_some).await {
+            if let Some(Ok(Source::File(f))) = v.clone() {
+                let _ = std::fs::remove_file(f);
+            }
+        }
+    });
 }
 
 #[cfg(test)]
@@ -1416,6 +1614,67 @@ mod tests {
         assert_eq!(events.try_recv(), Ok(audiohowl::Event::Started(1)));
         let _ = std::fs::remove_dir_all(dir);
     }
+    fn voice_for_test() -> Arc<Voice> {
+        let (tx, rx) = mpsc::unbounded_channel();
+        std::mem::forget(rx);
+        let dir = tempfile_dir().join(format!("hurry-{:x}", fastrand::u32(..)));
+        std::fs::create_dir_all(&dir).unwrap();
+        Voice::new(Id::new(1), 0, &dir, tx)
+    }
+    fn link(url: &str) -> Track {
+        Track { uid: "u1".into(), source: "link".into(), url: Some(url.into()), ..Default::default() }
+    }
+
+    #[test]
+    fn songs_that_can_start_by_streaming() {
+        assert!(can_stream(&Track { source: "media".into(), ..Default::default() }));
+        assert!(can_stream(&link("https://example.com/song.mp3?x=1")));
+        assert!(!can_stream(&link("https://example.com/song.M4A")));
+        assert!(!can_stream(&Track { site: Some("BandLab".into()), ..link("https://example.com/a.mp3") }));
+        assert!(!can_stream(&Track { source: "radio".into(), ..Default::default() }));
+    }
+
+    #[tokio::test]
+    async fn a_song_already_got_ready_ahead_is_used_without_fetching_it_again() {
+        let v = voice_for_test();
+        let (tx, rx) = tokio::sync::watch::channel(None);
+        tx.send(Some(Ok(Source::Url("https://ready.example/a.mp3".into(), Vec::new(), false)))).unwrap();
+        let began = std::time::Instant::now();
+        let got = v.hurry(Id::new(2), &link("https://never.example/a.mp3"), true, "", rx).await;
+        assert!(matches!(got, Ok(Source::Url(u, _, _)) if u == "https://ready.example/a.mp3"));
+        assert!(began.elapsed() < Duration::from_secs(1));
+    }
+
+    #[tokio::test]
+    async fn a_slow_download_starts_by_streaming_after_a_few_seconds_and_its_file_is_cleaned_up() {
+        // a server that sends a song very slowly: the whole download would take minutes
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            use tokio::io::AsyncWriteExt as _;
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { return };
+                tokio::spawn(async move {
+                    let _ = sock.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 10000000\r\n\r\n").await;
+                    for _ in 0..600 {
+                        if sock.write_all(&[0u8; 16]).await.is_err() {
+                            return;
+                        }
+                        tokio::time::sleep(Duration::from_millis(500)).await;
+                    }
+                });
+            }
+        });
+        let v = voice_for_test();
+        let track = link(&format!("http://{addr}/song.mp3"));
+        let main = v.prep(Id::new(2), &track, true, "", false, None);
+        let began = std::time::Instant::now();
+        let got = v.hurry(Id::new(2), &track, true, "", main).await;
+        let took = began.elapsed();
+        assert!(matches!(&got, Ok(Source::Url(u, _, _)) if u.ends_with("/song.mp3")), "streams instead");
+        assert!(took >= HURRY && took < HURRY + Duration::from_secs(3), "after {took:?}");
+    }
+
     fn tempfile_dir() -> PathBuf {
         let d = std::env::temp_dir().join(format!("gb-voice-test-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();

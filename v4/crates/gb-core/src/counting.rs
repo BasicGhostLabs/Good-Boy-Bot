@@ -469,7 +469,7 @@ pub fn on_message(
             }
             d.set(
                 &key,
-                &json!({ "word": word, "lastUser": user, "record": record.max(used.len() as i64), "used": used }),
+                &json!({ "word": word, "lastUser": user, "record": record.max(used.len() as i64), "used": used, "msg": ev.id }),
             );
             d.add(&format!("wu:{user}"), 1);
             if settings.bool(&ev.guild, MODULE, "reactions") {
@@ -494,6 +494,142 @@ pub fn on_message(
             out.extend(more);
             out
         }
+    }
+}
+
+/// The game channels to catch up on after Good Boy was off: (channel, the last move it counted there). A game that
+/// hasn't started (or was just broken) has nothing to carry on from, so it isn't listed.
+pub fn catch_up_from(db: &Db, guild: &str) -> Vec<(String, String)> {
+    let d = Data { db, guild, module: MODULE };
+    games(&d)
+        .into_iter()
+        .filter_map(|(ch, kind)| {
+            let st = d.get(&format!("{}:{ch}", if kind == "count" { "count" } else { "chain" }))?;
+            let msg = st["msg"].as_str().filter(|m| !m.is_empty())?.to_string();
+            Some((ch, msg))
+        })
+        .collect()
+}
+/// What members posted in a game channel while Good Boy was off, oldest first: the game carries on from the last
+/// right move by the usual rules. Wrong moves from that time are skipped instead of breaking the game (nobody was
+/// there to tell them), and each person who made one gets one DM listing theirs. Gives the actions and the moves
+/// that counted (for their XP).
+pub fn catch_up(
+    db: &Db,
+    settings: &Settings,
+    guild: &str,
+    channel: &str,
+    missed: &[MessageEvent],
+) -> (Vec<Action>, Vec<usize>) {
+    let d = Data { db, guild, module: MODULE };
+    let Some(kind) = games(&d).get(channel).and_then(|k| k.as_str().map(str::to_string)) else {
+        return (Vec::new(), Vec::new());
+    };
+    // a math round wants answers, not numbers: left alone
+    if kind == "count" && crate::countmath::running(db, guild, channel) {
+        return (Vec::new(), Vec::new());
+    }
+    let one = settings.bool(guild, MODULE, "oneAtATime");
+    let key = format!("{}:{channel}", if kind == "count" { "count" } else { "chain" });
+    let mut st = d.get(&key).unwrap_or_else(|| json!({}));
+    let start = st["msg"].as_str().and_then(|m| m.parse::<u64>().ok()).unwrap_or(0);
+    let mut moves: Vec<(usize, &MessageEvent)> = missed
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| !m.author.bot && !m.text.is_empty() && m.id.parse::<u64>().is_ok_and(|id| id > start))
+        .collect();
+    moves.sort_by_key(|(_, m)| m.id.parse::<u64>().unwrap_or(0));
+    let (mut counted, mut wrong): (Vec<usize>, Vec<(String, String, String)>) = (Vec::new(), Vec::new());
+    let mut last_msg = None;
+    for (k, m) in moves {
+        let user = m.author.id.as_str();
+        if held_until(&d, user, m.at_ms).is_some() {
+            continue;
+        }
+        if kind == "count" {
+            let n = st["n"].as_i64().unwrap_or(0);
+            match check_count(n, st["last"].as_str(), user, &m.text, one) {
+                Turn::Skip => {}
+                Turn::Right(v) => {
+                    let record = st["record"].as_i64().unwrap_or(0).max(v);
+                    st = json!({ "n": v, "last": user, "record": record, "msg": m.id, "lastValue": v, "at": m.at_ms });
+                    d.add(&format!("cu:{user}"), 1);
+                    counted.push(k);
+                    last_msg = Some(m.id.clone());
+                }
+                Turn::Wrong(why) => wrong.push((user.to_string(), short_text(&m.text), why)),
+            }
+        } else {
+            let used: Vec<String> = st["used"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+                .unwrap_or_default();
+            match check_word(st["word"].as_str(), st["lastUser"].as_str(), &used, user, &m.text, one) {
+                Turn::Skip => {}
+                Turn::Right(word) => {
+                    let mut used = used;
+                    used.push(word.clone());
+                    if used.len() > MAX_USED {
+                        used.drain(..used.len() - MAX_USED);
+                    }
+                    let record = st["record"].as_i64().unwrap_or(0).max(used.len() as i64);
+                    st = json!({ "word": word, "lastUser": user, "record": record, "used": used, "msg": m.id });
+                    d.add(&format!("wu:{user}"), 1);
+                    counted.push(k);
+                    last_msg = Some(m.id.clone());
+                }
+                Turn::Wrong(why) => wrong.push((user.to_string(), short_text(&m.text), why)),
+            }
+        }
+    }
+    let mut out = Vec::new();
+    if let Some(msg) = last_msg {
+        d.set(&key, &st);
+        if settings.bool(guild, MODULE, "reactions") {
+            out.push(Action::React { channel: channel.to_string(), message: msg, emoji: "✅".into() });
+        }
+        let line = if kind == "count" {
+            let n = st["n"].as_i64().unwrap_or(0);
+            format!(
+                "Good Boy was away for a bit. You counted on without it, up to **{n}**, so the next number is **{}**.",
+                n + 1
+            )
+        } else {
+            let w = st["word"].as_str().unwrap_or("");
+            format!("Good Boy was away for a bit. You kept the chain going without it; the last word was **{w}**.")
+        };
+        out.push(say(channel, line));
+    }
+    // one DM per person, with all of theirs
+    let mut people: Vec<&str> = wrong.iter().map(|(u, _, _)| u.as_str()).collect();
+    people.sort_unstable();
+    people.dedup();
+    let game = if kind == "count" { "counting" } else { "word chain" };
+    for user in people {
+        let mine: Vec<String> = wrong
+            .iter()
+            .filter(|(u, _, _)| u == user)
+            .take(10)
+            .map(|(_, text, why)| format!("- \"{text}\": {why}"))
+            .collect();
+        let card = Card::new(Area::Games)
+            .title("That one didn't count")
+            .line(format!(
+                "Good Boy was away when you posted in <#{channel}>, so it checked the {game} game when it came back. {} (the game wasn't reset):\n{}",
+                if mine.len() == 1 { "This was wrong, so it was skipped" } else { "These were wrong, so they were skipped" },
+                mine.join("\n")
+            ));
+        // closed DMs: nothing is posted in the channel instead
+        out.push(Action::Dm { user: user.to_string(), card, or_in: None });
+    }
+    (out, counted)
+}
+fn short_text(s: &str) -> String {
+    let t: String = s.trim().replace(['\n', '"'], " ");
+    if t.chars().count() > 40 {
+        format!("{}…", t.chars().take(39).collect::<String>())
+    } else {
+        t
     }
 }
 

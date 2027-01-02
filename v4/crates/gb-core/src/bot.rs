@@ -1395,7 +1395,77 @@ impl Bot {
     }
     /// A ticket's transcript as a file (text or HTML), for the dashboard's Save button.
     pub fn ticket_transcript(&self, guild: &str, number: i64, html: bool) -> Option<(String, String)> {
-        self.tickets(guild).launcher_transcript(number, html, &self.server_name(guild))
+        let dir = self.db.get().path().parent().map(std::path::Path::to_path_buf);
+        self.tickets(guild).launcher_transcript(number, html, &self.server_name(guild), dir.as_deref())
+    }
+    /// A file kept for a ticket (a picture sent as evidence, say), for the dashboard: (its name, its bytes).
+    pub fn ticket_file(&self, guild: &str, number: i64, stored: &str) -> Option<(String, Vec<u8>)> {
+        let dir = self.db.get().path().parent()?.to_path_buf();
+        let (name, path) = self.tickets(guild).kept_file(&dir, number, stored)?;
+        std::fs::read(path).ok().map(|b| (name, b))
+    }
+    /// The counting and word chain channels to catch up on after the bot was off: (channel, the last move counted).
+    pub fn counting_catch_up_from(&self, guild: &str) -> Vec<(String, String)> {
+        if !self.on(guild, counting::MODULE) {
+            return Vec::new();
+        }
+        counting::catch_up_from(&self.db, guild)
+    }
+    /// What was posted in a game channel while the bot was off (see `counting::catch_up`). Moves that counted earn
+    /// their XP as if the bot had been there.
+    pub fn counting_catch_up(
+        &self,
+        guild: &str,
+        channel: &str,
+        missed: &[MessageEvent],
+        roll: &mut dyn FnMut(i64, i64) -> i64,
+    ) -> Vec<Action> {
+        if !self.on(guild, counting::MODULE) {
+            return Vec::new();
+        }
+        let (mut out, counted) = counting::catch_up(&self.db, &self.settings, guild, channel, missed);
+        for k in counted {
+            let ev = &missed[k];
+            if self.runs(guild, levels::MODULE, &ev.place) {
+                out.extend(levels::on_message(&self.db, &self.settings, ev, roll));
+            }
+        }
+        out
+    }
+    /// A moderation case added by hand (see `Mod::add_by_hand`). `by`: who added it (their id, when known) and name.
+    pub fn case_by_hand(
+        &self,
+        guild: &str,
+        spec: &serde_json::Value,
+        by: (Option<&str>, &str),
+        now: i64,
+    ) -> Result<serde_json::Value, String> {
+        let s = |k: &str| spec[k].as_str().unwrap_or("");
+        let at = spec["at"].as_i64().ok_or("Pick when it happened.")?;
+        let name = self.server_name(guild);
+        self.moderation(guild, &name).add_by_hand(
+            s("kind"),
+            s("member"),
+            s("member_name"),
+            by.0,
+            by.1,
+            s("reason"),
+            at,
+            now,
+        )
+    }
+    /// A ticket added by hand (see `Tickets::add_by_hand`). Gives its number.
+    pub fn ticket_by_hand(
+        &self,
+        guild: &str,
+        spec: &serde_json::Value,
+        by: (Option<&str>, &str),
+        files: &[(String, Vec<u8>)],
+        now: i64,
+    ) -> Result<i64, String> {
+        let dir =
+            self.db.get().path().parent().map(std::path::Path::to_path_buf).ok_or("The data folder is unknown.")?;
+        self.tickets(guild).add_by_hand(spec, by, files, &dir, now)
     }
     /// One ticket with its conversation, for the dashboard's ticket view.
     pub fn ticket_thread(&self, guild: &str, number: i64) -> Option<serde_json::Value> {
@@ -1504,6 +1574,88 @@ impl Bot {
             m["channel_name"] = serde_json::json!(n);
         }
         serde_json::json!({ "menus": menus })
+    }
+    /// The Social alerts page: every alert with its channel's name, and the kinds of alerts there are.
+    pub fn feeds_view(&self, guild: &str) -> serde_json::Value {
+        let names: std::collections::HashMap<String, String> =
+            self.directory.channels(guild).into_iter().map(|c| (c.id, c.name)).collect();
+        let mut feeds = self.integrations(guild).dash_list();
+        for f in feeds.iter_mut() {
+            let n = f["channel"].as_str().and_then(|c| names.get(c)).cloned();
+            f["channel_name"] = serde_json::json!(n);
+        }
+        let kinds: Vec<serde_json::Value> = integrations::PROVIDER_CHOICES
+            .iter()
+            .map(|(label, id)| serde_json::json!({ "id": id, "label": label.split_once(" - ").map(|x| x.1).unwrap_or(label) }))
+            .collect();
+        serde_json::json!({ "on": self.on(guild, integrations::MODULE), "feeds": feeds, "kinds": kinds, "most": integrations::MAX_SUBS })
+    }
+    pub fn feed_change(
+        &self,
+        guild: &str,
+        id: i64,
+        channel: Option<&str>,
+        template: Option<&str>,
+        paused: Option<bool>,
+    ) -> Result<String, String> {
+        self.integrations(guild).dash_change(id, channel, template, paused)
+    }
+    /// The alerts of a server that are due a check now.
+    pub fn integrations_due(&self, guild: &str, now: i64) -> Vec<Action> {
+        self.integrations(guild).due(now)
+    }
+    pub fn feed_remove(&self, guild: &str, id: i64) -> Result<(), String> {
+        self.integrations(guild).dash_remove(id)
+    }
+    pub fn feed_test(&self, guild: &str, id: i64, now: i64) -> Result<Vec<Action>, String> {
+        self.integrations(guild).dash_test(id, now)
+    }
+    /// The Server lists page: counters, level rewards, roles on join and reaction roles.
+    pub fn setup_lists(&self, guild: &str) -> serde_json::Value {
+        let mut v = crate::setuplists::view(&self.db, guild);
+        v["on"] = serde_json::json!({
+            "counters": self.on(guild, crate::stats::MODULE),
+            "rewards": self.on(guild, crate::levels::MODULE),
+            "roles": self.on(guild, roles::MODULE),
+        });
+        v
+    }
+    /// One change on the Server lists page. Gives what to say and what to do in Discord.
+    pub fn setup_list_change(&self, guild: &str, c: &serde_json::Value) -> Result<(String, Vec<Action>), String> {
+        use crate::setuplists as l;
+        let s = |k: &str| c[k].as_str().unwrap_or("").trim().to_string();
+        let level =
+            || c["level"].as_i64().or_else(|| c["level"].as_str().and_then(|x| x.trim().parse().ok())).unwrap_or(0);
+        match s("what").as_str() {
+            "counter_save" => l::counter_save(&self.db, guild, &s("channel"), &s("template")),
+            "counter_remove" => {
+                l::counter_remove(&self.db, guild, &s("channel"));
+                Ok(("Removed. The channel stays; delete it in Discord if you want.".into(), vec![]))
+            }
+            "reward_save" => Ok((l::reward_save(&self.db, &self.directory, guild, level(), &s("role"))?, vec![])),
+            "reward_remove" => {
+                l::reward_remove(&self.db, guild, level());
+                Ok(("Removed.".into(), vec![]))
+            }
+            "autoroles_save" => {
+                let list: Vec<String> = c["roles"]
+                    .as_array()
+                    .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+                    .unwrap_or_default();
+                Ok((l::autoroles_save(&self.db, &self.directory, guild, s("for") == "bots", &list)?, vec![]))
+            }
+            "reaction_add" => {
+                l::reaction_role_add(&self.db, &self.directory, guild, &s("link"), &s("emoji"), &s("role"))
+            }
+            "reaction_remove" => {
+                l::reaction_role_remove(&self.db, guild, &s("message"), &s("emoji"))?;
+                Ok((
+                    "Removed. Good Boy's own reaction stays on the message; remove it in Discord if you want.".into(),
+                    vec![],
+                ))
+            }
+            _ => Err("Unknown change.".into()),
+        }
     }
     /// Makes or changes a role menu from the dashboard. Gives what to say and what to do in Discord.
     pub fn role_menu_save(
@@ -2993,7 +3145,14 @@ impl Bot {
         serde_json::json!({ "commands": list })
     }
     fn module_name(&self, id: &str) -> String {
-        MODULES.iter().find(|m| m.id == id).map(|m| m.name.to_string()).unwrap_or_else(|| id.to_string())
+        // the commands that belong to no module (help, setup, whatsnew...) are always there
+        MODULES.iter().find(|m| m.id == id).map(|m| m.name.to_string()).unwrap_or_else(|| {
+            if id == "core" {
+                "Always on".into()
+            } else {
+                id.to_string()
+            }
+        })
     }
     /// Runs a command from the launcher as the bot's owner, with the answers typed into its boxes. Returns what it
     /// said (in plain text) and whatever it wants done in Discord.
@@ -3481,7 +3640,7 @@ impl Bot {
             ("whatsnew" | "about", _) => {
                 return crate::about::command(&ev.name, MODULES.iter().filter(|m| self.on(&ev.guild, m.id)).count())
             }
-            ("health" | "features" | "modules" | "module" | "channel" | "config" | "move", _) => {
+            ("health" | "features" | "modules" | "module" | "channel" | "config" | "move" | "language", _) => {
                 return self.info_command(ev)
             }
             ("migrate", _) => return self.migrate_command(ev),

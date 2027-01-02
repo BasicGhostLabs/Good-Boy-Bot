@@ -6,6 +6,67 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let PEOPLE_DB = null;
   const S = {
+    lists: {
+      counters: [{ channel: '200000000000000001', template: 'Members: {members}' }],
+      rewards: [
+        { level: 5, role: '1' },
+        { level: 20, role: '2' },
+      ],
+      autoroles: { members: ['3'], bots: [] },
+      reaction_roles: [
+        { message: '300000000000000042', channel: '200000000000000001', emoji: '🎮', custom: false, role: '4' },
+      ],
+    },
+    feeds: [
+      {
+        id: 1,
+        provider: 'youtube',
+        target: 'UCX6OQ3DkcsbYNE6H8uQQuVA',
+        channel: '200000000000000002',
+        template: '**{title}**\n{url}',
+        paused: false,
+        failures: 0,
+        warned: false,
+        lastPoll: Date.now() - 300000,
+        lastPost: Date.now() - 7200000,
+      },
+      {
+        id: 2,
+        provider: 'twitch',
+        target: 'basicghost',
+        channel: '200000000000000002',
+        template: '<@&300000000000000003> {author} is live! {url}',
+        paused: false,
+        failures: 0,
+        warned: false,
+        lastPoll: Date.now() - 60000,
+        lastPost: Date.now() - 86400000 * 2,
+      },
+      {
+        id: 3,
+        provider: 'tiktok',
+        target: 'goodboybot',
+        channel: '200000000000000001',
+        template: null,
+        paused: true,
+        failures: 0,
+        warned: false,
+        lastPoll: Date.now() - 900000,
+        lastPost: null,
+      },
+      {
+        id: 4,
+        provider: 'reddit',
+        target: 'r/discordapp',
+        channel: '200000000000000001',
+        template: null,
+        paused: false,
+        failures: 14,
+        warned: true,
+        lastPoll: Date.now() - 600000,
+        lastPost: Date.now() - 86400000 * 5,
+      },
+    ],
     roleMenus: [
       {
         message: '555000000000000001',
@@ -47,7 +108,18 @@
       web_port: 47890,
       web_address: '',
       web_all: false,
-      colours: { on: q.has('own'), accent: '#5ce1e6', bg: '#0c1824', panel: '#13243a', ink: '#e6f4ff' },
+      colours: {
+        on: q.has('own'),
+        accent: '#3ee0d0',
+        accent2: '#4f9dff',
+        bg: '#071a2b',
+        panel: '#0e2a42',
+        ink: '#e6f6ff',
+        backdrop: 'glow',
+        corners: 'soft',
+        font: 'standard',
+        buttons: 'flat',
+      },
     },
     licence: q.has('supporter') ? 'GB1.preview.key' : '',
     data: q.has('first') ? null : { servers: 2, modules_on: 31, settings: 148, records: 12840 },
@@ -268,6 +340,7 @@
         options: ['en', 'pl', 'es', 'pt-BR', 'fr', 'de', 'auto'],
         default: 'en',
       },
+      { key: 'messageColor', label: 'Message color', kind: 'colour', default: '#f5b82e' },
     ],
     community: [
       { key: 'xpMin', label: 'Least XP per message', kind: 'number', min: 1, max: 500, default: 15 },
@@ -356,7 +429,7 @@
     { key: 'logJoins', label: 'Log members joining and leaving', kind: 'toggle', default: false },
     {
       key: 'warnTimeoutThreshold',
-      label: 'Auto-timeout every N warnings (0 = off)',
+      label: 'Auto-timeout every this many warnings',
       kind: 'number',
       min: 0,
       max: 20,
@@ -594,7 +667,7 @@
     { key: 'maxOpenPerUser', label: 'Max open tickets per member', kind: 'number', min: 1, max: 10, default: 2 },
     {
       key: 'autoCloseHours',
-      label: 'Auto-close tickets after N hours without a message (0 = never)',
+      label: 'Auto-close tickets after this many quiet hours',
       kind: 'number',
       min: 0,
       max: 720,
@@ -1561,7 +1634,6 @@
       prefs: S.prefs,
       data_folder: 'C:\\Users\\you\\AppData\\Roaming\\Good Boy 4\\data',
       data: S.data,
-      old_data: S.data ? null : S.old,
       licence: LICENCE(),
       perks: { own_colours: !!S.licence },
       web_status: {
@@ -2101,43 +2173,6 @@
         ],
       };
     },
-    v3_status: () => ({
-      found: true,
-      folder: 'C:\\Users\\you\\AppData\\Roaming\\Good Boy\\bot-data',
-      v3: { servers: 2, records: 12840, settings: 148 },
-      v4: S.data ? { servers: 2, records: 12840, settings: 148 } : null,
-      running: !!(S.live && S.live.phase === 'online'),
-      data_folder: 'C:\\Users\\you\\AppData\\Roaming\\Good Boy 4\\data',
-    }),
-    v3_folder_set: async ({ path }) => {
-      await wait(200);
-      if (!/eclipse|bot-data/i.test(path)) throw 'There is no eclipse.db in that folder.';
-      return A.v3_status();
-    },
-    v3_recopy: async () => {
-      await wait(700);
-      const had = !!S.data;
-      S.data = { servers: 2, modules_on: 31, settings: 148, records: 12840 };
-      return {
-        servers: 2,
-        settings: 148,
-        records: 12840,
-        kept: had ? 'C:\\Users\\you\\AppData\\Roaming\\Good Boy 4\\data\\before-recopy\\1794900000' : null,
-      };
-    },
-    v3_check: async () => {
-      await wait(500);
-      return {
-        rows: [
-          { table: 'levels', v3: 5120, v4: 5120, state: 'same' },
-          { table: 'economy_wallets', v3: 1900, v4: 1912, state: 'more' },
-          { table: 'mod_cases', v3: 240, v4: 240, state: 'same' },
-        ],
-        problems: 0,
-        v3_ok: true,
-        v4_ok: true,
-      };
-    },
     token_test: async ({ token }) => {
       await wait(500);
       if (token && !tokenLike(token))
@@ -2554,8 +2589,12 @@
             id: 'a',
             author: t.opener,
             bot: false,
-            text: 'Hi, I need some help with this. Can someone look?',
-            files: [],
+            text: 'Hi, I need some help with this. Here is what they sent me.',
+            files: [
+              { name: 'screenshot.png', stored: 'a-0-screenshot.png', size: 48213, image: true },
+              { name: 'chat-log.txt', stored: 'a-1-chat-log.txt', size: 812, image: false },
+              { name: 'video.mp4', stored: null, size: 90000000, image: false },
+            ],
             at: t.opened_at + 1000,
             deleted: false,
           },
@@ -2570,6 +2609,68 @@
           },
         ]).map((m) => Object.assign({}, m, { author: m.author })),
       };
+    },
+    ticket_file: async ({ stored }) => {
+      await wait(80);
+      if (stored.endsWith('.png')) {
+        // a small drawn "screenshot"
+        const c = document.createElement('canvas');
+        c.width = 480;
+        c.height = 270;
+        const x = c.getContext('2d');
+        x.fillStyle = '#313338';
+        x.fillRect(0, 0, 480, 270);
+        x.fillStyle = '#f23f43';
+        x.font = 'bold 22px sans-serif';
+        x.fillText('@everyone FREE NITRO >> bit.ly/...', 24, 130);
+        return { name: 'screenshot.png', mime: 'image/png', data: c.toDataURL('image/png').split(',')[1] };
+      }
+      return { name: 'chat-log.txt', mime: 'application/octet-stream', data: btoa('12:01 spammer: free nitro\n') };
+    },
+    case_by_hand: async ({ spec }) => {
+      await wait(150);
+      if (!spec.member) throw new Error('Pick the member, or paste their user ID (right-click them > Copy User ID).');
+      if (!String(spec.reason || '').trim()) throw new Error("Say what happened: it's kept on their record.");
+      const id = Math.max(...CASES.map((c) => c.id)) + 1;
+      const c = {
+        id,
+        type: spec.kind,
+        targetId: spec.member,
+        targetTag: spec.member_name || 'a member',
+        modId: 'me',
+        reason: spec.reason.trim(),
+        at: spec.at,
+        notes: 'Added by hand by Mod Maya (Good Boy was off when it happened).',
+        byHand: true,
+      };
+      CASES.unshift(c);
+      CASES.sort((a, b) => b.at - a.at);
+      return { said: `Added case #${id} to ${c.targetTag}'s record.`, case: c };
+    },
+    ticket_by_hand: async ({ spec }) => {
+      await wait(200);
+      if (!spec.opener) throw new Error('Pick who opened it, or paste their user ID.');
+      if (!String(spec.what || '').trim()) throw new Error('Say what the ticket was about.');
+      if (!String(spec.resolution || '').trim())
+        throw new Error('Say how it was resolved: it is kept in the staff log.');
+      const number = Math.max(...TK().map((t) => t.number)) + 1;
+      TK().unshift({
+        number,
+        open: false,
+        channel: 'by-hand-' + number,
+        opener: { id: spec.opener, name: spec.opener_name || 'a member' },
+        about: spec.about || spec.about_name ? { id: spec.about, name: spec.about_name || 'a member' } : null,
+        severity: { id: 'normal', label: '🔵 normal', rank: 1 },
+        category: spec.kind,
+        category_label: spec.kind,
+        opened_at: spec.opened_at,
+        closed_at: spec.closed_at,
+        kind: 'by-hand',
+        resolution: spec.resolution.trim(),
+        first_response_ms: null,
+        claimed_by: { id: 'me', name: 'Mod Maya' },
+      });
+      return { said: `Added ticket #${number}.`, number };
     },
     ticket_action: async ({ number, what, text }) => {
       await wait(150);
@@ -2728,6 +2829,19 @@
       return {
         commands: [
           {
+            name: 'migrate',
+            about: 'Move from Carl-bot, MEE6, Dyno, YAGPDB and others without setting everything up again (admins)',
+            module: 'core',
+            module_name: 'Always on',
+            discord: '/migrate',
+            own_popup: false,
+            fields: [],
+            subs: [
+              { name: 'from', about: 'Bring settings over from another bot', fields: [] },
+              { name: 'check', about: 'See what would come over', fields: [] },
+            ],
+          },
+          {
             name: 'balance',
             about: 'See your coins',
             module: 'economy',
@@ -2808,8 +2922,120 @@
         ],
       };
     },
+    feeds: async () => {
+      await wait(100);
+      return {
+        on: true,
+        most: 15,
+        feeds: S.feeds.map((f) => ({ ...f })),
+        kinds: [
+          ['youtube', 'YouTube channel'],
+          ['twitch', 'Twitch live alerts'],
+          ['tiktok', 'TikTok videos and lives'],
+          ['instagram', 'Instagram posts and reels'],
+          ['x', 'X (Twitter) posts'],
+          ['kick', 'Kick live alerts'],
+          ['bluesky', 'Bluesky account'],
+          ['reddit', 'Subreddit'],
+          ['rss', 'RSS / Atom feed'],
+          ['freegames', 'Free game alerts (Epic, Steam, GOG)'],
+        ].map(([id, label]) => ({ id, label })),
+      };
+    },
+    feed_change: async ({ id, channel, template, paused }) => {
+      await wait(80);
+      const f = S.feeds.find((x) => x.id === id);
+      if (channel !== undefined) f.channel = channel;
+      if (template !== undefined) f.template = template || null;
+      if (paused !== undefined) f.paused = paused;
+      return {
+        said:
+          paused === true
+            ? `Alert #${id} is paused.`
+            : paused === false
+              ? `Alert #${id} is on again.`
+              : `Alert #${id} is saved.`,
+      };
+    },
+    feed_remove: async ({ id }) => {
+      await wait(80);
+      S.feeds = S.feeds.filter((x) => x.id !== id);
+    },
+    setup_lists: async () => {
+      await wait(100);
+      const L = S.lists;
+      return {
+        on: { counters: true, rewards: true, roles: true },
+        counters: L.counters.map((c) => ({ ...c })),
+        counter_words: ['members', 'humans', 'bots', 'online', 'boosts', 'voice'],
+        rewards: [...L.rewards].sort((a, b) => a.level - b.level),
+        autoroles: { members: [...L.autoroles.members], bots: [...L.autoroles.bots] },
+        reaction_roles: L.reaction_roles.map((r) => ({ ...r })),
+      };
+    },
+    setup_list_change: async ({ change: c }) => {
+      await wait(80);
+      const L = S.lists;
+      const roleName = (id) => PRETEND_ROLES.find((r) => r.id === id)?.name || 'that role';
+      switch (c.what) {
+        case 'counter_save':
+          if (!/\{(members|humans|bots|online|boosts|voice)\}/.test(c.template))
+            throw new Error(
+              'Put at least one number in the name: {members} {humans} {bots} {online} {boosts} {voice}.',
+            );
+          L.counters = L.counters
+            .filter((x) => x.channel !== c.channel)
+            .concat({ channel: c.channel, template: c.template });
+          return {
+            said: "Saved. The channel's name updates within 10 minutes (Discord's limit for renaming channels).",
+          };
+        case 'counter_remove':
+          L.counters = L.counters.filter((x) => x.channel !== c.channel);
+          return { said: 'Removed. The channel stays; delete it in Discord if you want.' };
+        case 'reward_save':
+          L.rewards = L.rewards.filter((x) => x.level !== c.level).concat({ level: c.level, role: c.role });
+          return { said: `Reaching level ${c.level} now gives ${roleName(c.role)}.` };
+        case 'reward_remove':
+          L.rewards = L.rewards.filter((x) => x.level !== c.level);
+          return { said: 'Removed.' };
+        case 'autoroles_save':
+          L.autoroles[c.for === 'bots' ? 'bots' : 'members'] = c.roles;
+          return {
+            said: `Saved. New ${c.for === 'bots' ? 'bots' : 'members'} get ${c.roles.length} role${c.roles.length === 1 ? '' : 's'} when they join.`,
+          };
+        case 'reaction_add': {
+          const m = c.link.match(/(\d{15,21})\/(\d{15,21})\/(\d{15,21})\/?$/);
+          if (!m) throw new Error("Paste the message's link: right-click the message in Discord > Copy Message Link.");
+          L.reaction_roles.push({ message: m[3], channel: m[2], emoji: c.emoji, custom: false, role: c.role });
+          return { said: `Reacting with ${c.emoji} on that message now gives ${roleName(c.role)}.` };
+        }
+        case 'reaction_remove':
+          L.reaction_roles = L.reaction_roles.filter((x) => !(x.message === c.message && x.emoji === c.emoji));
+          return { said: "Removed. Good Boy's own reaction stays on the message; remove it in Discord if you want." };
+      }
+      throw new Error('Unknown change.');
+    },
+    feed_test: async () => {
+      await wait(80);
+      return { said: 'Checking now. The newest post goes to its channel in a few seconds.' };
+    },
     command_run: async ({ name, sub, values }) => {
       await wait(150);
+      if (name === 'feed' && sub === 'add') {
+        S.feeds.push({
+          id: S.feeds.length + 10,
+          provider: values.provider,
+          target: values.target,
+          channel: values.channel,
+          template: values.message || null,
+          paused: false,
+          failures: 0,
+          warned: false,
+          lastPoll: Date.now(),
+          lastPost: null,
+        });
+        return { said: [], note: null };
+      }
       if (name === 'ban' && !values.member) throw new Error('Fill in **Member**.');
       return {
         said: [

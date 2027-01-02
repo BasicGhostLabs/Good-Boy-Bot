@@ -218,7 +218,11 @@ fn a_level_up_can_ping_say_it_quietly_or_show_the_members_own_rank_card() {
                 "{:?}",
                 card.lines
             );
-            assert!(card.art.is_none());
+            // a drawn banner, not the member's rank card, and its words don't mention them either
+            match &card.art {
+                Some(gb_core::Art::Banner(b)) => assert!(!b.keep.iter().any(|l| l.contains("<@"))),
+                other => panic!("{other:?}"),
+            }
         }
         other => panic!("{other:?}"),
     }

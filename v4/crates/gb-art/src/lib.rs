@@ -128,19 +128,21 @@ pub struct Rank<'a> {
 }
 
 pub mod arcade;
+pub mod banner;
 pub mod chart;
 pub mod fishui;
 pub mod games;
 pub mod greeting;
 pub mod pixel;
 pub mod quote;
+pub use banner::{banner, banner_svg, Banner};
 pub use greeting::{greeting_card, greeting_svg, Greeting};
 pub use quote::{quote_animated, quote_motion, quote_png, Quote};
 
-const FIGTREE_600: &[u8] = include_bytes!("../fonts/Figtree-SemiBold.ttf");
+pub(crate) const FIGTREE_600: &[u8] = include_bytes!("../fonts/Figtree-SemiBold.ttf");
 const FIGTREE_700: &[u8] = include_bytes!("../fonts/Figtree-Bold.ttf");
 const DISPLAY_700: &[u8] = include_bytes!("../fonts/Bricolage-Bold.ttf");
-const DISPLAY_800: &[u8] = include_bytes!("../fonts/Bricolage-ExtraBold.ttf");
+pub(crate) const DISPLAY_800: &[u8] = include_bytes!("../fonts/Bricolage-ExtraBold.ttf");
 const PRESS_START: &[u8] = include_bytes!("../fonts/PressStart2P-Regular.ttf");
 const VT323: &[u8] = include_bytes!("../fonts/VT323-Regular.ttf");
 
@@ -170,7 +172,7 @@ pub(crate) fn fonts() -> Arc<resvg::usvg::fontdb::Database> {
 }
 
 /// How wide text is in one of the card's fonts (for shortening long names the way Good Boy 3 does).
-fn width(font: &[u8], size: f32, text: &str) -> f32 {
+pub(crate) fn width(font: &[u8], size: f32, text: &str) -> f32 {
     let Ok(face) = ttf_parser::Face::parse(font, 0) else { return text.chars().count() as f32 * size * 0.6 };
     let per_unit = size / face.units_per_em() as f32;
     text.chars()

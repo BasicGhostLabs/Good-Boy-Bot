@@ -22,7 +22,7 @@ pub static SETTINGS: &[Def] = &[
     },
     Def {
         key: "stickyCooldownSeconds",
-        label: "Sticky: repost at most once every N seconds",
+        label: "Sticky: seconds between reposts",
         kind: Kind::Number { min: 10, max: 3600 },
         default: Fallback::Int(30),
     },
@@ -138,7 +138,7 @@ pub fn build(text: &str, title: Option<&str>, color: Option<&str>, image: Option
     if title.is_none() && accent.is_none() && image.is_none() && text.is_empty() {
         return Err("Write something to post.".into());
     }
-    let mut card = Card::new(Area::General);
+    let mut card = Card::new(Area::General).own_words();
     if let Some(t) = title {
         card = card.title(short(t, 256));
     }

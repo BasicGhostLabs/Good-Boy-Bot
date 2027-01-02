@@ -1,5 +1,95 @@
 # Good Boy changes
 
+## 4.6.0
+<!-- name: The New Year's Update -->
+<!-- tagline: Server setup in the dashboard, Twitch alerts with no keys, better themes and safer server moves. -->
+<!-- members -->
+Happy New Year! This update is mostly for server staff, with a few fixes for everyone.
+
+### FIXES
+- Discord no longer says "This command is outdated" after Good Boy updates.
+- Music bots added to Good Boy no longer show their own leftover commands.
+- Music bots now wear Good Boy's profile picture, not just its name.
+- A new look for Good Boy's messages: its own icons, a drawn banner for `/balance`, level-ups and giveaways, and a simpler music player.
+- Songs start faster and no longer get stuck loading.
+- Counting keeps going when Good Boy is offline. When it comes back, it picks up from the last right number you counted. A wrong number from that time doesn't reset the count; whoever sent it gets a DM saying it didn't count.
+<!-- /members -->
+
+### SERVER SETUP IN THE DASHBOARD
+- More setup that used to need a Discord command now has a place in the dashboard. The commands still work, and both change the same settings.
+- New **Social alerts** page for YouTube, Twitch, TikTok, Instagram, X, Kick, Bluesky, Reddit, RSS and free game alerts.
+  - Add an alert, change its channel or message, and pick a role to ping with each post.
+  - Pause an alert and turn it back on, or press **Test** to post its newest item right away.
+  - Each alert shows whether it's working, paused or not answering, and when it last posted.
+- New **Roles and counters** page with four lists:
+  - **Roles on join**: up to 10 roles for new members and 10 for new bots.
+  - **Level rewards**: a role for reaching a level from 1 to 200.
+  - **Reaction roles**: paste a message's link, pick an emoji and a role, and Good Boy adds the reaction for you.
+  - **Counters**: channels whose names show a live number, like members, people online or boosts.
+- The same safety checks as the commands apply. Good Boy won't hand out roles with powerful permissions or roles above its own.
+
+### FOR WHEN GOOD BOY IS OFFLINE
+- Staff can add records by hand on the dashboard, for things that happened while Good Boy was off. This works with the bot off.
+  - **Add a case by hand** on the Moderation page: a warning, timeout, kick, ban or note, with the member (picked, or a pasted user ID for someone who left), the reason and when it happened.
+  - A hand-added case is only written down. Nothing is done to the member and no one is messaged. It is marked as added by hand, and a hand-added warning counts toward the strike ladder.
+  - **Add a ticket by hand** on the Tickets page: who opened it, what kind, who it was about, what happened, how it was resolved, when it was opened and closed, and up to 10 pictures or files.
+  - A hand-added ticket shows in the list as closed, with a number of its own, and its pictures are in the dashboard and in its saved transcript.
+- Counting and word chains carry on from what members posted while Good Boy was off.
+  - When it comes back, Good Boy reads up to 500 messages posted since the last move it counted and follows the game by the usual rules.
+  - Wrong moves from that time are skipped instead of breaking the game, since nobody was there to say so. Each person who made one gets one DM listing theirs.
+  - Moves that counted earn their XP and count toward saves, as if Good Boy had been there.
+  - A math round that was going on is left alone.
+
+### NEW LOOK IN DISCORD
+- Good Boy's messages use its own icons instead of standard emoji. Messages your server writes itself (`/say`, tags, welcomes, role menus and automations) keep their own emoji.
+- Each server can pick one color for Good Boy's messages, next to the language on Server setup. Moderation messages stay red.
+- The music player shows a small album cover, five buttons, and everything else in one menu. Up next shows each song's length.
+- `/balance`, level-ups and giveaways get drawn banners.
+- Giveaways have a **Who entered** button.
+- Ticket panels let members pick the kind of ticket from a menu, with a line about each.
+- Added `/server language`.
+
+### OTHER NEW STUFF
+- Twitch alerts work without your own Twitch keys. Good Boy asks Basic Ghost Labs whether a channel is live, so bot owners no longer need to make a Twitch app.
+  - Your own keys still work as a backup if you already set them up.
+- The Modules page is grouped by category again (Safety & support, Welcome & members, Levels & stats, Money and more), with a bar to jump between them. Prefer it the old way? Switch to **One list**.
+- Themes were redone:
+  - 10 new ready-made themes: Good Boy, Bubblegum, Ocean, Forest, Sunset, Arcade, Midnight, Cherry Blossom, Lemonade and Paper.
+  - More to make your own: a second color, a backdrop (glow, paws, dots or plain), corners (soft, sharp or round), a font (standard, rounded or typewriter) and a button style (pop or flat).
+
+### CHANGES
+- Moving a server to another bot with `/server move` is safer. The old bot only deletes its copy once the new bot says everything is saved, so a move that fails halfway can simply be tried again.
+  - Pictures, songs, rank backgrounds and greeting images now come across too.
+  - The old bot keeps a copy for 30 days. Changed your mind? Use `/server move` with the code `undo` on the old bot.
+  - **Move to another bot** in the app brings the files across and keeps the same 30-day copy.
+  - Both bots need 4.6.0.
+- Songs are got ready further ahead. With **Download each song before it plays** on (the default):
+  - Songs downloaded ahead: 1 -> 3 (the next song and the two after it, one at a time so the next song comes first)
+  - A song asked to play that is still downloading starts by streaming after 5 seconds, instead of waiting for the whole download (up to 4 minutes, tried twice)
+  - Songs with a sound filter still wait for their download, so the filter is never skipped.
+- Windows and Linux bots now get each update at the same time. Both are built and tested first, then released together.
+- Starting colors of your own theme: pink on gray -> Bubblegum.
+- Settings named "every N minutes" now have plain names, like "Minutes between feed checks" and "Minutes of quiet before leaving".
+- Removed copying data from Good Boy version 3: the From version 3 page, the Settings button that copied it again, and the first-run step that offered it.
+
+### FIXES
+- Pictures members send in tickets, like screenshots for a report, can be seen on the dashboard. The ticket view used to list only the file names.
+  - Pictures show in the ticket's conversation. Press one to see it bigger. Other files have a **Save** button.
+  - Saved HTML transcripts have the pictures inside them, so they still show after the ticket closes and Discord's links expire (up to 20 MB of pictures).
+  - Transcripts Good Boy sends when a ticket closes have the pictures inside too (up to 7 MB).
+  - Files each server keeps for its tickets are now in a folder of their own, so two servers can't mix up ticket numbers. Files kept before this update are still found.
+- Every text box, menu and switch is readable in every theme. Light themes used to make some boxes unreadable.
+- Discord no longer says "This command is outdated". Good Boy only sends its commands to Discord when they change, instead of on every start.
+- Music bots added to Good Boy have their own old commands cleared, in every server, so only Good Boy's commands show.
+- Songs no longer get stuck loading. A song asked to play while it was still being got ready next was downloaded a second time from the start, so it could load for minutes. Now it waits for the download already going.
+  - A song that still can't play after 90 seconds is skipped, so the queue moves on.
+- The player bar on the dashboard's Music page no longer disappears. A click on the volume or song slider that didn't move it used to leave the bar blank until the app restarted.
+- The sound filter menu on the Music page shows its whole name.
+- Long command descriptions no longer run out of their card on the Commands page. The same fix covers the Moderation log and Economy on smaller windows.
+- Commands that are always on are listed under **Always on** on the Commands page, instead of "core".
+- Automatic updates reach Windows bots again.
+- Music bots now take the main bot's profile picture as well as its name. It's set once for each new picture, and a new picture reaches them the next time the bot starts.
+
 ## 4.5.0
 <!-- name: The Christmas Update -->
 <!-- tagline: Safer servers, smoother music, an easier dashboard and a lot more to play with. -->

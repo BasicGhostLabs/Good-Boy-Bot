@@ -365,7 +365,7 @@ Stop following	Przestań śledzić
 Feed number	Numer źródła
 Show feeds	Pokaż źródła
 Check all feeds now	Sprawdź teraz wszystkie źródła
-(Bot owner) Add Twitch keys for live alerts	(Właściciel bota) Dodaj klucze Twitcha do powiadomień o transmisjach
+(Bot owner, optional) Your own Twitch keys, as a backup	(Właściciel bota, opcjonalnie) Własne klucze Twitcha jako zapas
 Minecraft server status	Status serwera Minecraft
 e.g. play.example.com	np. play.example.com
 Inbound webhooks that post into a channel	Przychodzące webhooki, które publikują na kanale
@@ -413,7 +413,7 @@ name, then the reply under it; --- on its own line between commands	nazwa, potem
 The user	Użytkownik
 Reason - leave empty to type it in a popup	Powód - zostaw puste, żeby wpisać go w formularzu
 e.g. 10m, 2h, 1d (max 28d) - leave empty to use a popup	np. 10m, 2h, 1d (maks. 28d) - zostaw puste, żeby użyć formularza
-Also delete their messages from the last N days (0-7)	Usuń też ich wiadomości z ostatnich N dni (0-7)
+Also delete their messages from the past few days (0 to 7 days)	Usuń też ich wiadomości z ostatnich dni (od 0 do 7 dni)
 Ban for how long, like 7d or 12h (empty = for good)	Ban na jak długo, np. 7d albo 12h (puste = na zawsze)
 The user's ID	ID użytkownika
 How many (empty = all of them)	Ile (puste = wszystkie)
@@ -916,7 +916,7 @@ You're not married any more, so there is no family wallet.	Nie jesteś już w zw
 🃏 Poker table	🃏 Stół pokerowy
 📄 Making the transcript…	📄 Tworzę zapis…
 📬 Modmail	📬 Modmail
-**At most once every N minutes** must be at least 30 and at most 10080.	**Najwyżej raz na N minut** musi wynosić od 30 do 10080.
+**Minutes between pings** must be at least 30 and at most 10080.	**Minuty między pingami** muszą wynosić od 30 do 10080.
 **Fully upgraded**	**W pełni ulepszone**
 **How did the report turn out?** This is recorded on the staff watch log.	**Jak skończyło się zgłoszenie?** Zostanie to zapisane w dzienniku obserwacji ekipy.
 **Looks good**	**Wygląda dobrze**
@@ -1027,8 +1027,8 @@ Anti-nuke response	Reakcja ochrony przed zniszczeniem
 Anti-nuke: counted over this many seconds	Ochrona przed zniszczeniem: liczone w ciągu tylu sekund
 Anti-nuke: destructive actions by one person that set it off	Ochrona przed zniszczeniem: niszczące działania jednej osoby, które ją uruchamiają
 Ask for a star rating when a ticket closes	Proś o ocenę w gwiazdkach po zamknięciu zgłoszenia
-At most once every N minutes	Najwyżej raz na N minut
-At most one ping every N minutes	Najwyżej jeden ping na N minut
+Minutes between pings (30 or more)	Minuty między pingami (30 lub więcej)
+Minutes between pings	Minuty między pingami
 Auto-ban at this many warnings	Automatyczny ban przy tylu ostrzeżeniach
 Auto-close tickets after this many quiet hours	Automatycznie zamykaj zgłoszenia po tylu godzinach ciszy
 Auto-kick at this many warnings	Automatyczne wyrzucenie przy tylu ostrzeżeniach
@@ -1106,7 +1106,7 @@ Channel where reported messages are sent	Kanał, na który trafiają zgłoszone 
 Channels or categories that are not counted	Kanały lub kategorie, które nie są liczone
 Channels the starboard ignores	Kanały pomijane przez tablicę gwiazd
 Check again	Sprawdź jeszcze raz
-Check feeds every N minutes	Sprawdzaj źródła co N minut
+Minutes between feed checks	Minuty między sprawdzaniem źródeł
 Check member announcements in the admin channel first	Najpierw sprawdzaj ogłoszenia dla członków na kanale adminów
 Check that Roblox usernames exist	Sprawdzaj, czy nazwy użytkowników Roblox istnieją
 Choices - one per line (2 to 5)	Opcje - jedna na linię (od 2 do 5)
@@ -1171,7 +1171,7 @@ Dead chat ping on	Ping martwego czatu włączony
 Default member limit	Domyślny limit członków
 Default rank card background	Domyślne tło karty poziomu
 Delete the original message once the proxied one is up	Usuń oryginalną wiadomość, gdy pojawi się ta przez proxy
-Delete their messages from the last N days (0-7)	Usuń ich wiadomości z ostatnich N dni (0-7)
+Delete their messages from the past few days (0 to 7 days)	Usuń ich wiadomości z ostatnich dni (od 0 do 7 dni)
 Delete unfounded entries after this many days	Usuwaj bezpodstawne wpisy po tylu dniach
 Deleted messages go to	Usunięte wiadomości trafiają do
 Description, or what using the item says	Opis albo to, co mówi użycie przedmiotu
@@ -1320,7 +1320,7 @@ Keep watch-log entries for this many days	Przechowuj wpisy dziennika obserwacji 
 Kicks go to	Wyrzucenia trafiają do
 Language	Język
 Least XP per message	Najmniej XP za wiadomość
-Leave after N idle minutes	Wyjdź po N minutach bezczynności
+Minutes of quiet before leaving	Minuty ciszy przed wyjściem
 Leave voice after this many minutes with nothing playing	Wyjdź z głosowego po tylu minutach, gdy nic nie gra
 Legendary	Legendarna
 Let hosts ask for a voice channel	Pozwól gospodarzom prosić o kanał głosowy
@@ -1777,7 +1777,7 @@ Start a giveaway	Rozpocznij konkurs
 Start time (optional)	Godzina startu (opcjonalnie)
 Status	Status
 Stay in voice when nothing is playing	Zostań na głosowym, gdy nic nie gra
-Sticky: repost at most once every N seconds	Przyklejona: publikuj ponownie najwyżej raz na N sekund
+Sticky: seconds between reposts	Przyklejona: sekundy między ponownymi publikacjami
 Sticky: wait this many seconds of quiet before reposting	Przyklejona: przed ponowną publikacją odczekaj tyle sekund ciszy
 Stock must be a whole number (or empty for unlimited).	Zapas musi być liczbą całkowitą (albo pusty = bez limitu).
 Stopped. Nothing more is picked up about you, and what was picked up is erased.	Zatrzymano. Nic więcej nie jest o Tobie zbierane, a to, co zebrano, zostało usunięte.

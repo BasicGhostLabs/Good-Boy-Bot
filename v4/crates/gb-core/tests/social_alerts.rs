@@ -125,3 +125,51 @@ fn x_posts_are_followed_and_staff_hear_when_x_stops_answering() {
     assert_eq!(back.len(), 1);
     assert!(back[0].1.contains("working again"));
 }
+
+#[test]
+fn the_dashboard_lists_changes_pauses_tests_and_removes_alerts() {
+    use gb_core::integrations::FeedItem;
+    let tmp = tempfile::tempdir().unwrap();
+    let bot = Bot::new(Store::create(tmp.path().join("eclipse.db")).unwrap());
+    bot.on_server(G, "Ghost Town");
+    bot.db.get().set_module_enabled(G, "integrations", true).unwrap();
+    let item = |id: &str| FeedItem {
+        id: id.into(),
+        title: format!("Video {id}"),
+        url: format!("https://y.t/{id}"),
+        author: "Chef".into(),
+    };
+    bot.feed_added(G, "youtube", "UCabc", CH, None, "1", Ok(vec![item("a")]), NOW);
+    let v = bot.feeds_view(G);
+    assert_eq!(v["on"], true);
+    assert_eq!(v["feeds"].as_array().unwrap().len(), 1);
+    assert_eq!(v["feeds"][0]["provider"], "youtube");
+    assert!(v["kinds"].as_array().unwrap().iter().any(|k| k["id"] == "twitch" && k["label"] == "Twitch live alerts"));
+
+    // a new channel and a role ping in the message
+    let other = "800000000000000002";
+    bot.feed_change(G, 1, Some(other), Some("<@&900> {title} {url}"), None).unwrap();
+    let out = bot.feed_polled(G, "sub:1", Ok(vec![item("b"), item("a")]), NOW + 1);
+    assert!(out.iter().any(|a| matches!(a, Action::SendText { channel, text, .. } if channel == other && text == "<@&900> Video b https://y.t/b")));
+    assert!(bot.feed_change(G, 1, Some("not a channel"), None, None).is_err());
+
+    // paused alerts are not checked
+    bot.feed_change(G, 1, None, None, Some(true)).unwrap();
+    assert_eq!(bot.feeds_view(G)["feeds"][0]["paused"], true);
+    assert!(bot.integrations_due(G, NOW + 86_400_000).is_empty());
+    bot.feed_change(G, 1, None, None, Some(false)).unwrap();
+    assert!(!bot.integrations_due(G, NOW + 86_400_000).is_empty());
+
+    // a test with nothing new posts the newest item once, then normal checks post nothing
+    assert!(matches!(bot.feed_test(G, 1, NOW + 2).unwrap()[0], Action::Fetch(_)));
+    let out = bot.feed_polled(G, "sub:1", Ok(vec![item("b"), item("a")]), NOW + 3);
+    assert!(out.iter().any(|a| matches!(a, Action::SendText { text, .. } if text.contains("Video b"))));
+    assert!(bot
+        .feed_polled(G, "sub:1", Ok(vec![item("b"), item("a")]), NOW + 4)
+        .iter()
+        .all(|a| !matches!(a, Action::SendText { .. })));
+
+    bot.feed_remove(G, 1).unwrap();
+    assert!(bot.feeds_view(G)["feeds"].as_array().unwrap().is_empty());
+    assert!(bot.feed_remove(G, 1).is_err());
+}

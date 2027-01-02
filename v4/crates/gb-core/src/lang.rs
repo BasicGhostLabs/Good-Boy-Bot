@@ -34,6 +34,7 @@ pub const MODULE: &str = "core";
 #[rustfmt::skip]
 pub static SETTINGS: &[Def] = &[
     Def { key: "language", label: "Language", kind: Kind::Select(&["en", "pl", "es", "pt-BR", "fr", "de", "auto"]), default: Fallback::Str("en") },
+    Def { key: "messageColor", label: "Message color", kind: Kind::Colour, default: Fallback::Str("#f5b82e") },
 ];
 /// (code, name in that language, Discord's locales for it, the list).
 #[rustfmt::skip]

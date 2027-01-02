@@ -222,10 +222,6 @@ const DESKTOP_ONLY: &[&str] = &[
     "secret_save",
     "secret_forget",
     "signin_check",
-    "v3_status",
-    "v3_folder_set",
-    "v3_recopy",
-    "v3_check",
     "backup_now",
     "open",
     "prefs_set",
@@ -275,6 +271,7 @@ const LOOKS: &[&str] = &[
     "cases",
     "tickets",
     "ticket_view",
+    "ticket_file",
     "ticket_transcript",
     "economy",
     "members_lookup",
@@ -291,6 +288,8 @@ const LOOKS: &[&str] = &[
     "panel",
     "permissions",
     "role_menus",
+    "feeds",
+    "setup_lists",
     "role_menu_preview",
     "automations",
     "shop",
@@ -306,7 +305,16 @@ const LOOKS: &[&str] = &[
     "music_api",
 ];
 /// All that ticket staff (who do not manage the server) may ask for: the tickets, and what the page needs to start.
-const STAFF_CALLS: &[&str] = &["overview", "servers", "tickets", "ticket_view", "ticket_transcript", "ticket_action"];
+const STAFF_CALLS: &[&str] = &[
+    "overview",
+    "servers",
+    "tickets",
+    "ticket_view",
+    "ticket_file",
+    "ticket_transcript",
+    "ticket_action",
+    "ticket_by_hand",
+];
 
 fn text(a: &Value, k: &str) -> Result<String, String> {
     a.get(k).and_then(Value::as_str).map(str::to_string).ok_or_else(|| format!("Missing \"{k}\"."))
@@ -368,7 +376,7 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
             let mut o = desk.overview();
             // what a browser is told: not where things are kept, not whether secrets exist
             if let Some(m) = o.as_object_mut() {
-                for k in ["data_folder", "old_data", "secret_saved", "keeps_secrets", "secret_store"] {
+                for k in ["data_folder", "secret_saved", "keeps_secrets", "secret_store"] {
                     m.remove(k);
                 }
                 if let Some(p) = m.get_mut("prefs").and_then(Value::as_object_mut) {
@@ -515,6 +523,9 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
             )
             .map(|s| json!(s)),
         "ticket_view" => desk.ticket_view(&g()?, int(a, "number").ok_or("Missing \"number\".")?),
+        "case_by_hand" => desk.case_by_hand(&g()?, &a["spec"], Some((who.user.as_str(), who.name.as_str()))),
+        "ticket_by_hand" => desk.ticket_by_hand(&g()?, &a["spec"], Some((who.user.as_str(), who.name.as_str()))),
+        "ticket_file" => desk.ticket_file(&g()?, int(a, "number").ok_or("Missing \"number\".")?, &text(a, "stored")?),
         "ticket_transcript" => desk.ticket_transcript(
             &g()?,
             int(a, "number").ok_or("Missing \"number\".")?,
@@ -601,6 +612,18 @@ pub async fn dispatch(web: &Web, who: &Session, name: &str, a: &Value) -> Result
         "automation_on" => desk
             .automation_on(&g()?, a["id"].as_i64().ok_or("Which module?")?, a["on"].as_bool().unwrap_or(true))
             .map(|_| Value::Null),
+        "feeds" => desk.feeds(&g()?),
+        "feed_change" => desk.feed_change(
+            &g()?,
+            a["id"].as_i64().ok_or("Which alert?")?,
+            a["channel"].as_str(),
+            a["template"].as_str(),
+            a["paused"].as_bool(),
+        ),
+        "feed_remove" => desk.feed_remove(&g()?, a["id"].as_i64().ok_or("Which alert?")?).map(|_| Value::Null),
+        "feed_test" => desk.feed_test(&g()?, a["id"].as_i64().ok_or("Which alert?")?),
+        "setup_lists" => desk.setup_lists(&g()?),
+        "setup_list_change" => desk.setup_list_change(&g()?, &a["change"]),
         "role_menus" => desk.role_menus(&g()?),
         "role_menu_delete" => desk.role_menu_delete(&g()?, &text(a, "message")?).map(|_| Value::Null),
         "role_menu_save" => desk.role_menu_save(&g()?, a["message"].as_str().filter(|m| !m.is_empty()), &a["menu"]),
@@ -1168,7 +1191,7 @@ mod tests {
 
     fn web(tmp: &std::path::Path) -> Arc<Web> {
         let desk = Arc::new(Desk::new(Folders { data: tmp.join("gb4"), old_app_data: Some(tmp.join("none")) }));
-        desk.setup_data(false).unwrap();
+        desk.setup_data().unwrap();
         let bot = desk.bot().unwrap();
         bot.on_server("700000000000000001", "Ghost Town");
         bot.on_server("700000000000000002", "Other Place");
@@ -1227,7 +1250,7 @@ mod tests {
         let (code, body, _) = ask(&app, "POST", "/api/overview", Some(&cookie), None, true).await;
         assert_eq!(code, StatusCode::OK, "{body}");
         let o = &body["result"];
-        for secret in ["data_folder", "old_data", "secret_saved", "secret_store"] {
+        for secret in ["data_folder", "secret_saved", "secret_store"] {
             assert!(o.get(secret).is_none(), "{secret} must not go to a browser");
         }
         assert_eq!((o["web"]["owner"].as_bool(), o["prefs"]["setup_done"].as_bool()), (Some(true), Some(true)));
@@ -1264,7 +1287,7 @@ mod tests {
             .unwrap()
             .contains("runs the bot"));
         let owner = w.sign_in(session(true, &["700000000000000001", "700000000000000002"]));
-        for name in ["token_save", "token_forget", "secret_save", "helper_add", "open", "prefs_set", "v3_recopy"] {
+        for name in ["token_save", "token_forget", "secret_save", "helper_add", "open", "prefs_set", "setup_data"] {
             let (code, body, _) = ask(
                 &app,
                 "POST",

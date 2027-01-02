@@ -17,7 +17,7 @@ pub const USE: Perm = Perm { key: "integrations.use", level: Level::Everyone };
 pub static SETTINGS: &[Def] = &[
     Def {
         key: "pollMinutes",
-        label: "Check feeds every N minutes",
+        label: "Minutes between feed checks",
         kind: Kind::Number { min: 5, max: 120 },
         default: Fallback::Int(10),
     },
@@ -52,7 +52,7 @@ pub static SETTINGS: &[Def] = &[
         default: Fallback::Bool(true),
     },
 ];
-const MAX_SUBS: usize = 15;
+pub const MAX_SUBS: usize = 15;
 const MAX_HOOKS: usize = 10;
 /// (provider, what it follows)
 pub const PROVIDERS: &[(&str, &str)] = &[
@@ -69,7 +69,7 @@ pub const PROVIDERS: &[(&str, &str)] = &[
     ("instagram", "Instagram account: @name or instagram.com link (new posts and reels)"),
     ("x", "X (Twitter) account: @name or x.com link (new posts; GIFs and videos play in Discord)"),
 ];
-const PROVIDER_CHOICES: &[(&str, &str)] = &[
+pub const PROVIDER_CHOICES: &[(&str, &str)] = &[
     ("rss - RSS / Atom feed", "rss"),
     ("youtube - YouTube channel", "youtube"),
     ("github - GitHub repo", "github"),
@@ -123,7 +123,7 @@ pub const COMMANDS: &[CommandSpec] = &[
             },
             Sub { name: "list", about: "Show feeds", options: &[] },
             Sub { name: "check", about: "Check all feeds now", options: &[] },
-            Sub { name: "twitch-keys", about: "(Bot owner) Add Twitch keys for live alerts", options: &[] },
+            Sub { name: "twitch-keys", about: "(Bot owner, optional) Your own Twitch keys, as a backup", options: &[] },
         ],
     },
     CommandSpec {
@@ -743,11 +743,81 @@ impl Integrations<'_> {
             target: s["target"].as_str().unwrap_or("").into(),
         }))
     }
-    /// Feeds due a check (every `pollMinutes`).
+    /// Every alert, for the dashboard's Social alerts page.
+    pub fn dash_list(&self) -> Vec<Value> {
+        let mut out: Vec<Value> = self
+            .subs()
+            .into_iter()
+            .map(|(_, s)| {
+                json!({
+                    "id": s["id"],
+                    "provider": s["provider"],
+                    "target": s["target"],
+                    "channel": s["channelId"],
+                    "template": s["template"],
+                    "paused": s["paused"].as_bool().unwrap_or(false),
+                    "failures": s["failures"].as_i64().unwrap_or(0),
+                    "warned": s["warned"].as_bool().unwrap_or(false),
+                    "lastPoll": s["lastPoll"],
+                    "lastPost": s["lastPost"],
+                })
+            })
+            .collect();
+        out.sort_by_key(|v| v["id"].as_i64().unwrap_or(0));
+        out
+    }
+    fn sub_key(&self, id: i64) -> Result<(String, Value), String> {
+        let key = format!("sub:{id}");
+        let s = self.data().get(&key).ok_or("That alert doesn't exist anymore.")?;
+        Ok((key, s))
+    }
+    /// Changes an alert from the dashboard: where it posts, its message, or whether it is paused.
+    pub fn dash_change(
+        &self,
+        id: i64,
+        channel: Option<&str>,
+        template: Option<&str>,
+        paused: Option<bool>,
+    ) -> Result<String, String> {
+        let (key, mut s) = self.sub_key(id)?;
+        if let Some(c) = channel {
+            if c.is_empty() || !c.bytes().all(|b| b.is_ascii_digit()) {
+                return Err("Pick a text channel.".into());
+            }
+            s["channelId"] = json!(c);
+        }
+        if let Some(t) = template {
+            let t = short(t.trim(), 300);
+            s["template"] = if t.is_empty() { Value::Null } else { json!(t) };
+        }
+        if let Some(p) = paused {
+            s["paused"] = json!(p);
+        }
+        self.data().set(&key, &s);
+        Ok(match paused {
+            Some(true) => format!("Alert #{id} is paused."),
+            Some(false) => format!("Alert #{id} is on again."),
+            None => format!("Alert #{id} is saved."),
+        })
+    }
+    pub fn dash_remove(&self, id: i64) -> Result<(), String> {
+        let (key, _) = self.sub_key(id)?;
+        self.data().delete(&key);
+        Ok(())
+    }
+    /// Checks one alert now. When nothing is new, the newest post is posted anyway, so staff see how it looks.
+    pub fn dash_test(&self, id: i64, now: i64) -> Result<Vec<Action>, String> {
+        let (key, mut s) = self.sub_key(id)?;
+        s["testNext"] = json!(true);
+        self.data().set(&key, &s);
+        Ok(vec![self.poll_action(&key, &s, now)])
+    }
+    /// Feeds due a check (every `pollMinutes`). Paused ones wait.
     pub fn due(&self, now: i64) -> Vec<Action> {
         let every = self.settings.int(self.guild, MODULE, "pollMinutes") * 60_000;
         self.subs()
             .into_iter()
+            .filter(|(_, s)| s["paused"].as_bool() != Some(true))
             .filter(|(_, s)| now - s["lastPoll"].as_i64().unwrap_or(0) >= every)
             .map(|(k, s)| self.poll_action(&k, &s, now))
             .collect()
@@ -760,8 +830,20 @@ impl Integrations<'_> {
         match items {
             Ok(items) => {
                 let seen: Vec<String> = serde_json::from_value(s["seen"].clone()).unwrap_or_default();
-                if !seen.is_empty() {
-                    let fresh: Vec<&FeedItem> = items.iter().filter(|x| !seen.contains(&x.id)).take(5).collect();
+                let test = s["testNext"].as_bool() == Some(true);
+                if !seen.is_empty() || test {
+                    let mut fresh: Vec<&FeedItem> = if seen.is_empty() {
+                        Vec::new()
+                    } else {
+                        items.iter().filter(|x| !seen.contains(&x.id)).take(5).collect()
+                    };
+                    // a test from the dashboard with nothing new posts the newest one, so staff see how it looks
+                    if test && fresh.is_empty() {
+                        fresh.extend(items.first());
+                    }
+                    if !fresh.is_empty() {
+                        s["lastPost"] = json!(now);
+                    }
                     let tpl =
                         s["template"].as_str().filter(|t| !t.is_empty()).unwrap_or("**{title}**\n{url}").to_string();
                     let provider = s["provider"].as_str().unwrap_or("").to_string();
@@ -794,6 +876,7 @@ impl Integrations<'_> {
                 }
                 s["failures"] = json!(0);
                 s["warned"] = json!(false);
+                s["testNext"] = Value::Null;
                 s["lastPoll"] = json!(now);
             }
             Err(why) => {

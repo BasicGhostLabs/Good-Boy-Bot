@@ -1,0 +1,65 @@
+# Good Boy releases held for a set time (see v4/release-at.txt and the release job in v4-build.yml). When the time has
+# come, this puts out what the release job left as drafts: the Windows release, the Linux release and the automatic
+# update together, the same order as a normal release. Checks every 10 minutes and does nothing while nothing is held.
+# Run by hand ("Run workflow") to put a held release out at once.
+name: Good Boy release at a set time
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      now:
+        description: Put the held release out now, without waiting for its time
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: neonconnect-goodboy
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is a release held, and is it time?
+        id: due
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOW: ${{ inputs.now }}
+        run: |
+          set -euo pipefail
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' v4/Cargo.toml | head -1)
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+          draft=$(gh release view "v$v" --json isDraft -q .isDraft 2>/dev/null || echo none)
+          if [ "$draft" != true ]; then echo "Nothing is held."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          at=$(tr -d '[:space:]' < v4/release-at.txt 2>/dev/null || echo 1970-01-01T00:00:00Z)
+          if [ "$NOW" != true ] && [ "$(date -u +%s)" -lt "$(date -u -d "$at" +%s)" ]; then
+            echo "Good Boy $v is held until $at."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+      - name: Publish the Windows and Linux releases
+        if: steps.due.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          v: ${{ steps.due.outputs.v }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/nc-site"
+          if gh release download "v$v" -p neonconnect-held.tar.gz -D "$RUNNER_TEMP"; then
+            tar -xzf "$RUNNER_TEMP/neonconnect-held.tar.gz" -C "$RUNNER_TEMP/nc-site"
+            gh release delete-asset "v$v" neonconnect-held.tar.gz --yes
+          fi
+          gh release edit "v$v" --draft=false --latest=false
+          if [ "$(gh release view "linux-v$v" --json isDraft -q .isDraft 2>/dev/null || echo none)" = true ]; then
+            gh release edit "linux-v$v" --draft=false --latest=false
+          fi
+          echo "Published Good Boy $v for Windows and Linux."
+      - name: Send it to installed copies
+        if: steps.due.outputs.go == 'true'
+        env:
+          VERSION: ${{ steps.due.outputs.v }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NC_STAGE: upload
+          NC_SITE: ${{ runner.temp }}/nc-site
+        run: bash .github/scripts/neonconnect-publish.sh

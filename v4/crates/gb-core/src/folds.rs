@@ -117,6 +117,7 @@ pub const GROUPS: &[(&str, &str, &[&str])] = &[
             "setup",
             "features",
             "move",
+            "language",
             "config",
             "channel",
             "health",

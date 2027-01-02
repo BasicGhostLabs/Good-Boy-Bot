@@ -380,7 +380,9 @@ pub fn menu_card(dir: &Directory, guild: &str, menu: &Value, counts: &std::colle
         body.push(format!("🔒 Opens at level {at}."));
     }
     body.push(format!("-# {}", foot.join(" ")));
+    // the menu's emoji are the ones staff picked for each role, so they are shown as picked
     let mut card = Card::new(Area::General)
+        .own_words()
         .title(short(menu["title"].as_str().filter(|t| !t.is_empty()).unwrap_or("Pick your roles"), 200))
         .line(short(&body.join("\n\n"), 3800));
     if roles.is_empty() {
@@ -530,6 +532,7 @@ impl Roles<'_> {
                 }
                 let emoji = arg("emoji").unwrap_or("").trim().to_string();
                 d.set(&format!("rr:{mid}:{}", emoji_key(&emoji)), &json!(role));
+                d.set(&format!("rrch:{mid}"), &json!(ev.place.channel));
                 let mut out =
                     private(format!("Reacting with {emoji} on that message now gives **{}**.", self.name(role)));
                 out.push(Action::React { channel: ev.place.channel.clone(), message: mid, emoji });

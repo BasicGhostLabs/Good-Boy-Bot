@@ -1,31 +1,38 @@
 # Good Boy 4 builds. Builds the v4 launcher and the no-window program for Windows and runs its tests there.
 # Test builds (any branch but main) go on this repository's Releases page as the v4-test pre-release and reach no one.
-# When the build passes on main, the same way as Good Boy 3 (desktop.yml), the programs are published as a release in the
-# public repository BasicGhostLabs/Good-Boy-Bot, which is where the last Good Boy 3 looks for Good Boy 4. Running in
-# that repository it uses its own built-in token; running anywhere else it needs the RELEASES_TOKEN secret.
+# On main this is THE release, for every system at once: the Windows tests, the Windows build and the Linux builds
+# (v4-linux.yml, called from here) all have to pass first. Only then does one release job put out the Windows release,
+# the Linux release and the automatic update together. If any of them fails, nothing goes out.
+# The programs are published as releases in the public repository BasicGhostLabs/Good-Boy-Bot, which is where the last
+# Good Boy 3 looks for Good Boy 4. Running in that repository it uses its own built-in token; running anywhere else it
+# needs the RELEASES_TOKEN secret.
 # A Good Boy 4 release is never marked "latest": Good Boy 3 installs look for their own update in the latest release, and
 # would find no update file there. Only Good Boy 3 releases are the latest.
 # A version is published once: raise "version" in v4/Cargo.toml to publish a new one. A version with a dash in it
 # (4.0.0-dev.8) is published as a pre-release, which Good Boy 3 never moves anyone to.
-# From 4.4.0, installed copies update through NeonConnect: the release job also publishes the app and the no-window
-# program to basicghostlabs.com (.github/scripts/neonconnect-publish.sh). The GitHub release stays, for older copies.
+# From 4.4.0, installed copies update through NeonConnect: the release job also publishes every program to
+# basicghostlabs.com (.github/scripts/neonconnect-publish.sh). It is signed and checked before any release is made,
+# and uploaded last. The GitHub releases stay, for older copies.
 name: Good Boy test build
 on:
   push:
-    paths: ['v4/**', '.github/workflows/v4-build.yml', '.github/scripts/**']
+    paths: ['v4/**', 'deploy/linux/**', '.github/workflows/v4-build.yml', '.github/workflows/v4-linux.yml', '.github/scripts/**']
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
   group: v4-build-${{ github.ref }}
-  cancel-in-progress: true
+  # a newer test build replaces an older one, but a release on main is never stopped halfway
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
   # the keys every update must trace back to, built into release programs (a build without them never updates itself)
   NEONCONNECT_ROOT_KEYS: ${{ vars.NEONCONNECT_ROOT_KEYS }}
 jobs:
-  windows:
+  # The tests run on their own Windows machine, at the same time as the build below, in the ci-test profile (optimized
+  # like a release, without the whole-program linking that made each test program slow to build).
+  test:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,11 +46,25 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             v4/target
-          key: v4-windows-${{ hashFiles('v4/Cargo.lock') }}
-          restore-keys: v4-windows-
+          key: v4-windows-test-${{ hashFiles('v4/Cargo.lock') }}
+          restore-keys: v4-windows-test-
       - name: Test
         working-directory: v4
-        run: cargo test --release
+        run: cargo test --profile ci-test
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            v4/target
+          key: v4-windows-${{ hashFiles('v4/Cargo.lock') }}
+          restore-keys: v4-windows-
       - name: Build
         working-directory: v4
         run: cargo build --release
@@ -55,7 +76,9 @@ jobs:
           New-Item -ItemType Directory -Force v4/target/release/out | Out-Null
           Copy-Item vendor/neonconnect/target/release/neonconnect-starter.exe v4/target/release/out/starter.exe
           Copy-Item vendor/neonconnect/target-console/release/neonconnect-starter.exe v4/target/release/out/starter-console.exe
+      # the game preview is only for test builds (releases don't carry it)
       - name: Build the game preview (every game running on the real bot in a Discord look-alike page)
+        if: github.ref != 'refs/heads/main'
         working-directory: v4
         run: cargo build --release -p gb-core --example emulator
       - name: Name the programs
@@ -63,7 +86,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item examples/emulator.exe "out/Good-Boy-game-preview.exe"
+          if (Test-Path examples/emulator.exe) { Copy-Item examples/emulator.exe "out/Good-Boy-game-preview.exe" }
           Copy-Item good-boy.exe "out/Good-Boy-4.exe"
           Copy-Item goodboy.exe "out/Good-Boy-4-no-window.exe"
       # The installer: installs for the current user only (no administrator password), so the program can update itself.
@@ -104,59 +127,115 @@ jobs:
           Start-Sleep -Seconds 3
           gh release create v4-test "v4/target/release/out/Good-Boy-4-Setup.exe" "v4/target/release/out/Good-Boy-4.exe" "v4/target/release/out/Good-Boy-4-no-window.exe" "v4/target/release/out/Good-Boy-game-preview.exe" --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease --title "Good Boy test build" --notes "Test build of the next Good Boy version. Good-Boy-4-Setup.exe installs it. Good-Boy-4.exe is the program on its own; Good-Boy-4-no-window.exe is for web hosts. Good-Boy-game-preview.exe opens a Discord look-alike page where every game runs on the real bot (double-click it)."
 
+  # On main, the Linux builds run here too, so the release below waits for every system.
+  linux:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/v4-linux.yml
+    secrets: inherit
+
   release:
-    needs: [windows]
+    needs: [test, windows, linux]
     # Only finished work is published: main. Test builds on any other branch reach no one.
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # one publish for automatic updates at a time, across the Windows and Linux builds (they share one release list)
+    # one publish for automatic updates at a time (every system shares one release list)
     concurrency: neonconnect-goodboy
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: Windows, path: out }
-      - name: Publish the release to Good-Boy-Bot
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'linux-*', path: linux, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'neonconnect-linux-*', path: nc }
+      - name: Read the version
+        id: v
+        run: |
+          set -euo pipefail
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' v4/Cargo.toml | head -1)
+          case "$v" in 4.*) ;; *) echo "::error::Version $v is not a version 4."; exit 1;; esac
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+          # v4/release-at.txt holds a release for a set time (one line, UTC, like 2027-01-01T05:05:00Z): until then the
+          # releases are hidden drafts and the automatic update waits beside them. v4-release-at.yml puts them out.
+          hold=false
+          if [ -f v4/release-at.txt ]; then
+            at=$(tr -d '[:space:]' < v4/release-at.txt)
+            when=$(date -u -d "$at" +%s) || { echo "::error::v4/release-at.txt must hold a time like 2027-01-01T05:05:00Z."; exit 1; }
+            if [ "$(date -u +%s)" -lt "$when" ]; then hold=true; echo "Held until $at: the releases are made as drafts."; fi
+          fi
+          echo "hold=$hold" >> "$GITHUB_OUTPUT"
+          python3 .github/scripts/v4-notes.py "$v" > notes.md
+          ls -la out linux nc/*
+      # 1. Sign and check the automatic update for every system. Nothing is uploaded yet, so a problem here stops the
+      # whole release before anything is out.
+      - name: Get the automatic update ready (signed and checked, not uploaded)
+        env:
+          VERSION: ${{ steps.v.outputs.v }}
+          NEONCONNECT_RELEASE_KEY: ${{ secrets.NEONCONNECT_RELEASE_KEY }}
+          NC_STAGE: prepare
+          NC_SITE: ${{ runner.temp }}/nc-site
+        run: |
+          set -euo pipefail
+          case "$VERSION" in *-*) echo "$VERSION is a pre-release, so it is not sent to installed copies."; exit 0;; esac
+          chmod +x nc/*/*
+          export NOTES=notes.md NC=nc/neonconnect-linux-x86_64/release
+          mkdir -p pkg-app pkg-server
+          cp out/Good-Boy-4.exe pkg-app/ && cp out/Good-Boy-4-no-window.exe pkg-server/
+          specs=("windows-x86_64:pkg-app:Good-Boy-4.exe:out/starter.exe:Good-Boy-4.exe"
+                 "windows-x86_64-server:pkg-server:Good-Boy-4-no-window.exe:out/starter-console.exe:Good-Boy-4-no-window.exe")
+          for a in x86_64 aarch64; do
+            mkdir -p "pkg-$a" && cp "nc/neonconnect-linux-$a/goodboy" "pkg-$a/goodboy"
+            specs+=("linux-$a-server:pkg-$a:goodboy:nc/neonconnect-linux-$a/starter:goodboy")
+          done
+          bash .github/scripts/neonconnect-publish.sh "${specs[@]}"
+      # 2. The Windows and Linux releases, one right after the other.
+      - name: Publish the Windows and Linux releases
         env:
           OWN_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CROSS_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           THIS_REPO: ${{ github.repository }}
           REPO: BasicGhostLabs/Good-Boy-Bot
+          v: ${{ steps.v.outputs.v }}
+          HOLD: ${{ steps.v.outputs.hold }}
+          NC_SITE: ${{ runner.temp }}/nc-site
         run: |
           set -euo pipefail
           # In Good-Boy-Bot itself the built-in token can publish; from another repository a personal token is needed.
           if [ "$THIS_REPO" = "$REPO" ]; then export GH_TOKEN="$OWN_TOKEN"; else export GH_TOKEN="$CROSS_TOKEN"; fi
           if [ -z "${GH_TOKEN}" ]; then echo "::error::The RELEASES_TOKEN secret is missing. Add it in Settings > Secrets and variables > Actions, or build from Good-Boy-Bot."; exit 1; fi
-          v=$(sed -n 's/^version = "\(.*\)"/\1/p' v4/Cargo.toml | head -1)
-          case "$v" in 4.*) ;; *) echo "::error::Version $v is not a version 4."; exit 1;; esac
-          ls -la out
           # a version with a dash in it (4.0.0-dev.8) is a pre-release: Good Boy 3 never moves anyone to it
           pre=""; case "$v" in *-*) pre="--prerelease";; esac
+          # held for a set time: hidden drafts, which nobody sees until they are published
+          if [ "$HOLD" = true ]; then pre="$pre --draft"; fi
+          # never replace the files of a published version: Good Boy 3 checks them against the checksum GitHub recorded
           if gh release view "v$v" -R "$REPO" >/dev/null 2>&1; then
-            # never replace the files of a published version: Good Boy 3 checks them against the checksum GitHub recorded
-            echo "Version $v is already published, so nothing is changed. Raise the version in v4/Cargo.toml to publish a new one."
-            exit 0
+            echo "v$v is already published, so it is not changed."
+          else
+            gh release create "v$v" out/Good-Boy-4-Setup.exe out/Good-Boy-4.exe out/Good-Boy-4-no-window.exe -R "$REPO" --target "${{ github.sha }}" --title "Good Boy $v" --notes-file notes.md --latest=false $pre
+            echo "Published https://github.com/$REPO/releases/tag/v$v"
           fi
-          # the notes are this version's part of v4/CHANGELOG.md, so the Releases page says what changed
-          python3 .github/scripts/v4-notes.py "$v" > notes.md
-          gh release create "v$v" out/Good-Boy-4-Setup.exe out/Good-Boy-4.exe out/Good-Boy-4-no-window.exe -R "$REPO" --title "Good Boy $v" --notes-file notes.md --latest=false $pre
-          echo "Published https://github.com/$REPO/releases/tag/v$v"
-      - name: Publish for automatic updates
+          if gh release view "linux-v$v" -R "$REPO" >/dev/null 2>&1; then
+            echo "linux-v$v is already published, so it is not changed."
+          else
+            gh release create "linux-v$v" linux/* -R "$REPO" --target "${{ github.sha }}" --latest=false $pre --title "Good Boy $v for Linux servers" --notes "The server version of Good Boy $v. Download the file for your processor (x86_64 for most servers, aarch64 for ARM and Raspberry Pi), unpack it and run: sudo bash install.sh. See README.md inside."
+            echo "Published https://github.com/$REPO/releases/tag/linux-v$v"
+          fi
+          # the automatic update, signed and checked above, waits on the Windows draft until the set time
+          if [ "$HOLD" = true ] && [ -f "$NC_SITE/stable.json" ]; then
+            tar -czf neonconnect-held.tar.gz -C "$NC_SITE" .
+            gh release upload "v$v" neonconnect-held.tar.gz -R "$REPO" --clobber
+            echo "Both releases are drafts, and the automatic update waits beside them, until $(cat v4/release-at.txt)."
+          fi
+      # 3. Last, the automatic update that was checked in step 1.
+      - name: Send it to installed copies
+        if: steps.v.outputs.hold != 'true'
         env:
-          NEONCONNECT_RELEASE_KEY: ${{ secrets.NEONCONNECT_RELEASE_KEY }}
+          VERSION: ${{ steps.v.outputs.v }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          cargo build --release --manifest-path vendor/neonconnect/Cargo.toml -p neonconnect-release
-          export VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' v4/Cargo.toml | head -1)
-          case "$VERSION" in *-*) echo "$VERSION is a pre-release, so it is not sent to installed copies."; exit 0;; esac
-          python3 .github/scripts/v4-notes.py "$VERSION" > notes.md
-          export NOTES=notes.md NC=vendor/neonconnect/target/release/neonconnect-release
-          mkdir -p pkg-app pkg-server
-          cp out/Good-Boy-4.exe pkg-app/ && cp out/Good-Boy-4-no-window.exe pkg-server/
-          bash .github/scripts/neonconnect-publish.sh \
-            "windows-x86_64:pkg-app:Good-Boy-4.exe:out/starter.exe:Good-Boy-4.exe" \
-            "windows-x86_64-server:pkg-server:Good-Boy-4-no-window.exe:out/starter-console.exe:Good-Boy-4-no-window.exe"
+          NC_STAGE: upload
+          NC_SITE: ${{ runner.temp }}/nc-site
+        run: bash .github/scripts/neonconnect-publish.sh

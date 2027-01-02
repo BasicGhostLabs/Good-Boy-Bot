@@ -207,17 +207,51 @@ fn card(g: &Giveaway, entries: usize) -> Card {
         if entries == 1 { "entry" } else { "entries" },
         if ended { " · Ended" } else { "" }
     ));
-    let c = Card::new(if ended { Area::General } else { Area::Money })
+    let mut c = Card::new(if ended { Area::General } else { Area::Money })
         .title(format!("🎉 {}", short(&g.prize, 200)))
         .line(lines.join("\n"));
+    // the drawn prize banner; under it one line for each fact, with the end time both as a countdown and a date
+    let at = g.ends_at / 1000;
+    let mut keep = vec![if !ended {
+        format!("⏰ Ends <t:{at}:R> · <t:{at}:f>")
+    } else if g.winners.is_empty() {
+        "**No winner:** nobody eligible entered.".to_string()
+    } else {
+        format!("🏆 **Winner{}:** {}", many(g.winners.len()), mentions(&g.winners))
+    }];
+    keep.push(format!(
+        "👥 **{}** {} · hosted by <@{}>",
+        crate::card::group(entries as i64),
+        if entries == 1 { "person entered" } else { "people entered" },
+        g.host
+    ));
+    if let Some(role) = &g.role {
+        keep.push(format!("🔒 Only <@&{role}> can win."));
+    }
+    if coin_prize(&g.prize).is_some() {
+        keep.push("🪙 Coins are paid to the winner automatically.".into());
+    }
+    keep.push(format!("-# Giveaway #{}{}", g.id, if ended { " · Ended" } else { " · Good luck!" }));
+    c.art = Some(crate::Art::Banner(crate::BannerArt {
+        kicker: if ended { "Giveaway ended".into() } else { "Giveaway".into() },
+        title: short(&g.prize, 120),
+        sub: format!("{} winner{}", g.winner_count, many(g.winner_count as usize)),
+        avatar_url: None,
+        icon: Some("gift".into()),
+        badge: None,
+        round: false,
+        stats: Vec::new(),
+        keep,
+    }));
     // an ended giveaway keeps its button, greyed out (as in Good Boy 3)
     c.button_full(
         format!("gw:enter:{}", g.id),
         if ended { "Ended" } else { "Enter" },
         ButtonStyle::Good,
-        Some("🎉".into()),
+        Some("🎁".into()),
         ended,
     )
+    .button_with(format!("gw:who:{}", g.id), "Who entered", ButtonStyle::Plain, Some("📜".into()))
 }
 /// Puts the giveaway's own message back in step with what is saved (entries, winners).
 fn refresh(db: &Db, g: &Giveaway) -> Option<Action> {
@@ -588,6 +622,15 @@ pub fn button(db: &Db, settings: &Settings, ev: &ButtonEvent, rest: &str, pay_co
             return private("You don't have permission for that (`giveaways.manage`).");
         }
         return vec![start_form(&ev.place.channel)];
+    }
+    if let Some(id) = rest.strip_prefix("who:").and_then(|n| n.parse::<i64>().ok()) {
+        let list = db.get().giveaway_entries(&ev.guild, id).unwrap_or_default();
+        if list.is_empty() {
+            return private("Nobody has entered yet.");
+        }
+        let shown: Vec<String> = list.iter().take(40).map(|u| format!("<@{u}>")).collect();
+        let more = if list.len() > 40 { format!("\n-# …and {} more", list.len() - 40) } else { String::new() };
+        return private(format!("**{} entered**\n{}{more}", list.len(), shown.join(" ")));
     }
     let id = rest.strip_prefix("enter:").and_then(|n| n.parse::<i64>().ok()).unwrap_or(0);
     let Some(g) = db.get().giveaway(&ev.guild, id).ok().flatten().filter(|g| g.ended_at.is_none()) else {

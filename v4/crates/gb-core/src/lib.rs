@@ -79,9 +79,10 @@ pub mod roleplay;
 pub mod roles;
 pub mod roster;
 pub mod seasons;
-mod servermove;
+pub mod servermove;
 pub mod settings;
 pub mod setup;
+pub mod setuplists;
 pub mod shield;
 pub mod social;
 pub mod stats;
@@ -101,7 +102,7 @@ pub mod when;
 pub mod why;
 
 pub use bot::Bot;
-pub use card::{Area, Art, Button, ButtonStyle, Card, CardFile, GreetingArt, RankArt, Select};
+pub use card::{Area, Art, BannerArt, Button, ButtonStyle, Card, CardFile, GreetingArt, RankArt, Select};
 pub use event::{
     Action, ButtonEvent, CommandEvent, Field, FieldKind, FormEvent, KeepFile, Member, MessageEvent, Place, SetupJob,
     SetupStep, TranscriptHead, TranscriptTo,

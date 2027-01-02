@@ -56,7 +56,8 @@ pub struct Prefs {
     pub colours: Colours,
 }
 
-/// The dashboard's own colors, each a #rrggbb color. They show only while `on` and the licence is a paid one.
+/// The dashboard's own theme: five #rrggbb colors and a few choices of style. They show only while `on` and the
+/// licence is a paid one.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Colours {
@@ -65,15 +66,37 @@ pub struct Colours {
     pub bg: String,
     pub panel: String,
     pub ink: String,
+    /// a second color for links, highlights and the backdrop's glow
+    pub accent2: String,
+    /// glow, paws, dots or plain
+    pub backdrop: String,
+    /// sharp, soft or round
+    pub corners: String,
+    /// standard, rounded or typewriter
+    pub font: String,
+    /// pop (a hard shadow under buttons and cards) or flat
+    pub buttons: String,
 }
+/// The choices for each style setting of the own theme; the first is the default.
+pub const THEME_CHOICES: &[(&str, &[&str])] = &[
+    ("backdrop", &["glow", "paws", "dots", "plain"]),
+    ("corners", &["soft", "sharp", "round"]),
+    ("font", &["standard", "rounded", "typewriter"]),
+    ("buttons", &["pop", "flat"]),
+];
 impl Default for Colours {
     fn default() -> Self {
         Colours {
             on: false,
-            accent: "#fd78f7".into(),
-            bg: "#222222".into(),
-            panel: "#2a2a2d".into(),
-            ink: "#f6f2f7".into(),
+            accent: "#ff7ad9".into(),
+            bg: "#1c1424".into(),
+            panel: "#2a1d36".into(),
+            ink: "#fff0fa".into(),
+            accent2: "#9b8cff".into(),
+            backdrop: "dots".into(),
+            corners: "round".into(),
+            font: "rounded".into(),
+            buttons: "pop".into(),
         }
     }
 }
@@ -324,13 +347,31 @@ impl Desk {
                     for (k, v) in c {
                         match k.as_str() {
                             "on" => own.on = v.as_bool().ok_or("\"on\" must be true or false.")?,
-                            "accent" | "bg" | "panel" | "ink" => {
+                            "accent" | "bg" | "panel" | "ink" | "accent2" => {
                                 let colour = hex_colour(v).ok_or("Colors must look like #ff78f7.")?;
                                 match k.as_str() {
                                     "accent" => own.accent = colour,
                                     "bg" => own.bg = colour,
                                     "panel" => own.panel = colour,
+                                    "accent2" => own.accent2 = colour,
                                     _ => own.ink = colour,
+                                }
+                            }
+                            "backdrop" | "corners" | "font" | "buttons" => {
+                                let allowed = THEME_CHOICES
+                                    .iter()
+                                    .find(|(n, _)| *n == k.as_str())
+                                    .map(|(_, c)| *c)
+                                    .unwrap_or(&[]);
+                                let pick = v
+                                    .as_str()
+                                    .filter(|s| allowed.contains(s))
+                                    .ok_or_else(|| format!("\"{k}\" must be one of: {}.", allowed.join(", ")))?;
+                                match k.as_str() {
+                                    "backdrop" => own.backdrop = pick.into(),
+                                    "corners" => own.corners = pick.into(),
+                                    "font" => own.font = pick.into(),
+                                    _ => own.buttons = pick.into(),
                                 }
                             }
                             "reset" if v == &Value::Bool(true) => own = Colours { on: own.on, ..Colours::default() },
@@ -796,34 +837,7 @@ impl Desk {
         out
     }
     fn old_data(&self) -> Option<PathBuf> {
-        // a folder the owner pointed at wins over looking around
-        if let Some(dir) = self.chosen_old_folder().filter(|d| d.join("eclipse.db").is_file()) {
-            return Some(dir);
-        }
         self.folders.old_app_data.as_deref().map(find_3x_data).unwrap_or_default().into_iter().next()
-    }
-    fn chosen_old_folder(&self) -> Option<PathBuf> {
-        std::fs::read_to_string(self.folders.data.join("v3-folder.txt"))
-            .ok()
-            .map(|t| PathBuf::from(t.trim()))
-            .filter(|p| !p.as_os_str().is_empty())
-    }
-    /// Points Good Boy 4 at the folder Good Boy 3 keeps its data in (the one holding eclipse.db), when it is somewhere unusual.
-    pub fn v3_folder_set(&self, path: &str) -> Result<Value, String> {
-        let typed = PathBuf::from(path.trim().trim_matches('"'));
-        let candidates = [typed.clone(), typed.join("bot-data"), typed.parent().map(PathBuf::from).unwrap_or_default()];
-        let dir = if typed.file_name().is_some_and(|n| n == "eclipse.db") {
-            typed.parent().map(PathBuf::from)
-        } else {
-            candidates.into_iter().find(|d| d.join("eclipse.db").is_file())
-        };
-        let dir = dir.filter(|d| d.join("eclipse.db").is_file()).ok_or("There is no eclipse.db in that folder. Good Boy version 3 keeps it in a folder called bot-data (usually inside AppData\\Roaming\\Good Boy). Paste that folder's path.")?;
-        Store::open_read_only(dir.join("eclipse.db"))
-            .and_then(|s| s.summary())
-            .map_err(|e| format!("That database could not be read: {e}"))?;
-        std::fs::create_dir_all(&self.folders.data).map_err(text)?;
-        std::fs::write(self.folders.data.join("v3-folder.txt"), dir.display().to_string()).map_err(text)?;
-        Ok(self.v3_status())
     }
 
     // The check-up: what could stop the bot working, in plain words
@@ -976,34 +990,6 @@ impl Desk {
         json!({ "checks": checks, "bad": bad, "warn": warn })
     }
 
-    // Moving over from Good Boy 3 (and trying it first)
-    /// Where things stand: Good Boy 3's data if it is on this computer, Good Boy 4's own, and whether the bot is running.
-    pub fn v3_status(&self) -> Value {
-        let old = self.old_data();
-        let v3 =
-            old.as_ref().and_then(|dir| Store::open_read_only(dir.join("eclipse.db")).and_then(|s| s.summary()).ok());
-        let v4 = if self.db_file().is_file() {
-            Store::open_read_only(self.db_file()).and_then(|s| s.summary()).ok()
-        } else {
-            None
-        };
-        json!({
-            "found": old.is_some(), "folder": old.as_ref().map(|d| d.display().to_string()),
-            "looked_in": self.folders.old_app_data.as_ref().map(|d| d.display().to_string()),
-            "v3": v3.map(|s| json!({ "servers": s.servers, "records": s.records, "settings": s.settings })),
-            "v4": v4.map(|s| json!({ "servers": s.servers, "records": s.records, "settings": s.settings })),
-            "running": self.runner.is_running(), "data_folder": self.folders.data.display().to_string(),
-        })
-    }
-    /// Copies Good Boy 3's data across again (it keeps changing while the new one is being tried). What Good Boy 4 has
-    /// now is moved into a dated folder first, never deleted, and Good Boy 3's own data is only read.
-    pub fn v3_recopy(&self) -> Result<Value, String> {
-        if self.runner.is_running() {
-            return Err("Stop Good Boy first (Home > Stop), then copy again.".into());
-        }
-        let from = self.old_data().ok_or("The version 3 data was not found on this computer.")?;
-        self.replace_with_3x(from, "before-recopy")
-    }
     /// Puts a copy of Good Boy 3's data in place of whatever Good Boy 4 holds. What is there now is moved into a dated
     /// folder called `folder` first, never deleted; if the copy fails it is all put back. Good Boy 3's own data is only read.
     fn replace_with_3x(&self, from: PathBuf, folder: &str) -> Result<Value, String> {
@@ -1040,45 +1026,16 @@ impl Desk {
             }
         }
     }
-    /// Good Boy 3's data against the copy, table by table: what carried across, and what is different.
-    pub fn v3_check(&self) -> Result<Value, String> {
-        let old = self.old_data().ok_or("The version 3 data was not found on this computer.")?;
-        let a = Store::open_read_only(old.join("eclipse.db")).map_err(text)?;
-        let b = Store::open_read_only(self.db_file())
-            .map_err(|_| "Good Boy has no data yet. Copy the version 3 data first.".to_string())?;
-        let (sa, sb) = (a.summary().map_err(text)?, b.summary().map_err(text)?);
-        let mut rows = Vec::new();
-        for (t, n) in &sa.tables {
-            let m = sb.tables.iter().find(|(x, _)| x == t).map(|(_, m)| *m);
-            // fewer rows than Good Boy 3 had, or a table that went missing, is worth a look; more is just new activity
-            let state = match m {
-                None => "missing",
-                Some(m) if m < *n => "fewer",
-                Some(m) if m > *n => "more",
-                _ => "same",
-            };
-            rows.push(json!({ "table": t, "v3": n, "v4": m, "state": state }));
-        }
-        let problems = rows.iter().filter(|r| r["state"] == "missing" || r["state"] == "fewer").count();
-        Ok(
-            json!({ "rows": rows, "problems": problems, "v3_ok": a.integrity_ok().is_ok(), "v4_ok": b.integrity_ok().is_ok() }),
-        )
-    }
-
     /// Everything the launcher needs to draw itself.
     pub fn overview(&self) -> Value {
         let prefs = self.prefs();
         let has_data = self.db_file().is_file();
         let data = if has_data { Store::open_read_only(self.db_file()).and_then(|s| s.summary()).ok() } else { None };
-        let old = if has_data { None } else { self.old_data() };
-        let old_summary =
-            old.as_ref().and_then(|dir| Store::open_read_only(dir.join("eclipse.db")).and_then(|s| s.summary()).ok());
         json!({
             "version": env!("CARGO_PKG_VERSION"),
             "prefs": prefs,
             "data_folder": self.folders.data.display().to_string(),
             "data": data.map(|s| json!({ "servers": s.servers, "modules_on": s.modules_on, "settings": s.settings, "records": s.records })),
-            "old_data": old.map(|dir| json!({ "folder": dir.display().to_string(), "servers": old_summary.as_ref().map(|s| s.servers), "records": old_summary.as_ref().map(|s| s.records) })),
             "token_saved": self.token().is_some(),
             "secret_saved": self.secret_read(Secret::ClientSecret).is_some(),
             "keeps_secrets": true,
@@ -1091,28 +1048,16 @@ impl Desk {
         })
     }
 
-    /// First run: gets the data ready. `copy` brings Good Boy 3's data across when there is some; otherwise a
-    /// new, empty database is made. Data that is already here is always kept.
-    pub fn setup_data(&self, copy: bool) -> Result<Value, String> {
+    /// First run: gets the data ready. Data that is already here is always kept; otherwise a new, empty database is made.
+    pub fn setup_data(&self) -> Result<Value, String> {
         if self.db_file().is_file() {
             let s = Store::open_read_only(self.db_file()).and_then(|s| s.summary()).map_err(text)?;
             return Ok(
                 json!({ "how": "kept", "servers": s.servers, "modules_on": s.modules_on, "settings": s.settings, "records": s.records }),
             );
         }
-        match self.old_data().filter(|_| copy) {
-            Some(from) => {
-                let r = import_3x(&from, &self.folders.data)
-                    .map_err(|e| format!("Your version 3 data could not be copied: {e}. Nothing was changed."))?;
-                Ok(
-                    json!({ "how": "copied", "from": from.display().to_string(), "servers": r.summary.servers, "modules_on": r.summary.modules_on, "settings": r.summary.settings, "records": r.summary.records, "files": r.files }),
-                )
-            }
-            None => {
-                Store::create(self.db_file()).map_err(text)?;
-                Ok(json!({ "how": "fresh", "servers": 0, "modules_on": 0, "settings": 0, "records": 0 }))
-            }
-        }
+        Store::create(self.db_file()).map_err(text)?;
+        Ok(json!({ "how": "fresh", "servers": 0, "modules_on": 0, "settings": 0, "records": 0 }))
     }
 
     // The bot token and client secret
@@ -1781,6 +1726,40 @@ impl Desk {
         json!({ "version": gb_core::botnews::VERSION, "sections": list })
     }
     /// A ticket's transcript as a file: {file, content}. `html`: the styled page; otherwise plain text.
+    /// Adds a moderation case by hand, for something that happened while the bot was off. Works with the bot off.
+    pub fn case_by_hand(&self, guild: &str, spec: &Value, actor: Option<(&str, &str)>) -> Result<Value, String> {
+        let by = actor.map(|(id, name)| (Some(id), name)).unwrap_or((None, "the bot's owner"));
+        let entry = self.bot()?.case_by_hand(guild, spec, by, Self::now_ms())?;
+        Ok(
+            json!({ "said": format!("Added case #{} to {}'s record.", entry["id"], entry["targetTag"].as_str().unwrap_or("their")), "case": entry }),
+        )
+    }
+    /// Adds a ticket by hand, with up to 10 files sent as {name, data (base64)}. Works with the bot off.
+    pub fn ticket_by_hand(&self, guild: &str, spec: &Value, actor: Option<(&str, &str)>) -> Result<Value, String> {
+        use base64::Engine as _;
+        let by = actor.map(|(id, name)| (Some(id), name)).unwrap_or((None, "the bot's owner"));
+        let mut files = Vec::new();
+        for f in spec["files"].as_array().into_iter().flatten().take(11) {
+            let name = f["name"].as_str().unwrap_or("file").to_string();
+            let data = base64::engine::general_purpose::STANDARD
+                .decode(f["data"].as_str().unwrap_or(""))
+                .map_err(|_| format!("{name} could not be read."))?;
+            files.push((name, data));
+        }
+        let number = self.bot()?.ticket_by_hand(guild, spec, by, &files, Self::now_ms())?;
+        Ok(json!({ "said": format!("Added ticket #{number}."), "number": number }))
+    }
+    /// A file kept for a ticket, such as a picture sent as evidence: its name, its type and its bytes (base64), so
+    /// the dashboard can show it, even after the ticket closed.
+    pub fn ticket_file(&self, guild: &str, number: i64, stored: &str) -> Result<Value, String> {
+        use base64::Engine as _;
+        let (name, bytes) = self
+            .bot()?
+            .ticket_file(guild, number, stored)
+            .ok_or("That file was not kept (the bot may have been off, or it was too big).")?;
+        let mime = gb_core::tickets::image_mime(&name).unwrap_or("application/octet-stream");
+        Ok(json!({ "name": name, "mime": mime, "data": base64::engine::general_purpose::STANDARD.encode(bytes) }))
+    }
     pub fn ticket_transcript(&self, guild: &str, number: i64, html: bool) -> Result<Value, String> {
         let (file, content) = self
             .bot()?
@@ -2198,6 +2177,52 @@ impl Desk {
         self.bot()?.automation_on(guild, id, on)
     }
     // Role menus
+    // Social alerts
+    pub fn feeds(&self, guild: &str) -> Result<Value, String> {
+        Ok(self.bot()?.feeds_view(guild))
+    }
+    pub fn feed_change(
+        &self,
+        guild: &str,
+        id: i64,
+        channel: Option<&str>,
+        template: Option<&str>,
+        paused: Option<bool>,
+    ) -> Result<Value, String> {
+        Ok(json!({ "said": self.bot()?.feed_change(guild, id, channel, template, paused)? }))
+    }
+    pub fn feed_remove(&self, guild: &str, id: i64) -> Result<(), String> {
+        self.bot()?.feed_remove(guild, id)
+    }
+    /// Checks one alert now and posts its newest item, so staff see how it looks.
+    pub fn feed_test(&self, guild: &str, id: i64) -> Result<Value, String> {
+        if !self.runner.is_running() {
+            return Err("Start the bot first: the test posts in Discord.".into());
+        }
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        let actions = self.bot()?.feed_test(guild, id, now)?;
+        self.runner.act(guild, actions)?;
+        Ok(json!({ "said": "Checking now. The newest post goes to its channel in a few seconds." }))
+    }
+    pub fn setup_lists(&self, guild: &str) -> Result<Value, String> {
+        Ok(self.bot()?.setup_lists(guild))
+    }
+    /// One change on the Server lists page. Saved even while the bot is off, except a reaction role, which
+    /// needs the bot to add its reaction in Discord.
+    pub fn setup_list_change(&self, guild: &str, change: &Value) -> Result<Value, String> {
+        let running = self.runner.is_running();
+        if change["what"] == "reaction_add" && !running {
+            return Err("Start the bot first: it adds the reaction in Discord.".into());
+        }
+        let (said, actions) = self.bot()?.setup_list_change(guild, change)?;
+        if running && !actions.is_empty() {
+            self.runner.act(guild, actions)?;
+        }
+        Ok(json!({ "said": said }))
+    }
     pub fn role_menus(&self, guild: &str) -> Result<Value, String> {
         Ok(self.bot()?.role_menus(guild))
     }
@@ -2355,9 +2380,9 @@ mod tests {
         let d = desk(tmp.path());
         let o = d.overview();
         assert_eq!(o["prefs"]["setup_done"], false);
-        assert!(o["data"].is_null() && o["old_data"].is_null());
-        assert_eq!(d.setup_data(true).unwrap()["how"], "fresh");
-        assert_eq!(d.setup_data(true).unwrap()["how"], "kept");
+        assert!(o["data"].is_null() && o.get("old_data").is_none());
+        assert_eq!(d.setup_data().unwrap()["how"], "fresh");
+        assert_eq!(d.setup_data().unwrap()["how"], "kept");
         d.prefs_set(&json!({ "setup_done": true, "theme": "light", "parts": "bot" })).unwrap();
         assert!(d.prefs_set(&json!({ "theme": "pink" })).is_err());
         assert!(d.prefs_set(&json!({ "nonsense": true })).is_err());
@@ -2368,66 +2393,12 @@ mod tests {
         assert!(d.prefs_set(&json!({ "colours": { "accent": "#00ff00" } })).is_err());
         assert!(d.prefs_set(&json!({ "colours": { "accent": "red" } })).is_err());
         assert!(d.prefs_set(&json!({ "colours": { "glow": "#00ff00" } })).is_err());
+        assert!(d.prefs_set(&json!({ "colours": { "corners": "wobbly" } })).is_err());
         d.prefs_set(&json!({ "colours": { "on": false } })).unwrap();
         assert_eq!(d.overview()["perks"]["own_colours"], false);
         let again = desk(tmp.path());
         assert_eq!(again.prefs(), Prefs { setup_done: true, theme: "light".into(), ..Prefs::default() });
         assert_eq!(again.overview()["data"]["servers"], 0);
-    }
-
-    #[test]
-    fn trying_it_first_copies_again_without_losing_anything_and_checks_the_copy() {
-        let tmp = tempfile::tempdir().unwrap();
-        // a stand-in for Good Boy 3's folder: <app data>/Good Boy/bot-data/eclipse.db
-        let old = tmp.path().join("appdata").join("Good Boy").join("bot-data");
-        std::fs::create_dir_all(&old).unwrap();
-        let v3 = Store::create(old.join("eclipse.db")).unwrap();
-        drop(v3);
-        let d = Desk::new(Folders { data: tmp.path().join("gb4"), old_app_data: Some(tmp.path().join("appdata")) });
-        assert_eq!(d.v3_status()["found"], true);
-        assert!(d.v3_check().is_err(), "nothing to check before the first copy");
-        assert_eq!(d.setup_data(true).unwrap()["how"], "copied");
-        let first = d.v3_check().unwrap();
-        assert_eq!(first["problems"], 0, "{first}");
-        // Good Boy 3 carries on, and the copy is made again: what was here is set aside, not deleted
-        let again = d.v3_recopy().unwrap();
-        let kept = again["kept"].as_str().expect("the old copy is kept in a folder").to_string();
-        assert!(std::path::Path::new(&kept).join("eclipse.db").is_file());
-        assert!(d.db_file().is_file());
-        assert_eq!(d.v3_check().unwrap()["problems"], 0);
-        assert!(old.join("eclipse.db").is_file(), "Good Boy version 3's own data is untouched");
-    }
-
-    #[test]
-    fn copying_again_while_the_app_has_its_data_open_uses_the_new_copy() {
-        let tmp = tempfile::tempdir().unwrap();
-        let old = tmp.path().join("appdata").join("Good Boy").join("bot-data");
-        std::fs::create_dir_all(&old).unwrap();
-        {
-            let v3 = Store::create(old.join("eclipse.db")).unwrap();
-            v3.data_set("g1", "community", "who", &json!("first")).unwrap();
-        }
-        let d = Desk::new(Folders { data: tmp.path().join("gb4"), old_app_data: Some(tmp.path().join("appdata")) });
-        assert_eq!(d.setup_data(true).unwrap()["how"], "copied");
-        // any page of the app opens the bot's database and keeps it open
-        let seen = {
-            let b = d.bot().unwrap();
-            let v = b.db.get().data_get("g1", "community", "who").unwrap();
-            v
-        };
-        assert_eq!(seen, Some(json!("first")));
-        // Good Boy 3 carries on, then the data is copied again
-        {
-            let v3 = Store::open(old.join("eclipse.db")).unwrap();
-            v3.data_set("g1", "community", "who", &json!("second")).unwrap();
-        }
-        d.v3_recopy().unwrap();
-        let now = {
-            let b = d.bot().unwrap();
-            let v = b.db.get().data_get("g1", "community", "who").unwrap();
-            v
-        };
-        assert_eq!(now, Some(json!("second")), "the bot reads the new copy, not the one set aside");
     }
 
     #[test]
@@ -2447,7 +2418,7 @@ mod tests {
             let t = Store::create(d.db_file()).unwrap();
             t.data_set("g1", "community", "who", &json!("old test build")).unwrap();
         }
-        assert_eq!(d.setup_data(true).unwrap()["how"], "kept", "this is the situation that used to win");
+        assert_eq!(d.setup_data().unwrap()["how"], "kept", "this is the situation that used to win");
         let r = d.replace_with_3x(old.clone(), "before-the-move").unwrap();
         let now = Store::open_read_only(d.db_file()).unwrap();
         assert_eq!(
@@ -2477,27 +2448,6 @@ mod tests {
     }
 
     #[test]
-    fn good_boy_3s_data_in_an_unusual_place_can_be_pointed_at() {
-        let tmp = tempfile::tempdir().unwrap();
-        let odd = tmp.path().join("somewhere").join("bot-data");
-        std::fs::create_dir_all(&odd).unwrap();
-        drop(Store::create(odd.join("eclipse.db")).unwrap());
-        let d =
-            Desk::new(Folders { data: tmp.path().join("gb4"), old_app_data: Some(tmp.path().join("nothing-here")) });
-        assert_eq!(d.v3_status()["found"], false);
-        assert!(d.v3_folder_set(tmp.path().join("empty").to_str().unwrap()).unwrap_err().contains("no eclipse.db"));
-        // the folder itself, the folder above it, or the file all work
-        assert_eq!(d.v3_folder_set(&format!("\"{}\"", odd.display())).unwrap()["found"], true);
-        assert_eq!(d.v3_status()["folder"], odd.display().to_string());
-        assert_eq!(
-            d.setup_data(true).unwrap()["how"],
-            "copied",
-            "the first run copies from the folder that was chosen"
-        );
-        assert_eq!(d.v3_check().unwrap()["problems"], 0);
-    }
-
-    #[test]
     fn the_check_up_says_in_plain_words_what_would_stop_the_bot() {
         let tmp = tempfile::tempdir().unwrap();
         let d = desk(tmp.path());
@@ -2516,7 +2466,7 @@ mod tests {
             "{h}"
         );
         // an empty database is flagged, a server with the economy off says why games will refuse
-        d.setup_data(false).unwrap();
+        d.setup_data().unwrap();
         let bot = d.bot().unwrap();
         assert!(titles(&d.health()).contains(&"warn:Data".to_string()));
         bot.on_server("700000000000000001", "Ghost Town");
@@ -2544,7 +2494,7 @@ mod tests {
     async fn the_web_app_follows_its_settings_and_refuses_bad_ones() {
         let tmp = tempfile::tempdir().unwrap();
         let d = Arc::new(desk(tmp.path()));
-        d.setup_data(false).unwrap();
+        d.setup_data().unwrap();
         d.capture_runtime();
         assert!(
             d.prefs_set(&json!({ "web_address": "http://example.com" })).is_err(),
@@ -2601,7 +2551,7 @@ mod tests {
     fn private_messages_disappear_after_a_time_that_can_be_changed_and_applies_at_once() {
         let tmp = tempfile::tempdir().unwrap();
         let d = desk(tmp.path());
-        d.setup_data(false).unwrap();
+        d.setup_data().unwrap();
         let bot = d.bot().unwrap();
         assert_eq!(
             (d.prefs().private_dismiss_seconds, bot.directory.dismiss_seconds()),
@@ -2625,7 +2575,7 @@ mod tests {
     fn modules_and_settings_change_what_the_running_bot_sees() {
         let tmp = tempfile::tempdir().unwrap();
         let d = desk(tmp.path());
-        d.setup_data(false).unwrap();
+        d.setup_data().unwrap();
         let bot = d.bot().unwrap();
         bot.on_server("100000000000000001", "Test server");
         let servers = d.servers().unwrap();
@@ -2675,7 +2625,7 @@ mod tests {
     fn the_dashboard_reads_cases_tickets_and_boards() {
         let tmp = tempfile::tempdir().unwrap();
         let d = desk(tmp.path());
-        d.setup_data(false).unwrap();
+        d.setup_data().unwrap();
         let bot = d.bot().unwrap();
         bot.on_server("100000000000000001", "Test server");
         {
@@ -2779,7 +2729,7 @@ mod tests {
     fn tickets_are_found_by_what_was_said_their_number_or_their_people() {
         let tmp = tempfile::tempdir().unwrap();
         let d = desk(tmp.path());
-        d.setup_data(false).unwrap();
+        d.setup_data().unwrap();
         let bot = d.bot().unwrap();
         let g = "100000000000000001";
         bot.on_server(g, "Test server");
@@ -2852,7 +2802,7 @@ mod tests {
     fn activity_says_who_did_what_and_only_gives_what_is_new() {
         let tmp = tempfile::tempdir().unwrap();
         let d = desk(tmp.path());
-        d.setup_data(false).unwrap();
+        d.setup_data().unwrap();
         let bot = d.bot().unwrap();
         let g = "100000000000000001";
         bot.on_server(g, "Test server");
@@ -2909,7 +2859,7 @@ mod tests {
     fn a_backup_is_a_database_that_opens_and_holds_the_same_data() {
         let tmp = tempfile::tempdir().unwrap();
         let d = desk(tmp.path());
-        d.setup_data(false).unwrap();
+        d.setup_data().unwrap();
         d.bot().unwrap().on_server("100000000000000001", "Test server");
         let file = d.backup_now("2026-11-11-0930/../x").unwrap();
         assert!(file.ends_with("good-boy-2026-11-11-0930x.db"), "{file}");
@@ -2921,7 +2871,7 @@ mod tests {
     async fn secrets_are_checked_before_anything_is_saved_and_never_come_back() {
         let tmp = tempfile::tempdir().unwrap();
         let d = desk(tmp.path());
-        d.setup_data(false).unwrap();
+        d.setup_data().unwrap();
         let token = "MTAwMDAwMDAwMDAwMDAwMDAw.Gabcde.abcdefghijklmnopqrstuvwxyz0123456789ABCD";
         let secret = "abcdefghijklmnopqrstuvwxyz_12345";
         assert!(d.token_save(secret).await.unwrap_err().contains("client secret"));
@@ -2937,7 +2887,7 @@ mod tests {
     fn a_module_remembers_where_it_is_off_and_lists_its_own_permissions() {
         let tmp = tempfile::tempdir().unwrap();
         let d = desk(tmp.path());
-        d.setup_data(false).unwrap();
+        d.setup_data().unwrap();
         let g = "700000000000000001";
         d.bot().unwrap().on_server(g, "Ghost Town");
         let r = d.settings(g, "economy").unwrap();
@@ -2957,7 +2907,7 @@ mod tests {
         use base64::Engine as _;
         let tmp = tempfile::tempdir().unwrap();
         let d = desk(tmp.path());
-        d.setup_data(false).unwrap();
+        d.setup_data().unwrap();
         let g = "700000000000000001";
         d.bot().unwrap().on_server(g, "Ghost Town");
         let png = base64::engine::general_purpose::STANDARD.encode(b"\x89PNG\r\n\x1a\n-pretend-picture");
@@ -3044,7 +2994,7 @@ mod tests {
     fn any_command_can_be_run_from_the_dashboard_with_its_boxes() {
         let tmp = tempfile::tempdir().unwrap();
         let d = desk(tmp.path());
-        d.setup_data(false).unwrap();
+        d.setup_data().unwrap();
         let g = "700000000000000001";
         let bot = d.bot().unwrap();
         bot.on_server(g, "Ghost Town");

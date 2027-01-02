@@ -181,6 +181,10 @@ pub fn read_answer(text: &str) -> Option<f64> {
     n.is_finite().then_some(n)
 }
 
+/// A math round is going on in this channel.
+pub fn running(db: &Db, guild: &str, ch: &str) -> bool {
+    Data { db, guild, module: crate::counting::MODULE }.get(&key(ch)).is_some()
+}
 fn key(ch: &str) -> String {
     format!("math:{ch}")
 }

@@ -67,6 +67,8 @@
     more: 'M5 12h.01M12 12h.01M19 12h.01',
     panels: 'M4 4h16v16H4zM4 10h16M10 10v10',
     build: 'M14 4h6v6h-6zM4 14h6v6H4zM10 17h4a3 3 0 0 0 3-3v-4',
+    autoroles: 'M15 19v-1a5 5 0 0 0-10 0v1M10 10a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM19 8v6M16 11h6',
+    alerts: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.300 21a1.940 1.940 0 0 0 3.400 0',
   };
   function icon(name) {
     const svg = document.createElementNS(SVG, 'svg');
@@ -164,7 +166,8 @@
   function theme() {
     document.documentElement.dataset.theme = 'dark';
   }
-  // Your own colors: a perk for paid supporters. Four colors are picked; the rest of the look is worked out from them.
+  // Your own theme: a perk for paid supporters. Five colors and four style choices are picked; everything else is
+  // worked out from them, and text is checked against what it sits on so every box, menu and switch stays readable.
   const OWN_VARS = [
     '--bg',
     '--panel',
@@ -185,19 +188,187 @@
     '--navy',
     '--sky',
     '--sky-soft',
+    '--glow',
+    '--ring',
     '--good',
     '--warn',
     '--bad',
+    '--text',
+    '--r-lg',
+    '--r',
+    '--r-sm',
+    '--r-xs',
+    '--shadow-hard',
+    '--shadow-hard-up',
+    '--shadow-hard-down',
     'color-scheme',
   ];
+  const OWN_ATTRS = ['data-own-backdrop', 'data-own-buttons'];
   const OWN_PRESETS = [
-    ['Bubblegum', { accent: '#fd78f7', bg: '#222222', panel: '#2a2a2d', ink: '#f6f2f7' }],
-    ['Ocean', { accent: '#5ce1e6', bg: '#0c1824', panel: '#13243a', ink: '#e6f4ff' }],
-    ['Forest', { accent: '#62f0b4', bg: '#0f1a14', panel: '#17271e', ink: '#e8f5ec' }],
-    ['Sunset', { accent: '#ffb057', bg: '#1f1320', panel: '#2c1a2c', ink: '#fff0e6' }],
-    ['Grape', { accent: '#b68cff', bg: '#15112a', panel: '#211a40', ink: '#efeaff' }],
-    ['Paper', { accent: '#e4407a', bg: '#f6f1ea', panel: '#ffffff', ink: '#2a2230' }],
+    [
+      'Good Boy',
+      {
+        accent: '#ffd84a',
+        accent2: '#8cc4ff',
+        bg: '#13102e',
+        panel: '#1d1947',
+        ink: '#f7f3ea',
+        backdrop: 'paws',
+        corners: 'soft',
+        font: 'standard',
+        buttons: 'pop',
+      },
+    ],
+    [
+      'Bubblegum',
+      {
+        accent: '#ff7ad9',
+        accent2: '#9b8cff',
+        bg: '#1c1424',
+        panel: '#2a1d36',
+        ink: '#fff0fa',
+        backdrop: 'dots',
+        corners: 'round',
+        font: 'rounded',
+        buttons: 'pop',
+      },
+    ],
+    [
+      'Ocean',
+      {
+        accent: '#3ee0d0',
+        accent2: '#4f9dff',
+        bg: '#071a2b',
+        panel: '#0e2a42',
+        ink: '#e6f6ff',
+        backdrop: 'glow',
+        corners: 'soft',
+        font: 'standard',
+        buttons: 'flat',
+      },
+    ],
+    [
+      'Forest',
+      {
+        accent: '#7be495',
+        accent2: '#e6c36a',
+        bg: '#0d1a12',
+        panel: '#15281c',
+        ink: '#ecf7ee',
+        backdrop: 'glow',
+        corners: 'soft',
+        font: 'standard',
+        buttons: 'flat',
+      },
+    ],
+    [
+      'Sunset',
+      {
+        accent: '#ff9a4d',
+        accent2: '#ff5e8a',
+        bg: '#24111f',
+        panel: '#35182c',
+        ink: '#fff1e8',
+        backdrop: 'glow',
+        corners: 'round',
+        font: 'rounded',
+        buttons: 'pop',
+      },
+    ],
+    [
+      'Arcade',
+      {
+        accent: '#39ff88',
+        accent2: '#ff3df2',
+        bg: '#0a0614',
+        panel: '#160d28',
+        ink: '#f1ecff',
+        backdrop: 'dots',
+        corners: 'sharp',
+        font: 'typewriter',
+        buttons: 'pop',
+      },
+    ],
+    [
+      'Midnight',
+      {
+        accent: '#e8e8f0',
+        accent2: '#8f9bff',
+        bg: '#0b0b0f',
+        panel: '#16161d',
+        ink: '#f2f2f7',
+        backdrop: 'plain',
+        corners: 'soft',
+        font: 'standard',
+        buttons: 'flat',
+      },
+    ],
+    [
+      'Cherry Blossom',
+      {
+        accent: '#d63a72',
+        accent2: '#8a5cf6',
+        bg: '#fbeef3',
+        panel: '#ffffff',
+        ink: '#2b1a24',
+        backdrop: 'paws',
+        corners: 'round',
+        font: 'rounded',
+        buttons: 'flat',
+      },
+    ],
+    [
+      'Lemonade',
+      {
+        accent: '#ffcc00',
+        accent2: '#2f80ed',
+        bg: '#fff8dc',
+        panel: '#ffffff',
+        ink: '#1f1a05',
+        backdrop: 'dots',
+        corners: 'round',
+        font: 'standard',
+        buttons: 'pop',
+      },
+    ],
+    [
+      'Paper',
+      {
+        accent: '#2f6fed',
+        accent2: '#e4407a',
+        bg: '#f4f1ea',
+        panel: '#fffdf8',
+        ink: '#23201c',
+        backdrop: 'plain',
+        corners: 'sharp',
+        font: 'typewriter',
+        buttons: 'flat',
+      },
+    ],
   ];
+  const OWN_DEFAULT = OWN_PRESETS[1][1];
+  const OWN_CHOICES = {
+    backdrop: [
+      ['glow', 'Glow'],
+      ['paws', 'Paw prints'],
+      ['dots', 'Dots'],
+      ['plain', 'Plain'],
+    ],
+    corners: [
+      ['soft', 'Soft'],
+      ['sharp', 'Sharp'],
+      ['round', 'Round'],
+    ],
+    font: [
+      ['standard', 'Standard'],
+      ['rounded', 'Rounded'],
+      ['typewriter', 'Typewriter'],
+    ],
+    buttons: [
+      ['pop', 'Pop'],
+      ['flat', 'Flat'],
+    ],
+  };
   const rgb = (hex) => {
     const n = parseInt(String(hex).slice(1), 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -225,42 +396,96 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   const paid = () => !!(S.o && S.o.perks && S.o.perks.own_colours);
+  const isHex = (v) => /^#[0-9a-f]{6}$/i.test(String(v || ''));
+  const contrast = (a, b) => {
+    const [x, y] = [light(a), light(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+  /** `fg`, moved toward white or black just far enough to reach `min` contrast on `bg`. */
+  function readable(fg, bg, min) {
+    if (contrast(fg, bg) >= min) return fg;
+    const toward = light(bg) < 0.4 ? '#ffffff' : '#000000';
+    for (let t = 0.1; t <= 1.0001; t += 0.1) {
+      const c = mix(fg, toward, t);
+      if (contrast(c, bg) >= min) return c;
+    }
+    return toward;
+  }
+  /** The theme's colors filled in and made readable: the page, cards and boxes always carry legible text. */
+  function themeColours(raw) {
+    const c = Object.assign({}, OWN_DEFAULT, raw);
+    for (const k of ['accent', 'accent2', 'bg', 'panel', 'ink']) if (!isHex(c[k])) c[k] = OWN_DEFAULT[k];
+    const notes = [];
+    const ink = readable(c.ink, c.panel, 7);
+    if (ink !== c.ink) notes.push('text on cards');
+    // the page behind the cards follows the text: if the text can't be read on it, it's shaded until it can
+    let bg = c.bg;
+    if (contrast(ink, bg) < 4.5) {
+      const toward = light(ink) > 0.4 ? '#000000' : '#ffffff';
+      for (let t = 0.1; t <= 1.0001 && contrast(ink, bg) < 4.5; t += 0.1) bg = mix(c.bg, toward, t);
+      notes.push('the background');
+    }
+    return { ...c, ink, bg, notes };
+  }
   function ownColours(preview) {
-    const c = preview || (S.o && S.o.prefs.colours),
-      st = document.documentElement.style;
-    const on = !!c && (preview ? true : c.on && paid());
+    const raw = preview || (S.o && S.o.prefs.colours),
+      root = document.documentElement,
+      st = root.style;
+    const on = !!raw && (preview ? true : raw.on && paid());
     for (const k of OWN_VARS) st.removeProperty(k);
-    document.documentElement.toggleAttribute('data-own-colours', on);
-    if (!on) return;
-    const dim = light(c.bg) < 0.35;
+    for (const a of OWN_ATTRS) root.removeAttribute(a);
+    root.toggleAttribute('data-own-colours', on);
+    if (!on) return null;
+    const c = themeColours(raw);
+    const dark = light(c.panel) < 0.4;
+    const pageDark = light(c.bg) < 0.4;
+    const sky = readable(c.accent2, c.panel, 3);
+    const R = { sharp: [6, 5, 4, 3], soft: [20, 16, 11, 7], round: [28, 22, 999, 12] }[c.corners] || [20, 16, 11, 7];
+    const pop = c.buttons !== 'flat';
+    const navy = pageDark ? mix(c.bg, '#000000', 0.55) : mix(c.ink, c.bg, 0.25);
     const set = {
       '--bg': c.bg,
       '--panel': c.panel,
-      '--raised': mix(c.panel, c.ink, 0.07),
-      '--field': mix(c.bg, dim ? '#000000' : '#ffffff', 0.25),
-      '--line': alpha(c.ink, 0.12),
+      '--raised': mix(c.panel, c.ink, dark ? 0.07 : 0.04),
+      // boxes, menus and switch tracks sit on cards, so they are a shade of the card, never of the page
+      '--field': dark ? mix(c.panel, '#000000', 0.32) : mix(c.panel, c.ink, 0.045),
+      '--line': alpha(c.ink, dark ? 0.13 : 0.14),
+      '--line-2': alpha(c.ink, dark ? 0.24 : 0.26),
       '--ink': c.ink,
-      '--ink-2': mix(c.ink, c.panel, 0.3),
-      '--ink-3': mix(c.ink, c.panel, 0.5),
+      '--ink-2': readable(mix(c.ink, c.panel, 0.28), c.panel, 4.5),
+      '--ink-3': readable(mix(c.ink, c.panel, 0.45), c.panel, 3),
       '--accent': c.accent,
-      '--accent-soft': alpha(c.accent, 0.16),
-      '--accent-ink': light(c.accent) > 0.4 ? '#0b0b12' : '#ffffff',
-      '--accent-hi': mix(c.accent, dim ? '#ffffff' : '#000000', 0.15),
-      '--line-2': alpha(c.ink, 0.22),
+      '--accent-soft': alpha(c.accent, dark ? 0.16 : 0.14),
+      '--accent-ink': contrast('#ffffff', c.accent) >= contrast('#0b0b12', c.accent) ? '#ffffff' : '#0b0b12',
+      '--accent-hi': mix(c.accent, dark ? '#ffffff' : '#000000', 0.15),
       '--hover': alpha(c.ink, 0.07),
-      // the side menu is a shade of the page, so its text is as readable as the page's
-      '--side': mix(c.bg, c.ink, dim ? 0.04 : 0.05),
+      '--side': mix(c.bg, c.panel, 0.35),
       '--side-phone': mix(c.panel, c.ink, 0.03),
-      '--navy': dim ? mix(c.bg, '#000000', 0.5) : mix(c.ink, c.bg, 0.15),
-      '--sky': c.accent,
-      '--sky-soft': alpha(c.accent, 0.16),
-      // status colors stay readable on light backgrounds too
-      '--good': dim ? '#62f0b4' : '#137a52',
-      '--warn': dim ? '#ffb057' : '#a85800',
-      '--bad': dim ? '#ff6b7d' : '#c2263d',
-      'color-scheme': dim ? 'dark' : 'light',
+      '--navy': navy,
+      '--sky': sky,
+      '--sky-soft': alpha(sky, 0.16),
+      '--glow': alpha(c.accent2, pageDark ? 0.24 : 0.18),
+      '--ring': `0 0 0 3px ${alpha(sky, 0.3)}`,
+      '--good': readable(dark ? '#62f0b4' : '#137a52', c.panel, 4.5),
+      '--warn': readable(dark ? '#ffb057' : '#a85800', c.panel, 4.5),
+      '--bad': readable(dark ? '#ff6b7d' : '#c2263d', c.panel, 4.5),
+      '--text': {
+        rounded: "'Nunito', 'Varela Round', ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, sans-serif",
+        typewriter: "ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'Courier New', monospace",
+      }[c.font],
+      '--r-lg': `${R[0]}px`,
+      '--r': `${R[1]}px`,
+      '--r-sm': `${R[2] === 999 ? 14 : R[2]}px`,
+      '--r-xs': `${R[3]}px`,
+      '--shadow-hard': pop ? `3px 3px 0 ${navy}` : 'none',
+      '--shadow-hard-up': pop ? `5px 5px 0 ${navy}` : `0 6px 18px ${alpha('#000000', pageDark ? 0.3 : 0.08)}`,
+      '--shadow-hard-down': pop ? `1px 1px 0 ${navy}` : 'none',
+      'color-scheme': dark ? 'dark' : 'light',
     };
-    for (const [k, v] of Object.entries(set)) st.setProperty(k, v);
+    for (const [k, v] of Object.entries(set)) if (v) st.setProperty(k, v);
+    root.setAttribute('data-own-backdrop', c.backdrop);
+    root.setAttribute('data-own-buttons', pop ? 'pop' : 'flat');
+    return c;
   }
   async function setColours(patch, msg) {
     try {
@@ -272,9 +497,33 @@
       toast(e.message, true);
     }
   }
+  /** A small picture of the app in a theme: a side menu, a card with text, a box, a switch and a button. */
+  function themeMini(p) {
+    const c = themeColours(p);
+    const dark = light(c.panel) < 0.4;
+    const field = dark ? mix(c.panel, '#000000', 0.32) : mix(c.panel, c.ink, 0.045);
+    const accInk = contrast('#ffffff', c.accent) >= contrast('#0b0b12', c.accent) ? '#ffffff' : '#0b0b12';
+    return h(
+      'span',
+      {
+        class: `tmini corners-${c.corners}`,
+        style: `--b:${c.bg};--p:${c.panel};--i:${c.ink};--a:${c.accent};--a2:${c.accent2};--f:${field};--ai:${accInk}`,
+        'aria-hidden': 'true',
+      },
+      h('i', { class: 'tm-side' }),
+      h(
+        'i',
+        { class: 'tm-card' },
+        h('b', {}),
+        h('i', { class: 'tm-line' }),
+        h('i', { class: 'tm-box' }),
+        h('i', { class: 'tm-btn' }),
+      ),
+    );
+  }
   function coloursCard() {
     const o = S.o,
-      c = Object.assign({}, o.prefs.colours || {});
+      c = Object.assign({}, OWN_DEFAULT, o.prefs.colours || {});
     if (!paid()) {
       return h(
         'div',
@@ -285,11 +534,11 @@
           h(
             'div',
             { class: 'text' },
-            h('h2', {}, 'Your own colors ', h('span', { class: 'tag' }, 'Supporter')),
+            h('h2', {}, 'Your own theme ', h('span', { class: 'tag' }, 'Supporter')),
             h(
               'p',
               { class: 'muted' },
-              'Supporters can give this dashboard their own colors: pick an accent, a background, cards and text, or start from a ready-made set. They show in the app and on the phone and web dashboard, and the right-click menu follows them.',
+              'Supporters pick a ready-made theme or build their own: colors, backdrop, corners, font and button style, on the app and the phone and web dashboard.',
             ),
           ),
           h(
@@ -304,13 +553,19 @@
         ),
         h(
           'div',
-          { class: 'own-swatches', 'aria-hidden': 'true' },
-          OWN_PRESETS.map(([n, p]) =>
-            h('span', { class: 'own-swatch', title: n, style: `--a:${p.accent};--b:${p.bg};--p:${p.panel}` }),
-          ),
+          { class: 'tgallery locked' },
+          OWN_PRESETS.slice(0, 6).map(([n, p]) => h('span', { class: 'tpick' }, themeMini(p), h('span', {}, n))),
         ),
       );
     }
+    const note = h('p', { class: 'muted small tnote', 'aria-live': 'polite' });
+    const live = (patch) => {
+      Object.assign(c, patch);
+      const used = ownColours(c);
+      note.textContent =
+        used && used.notes.length ? `To keep things readable, Good Boy adjusted ${listed(used.notes)}.` : '';
+    };
+    const save = (patch) => setColours({ ...patch, on: true });
     const pick = (key, label) =>
       h(
         'label',
@@ -318,14 +573,27 @@
         h('input', {
           type: 'color',
           value: c[key],
-          oninput: (e) => {
-            c[key] = e.target.value;
-            ownColours(c);
-          },
-          onchange: (e) => setColours({ [key]: e.target.value, on: true }),
+          oninput: (e) => live({ [key]: e.target.value }),
+          onchange: (e) => save({ [key]: e.target.value }),
         }),
         h('span', {}, label),
       );
+    const choice = (key, label) =>
+      h(
+        'div',
+        { class: 'tchoice' },
+        h('span', { class: 'muted small' }, label),
+        h(
+          'div',
+          { class: 'seg', role: 'group', 'aria-label': label },
+          OWN_CHOICES[key].map(([v, l]) =>
+            h('button', { type: 'button', 'aria-pressed': String(c[key] === v), onclick: () => save({ [key]: v }) }, l),
+          ),
+        ),
+      );
+    const same = (p) => ['accent', 'accent2', 'bg', 'panel', 'ink'].every((k) => String(c[k]).toLowerCase() === p[k]);
+    const on = !!(o.prefs.colours && o.prefs.colours.on);
+    queueMicrotask(() => live({}));
     return h(
       'div',
       { class: 'card own-colours', id: 'own-colours' },
@@ -335,62 +603,75 @@
         h(
           'div',
           { class: 'text' },
-          h('h2', {}, 'Your own colors ', h('span', { class: 'tag' }, 'Supporter')),
+          h('h2', {}, 'Your own theme ', h('span', { class: 'tag' }, 'Supporter')),
           h(
             'p',
             { class: 'muted' },
-            'Thanks for supporting Good Boy. Pick your own colors, light or dark, for the app and the phone and web dashboard.',
+            'Thanks for supporting Good Boy. Pick a theme, then make it yours. It shows on the app and the phone and web dashboard.',
           ),
         ),
         h('input', {
           type: 'checkbox',
           class: 'toggle',
           role: 'switch',
-          'aria-label': 'Use my own colors',
-          checked: o.prefs.colours && o.prefs.colours.on ? true : null,
+          'aria-label': 'Use my own theme',
+          checked: on ? true : null,
           onchange: (e) =>
             setColours(
               { on: e.target.checked },
-              e.target.checked ? 'Your colors are on.' : 'Back to the regular colors.',
+              e.target.checked ? 'Your theme is on.' : 'Back to the Good Boy theme.',
             ),
         }),
       ),
+      h('h3', { class: 'tsub' }, 'Themes'),
+      h(
+        'div',
+        { class: 'tgallery' },
+        OWN_PRESETS.map(([n, p]) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'tpick',
+              'aria-pressed': String(on && same(p)),
+              onclick: () => setColours(Object.assign({ on: true }, p), `${n} theme on.`),
+            },
+            themeMini(p),
+            h('span', {}, n),
+          ),
+        ),
+      ),
+      h('h3', { class: 'tsub' }, 'Colors'),
       h(
         'div',
         { class: 'own-picks' },
         pick('accent', 'Accent'),
+        pick('accent2', 'Second color'),
         pick('bg', 'Background'),
         pick('panel', 'Cards'),
         pick('ink', 'Text'),
       ),
+      note,
+      h('h3', { class: 'tsub' }, 'Style'),
       h(
         'div',
-        { class: 'stack' },
-        h('span', { class: 'muted small' }, 'Start from a set'),
+        { class: 'tchoices' },
+        choice('backdrop', 'Backdrop'),
+        choice('corners', 'Corners'),
+        choice('font', 'Font'),
+        choice('buttons', 'Buttons'),
+      ),
+      h(
+        'div',
+        { class: 'btns' },
         h(
-          'div',
-          { class: 'btns' },
-          OWN_PRESETS.map(([n, p]) =>
-            h(
-              'button',
-              {
-                class: 'btn quiet small own-preset',
-                type: 'button',
-                onclick: () => setColours(Object.assign({ on: true }, p), `${n} colors on.`),
-              },
-              h('span', { class: 'own-swatch', style: `--a:${p.accent};--b:${p.bg};--p:${p.panel}` }),
-              n,
-            ),
-          ),
-          h(
-            'button',
-            {
-              class: 'btn quiet small',
-              type: 'button',
-              onclick: () => setColours({ reset: true }, 'Colors put back to the first set.'),
-            },
-            'Reset',
-          ),
+          'button',
+          {
+            class: 'btn quiet small',
+            type: 'button',
+            onclick: () => setColours({ reset: true }, 'Theme put back to the first one.'),
+          },
+          'Reset',
         ),
       ),
     );
@@ -640,31 +921,6 @@
             h('button', { class: 'btn', type: 'button', onclick: () => next(2) }, 'Continue'),
           ),
         ];
-      } else if (o.old_data) {
-        body = [
-          h(
-            'div',
-            { class: 'head' },
-            h('h1', {}, 'Good Boy version 3 was found'),
-            h(
-              'p',
-              { class: 'muted' },
-              `It has ${plural(o.old_data.servers || 0, 'server', 'servers')} and ${plural(o.old_data.records || 0, 'saved record', 'saved records')} (levels, coins, settings and more).`,
-            ),
-          ),
-          h(
-            'p',
-            { class: 'note' },
-            'Copying only reads the version 3 data. Nothing there is changed, and Good Boy version 3 keeps working as before.',
-          ),
-          h(
-            'div',
-            { class: 'row end' },
-            h('button', { class: 'btn quiet', type: 'button', onclick: () => next(0) }, 'Back'),
-            h('button', { class: 'btn quiet', type: 'button', onclick: go(false) }, 'Start fresh instead'),
-            h('button', { class: 'btn', type: 'button', onclick: go(true) }, 'Copy my data across'),
-          ),
-        ];
       } else {
         body = [
           h(
@@ -674,7 +930,7 @@
             h(
               'p',
               { class: 'muted' },
-              'No version 3 data was found on this computer, so Good Boy starts with a clean slate.',
+              'Good Boy starts with a clean slate. Your levels, coins and settings build up from here.',
             ),
           ),
           h('p', { class: 'small muted' }, `Your data will be kept in ${o.data_folder}`),
@@ -725,7 +981,7 @@
         h(
           'p',
           { class: 'note warn' },
-          'Two programs cannot run the same bot at once. If Good Boy version 3 is running this bot, close it first, or this one cannot connect.',
+          'Two programs cannot run the same bot at once. If another program is running this bot, close it first, or Good Boy cannot connect.',
         ),
         o.token_saved ? h('p', { class: 'msg good' }, 'A bot token is already saved on this computer.') : null,
         h(
@@ -1792,6 +2048,7 @@
     unban: 'Unban',
     purge: 'Bulk delete',
     automod: 'AutoMod',
+    note: 'Note',
   };
   const CASE_DOT = { warn: 'warn', timeout: 'warn', kick: 'bad', ban: 'bad', automod: 'info' };
   // people are shown by name, never by number: names are asked for once and kept
@@ -2239,6 +2496,178 @@
       reason.focus();
     };
     return card;
+  }
+  // Records added by hand, for what happened while the bot was off
+  /** A member from the list, or a pasted user ID (for someone who already left or was banned). */
+  function memberOrId(guild, label) {
+    const pick = memberPicker(guild, label);
+    const raw = h('input', {
+      type: 'text',
+      inputmode: 'numeric',
+      placeholder: 'Or paste their user ID',
+      'aria-label': `${label}: user ID`,
+    });
+    const typed = h('input', {
+      type: 'text',
+      maxlength: 80,
+      placeholder: 'Their name (optional)',
+      'aria-label': `${label}: name`,
+    });
+    const pasted = () => raw.value.trim();
+    return {
+      el: h('div', { class: 'stack tight' }, pick.el, h('div', { class: 'grid2' }, raw, typed)),
+      id: () => pick.id() || pasted() || null,
+      name: () => pick.name() || typed.value.trim() || null,
+      clear: () => {
+        pick.clear();
+        raw.value = '';
+        typed.value = '';
+      },
+    };
+  }
+  /** A date and time box, set to now. Gives milliseconds. */
+  function whenBox(label) {
+    const el = h('input', { type: 'datetime-local', 'aria-label': label });
+    const now = new Date();
+    now.setSeconds(0, 0);
+    el.value = new Date(now.getTime() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    el.max = el.value;
+    return { el, ms: () => (el.value ? new Date(el.value).getTime() : null) };
+  }
+  function handCaseForm(guild, after) {
+    const f = (label, el, hint) =>
+      h('div', { class: 'field' }, h('label', {}, label), el, hint ? h('p', { class: 'muted small' }, hint) : null);
+    const kind = h(
+      'select',
+      { 'aria-label': 'What happened' },
+      [
+        ['warn', 'Warning'],
+        ['timeout', 'Timeout'],
+        ['kick', 'Kick'],
+        ['ban', 'Ban'],
+        ['note', 'Note'],
+      ].map(([v, l]) => h('option', { value: v }, l)),
+    );
+    const member = memberOrId(guild, 'Member');
+    const at = whenBox('When it happened');
+    const reason = h('textarea', { rows: 2, maxlength: 1000, placeholder: 'What happened, for their record' });
+    const go = h('button', { class: 'btn', type: 'button' }, 'Add to their record');
+    go.addEventListener('click', () => {
+      if (!member.id()) {
+        toast('Pick the member, or paste their user ID.', true);
+        return;
+      }
+      busy(go, async () => {
+        const r = await call('case_by_hand', {
+          guild,
+          spec: {
+            kind: kind.value,
+            member: member.id(),
+            member_name: member.name(),
+            reason: reason.value,
+            at: at.ms(),
+          },
+        });
+        toast(r.said);
+        reason.value = '';
+        member.clear();
+        after();
+      });
+    });
+    return h(
+      'div',
+      { class: 'stack' },
+      h(
+        'p',
+        { class: 'muted small' },
+        'For something that happened while the bot was off, like a warning given by hand or a ban done in Discord. This works with the bot off. It is only written down: nothing is done to the member, and no one is messaged. A hand-added warning counts toward the strike ladder.',
+      ),
+      h('div', { class: 'grid2' }, f('What happened', kind), f('When', at.el)),
+      f('Member', member.el),
+      f('Reason', reason),
+      h('div', { class: 'btns' }, go),
+    );
+  }
+  const readFile = (file) =>
+    new Promise((ok, bad) => {
+      const r = new FileReader();
+      r.onload = () => ok(String(r.result).split(',')[1] || '');
+      r.onerror = () => bad(new Error(`${file.name} could not be read.`));
+      r.readAsDataURL(file);
+    });
+  function handTicketForm(guild, after) {
+    const f = (label, el, hint) =>
+      h('div', { class: 'field' }, h('label', {}, label), el, hint ? h('p', { class: 'muted small' }, hint) : null);
+    const kind = h('select', { 'aria-label': 'Kind of ticket' });
+    call('ticket_kinds', { guild })
+      .then((r) => kind.replaceChildren(...(r.kinds || []).map((k) => h('option', { value: k.id }, k.label))))
+      .catch(() => {});
+    const opener = memberOrId(guild, 'Who opened it');
+    const about = memberOrId(guild, 'Who it was about');
+    const aboutRow = f('Who it was about (optional)', about.el);
+    const opened = whenBox('When it was opened');
+    const closed = whenBox('When it was closed');
+    const what = h('textarea', { rows: 3, maxlength: 1000, placeholder: 'What the member said or asked' });
+    const resolution = h('textarea', { rows: 2, maxlength: 1000, placeholder: 'How staff resolved it' });
+    const files = h('input', { type: 'file', multiple: true, 'aria-label': 'Pictures or files' });
+    const go = h('button', { class: 'btn', type: 'button' }, 'Add the ticket');
+    go.addEventListener('click', () => {
+      if (!opener.id()) {
+        toast('Pick who opened it, or paste their user ID.', true);
+        return;
+      }
+      const list = [...files.files];
+      if (list.length > 10) {
+        toast('Up to 10 files.', true);
+        return;
+      }
+      if (list.reduce((a, x) => a + x.size, 0) > 10 * 1024 * 1024) {
+        toast('The files add up to more than 10 MB. Add fewer, or smaller ones.', true);
+        return;
+      }
+      busy(go, async () => {
+        const sent = [];
+        for (const x of list) sent.push({ name: x.name, data: await readFile(x) });
+        const r = await call('ticket_by_hand', {
+          guild,
+          spec: {
+            kind: kind.value,
+            opener: opener.id(),
+            opener_name: opener.name(),
+            about: about.id(),
+            about_name: about.name(),
+            what: what.value,
+            resolution: resolution.value,
+            opened_at: opened.ms(),
+            closed_at: closed.ms(),
+            files: sent,
+          },
+        });
+        toast(r.said);
+        what.value = '';
+        resolution.value = '';
+        files.value = '';
+        opener.clear();
+        about.clear();
+        after();
+      });
+    });
+    return h(
+      'div',
+      { class: 'stack' },
+      h(
+        'p',
+        { class: 'muted small' },
+        'For a ticket handled while the bot was off, in DMs or a channel made by hand. It goes into the list as closed, with its pictures, and is in its saved transcript. This works with the bot off.',
+      ),
+      h('div', { class: 'grid2' }, f('Kind of ticket', kind), f('Who opened it', opener.el)),
+      aboutRow,
+      h('div', { class: 'grid2' }, f('Opened', opened.el), f('Closed', closed.el)),
+      f('What it was about', what),
+      f('How it was resolved', resolution),
+      f('Pictures or files (optional)', files, 'Up to 10 files, 10 MB in all.'),
+      h('div', { class: 'btns' }, go),
+    );
   }
   // The moderation log: numbers, a month at a glance, who acts and who gets acted on, and every case in full
   const KIND_COLOUR = {
@@ -2887,11 +3316,28 @@
         h('div', { class: 'two' }, modsCard, membersCard),
         logCard,
         formBox,
+        h(
+          'details',
+          { class: 'card fold' },
+          h(
+            'summary',
+            {},
+            h('h3', {}, 'Add a case by hand'),
+            h('span', { class: 'muted small' }, 'For what happened while the bot was off'),
+          ),
+          handCaseForm(guild, () => draw()),
+        ),
       ];
     });
   }
 
-  const CLOSED = { staff: 'Closed by staff', opener: 'Closed by the member', idle: 'Closed for being quiet' };
+  const CLOSED = {
+    staff: 'Closed by staff',
+    opener: 'Closed by the member',
+    idle: 'Closed for being quiet',
+    'by-hand': 'Added by hand',
+    'no-notes': 'Channel deleted',
+  };
   const span = (ms) => {
     const m = Math.round(ms / 60000);
     return m < 1 ? 'under a minute' : m < 60 ? `${m} min` : `${Math.round(m / 60)} h`;
@@ -3207,7 +3653,7 @@
                         m.deleted ? h('span', { class: 'muted small' }, 'deleted') : null,
                       ),
                       h('div', { class: 'msgtext' }, m.text || (m.files.length ? '' : '…')),
-                      m.files.length ? h('div', { class: 'muted small' }, `Files: ${m.files.join(', ')}`) : null,
+                      m.files.length ? ticketFiles(guild, t.number, m.files) : null,
                     ),
                   )
                 : [
@@ -3469,6 +3915,17 @@
             r.total > r.tickets.length
               ? h('p', { class: 'muted small' }, `Showing the newest ${r.tickets.length} of ${r.total}.`)
               : null,
+          ),
+          h(
+            'details',
+            { class: 'card fold' },
+            h(
+              'summary',
+              {},
+              h('h3', {}, 'Add a ticket by hand'),
+              h('span', { class: 'muted small' }, 'For a ticket handled while the bot was off'),
+            ),
+            handTicketForm(guild, () => draw()),
           ),
         ];
       },
@@ -5625,7 +6082,8 @@
       ];
     });
   }
-  /** The language Good Boy speaks in this server: one choice for the whole server, so it sits on Server setup. */
+  /** The language Good Boy speaks in this server and the color of its messages: one choice each for the whole
+   * server, so they sit on Server setup. */
   async function languageCard(guild) {
     let r;
     try {
@@ -5633,10 +6091,14 @@
     } catch {
       return null;
     }
-    const d = (r?.settings || []).find((x) => x.key === 'language');
-    if (!d) return null;
-    const row = settingRow(guild, 'core', d, r);
-    return row ? h('div', { class: 'card' }, row) : null;
+    const rows = ['language', 'messageColor']
+      .map((k) => (r?.settings || []).find((x) => x.key === k))
+      .filter(Boolean)
+      .map((d) => settingRow(guild, 'core', d, r))
+      .filter(Boolean);
+    return rows.length
+      ? h('div', { class: 'card' }, h('h2', {}, 'Language and messages'), h('div', { class: 'stack' }, rows))
+      : null;
   }
   function pageSetup() {
     return withServer(
@@ -7082,6 +7544,699 @@
         ]);
         v = menus;
         lists = { roles: r.roles || [], channels: r.channels || [] };
+        paint();
+      } catch (e) {
+        box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e)));
+      }
+    }
+    load();
+    return box;
+  }
+
+  // A ticket message's files: pictures are shown (even after the ticket closed, from the copy the bot kept), and
+  // any file can be saved. A file the bot didn't keep (it was off, or the file was too big) shows its name only.
+  function ticketFiles(guild, number, files) {
+    const box = h('div', { class: 'tfiles' });
+    for (const f of files) {
+      const file = typeof f === 'string' ? { name: f } : f;
+      if (!file.stored) {
+        box.append(h('span', { class: 'muted small' }, `${file.name} (not kept)`));
+        continue;
+      }
+      const get = () => call('ticket_file', { guild, number, stored: file.stored });
+      if (file.image) {
+        const img = h('img', { class: 'tpic', alt: file.name, title: `${file.name} (click to make it bigger)` });
+        img.addEventListener('click', () => img.classList.toggle('big'));
+        get()
+          .then((r) => (img.src = `data:${r.mime};base64,${r.data}`))
+          .catch(() => img.replaceWith(h('span', { class: 'muted small' }, `${file.name} (not kept)`)));
+        box.append(img);
+      } else {
+        const save = h('button', { class: 'btn quiet small', type: 'button' }, `Save ${file.name}`);
+        save.addEventListener('click', () =>
+          busy(save, async () => {
+            const r = await get();
+            const a = h('a', { href: `data:${r.mime};base64,${r.data}`, download: r.name });
+            document.body.append(a);
+            a.click();
+            a.remove();
+          }),
+        );
+        box.append(save);
+      }
+    }
+    return box;
+  }
+
+  // Social alerts: YouTube, Twitch, TikTok and the rest, set up and looked after here instead of with /server feed
+  function pageAlerts() {
+    return withServer(
+      'Social alerts',
+      'Posts in your channels when someone uploads, posts or goes live',
+      async (guild) => [alertsEditor(guild)],
+    );
+  }
+  function alertsEditor(guild) {
+    const box = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
+    let v = null,
+      roles = [],
+      channels = [],
+      adding = null,
+      editing = null;
+    // what to type for each kind, shown under the box
+    const TARGET_HINT = {
+      youtube: 'A channel link, @handle or channel ID.',
+      twitch: 'The Twitch name, like shroud.',
+      kick: 'The Kick name.',
+      tiktok: 'The TikTok name, like @name.',
+      instagram: 'The Instagram name.',
+      x: 'The X name, like @name. Posts with a GIF or video are linked through vxtwitter.',
+      bluesky: 'The Bluesky handle, like name.bsky.social.',
+      reddit: 'The subreddit, like r/gaming.',
+      mastodon: 'The full handle, like @name@mastodon.social.',
+      freegames: 'Leave it as "all", or type epic, steam or gog.',
+      github: 'owner/repo, for new releases.',
+      rss: 'The feed address (RSS or Atom).',
+    };
+    const kindName = (id) => v.kinds.find((k) => k.id === id)?.label || id;
+    const chanName = (id) => channels.find((c) => c.id === id)?.name;
+    const field = (label, el, hint) =>
+      h('div', { class: 'field' }, h('label', {}, label), el, hint ? h('span', { class: 'hint' }, hint) : null);
+    const texts = () => channels.filter((c) => c.kind === 'text');
+    const channelSelect = (value, onPick) =>
+      h(
+        'select',
+        { onchange: (e) => onPick(e.target.value) },
+        h('option', { value: '' }, texts().length ? 'Pick a channel…' : 'Start the bot to pick a channel'),
+        texts().map((c) => h('option', { value: c.id, selected: c.id === value }, `# ${c.name}`)),
+      );
+    const templateBox = (value, onType) => {
+      const el = h('textarea', {
+        rows: 3,
+        maxlength: 300,
+        placeholder: '**{title}**\n{url}',
+      });
+      el.value = value || '';
+      el.addEventListener('input', () => onType(el.value));
+      return el;
+    };
+    const TEMPLATE_HINT = 'Leave it empty for the title and link. You can use {title}, {url}, {author} and {provider}.';
+    // the role to ping goes at the start of the message, as Discord writes it
+    const PING = /^<@&(\d+)>\s*/;
+    const pingOf = (t) => (t || '').match(PING)?.[1] || '';
+    const withPing = (t, role) => (role ? `<@&${role}> ` : '') + (t || '').replace(PING, '');
+    const pingSelect = (value, onPick) =>
+      h(
+        'select',
+        { onchange: (e) => onPick(e.target.value) },
+        h('option', { value: '' }, 'Nobody'),
+        roles
+          .filter((r) => !r.managed && r.id !== guild)
+          .map((r) => h('option', { value: r.id, selected: r.id === value }, `@${r.name}`)),
+      );
+    const status = (f) =>
+      f.paused
+        ? h('span', { class: 'pill' }, 'Paused')
+        : f.warned || f.failures >= 3
+          ? h('span', { class: 'pill bad' }, `Not answering (${f.failures} tries)`)
+          : h('span', { class: 'pill good' }, 'Working');
+    function addForm() {
+      const f = adding;
+      const target = h('input', { type: 'text', maxlength: 200, placeholder: '' });
+      target.value = f.target;
+      target.addEventListener('input', () => (f.target = target.value));
+      const hint = h('span', { class: 'hint' }, TARGET_HINT[f.provider] || '');
+      const kind = h(
+        'select',
+        {
+          onchange: (e) => {
+            f.provider = e.target.value;
+            hint.textContent = TARGET_HINT[f.provider] || '';
+          },
+        },
+        v.kinds.map((k) => h('option', { value: k.id, selected: k.id === f.provider }, k.label)),
+      );
+      return h(
+        'div',
+        { class: 'card stack' },
+        h('h2', {}, 'New alert'),
+        field('What to follow', kind),
+        h('div', { class: 'field' }, h('label', {}, 'Who or what'), target, hint),
+        field(
+          'Post in',
+          channelSelect(f.channel, (c) => (f.channel = c)),
+        ),
+        field(
+          'Ping',
+          pingSelect(f.ping, (r) => (f.ping = r)),
+          'A role to ping with each post.',
+        ),
+        field(
+          'Message',
+          templateBox(f.message, (t) => (f.message = t)),
+          TEMPLATE_HINT,
+        ),
+        h(
+          'div',
+          { class: 'btns' },
+          h(
+            'button',
+            {
+              class: 'btn',
+              type: 'button',
+              onclick: (e) =>
+                busy(e.currentTarget, async () => {
+                  if (!f.target.trim()) throw new Error('Type who or what to follow.');
+                  if (!f.channel) throw new Error('Pick the channel to post in.');
+                  const values = { provider: f.provider, target: f.target.trim(), channel: f.channel };
+                  const message = withPing(f.message.trim() || (f.ping ? '**{title}**\n{url}' : ''), f.ping).trim();
+                  if (message) values.message = message;
+                  const r = await call('command_run', { guild, name: 'feed', sub: 'add', values });
+                  toast(r.note || (r.said || []).join(' ') || 'Adding it…');
+                  adding = null;
+                  // the bot looks the account up first, so the new alert shows up a moment later
+                  await new Promise((ok) => setTimeout(ok, 2500));
+                  await load();
+                }),
+            },
+            'Add alert',
+          ),
+          h('button', { class: 'btn quiet', type: 'button', onclick: () => ((adding = null), paint()) }, 'Cancel'),
+        ),
+      );
+    }
+    function row(f) {
+      const open = editing && editing.id === f.id;
+      const act = (label, fn, cls) =>
+        h(
+          'button',
+          { class: cls === '' ? 'btn' : 'btn quiet small', type: 'button', onclick: (e) => busy(e.currentTarget, fn) },
+          label,
+        );
+      let sure = false;
+      const remove = h(
+        'button',
+        {
+          class: 'btn quiet small',
+          type: 'button',
+          onclick: (e) =>
+            busy(e.currentTarget, async () => {
+              if (!sure) {
+                sure = true;
+                remove.textContent = 'Press again to remove';
+                return;
+              }
+              await call('feed_remove', { guild, id: f.id });
+              toast('Removed.');
+              await load();
+            }),
+        },
+        'Remove',
+      );
+      const head = h(
+        'div',
+        { class: 'row' },
+        h(
+          'div',
+          { class: 'grow' },
+          h('b', {}, `${kindName(f.provider)}: ${f.target}`),
+          h(
+            'div',
+            { class: 'muted small' },
+            [
+              chanName(f.channel) ? `Posts in #${chanName(f.channel)}` : 'Its channel is gone. Pick another one.',
+              f.lastPost ? `last post ${ago(f.lastPost)} ago` : null,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          ),
+        ),
+        status(f),
+      );
+      const buttons = h(
+        'div',
+        { class: 'btns' },
+        act(open ? 'Close' : 'Edit', async () => {
+          editing = open
+            ? null
+            : {
+                id: f.id,
+                channel: f.channel,
+                ping: pingOf(f.template),
+                template: (f.template || '').replace(PING, ''),
+              };
+          paint();
+        }),
+        act(f.paused ? 'Turn on' : 'Pause', async () => {
+          const r = await call('feed_change', { guild, id: f.id, paused: !f.paused });
+          toast(r.said);
+          await load();
+        }),
+        act('Test', async () => {
+          const r = await call('feed_test', { guild, id: f.id });
+          toast(r.said);
+        }),
+        remove,
+      );
+      const edit = open
+        ? h(
+            'div',
+            { class: 'stack' },
+            field(
+              'Post in',
+              channelSelect(editing.channel, (c) => (editing.channel = c)),
+            ),
+            field(
+              'Ping',
+              pingSelect(editing.ping, (r) => (editing.ping = r)),
+              'A role to ping with each post.',
+            ),
+            field(
+              'Message',
+              templateBox(editing.template, (t) => (editing.template = t)),
+              TEMPLATE_HINT,
+            ),
+            h(
+              'div',
+              { class: 'btns' },
+              act(
+                'Save',
+                async () => {
+                  if (!editing.channel) throw new Error('Pick the channel to post in.');
+                  const r = await call('feed_change', {
+                    guild,
+                    id: f.id,
+                    channel: editing.channel,
+                    template: withPing(
+                      editing.template.trim() || (editing.ping ? '**{title}**\n{url}' : ''),
+                      editing.ping,
+                    ).trim(),
+                  });
+                  toast(r.said);
+                  editing = null;
+                  await load();
+                },
+                '',
+              ),
+            ),
+          )
+        : null;
+      return h('div', { class: 'card stack' }, head, buttons, edit);
+    }
+    function paint() {
+      if (!v.on) {
+        box.replaceChildren(
+          h(
+            'div',
+            { class: 'card empty' },
+            h('h2', {}, 'Social alerts are turned off'),
+            h('p', { class: 'muted' }, 'Turn on the Integrations module on the Modules page to use them.'),
+          ),
+        );
+        return;
+      }
+      const full = v.feeds.length >= v.most;
+      const top = h(
+        'div',
+        { class: 'row' },
+        h(
+          'p',
+          { class: 'muted grow' },
+          `${v.feeds.length} of ${v.most} alerts used. New posts only: old ones are never reposted.`,
+        ),
+        h(
+          'button',
+          {
+            class: 'btn',
+            type: 'button',
+            disabled: full || adding ? true : null,
+            onclick: () => {
+              adding = { provider: 'youtube', target: '', channel: '', message: '', ping: '' };
+              paint();
+            },
+          },
+          'New alert',
+        ),
+      );
+      const list = v.feeds.length
+        ? h('div', { class: 'stack' }, v.feeds.map(row))
+        : adding
+          ? null
+          : h(
+              'div',
+              { class: 'card empty' },
+              h('h2', {}, 'No alerts yet'),
+              h(
+                'p',
+                { class: 'muted' },
+                'Press New alert to post in a channel when someone uploads, posts or goes live.',
+              ),
+            );
+      box.replaceChildren(top, adding ? addForm() : null, list);
+    }
+    async function load() {
+      try {
+        const [feeds, r] = await Promise.all([
+          call('feeds', { guild }),
+          call('settings', { guild, module: 'integrations' }),
+        ]);
+        v = feeds;
+        channels = r.channels || [];
+        roles = r.roles || [];
+        paint();
+      } catch (e) {
+        box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e)));
+      }
+    }
+    load();
+    return box;
+  }
+
+  // Roles and counters: the setup that used to be only /roles autorole, /roles reactionrole, /server levels reward-add
+  // and /server counter. The commands still work; both change the same lists.
+  function pageAutoRoles() {
+    S.autoTab = S.autoTab || 'join';
+    return withServer(
+      'Roles and counters',
+      'Roles given on join, at a level or for a reaction, and channels that show live numbers',
+      async (guild) => [autoRolesEditor(guild)],
+    );
+  }
+  function autoRolesEditor(guild) {
+    const box = h('div', { class: 'stack big' }, h('p', { class: 'muted' }, 'Loading…'));
+    let v = null,
+      roles = [],
+      channels = [];
+    const TABS = [
+      ['join', 'Roles on join'],
+      ['levels', 'Level rewards'],
+      ['reactions', 'Reaction roles'],
+      ['counters', 'Counters'],
+    ];
+    const field = (label, el, hint) =>
+      h('div', { class: 'field' }, h('label', {}, label), el, hint ? h('span', { class: 'hint' }, hint) : null);
+    const roleName = (id) => roles.find((r) => r.id === id)?.name;
+    const chanName = (id) => channels.find((c) => c.id === id)?.name;
+    const givable = () => roles.filter((r) => !r.managed && r.id !== guild);
+    const roleSelect = (value, onPick, empty = 'Pick a role…') =>
+      h(
+        'select',
+        { onchange: (e) => onPick(e.target.value) },
+        h('option', { value: '' }, givable().length ? empty : 'Start the bot to pick a role'),
+        givable().map((r) => h('option', { value: r.id, selected: r.id === value }, `@${r.name}`)),
+      );
+    const save = async (change) => {
+      const r = await call('setup_list_change', { guild, change });
+      toast(r.said);
+      await load();
+    };
+    const btn = (label, fn, cls = 'btn quiet small') =>
+      h('button', { class: cls, type: 'button', onclick: (e) => busy(e.currentTarget, fn) }, label);
+    // press once to arm, again to remove
+    const removeBtn = (fn) => {
+      let sure = false;
+      const b = h(
+        'button',
+        {
+          class: 'btn quiet small',
+          type: 'button',
+          onclick: (e) =>
+            busy(e.currentTarget, async () => {
+              if (!sure) {
+                sure = true;
+                b.textContent = 'Press again to remove';
+                return;
+              }
+              await fn();
+            }),
+        },
+        'Remove',
+      );
+      return b;
+    };
+    const off = (what, module) =>
+      h(
+        'div',
+        { class: 'card empty' },
+        h('h2', {}, `${what} are turned off`),
+        h('p', { class: 'muted' }, `Turn on the ${module} module on the Modules page to use them.`),
+      );
+    const item = (title, sub, ...buttons) =>
+      h(
+        'div',
+        { class: 'card row' },
+        h('div', { class: 'grow' }, h('b', {}, title), sub ? h('div', { class: 'muted small' }, sub) : null),
+        h('div', { class: 'btns' }, buttons),
+      );
+    const empty = (title, text) =>
+      h('div', { class: 'card empty' }, h('h2', {}, title), h('p', { class: 'muted' }, text));
+
+    function joinTab() {
+      if (!v.on.roles) return off('Roles on join', 'Roles');
+      const group = (who, label, hint) => {
+        const list = [...(v.autoroles[who] || [])];
+        let pick = '';
+        const chips = h(
+          'div',
+          { class: 'chips' },
+          list.length
+            ? list.map((id) =>
+                h(
+                  'span',
+                  { class: 'chip' },
+                  `@${roleName(id) || 'deleted role'}`,
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'chip-x',
+                      'aria-label': `Stop giving ${roleName(id) || 'this role'}`,
+                      onclick: (e) =>
+                        busy(e.currentTarget, () =>
+                          save({ what: 'autoroles_save', for: who, roles: list.filter((r) => r !== id) }),
+                        ),
+                    },
+                    '×',
+                  ),
+                ),
+              )
+            : h('span', { class: 'muted' }, 'None yet.'),
+        );
+        return h(
+          'div',
+          { class: 'card stack' },
+          h('h2', {}, label),
+          h('p', { class: 'muted' }, hint),
+          chips,
+          h(
+            'div',
+            { class: 'row', style: 'justify-content: flex-start' },
+            roleSelect('', (r) => (pick = r), 'Add a role…'),
+            btn(
+              'Add',
+              async () => {
+                if (!pick) throw new Error('Pick a role to add.');
+                if (list.includes(pick)) throw new Error('That role is already on the list.');
+                if (list.length >= 10) throw new Error('Up to 10 roles each.');
+                await save({ what: 'autoroles_save', for: who, roles: [...list, pick] });
+              },
+              'btn',
+            ),
+          ),
+        );
+      };
+      return h(
+        'div',
+        { class: 'stack' },
+        group('members', 'New members', 'Given to every person who joins. Up to 10 roles.'),
+        group('bots', 'New bots', 'Given to every bot that is added. Up to 10 roles.'),
+      );
+    }
+
+    function levelsTab() {
+      if (!v.on.rewards) return off('Level rewards', 'Levels');
+      const f = { level: '', role: '' };
+      const level = h('input', { type: 'number', min: 1, max: 200, step: 1, placeholder: '10' });
+      level.addEventListener('input', () => (f.level = level.value));
+      const add = h(
+        'div',
+        { class: 'card stack' },
+        h('h2', {}, 'New reward'),
+        h(
+          'div',
+          { class: 'grid2' },
+          field('At level', level, '1 to 200'),
+          field(
+            'Give',
+            roleSelect('', (r) => (f.role = r)),
+          ),
+        ),
+        h(
+          'div',
+          { class: 'btns' },
+          btn(
+            'Add reward',
+            async () => {
+              const n = Number(f.level);
+              if (!Number.isInteger(n) || n < 1 || n > 200)
+                throw new Error('The level must be a whole number from 1 to 200.');
+              if (!f.role) throw new Error('Pick a role.');
+              await save({ what: 'reward_save', level: n, role: f.role });
+            },
+            'btn',
+          ),
+        ),
+      );
+      const list = v.rewards.length
+        ? v.rewards.map((r) =>
+            item(
+              `Level ${r.level}`,
+              `Gives @${roleName(r.role) || 'deleted role'}`,
+              removeBtn(() => save({ what: 'reward_remove', level: r.level })),
+            ),
+          )
+        : [
+            empty(
+              'No level rewards yet',
+              'Members get these roles when they reach a level. Setting a level again replaces its role.',
+            ),
+          ];
+      return h('div', { class: 'stack' }, add, ...list);
+    }
+
+    function reactionsTab() {
+      if (!v.on.roles) return off('Reaction roles', 'Roles');
+      const f = { link: '', emoji: '', role: '' };
+      const link = h('input', { type: 'text', placeholder: 'https://discord.com/channels/…' });
+      link.addEventListener('input', () => (f.link = link.value));
+      const emoji = h('input', { type: 'text', maxlength: 80, placeholder: '🎮' });
+      emoji.addEventListener('input', () => (f.emoji = emoji.value));
+      const add = h(
+        'div',
+        { class: 'card stack' },
+        h('h2', {}, 'New reaction role'),
+        field('Message', link, 'Right-click the message in Discord > Copy Message Link, then paste it here.'),
+        h(
+          'div',
+          { class: 'grid2' },
+          field('Emoji', emoji, 'Type or paste it. For a server emoji, paste it as <:name:id>.'),
+          field(
+            'Gives',
+            roleSelect('', (r) => (f.role = r)),
+          ),
+        ),
+        h(
+          'div',
+          { class: 'btns' },
+          btn(
+            'Add reaction role',
+            async () => {
+              if (!f.link.trim()) throw new Error('Paste the message link.');
+              if (!f.emoji.trim()) throw new Error('Type the emoji.');
+              if (!f.role) throw new Error('Pick a role.');
+              await save({ what: 'reaction_add', link: f.link.trim(), emoji: f.emoji.trim(), role: f.role });
+            },
+            'btn',
+          ),
+        ),
+      );
+      const list = v.reaction_roles.length
+        ? v.reaction_roles.map((r) =>
+            item(
+              `${r.custom ? 'Server emoji' : r.emoji} gives @${roleName(r.role) || 'deleted role'}`,
+              [chanName(r.channel) ? `In #${chanName(r.channel)}` : null, `Message ${r.message}`]
+                .filter(Boolean)
+                .join(' · '),
+              removeBtn(() => save({ what: 'reaction_remove', message: r.message, emoji: r.emoji })),
+            ),
+          )
+        : [
+            empty(
+              'No reaction roles yet',
+              'Members react to a message to get a role and remove the reaction to lose it. For buttons or a menu instead, use Role menus.',
+            ),
+          ];
+      return h('div', { class: 'stack' }, add, ...list);
+    }
+
+    function countersTab() {
+      if (!v.on.counters) return off('Counters', 'Stats');
+      const words = v.counter_words.map((w) => `{${w}}`).join(' ');
+      const f = { channel: '', template: 'Members: {members}' };
+      const named = channels.filter((c) => c.kind !== 'category');
+      const pick = h(
+        'select',
+        { onchange: (e) => (f.channel = e.target.value) },
+        h('option', { value: '' }, named.length ? 'Pick a channel…' : 'Start the bot to pick a channel'),
+        named.map((c) => h('option', { value: c.id }, c.kind === 'voice' ? `Voice: ${c.name}` : `# ${c.name}`)),
+      );
+      const tpl = h('input', { type: 'text', maxlength: 90 });
+      tpl.value = f.template;
+      tpl.addEventListener('input', () => (f.template = tpl.value));
+      const add = h(
+        'div',
+        { class: 'card stack' },
+        h('h2', {}, 'New counter'),
+        h(
+          'p',
+          { class: 'muted' },
+          'Good Boy renames the channel to show the number. A voice channel nobody can join works best.',
+        ),
+        h('div', { class: 'grid2' }, field('Channel', pick), field('Name', tpl, `Use at least one of ${words}.`)),
+        h(
+          'div',
+          { class: 'btns' },
+          btn(
+            'Add counter',
+            async () => {
+              if (!f.channel) throw new Error('Pick a channel.');
+              await save({ what: 'counter_save', channel: f.channel, template: f.template });
+            },
+            'btn',
+          ),
+        ),
+      );
+      const list = v.counters.length
+        ? v.counters.map((c) =>
+            item(
+              c.template,
+              chanName(c.channel) ? `Renames ${chanName(c.channel)} every 10 minutes` : 'Its channel is gone.',
+              removeBtn(() => save({ what: 'counter_remove', channel: c.channel })),
+            ),
+          )
+        : [empty('No counters yet', 'A counter is a channel whose name shows a live number, like Members: 1,204.')];
+      return h('div', { class: 'stack' }, add, ...list);
+    }
+
+    function paint() {
+      const tabs = h(
+        'div',
+        { class: 'segs', role: 'group', 'aria-label': 'List', style: 'align-self: flex-start' },
+        TABS.map(([id, label]) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'seg',
+              'aria-pressed': String(S.autoTab === id),
+              onclick: () => ((S.autoTab = id), paint()),
+            },
+            label,
+          ),
+        ),
+      );
+      const body = { join: joinTab, levels: levelsTab, reactions: reactionsTab, counters: countersTab }[S.autoTab]();
+      box.replaceChildren(tabs, body);
+    }
+    async function load() {
+      try {
+        const [lists, r] = await Promise.all([
+          call('setup_lists', { guild }),
+          call('settings', { guild, module: 'roles' }),
+        ]);
+        v = lists;
+        roles = r.roles || [];
+        channels = r.channels || [];
         paint();
       } catch (e) {
         box.replaceChildren(h('p', { class: 'msg bad' }, e.message || String(e)));
@@ -8904,7 +10059,6 @@
     ['setup', 'Needs setup first'],
     ['az', 'A to Z'],
     ['on', 'Turned on first'],
-    ['type', 'By type'],
   ];
   function sortMods(list, how) {
     const fav = favMods(),
@@ -8927,6 +10081,7 @@
     if (!S.mods) {
       try {
         S.mods = localStorage.getItem('gb-mod-sort') || 'setup';
+        if (!MOD_SORTS.some(([k]) => k === S.mods)) S.mods = 'setup';
       } catch {
         S.mods = 'setup';
       }
@@ -8967,21 +10122,64 @@
         ),
       ),
     );
-    const cats = h(
-      'label',
-      { class: 'mcat' },
-      h('span', { class: 'sr-only' }, 'Type'),
-      h(
-        'select',
-        {
-          'aria-label': 'Type of module',
-          onchange: (e) => {
-            S.modc = Number(e.target.value);
-            paint();
+    S.modView ??= (() => {
+      try {
+        return localStorage.getItem('gb-mod-view') || 'cats';
+      } catch {
+        return 'cats';
+      }
+    })();
+    const catBar = h('div', { class: 'catbar', role: 'group', 'aria-label': 'Kind of module' });
+    function paintCats() {
+      const count = (k) => g.modules.filter((m) => k < 0 || (MOD_CAT[m.id] ?? 9) === k).length;
+      catBar.replaceChildren(
+        ...[[-1, 'All'], ...MOD_CATS.map((c, k) => [k, c])]
+          .filter(([k]) => count(k) > 0)
+          .map(([k, label]) =>
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'catchip',
+                'data-cat': String(k),
+                'aria-pressed': String(S.modc === k),
+                onclick: () => {
+                  S.modc = k;
+                  paintCats();
+                  paint();
+                },
+              },
+              label,
+              h('small', {}, String(count(k))),
+            ),
+          ),
+      );
+    }
+    paintCats();
+    const viewSeg = h(
+      'div',
+      { class: 'seg', role: 'group', 'aria-label': 'Layout' },
+      [
+        ['cats', 'By category'],
+        ['list', 'One list'],
+      ].map(([k, l]) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            'aria-pressed': String(S.modView === k),
+            onclick: (e) => {
+              S.modView = k;
+              try {
+                localStorage.setItem('gb-mod-view', k);
+              } catch {
+                /* not kept */
+              }
+              for (const b of viewSeg.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+              paint();
+            },
           },
-        },
-        [[-1, 'All types'], ...MOD_CATS.map((c, k) => [k, c])].map(([k, label]) =>
-          h('option', { value: String(k), selected: S.modc === k }, label),
+          l,
         ),
       ),
     );
@@ -9095,72 +10293,78 @@
             (S.modf === 'setup' && m.needs_setup)),
       );
       const shown = sortMods(filtered, S.mods);
+      const tile = (m) =>
+        h(
+          'div',
+          {
+            class: 'tile',
+            role: 'button',
+            tabindex: '0',
+            onclick: () => {
+              S.open = m.id;
+              S.modTab = null;
+              S.advq = '';
+              draw();
+            },
+            onkeydown: (e) => {
+              if (e.key === 'Enter') {
+                S.open = m.id;
+                S.modTab = null;
+                S.advq = '';
+                draw();
+              }
+            },
+          },
+          h(
+            'div',
+            { class: 'ttop' },
+            h('span', { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' }, modIcon(m.id)),
+            h(
+              'span',
+              { class: 'tname' },
+              h('strong', {}, m.name),
+              h('small', { class: 'tcat' }, MOD_CATS[MOD_CAT[m.id] ?? 9] || ''),
+            ),
+            h(
+              'button',
+              {
+                class: 'favbtn',
+                type: 'button',
+                'aria-pressed': String(fav.has(m.id)),
+                'aria-label': fav.has(m.id) ? `Unpin ${m.name}` : `Pin ${m.name} to the top`,
+                title: fav.has(m.id) ? 'Pinned to the top' : 'Pin to the top',
+                onclick: (e) => {
+                  e.stopPropagation();
+                  toggleFav(m.id);
+                  paint();
+                },
+                onkeydown: (e) => e.stopPropagation(),
+              },
+              fav.has(m.id) ? '★' : '☆',
+            ),
+          ),
+          h('p', { class: 'tdesc' }, m.about),
+          h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
+        );
+      // By category: pinned modules first, then one titled group for each kind of module. Searching, or picking one
+      // kind, shows a single list.
+      const grouped = S.modView !== 'list' && S.modc < 0 && !S.modq.trim();
+      const groups = grouped
+        ? [
+            ['★ Pinned', shown.filter((m) => fav.has(m.id))],
+            ...MOD_CATS.map((c, k) => [c, shown.filter((m) => !fav.has(m.id) && (MOD_CAT[m.id] ?? 9) === k)]),
+          ].filter(([, l]) => l.length)
+        : [[null, shown]];
       list.replaceChildren(
         ...(shown.length
-          ? [
+          ? groups.map(([title, l]) =>
               h(
-                'div',
-                { class: 'tiles' },
-                shown.map((m) =>
-                  h(
-                    'div',
-                    {
-                      class: 'tile',
-                      role: 'button',
-                      tabindex: '0',
-                      onclick: () => {
-                        S.open = m.id;
-                        S.modTab = null;
-                        S.advq = '';
-                        draw();
-                      },
-                      onkeydown: (e) => {
-                        if (e.key === 'Enter') {
-                          S.open = m.id;
-                          S.modTab = null;
-                          S.advq = '';
-                          draw();
-                        }
-                      },
-                    },
-                    h(
-                      'div',
-                      { class: 'ttop' },
-                      h(
-                        'span',
-                        { class: 'ticon', 'data-cat': String(MOD_CAT[m.id] ?? 9), 'aria-hidden': 'true' },
-                        modIcon(m.id),
-                      ),
-                      h(
-                        'span',
-                        { class: 'tname' },
-                        h('strong', {}, m.name),
-                        h('small', { class: 'tcat' }, MOD_CATS[MOD_CAT[m.id] ?? 9] || ''),
-                      ),
-                      h(
-                        'button',
-                        {
-                          class: 'favbtn',
-                          type: 'button',
-                          'aria-pressed': String(fav.has(m.id)),
-                          'aria-label': fav.has(m.id) ? `Unpin ${m.name}` : `Pin ${m.name} to the top`,
-                          title: fav.has(m.id) ? 'Pinned to the top' : 'Pin to the top',
-                          onclick: (e) => {
-                            e.stopPropagation();
-                            toggleFav(m.id);
-                            paint();
-                          },
-                          onkeydown: (e) => e.stopPropagation(),
-                        },
-                        fav.has(m.id) ? '★' : '☆',
-                      ),
-                    ),
-                    h('p', { class: 'tdesc' }, m.about),
-                    h('div', { class: 'tfoot' }, modStatus(m), moduleSwitch(g, m, paint)),
-                  ),
-                ),
+                'section',
+                { class: 'mgroup' },
+                title ? h('h2', { class: 'mgrouphead' }, title, h('small', {}, String(l.length))) : null,
+                h('div', { class: 'tiles' }, l.map(tile)),
               ),
-            ]
+            )
           : S.modq.trim().length >= 2
             ? []
             : [h('div', { class: 'card empty' }, h('p', { class: 'muted' }, 'No modules match. Try another word.'))]),
@@ -9183,11 +10387,12 @@
           picker,
           h('label', { class: 'msearch' }, h('span', { 'aria-hidden': 'true' }, '🔍'), search),
           sorter,
-          cats,
+          viewSeg,
           seg,
           invite,
           move,
         ),
+        catBar,
       ),
       hits,
       list,
@@ -11490,254 +12695,6 @@
       ),
     );
   }
-  function pageSwitch() {
-    const box = h('div', { class: 'stack big' });
-    let st = null,
-      checked = null;
-    S.swOk = S.swOk || { stopped: false, token: false };
-    async function load() {
-      st = await call('v3_status');
-      paint();
-    }
-    const step = (n, title, ...kids) => h('div', { class: 'card pad' }, h('h2', {}, `${n}. ${title}`), ...kids);
-    const tile = (n, l) => h('div', { class: 'stat' }, h('b', {}, (n ?? 0).toLocaleString()), h('span', {}, l));
-    function paint() {
-      const tick = (key, label) =>
-        h(
-          'label',
-          { class: 'chk' },
-          h('input', {
-            type: 'checkbox',
-            checked: S.swOk[key],
-            onchange: (e) => {
-              S.swOk[key] = e.target.checked;
-              paint();
-            },
-          }),
-          ` ${label}`,
-        );
-      const ready = S.swOk.stopped && S.swOk.token && !st.running;
-      let asked = false;
-      box.replaceChildren(
-        ...[
-          h(
-            'div',
-            { class: 'stats' },
-            tile(st.v3?.servers, 'Servers in version 3'),
-            tile(st.v3?.records, 'Saved records in version 3'),
-            tile(st.v4?.servers, 'Servers now'),
-            tile(st.v4?.records, 'Saved records now'),
-          ),
-          h(
-            'div',
-            { class: 'card pad' },
-            h('h2', {}, st.found ? 'Where the version 3 data is' : 'The version 3 data was not found'),
-            st.found
-              ? h('p', { class: 'muted small' }, st.folder)
-              : h(
-                  'p',
-                  { class: 'muted' },
-                  `Looked in ${st.looked_in || 'the usual place'}. If Good Boy version 3 keeps its data somewhere else, paste the folder that holds the file eclipse.db (it is usually called bot-data).`,
-                ),
-            (() => {
-              const inp = h('input', {
-                type: 'text',
-                placeholder: 'C:\\Users\\you\\AppData\\Roaming\\Good Boy\\bot-data',
-                spellcheck: 'false',
-                style: { width: '100%' },
-              });
-              return h(
-                'div',
-                { class: 'field' },
-                h('label', {}, st.found ? 'Use a different folder' : 'Folder with eclipse.db'),
-                inp,
-                h(
-                  'div',
-                  { class: 'row' },
-                  h(
-                    'button',
-                    {
-                      class: 'btn',
-                      type: 'button',
-                      onclick: (e) =>
-                        busy(e.currentTarget, async () => {
-                          st = await call('v3_folder_set', { path: inp.value });
-                          toast('Found it.');
-                          paint();
-                        }),
-                    },
-                    'Use this folder',
-                  ),
-                ),
-              );
-            })(),
-          ),
-          step(
-            1,
-            'Copy your version 3 data',
-            h(
-              'p',
-              { class: 'muted' },
-              'This only reads the version 3 data; nothing there is changed, and Good Boy version 3 keeps working. Copy again any time to bring in what happened since. Whatever Good Boy has now is set aside in a dated folder, never deleted.',
-            ),
-            st.running ? h('p', { class: 'note warn' }, 'Good Boy is running. Stop it on Home first.') : null,
-            h(
-              'div',
-              { class: 'row' },
-              h(
-                'button',
-                {
-                  class: 'btn',
-                  type: 'button',
-                  disabled: !st.found || st.running,
-                  onclick: (e) => {
-                    const b = e.currentTarget;
-                    if (st.v4 && b.dataset.sure !== '1') {
-                      b.dataset.sure = '1';
-                      b.textContent = 'Set my current copy aside and copy again?';
-                      setTimeout(() => {
-                        b.dataset.sure = '';
-                        b.textContent = 'Copy my version 3 data again';
-                      }, 6000);
-                      return;
-                    }
-                    busy(b, async () => {
-                      const r = await call('v3_recopy');
-                      checked = null;
-                      toast(r.kept ? `Copied. The previous copy is kept in ${r.kept}` : 'Copied.');
-                      await load();
-                    });
-                  },
-                },
-                st.v4 ? 'Copy my version 3 data again' : 'Copy my version 3 data',
-              ),
-            ),
-          ),
-          step(
-            2,
-            'Check the copy',
-            h(
-              'p',
-              { class: 'muted' },
-              'Compares every table in version 3 with the copy. More rows in the copy is fine (new activity). Fewer or missing means something did not carry across.',
-            ),
-            h(
-              'div',
-              { class: 'row' },
-              h(
-                'button',
-                {
-                  class: 'btn',
-                  type: 'button',
-                  disabled: !st.v4 || !st.found,
-                  onclick: (e) =>
-                    busy(e.currentTarget, async () => {
-                      checked = await call('v3_check');
-                      paint();
-                    }),
-                },
-                'Check the copy',
-              ),
-            ),
-            checked
-              ? [
-                  h(
-                    'p',
-                    { class: checked.problems || !checked.v3_ok || !checked.v4_ok ? 'msg bad' : 'msg good' },
-                    !checked.v3_ok || !checked.v4_ok
-                      ? 'One of the databases did not pass its own integrity check. Do not switch yet.'
-                      : checked.problems
-                        ? `${plural(checked.problems, 'table has', 'tables have')} fewer rows than Good Boy version 3 (listed below).`
-                        : `Everything from version 3 is in the copy (${plural(checked.rows.length, 'table', 'tables')} checked).`,
-                  ),
-                  checked.rows.some((r) => r.state !== 'same')
-                    ? h(
-                        'div',
-                        { class: 'list' },
-                        checked.rows
-                          .filter((r) => r.state !== 'same')
-                          .map((r) =>
-                            h(
-                              'div',
-                              { class: 'case' },
-                              h(
-                                'div',
-                                { class: 'text' },
-                                h('b', {}, r.table),
-                                h(
-                                  'p',
-                                  { class: 'muted small' },
-                                  `Version 3: ${r.v3.toLocaleString()} · Now: ${r.v4 == null ? 'missing' : r.v4.toLocaleString()} · ${{ fewer: 'fewer in the copy', missing: 'not in the copy', more: 'more in the copy (new activity)' }[r.state]}`,
-                                ),
-                              ),
-                            ),
-                          ),
-                      )
-                    : null,
-                ]
-              : null,
-          ),
-          step(
-            3,
-            'Switch over',
-            h(
-              'p',
-              { class: 'muted' },
-              'Two programs must never run the same bot at once: members would get every answer twice. Tick both, then start.',
-            ),
-            tick('stopped', 'Good Boy version 3 is closed completely (not just minimised).'),
-            tick('token', 'Settings has the token of the bot I want this Good Boy to run.'),
-            h(
-              'div',
-              { class: 'row' },
-              h(
-                'button',
-                {
-                  class: 'btn',
-                  type: 'button',
-                  disabled: !ready,
-                  onclick: (e) =>
-                    busy(e.currentTarget, async () => {
-                      await call('bot_start');
-                      toast('Good Boy is starting. Watch Home for the green light.');
-                      await refresh();
-                      await load();
-                    }),
-                },
-                st.running ? 'Good Boy is running' : 'Start Good Boy now',
-              ),
-            ),
-          ),
-          step(
-            4,
-            'Going back to version 3',
-            h(
-              'p',
-              { class: 'muted' },
-              'Stop Good Boy on Home, close this app, and open Good Boy version 3 again. Its data was never changed, so it carries on where it was. Anything members earned or did while this version was running stays in this copy and will not appear in version 3.',
-            ),
-          ),
-        ].filter(Boolean),
-      );
-      void asked;
-    }
-    load().catch((e) => box.replaceChildren(h('div', { class: 'card note' }, e.message || String(e))));
-    return [
-      h(
-        'div',
-        { class: 'head' },
-        h('h1', {}, 'From version 3'),
-        h(
-          'p',
-          { class: 'muted' },
-          'Try the new version on a copy of your data, check it, and switch when you are happy. You can always go back.',
-        ),
-      ),
-      box,
-    ];
-  }
-
-  // Check-up: what would stop the bot working, in plain words
   function pageCheckup() {
     const box = h('div', { class: 'stack big' });
     async function run(btn) {
@@ -12540,47 +13497,6 @@
             },
             'Back up now',
           ),
-          !window.GB.web
-            ? h(
-                'button',
-                {
-                  class: 'btn quiet',
-                  type: 'button',
-                  title: 'Use this if Good Boy shows old levels or coins instead of what Good Boy version 3 had',
-                  onclick: (e) =>
-                    confirmInline(
-                      e.currentTarget,
-                      'This puts the version 3 data here in place of what this app holds now. What is here now is kept in a dated folder, not deleted. The bot is stopped for a moment.',
-                      'Copy it again',
-                      async () => {
-                        try {
-                          await call('bot_stop');
-                        } catch {
-                          /* not running */
-                        }
-                        try {
-                          const r = await call('v3_recopy');
-                          toast(
-                            r.kept
-                              ? `Copied the version 3 data. The old data is kept in ${r.kept}`
-                              : 'Copied the version 3 data.',
-                          );
-                        } catch (err) {
-                          toast(err.message || String(err), true);
-                        }
-                        try {
-                          await call('bot_start');
-                        } catch {
-                          /* the Home page says why */
-                        }
-                        await refresh();
-                        draw();
-                      },
-                    ),
-                },
-                'Copy the version 3 data again',
-              )
-            : null,
           h(
             'button',
             {
@@ -13310,6 +14226,8 @@
     economy: ['Economy', pageEconomy, ''],
     shop: ['Shop', pageShop, ''],
     rolemenus: ['Role menus', pageRoleMenus, ''],
+    alerts: ['Social alerts', pageAlerts, ''],
+    autoroles: ['Roles and counters', pageAutoRoles, ''],
     build: ['Build your own', pageBuild, ''],
     setup: ['Server setup', pageSetup, ''],
     images: ['Images', pageImages, ''],
@@ -13318,7 +14236,6 @@
     permissions: ['Permissions', pagePermissions, ''],
     music: ['Music', pageMusic, ''],
     checkup: ['Check-up', pageCheckup, 'Bot'],
-    switch: ['From version 3', pageSwitch, 'Bot'],
     activity: ['Logs', pageActivity, 'Bot'],
     updates: ['Updates', pageUpdates, 'Bot'],
     whatsnew: ["What's new", pageWhatsNew, 'Bot'],
@@ -13332,7 +14249,7 @@
   // The menu on the left, in sections that fold away so it never gets long. The section you are in stays open.
   const SECTIONS = [
     ['', ['home', 'servers']],
-    ['People', ['server', 'tickets', 'music', 'rolemenus', 'images']],
+    ['People', ['server', 'tickets', 'music', 'rolemenus', 'autoroles', 'alerts', 'images']],
     ['Safety', ['cases', 'automod', 'permissions']],
     ['Money', ['economy', 'shop']],
     ['Tools', ['setup', 'panels', 'build', 'lists', 'commands']],
@@ -13467,12 +14384,11 @@
     caseItems: (el) => (S.page === 'cases' && S.caseMenu ? S.caseMenu(el) : []),
     toast,
   };
-  // On the web some things stay on the computer (tokens, the move from version 3, this computer's settings), and only the
+  // On the web some things stay on the computer (tokens, this computer's settings), and only the
   // person who runs the bot sees the bot's own controls.
   function visiblePages() {
-    // the move from version 3 happens by itself now, so its page is not in the menu
     // Access and Support are web pages: the owner's list of who else comes in, and a Basic Ghost Labs support visit
-    const all = Object.keys(PAGES).filter((id) => !['switch', 'access', 'support'].includes(id));
+    const all = Object.keys(PAGES).filter((id) => !['access', 'support'].includes(id));
     if (!window.GB.web) return all;
     if (S.o && S.o.web && S.o.web.support) return ['support', 'checkup', 'updates'];
     if (S.o && S.o.web && S.o.web.owner) all.push('access');

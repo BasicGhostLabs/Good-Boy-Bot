@@ -179,7 +179,7 @@ pub const COMMANDS: &[CommandSpec] = &[
             REASON,
             Opt {
                 name: "delete_days",
-                about: "Also delete their messages from the last N days (0-7)",
+                about: "Also delete their messages from the past few days (0 to 7 days)",
                 takes: Takes::Whole { min: 0, max: 7 },
                 required: false,
             },
@@ -452,7 +452,7 @@ pub fn action_form(action: &str, user: &str, extra: &str, presets: &[String]) ->
     if action == "ban" {
         fields.push(crate::Field {
             id: "days".into(),
-            label: "Delete their messages from the last N days (0-7)".into(),
+            label: "Delete their messages from the past few days (0 to 7 days)".into(),
             max: 1,
             value: Some(extra.split_once('~').map(|(_, d)| d).unwrap_or("0").to_string()),
             ..Default::default()
@@ -644,6 +644,58 @@ impl Mod<'_> {
         crate::modplus::ModPlus { db: self.db, settings: self.settings, dir: self.dir, guild: self.guild }
     }
     /// Records a case in the member's history (newest first, 100 kept) and gives it back.
+    /// A case added by hand on the dashboard, for something that happened while Good Boy was off (a warning given
+    /// by hand, a ban done in Discord). It is only written down: nothing is done to the member. It counts like any
+    /// other case (a hand-added warning counts toward the strike ladder the next time someone is warned).
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_by_hand(
+        &self,
+        kind: &str,
+        user_id: &str,
+        user_name: &str,
+        moderator: Option<&str>,
+        moderator_name: &str,
+        reason: &str,
+        at: i64,
+        now: i64,
+    ) -> Result<Value, String> {
+        const KINDS: [&str; 5] = ["warn", "timeout", "kick", "ban", "note"];
+        if !KINDS.contains(&kind) {
+            return Err("Pick what happened: a warning, timeout, kick, ban or note.".into());
+        }
+        let id = user_id.trim();
+        if !(15..=21).contains(&id.len()) || !id.bytes().all(|b| b.is_ascii_digit()) {
+            return Err("Pick the member, or paste their user ID (right-click them > Copy User ID).".into());
+        }
+        let reason = reason.trim();
+        if reason.is_empty() {
+            return Err("Say what happened: it's kept on their record.".into());
+        }
+        // Discord began in 2015; a case can't be in the future
+        if at < 1_420_070_400_000 || at > now + 60_000 {
+            return Err("Pick when it happened (not in the future).".into());
+        }
+        let name = if user_name.trim().is_empty() {
+            self.db.seen().name_or(self.guild, id)
+        } else {
+            user_name.trim().chars().take(80).collect()
+        };
+        let user = Member { id: id.to_string(), name, ..Default::default() };
+        let mut note = format!("Added by hand by {moderator_name}");
+        note.push_str(" (Good Boy was off when it happened).");
+        let mut entry = self.add_case(kind, &user, moderator, &short(reason, 1000), Some(note), at);
+        entry["byHand"] = json!(true);
+        // the stored copy carries the mark too
+        let d = self.data();
+        let key = format!("hist:{id}");
+        if let Some(mut list) = d.get(&key).and_then(|v| v.as_array().cloned()) {
+            if let Some(first) = list.iter_mut().find(|e| e["id"] == entry["id"]) {
+                first["byHand"] = json!(true);
+            }
+            d.set(&key, &Value::Array(list));
+        }
+        Ok(entry)
+    }
     pub(crate) fn add_case(
         &self,
         kind: &str,

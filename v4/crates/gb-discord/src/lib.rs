@@ -29,6 +29,7 @@ use twilight_model::user::User;
 mod dsp;
 mod feeds;
 pub mod hub;
+mod icons;
 mod lookup;
 pub mod speech;
 mod stream;
@@ -429,6 +430,8 @@ impl Link {
     async fn perform(&self, guild: Id<GuildMarker>, mut action: Action) -> Result<(), String> {
         // posts nobody asked for in words (a welcome, a reminder) are in the server's language
         gb_core::lang::localize(&self.bot.settings, &guild.to_string(), None, std::slice::from_mut(&mut action));
+        gb_core::card::dress(&self.bot.settings, &guild.to_string(), std::slice::from_mut(&mut action));
+        self.draw_banners(std::slice::from_mut(&mut action), 6000).await;
         // pictures kept on Discord (an uploaded avatar) come with a link that runs out: a fresh one is asked for first
         if let Some(card) = card_of(&mut action) {
             if let Some(p) = card.picture.take() {
@@ -1655,12 +1658,14 @@ impl Link {
                 gb_core::music::MusicCmd::Lyrics { .. } => {}
                 mut cmd => {
                     // a song uploaded to Discord (kept in a playlist) plays from a fresh link: Discord's run out
-                    let track = match &mut cmd {
-                        gb_core::music::MusicCmd::Play { track, .. } => Some(track),
-                        gb_core::music::MusicCmd::Preload { track: Some(track), .. } => Some(track),
-                        _ => None,
+                    let tracks: Vec<&mut gb_core::music::Track> = match &mut cmd {
+                        gb_core::music::MusicCmd::Play { track, .. } => vec![&mut **track],
+                        gb_core::music::MusicCmd::Preload { track, later, .. } => {
+                            track.iter_mut().map(|t| &mut **t).chain(later.iter_mut()).collect()
+                        }
+                        _ => Vec::new(),
                     };
-                    if let Some(t) = track {
+                    for t in tracks {
                         if let Some(u) = t.url.clone().filter(|u| is_discord_upload(u)) {
                             t.url = Some(self.fresh_link(&u).await);
                         }
@@ -2297,7 +2302,10 @@ impl Link {
     /// waits (up to an hour and a bit) for the new bot to fetch it, deletes this copy, tells the admin and leaves.
     async fn move_out(self: &Arc<Self>, guild: Id<GuildMarker>, by: &str) -> Result<Card, String> {
         let g = guild.to_string();
-        let package = self.bot.db.get().export_server(&g, now_ms()).map_err(|e| e.to_string())?;
+        let mut package = self.bot.db.get().export_server(&g, now_ms()).map_err(|e| e.to_string())?;
+        // pictures, rank backgrounds, greeting images and songs go too, as much as fits
+        let (files, left) = self.bot.server_files(&g, gb_core::servermove::FILES_MOST);
+        package["files"] = files;
         let code = servermove::new_code()?;
         let key = servermove::tidy(&code).ok_or("Could not make a code.")?;
         let locked = servermove::lock(&key, &serde_json::to_vec(&package).map_err(|e| e.to_string())?)?;
@@ -2307,6 +2315,7 @@ impl Link {
             .web
             .put(&url)
             .header("Content-Type", "application/octet-stream")
+            .header("X-Move-Check", servermove::proof_check(&key))
             .body(locked)
             .timeout(std::time::Duration::from_secs(120))
             .send()
@@ -2343,10 +2352,25 @@ impl Link {
                 } // the hour ran out and nobody fetched it: nothing changes here
             }
         });
-        Ok(gb_core::Bot::move_code_card(&code))
+        let mut card = gb_core::Bot::move_code_card(&code);
+        if !left.is_empty() {
+            card = card.line(format!(
+                "-# {} too big to send this way and stay with me: {}. Copy them across by hand if you need them.",
+                if left.len() == 1 { "One file is".to_string() } else { format!("{} files are", left.len()) },
+                left.iter().take(5).cloned().collect::<Vec<_>>().join(", ")
+            ));
+        }
+        Ok(card)
     }
     /// /server move with a code on the new bot: the data is fetched, opened and saved in place of what this bot had.
     async fn move_in(self: &Arc<Self>, guild: Id<GuildMarker>, code: &str) -> Result<Card, String> {
+        if code.trim().eq_ignore_ascii_case("undo") {
+            let (card, actions) = self.bot.restore_kept(&guild.to_string())?;
+            for a in actions {
+                self.spawn(guild, a);
+            }
+            return Ok(card);
+        }
         let key =
             servermove::tidy(code).ok_or("That doesn't look like a move code. It looks like GB-ABCD-EFGH-JKLM.")?;
         let url = format!("{}/v1/goodboy/move/{}", servermove::site(), servermove::id(&key));
@@ -2373,9 +2397,35 @@ impl Link {
             .map_err(|_| "That data could not be read.".to_string())?;
         let g = guild.to_string();
         let moved = self.bot.db.get().import_server(&g, &package)?;
-        let (card, actions) = self.bot.moved_in(&g, moved.rows);
+        let files = self.bot.put_server_files(&g, &package["files"]);
+        let (mut card, actions) = self.bot.moved_in(&g, moved.rows);
         for a in actions {
             self.spawn(guild, a);
+        }
+        if files > 0 {
+            card = card.line(format!(
+                "-# {} came across too.",
+                if files == 1 { "One file".to_string() } else { format!("{files} files") }
+            ));
+        }
+        // only now, with everything saved here, is the old bot told it may let go of its copy
+        let mut told = false;
+        for wait in [0u64, 5, 20] {
+            tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
+            let r = self
+                .web
+                .post(format!("{url}/done"))
+                .json(&serde_json::json!({ "proof": servermove::proof(&key) }))
+                .timeout(std::time::Duration::from_secs(30))
+                .send()
+                .await;
+            if r.is_ok_and(|r| r.status().is_success()) {
+                told = true;
+                break;
+            }
+        }
+        if !told {
+            card = card.line("⚠️ I couldn't tell the old bot the move is finished, so it stays in the server with its copy. Remove it by hand once you've checked everything is here.");
         }
         Ok(card)
     }
@@ -2636,6 +2686,54 @@ impl Link {
     /// The sound of one of the music bots: 0 is the main bot, 1 and up are helpers.
     fn voice_for(&self, slot: usize) -> &Arc<voice::Voice> {
         self.helper_voices.get(slot).and_then(|v| v.as_ref()).unwrap_or(&self.voice)
+    }
+    /// Counting and word chains carry on from what members posted while the bot was off: each game channel is read
+    /// from the last move the bot counted (up to 500 messages), and the bot follows the game from there.
+    async fn catch_up_games(self: Arc<Self>, guild: Id<GuildMarker>) {
+        const MOST: usize = 500;
+        let gid = guild.to_string();
+        for (channel, after) in self.bot.counting_catch_up_from(&gid) {
+            let (Ok(cid), Ok(mut after)) = (channel.parse::<u64>(), after.parse::<u64>()) else { continue };
+            let Some(cid) = Id::<ChannelMarker>::new_checked(cid) else { continue };
+            let mut missed = Vec::new();
+            while missed.len() < MOST {
+                let Some(from) = Id::<twilight_model::id::marker::MessageMarker>::new_checked(after) else { break };
+                let Ok(page) = self.http.channel_messages(cid).after(from).limit(100).await else { break };
+                let Ok(mut list) = page.models().await else { break };
+                if list.is_empty() {
+                    break;
+                }
+                list.sort_by_key(|m| m.id.get());
+                after = list.last().map(|m| m.id.get()).unwrap_or(after);
+                let full = list.len() == 100;
+                for m in list {
+                    let mut author = member_from(&m.author, m.member.as_ref(), guild);
+                    author.perms = self.bot.directory.power_of(&gid, &author.id, &author.roles);
+                    missed.push(MessageEvent {
+                        guild: gid.clone(),
+                        place: self.places.lock().unwrap_or_else(|p| p.into_inner()).place(cid),
+                        author,
+                        id: m.id.to_string(),
+                        text: m.content.clone(),
+                        mentions: m.mentions.len() + m.mention_roles.len(),
+                        mentioned: Vec::new(),
+                        files: Vec::new(),
+                        at_ms: m.timestamp.as_micros() / 1000,
+                    });
+                }
+                if !full {
+                    break;
+                }
+            }
+            if missed.is_empty() {
+                continue;
+            }
+            let actions =
+                self.bot.counting_catch_up(&gid, &channel, &missed, &mut |lo, hi| fastrand::i64(lo..=hi.max(lo)));
+            for action in actions {
+                self.spawn(guild, action);
+            }
+        }
     }
     fn spawn(self: &Arc<Self>, guild: Id<GuildMarker>, action: Action) {
         let link = self.clone();
@@ -3007,6 +3105,55 @@ impl Link {
         .await
         .ok()
         .flatten()
+    }
+    /// Draws each card's banner and puts it on top of the card (the words it says are then left off). The member's
+    /// picture is fetched within `wait_ms`; without it the banner shows their initials. If drawing fails, the card's
+    /// own words stay.
+    async fn draw_banners(&self, actions: &mut [Action], wait_ms: u64) {
+        for a in actions.iter_mut() {
+            let Some(card) = a.card_mut() else { continue };
+            let Some(gb_core::Art::Banner(art)) = card.art.clone() else { continue };
+            card.art = None;
+            let avatar = match &art.avatar_url {
+                Some(url) => {
+                    let fetch = async {
+                        let r = self.web.get(url).send().await.ok().filter(|r| r.status().is_success())?;
+                        let b = r.bytes().await.ok()?;
+                        (b.len() <= 8 << 20).then(|| b.to_vec())
+                    };
+                    tokio::time::timeout(std::time::Duration::from_millis(wait_ms), fetch).await.ok().flatten()
+                }
+                None => None,
+            };
+            let accent = card.accent.map(|c| format!("#{c:06x}"));
+            let a2 = art.clone();
+            let drawn = tokio::task::spawn_blocking(move || {
+                let stats: Vec<(&str, &str)> = a2.stats.iter().map(|(l, v)| (l.as_str(), v.as_str())).collect();
+                gb_art::banner(&gb_art::Banner {
+                    kicker: &a2.kicker,
+                    title: &a2.title,
+                    sub: &a2.sub,
+                    avatar: avatar.as_deref(),
+                    icon: a2.icon.as_deref(),
+                    badge: a2.badge.as_ref().map(|(l, v)| (l.as_str(), v.as_str())),
+                    round: a2.round,
+                    stats: &stats,
+                    accent: accent.as_deref(),
+                })
+            })
+            .await
+            .ok()
+            .flatten();
+            if let Some(png) = drawn {
+                if !art.keep.is_empty() {
+                    card.title = None;
+                    card.lines = art.keep.clone();
+                    card.picture = None;
+                    card.bar = None;
+                }
+                card.files.insert(0, gb_core::CardFile { name: gb_core::card::BANNER_FILE.into(), data: png.into() });
+            }
+        }
     }
     /// Draws a rank card (the member's own theme, colors and background; a moving profile picture gives a moving card).
     async fn draw_rank(&self, guild: &str, art: &gb_core::RankArt) -> Option<(&'static str, Vec<u8>)> {
@@ -3734,6 +3881,29 @@ impl Link {
                     .collect(),
             })
             .collect();
+        // pictures go inside an HTML transcript, so they can still be seen once Discord's links run out (up to 7 MB
+        // of them, so the file stays under what a bot may upload)
+        let mut lines = lines;
+        if head.format == "html" {
+            let mut budget: usize = 7 << 20;
+            for line in lines.iter_mut() {
+                for (name, url) in line.files.iter_mut() {
+                    if gb_core::tickets::image_mime(name).is_none() || budget == 0 {
+                        continue;
+                    }
+                    let got = tokio::time::timeout(std::time::Duration::from_secs(15), async {
+                        self.web.get(url.as_str()).send().await.ok()?.error_for_status().ok()?.bytes().await.ok()
+                    })
+                    .await
+                    .ok()
+                    .flatten();
+                    if let Some(b) = got.filter(|b| b.len() <= budget) {
+                        budget -= b.len();
+                        *url = gb_core::tickets::picture_uri(name, &b);
+                    }
+                }
+            }
+        }
         Some(gb_core::tickets::transcript_file(head, &lines))
     }
     /// Sends a transcript where it is meant to go. `asker`: the interaction to answer privately.
@@ -4563,6 +4733,9 @@ impl Link {
         // the server's language (or the member's own, when the server lets each member have theirs)
         let mut actions = actions;
         gb_core::lang::localize(&self.bot.settings, &guild.to_string(), i.locale.as_deref(), &mut actions);
+        gb_core::card::dress(&self.bot.settings, &guild.to_string(), &mut actions);
+        // an answer has three seconds: a picture that can't be fetched quickly is left out of the banner
+        self.draw_banners(&mut actions, 1200).await;
         // A popup is the whole answer. Discord cannot open a popup in answer to a popup, so then a button opens it.
         if let Some(Action::Form { id, title, fields }) = actions.first() {
             if matches!(&i.data, Some(InteractionData::ModalSubmit(_)))
@@ -5651,6 +5824,35 @@ async fn rename_bot(token: &str, name: &str) -> Result<(), String> {
     let http = Client::new(token.to_string());
     http.update_current_user().username(name).await.map(|_| ()).map_err(|e| refusal(&e))
 }
+/// Gives a music bot the main bot's profile picture, so they look like one family. Done once per picture: the main
+/// bot's picture id is kept in `music-bot-<slot>-picture.txt`, and only a new picture is sent again (Discord allows
+/// few picture changes an hour). A music bot whose owner set their own picture on purpose still gets it replaced,
+/// the same as its name.
+async fn match_music_bot_picture(
+    token: &str,
+    slot: usize,
+    main_id: Id<UserMarker>,
+    main_picture: Option<twilight_model::util::ImageHash>,
+    data: &std::path::Path,
+) -> Result<bool, String> {
+    let Some(hash) = main_picture else { return Ok(false) };
+    let marker = data.join(format!("music-bot-{slot}-picture.txt"));
+    let id = hash.to_string();
+    if std::fs::read_to_string(&marker).is_ok_and(|t| t.trim() == id) {
+        return Ok(false);
+    }
+    let (ext, mime) = if hash.is_animated() { ("gif", "image/gif") } else { ("png", "image/png") };
+    let url = format!("https://cdn.discordapp.com/avatars/{main_id}/{id}.{ext}?size=1024");
+    let web = reqwest::Client::builder().user_agent("GoodBoy/4 (+Discord bot)").build().map_err(|e| e.to_string())?;
+    let got = web.get(&url).send().await.and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?;
+    let bytes = got.bytes().await.map_err(|e| e.to_string())?;
+    use base64::Engine as _;
+    let picture = format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes));
+    let http = Client::new(token.to_string());
+    http.update_current_user().avatar(Some(&picture)).await.map_err(|e| refusal(&e))?;
+    let _ = std::fs::write(&marker, &id);
+    Ok(true)
+}
 pub async fn identify(token: &str) -> Result<Identity, String> {
     let _ = rustls::crypto::ring::default_provider().install_default();
     let http = Client::new(token.to_string());
@@ -5768,6 +5970,62 @@ async fn clear_old_server_commands(http: &Client, app: Id<ApplicationMarker>, gu
     }
 }
 
+/// Registers this bot's commands for every server, only when they changed since the last time (or Discord's list
+/// doesn't match). Each time the list is sent, Discord gives the commands new versions, and anyone whose Discord app
+/// still has the old ones gets "This command is outdated" until their app catches up. So a plain restart sends nothing.
+async fn register_commands(http: &Client, app: Id<ApplicationMarker>, bot: &Bot) -> Result<(), String> {
+    use std::hash::{Hash, Hasher};
+    let list = commands();
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    serde_json::to_string(&list).unwrap_or_default().hash(&mut h);
+    let mark = format!("{app}:{:016x}", h.finish());
+    let file = bot.db.get().path().parent().map(|d| d.join("registered-commands.txt"));
+    let same_as_last = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()).is_some_and(|t| t.trim() == mark);
+    if same_as_last {
+        // still check Discord has them all (someone may have removed them in the developer portal)
+        if let Ok(answer) = http.interaction(app).global_commands().await {
+            if let Ok(now) = answer.models().await {
+                let mut have: Vec<&str> = now.iter().map(|c| c.name.as_str()).collect();
+                let mut want: Vec<&str> = list.iter().map(|c| c.name.as_str()).collect();
+                have.sort_unstable();
+                want.sort_unstable();
+                if have == want {
+                    return Ok(());
+                }
+            }
+        }
+    }
+    http.interaction(app)
+        .set_global_commands(&list)
+        .await
+        .map_err(|e| format!("Could not register the commands: {e}"))?;
+    if let Some(f) = file {
+        let _ = std::fs::write(f, mark);
+    }
+    Ok(())
+}
+
+/// Music bots answer no commands, so any their Discord app still has (from what the app was used for before) are
+/// taken away: they would show up in Discord and answer nothing, or say they are outdated.
+async fn clear_helper_commands(token: String) {
+    let http = Client::new(token);
+    let Ok(answer) = http.current_user_application().await else { return };
+    let Ok(application) = answer.model().await else { return };
+    let Ok(answer) = http.interaction(application.id).global_commands().await else { return };
+    let Ok(old) = answer.models().await else { return };
+    if !old.is_empty() {
+        if let Err(e) = http.interaction(application.id).set_global_commands(&[]).await {
+            eprintln!("Could not clear a music bot's old commands: {e}");
+        }
+    }
+    // and the ones it has in single servers (one look per server it is in, up to 200)
+    let Ok(answer) = http.current_user_guilds().limit(200).await else { return };
+    let Ok(guilds) = answer.models().await else { return };
+    for g in guilds {
+        clear_old_server_commands(&http, application.id, g.id).await;
+    }
+}
+
 /// Connects to Discord and runs until it is told to stop. `bot` already holds the open database.
 pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), String> {
     let _ = rustls::crypto::ring::default_provider().install_default();
@@ -5783,10 +6041,14 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
             .map(|t| t.owner_user_id.to_string())
             .or_else(|| application.owner.as_ref().map(|u| u.id.to_string())),
     );
-    http.interaction(app)
-        .set_global_commands(&commands())
-        .await
-        .map_err(|e| format!("Could not register the commands: {e}"))?;
+    register_commands(&http, app, &bot).await?;
+    // Good Boy's own icons, on the bot's application: checked in the background, so the bot comes online at once
+    tokio::spawn(icons::sync(
+        reqwest::Client::new(),
+        token.clone(),
+        app.get(),
+        bot.db.get().path().parent().map(std::path::Path::to_path_buf).unwrap_or_default(),
+    ));
     let me_user = http.current_user().await.map_err(|e| refusal(&e))?.model().await.map_err(|e| e.to_string())?;
     let me = me_user.id;
     let data = bot.db.get().path().parent().map(std::path::Path::to_path_buf).unwrap_or_default();
@@ -5815,6 +6077,15 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                 Err(why) => eprintln!("Music bot {slot} could not be renamed to {want}: {why}"),
             }
         }
+        // and wears the same picture
+        {
+            let (token, slot, data, picture) = (helper_token.clone(), *slot, data.clone(), me_user.avatar);
+            tokio::spawn(async move {
+                if let Err(why) = match_music_bot_picture(&token, slot, me, picture, &data).await {
+                    eprintln!("Music bot {slot} could not take the main bot's picture: {why}");
+                }
+            });
+        }
         let Some(id) = who.id.parse::<Id<UserMarker>>().ok() else { continue };
         let v = voice::Voice::new(id, *slot, &data, heard_tx.clone());
         while helper_voices.len() <= *slot {
@@ -5823,6 +6094,7 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
         helper_voices[*slot] = Some(v.clone());
         known.push(gb_core::bot::Helper { slot: *slot, name: who.name.clone(), id: who.id.clone() });
         helper_list.push((*slot, helper_token.clone(), id, v));
+        tokio::spawn(clear_helper_commands(helper_token.clone()));
     }
     bot.directory.set_helpers(known);
     let hub = ctl
@@ -6192,6 +6464,14 @@ pub async fn run(token: String, bot: Arc<Bot>, mut ctl: Control) -> Result<(), S
                     link.bot.directory.set_role_facts(&gid, facts, top);
                     if let Some(m) = guild.members.iter().find(|m| m.user.id == link.me) {
                         link.bot.directory.set_my_roles(&gid, m.roles.iter().map(|r| r.to_string()).collect());
+                    }
+                    // counting carries on from what members posted while the bot was off
+                    {
+                        let (link, id) = (link.clone(), guild.id);
+                        tokio::spawn(async move {
+                            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                            link.catch_up_games(id).await;
+                        });
                     }
                     link.bot.directory.set_guild_facts(
                         &gid,
@@ -7081,10 +7361,13 @@ mod tests {
         let Component::Container(c) = &parts[0] else { panic!("one container") };
         let buttons: usize =
             c.components.iter().map(|x| if let Component::ActionRow(r) = x { r.components.len() } else { 0 }).sum();
-        assert_eq!(
-            buttons, 13,
-            "back, pause, skip, stop, add, quieter, louder, repeat, shuffle, queue, playlists, lyrics, media links"
-        );
+        // and the menu with the rest: one row of five buttons plus one row with the menu
+        let menus = c
+            .components
+            .iter()
+            .filter(|x| matches!(x, Component::ActionRow(r) if r.components.iter().any(|y| matches!(y, Component::SelectMenu(_)))))
+            .count();
+        assert_eq!((buttons, menus), (6, 1), "back, pause, skip, stop, add a song, and the menu");
         let _ = std::fs::remove_dir_all(dir);
     }
     fn names_all(list: &[Command]) -> Vec<String> {

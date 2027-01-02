@@ -438,6 +438,39 @@ impl Economy<'_> {
                 if ready { "✅ Ready now".to_string() } else { ts(w.last_daily + CLAIM_EVERY) },
                 self.money(w.earned)
             ));
+        let family = crate::famwallet::wallet(self.db, self.guild, &who.id, now);
+        // the drawn wallet: the numbers big, the next daily and the totals under it
+        let mut stats = vec![
+            ("Daily streak".to_string(), format!("{} day{}", w.streak, if w.streak == 1 { "" } else { "s" })),
+            ("Streak shields".to_string(), group(w.shields)),
+        ];
+        stats.push(match &family {
+            Some(fw) => {
+                (if fw.members.len() > 2 { "Harem wallet" } else { "Family wallet" }.to_string(), group(fw.coins))
+            }
+            None => ("Earned in total".to_string(), group(w.earned)),
+        });
+        let mut keep = vec![format!(
+            "**Next daily** {}",
+            if ready { "✅ Ready now".to_string() } else { ts(w.last_daily + CLAIM_EVERY) }
+        )];
+        keep.push(format!(
+            "-# Earned {} in total · best streak {} days",
+            self.money(w.earned).replace("**", ""),
+            w.best_streak
+        ));
+        let mut card = card;
+        card.art = Some(crate::Art::Banner(crate::BannerArt {
+            kicker: "Wallet".into(),
+            title: who.name.clone(),
+            sub: rank.map(|r| format!("Rank #{} in the server", group(r))).unwrap_or_else(|| "Not ranked yet".into()),
+            avatar_url: who.avatar.clone(),
+            icon: None,
+            badge: Some(("Coins".into(), group(w.coins))),
+            round: false,
+            stats,
+            keep,
+        }));
         match self.family_line(&who.id, now) {
             Some(line) => card.line(line),
             None => card,
@@ -498,7 +531,12 @@ impl Economy<'_> {
             return card;
         }
         let gems = self.db.get().gems(self.guild, who).unwrap_or(0);
-        card.line(format!("**{}** {}", short(&self.gem_name(), 20), self.gem(gems)))
+        let line = format!("**{}** {}", short(&self.gem_name(), 20), self.gem(gems));
+        let mut card = card;
+        if let Some(crate::Art::Banner(b)) = card.art.as_mut() {
+            b.keep.insert(0, line.clone());
+        }
+        card.line(line)
     }
     // Taxes, the treasury and the second currency
     fn gem(&self, n: i64) -> String {

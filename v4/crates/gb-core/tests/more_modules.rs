@@ -550,7 +550,8 @@ fn giveaways_enter_draw_reroll_and_coin_prizes() {
     );
     assert!(text(&started[0]).contains("Giveaway #1 is live"));
     let Action::Post { card, note, .. } = &started[1] else { panic!("{started:?}") };
-    assert_eq!((note.as_str(), card.buttons.len()), ("gw:1", 1));
+    // Enter, and Who entered
+    assert_eq!((note.as_str(), card.buttons.len()), ("gw:1", 2));
     bot.on_posted(G, note, "555000000000000001");
 
     let press = |who: &Member| {
@@ -696,8 +697,11 @@ fn tickets_work_the_way_good_boy_3_does() {
     assert!(say(&out).contains("Panel posted in"));
     let Action::Post { card, note, .. } = &out[1] else { panic!("{out:?}") };
     assert_eq!(note, &format!("ticket-panel:{CH}"));
-    // one "Make a ticket" button; pressing it gives a private menu of the 8 kinds, and picking one opens its form
-    assert_eq!(card.buttons.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), vec!["ticket:pick"]);
+    // the 8 kinds are a menu on the panel itself (with a line on each); older panels' "Make a ticket" button still
+    // gives the same menu privately, and picking one opens its form
+    assert!(card.buttons.is_empty());
+    let on_panel = card.select.as_ref().unwrap();
+    assert_eq!((on_panel.id.as_str(), on_panel.options.len()), ("ticket:choose", 8));
     assert!(say(&out).contains("Scam") && say(&out).contains("Report"));
     let menu = press(&kai, CH, "ticket:pick", NOW);
     let Action::Reply { card } = &menu[0] else { panic!("{menu:?}") };
@@ -2249,7 +2253,7 @@ fn reason_popups_like_good_boy_3() {
     };
     assert_eq!(
         fields.last().map(|f| (f.label.as_str(), f.value.as_deref())),
-        Some(("Delete their messages from the last N days (0-7)", Some("0")))
+        Some(("Delete their messages from the past few days (0 to 7 days)", Some("0")))
     );
     assert!(text(&send(id, &[("reason", "Raid"), ("days", "9")])[0])
         .contains("Days of messages to delete must be a whole number from 0 to 7."));
@@ -3533,7 +3537,7 @@ fn dead_chat_ping_like_good_boy_3() {
             "Channel to watch",
             "Role to ping (optional)",
             "Quiet for how many minutes?",
-            "At most once every N minutes"
+            "Minutes between pings (30 or more)"
         ]
     );
     let done = bot.on_form(
@@ -7106,7 +7110,7 @@ fn each_server_changes_its_own_ticket_buttons_from_discord() {
         .unwrap()
         .options
         .iter()
-        .any(|o| o.0 == "Ask a question" && o.2.as_deref() == Some("❓")));
+        .any(|o| o.0.split('\n').next() == Some("Ask a question") && o.2.as_deref() == Some("❓")));
     let out = press(&kai, "ticket:choose", vec!["other".into()]);
     let Action::Form { title, fields, .. } = &out[0] else { panic!("{out:?}") };
     assert_eq!(

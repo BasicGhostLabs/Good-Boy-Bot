@@ -105,7 +105,40 @@ async fn twitch_token(web: &reqwest::Client) -> Result<(String, String), String>
     *TWITCH.lock().unwrap() = (id.clone(), secret, t.clone(), now + (secs - 120).max(60) * 1000);
     Ok((id, t))
 }
+/// Where bots ask who is live on Twitch: the company's one Twitch app, so owners need no Twitch keys of their own.
+const TWITCH_VIA: &str = "https://basicghostlabs.com/v1/twitch/live";
+
+/// Asks basicghostlabs.com. `check` also asks whether the name exists (when an alert is added).
+async fn twitch_via_site(web: &reqwest::Client, login: &str, check: bool) -> Result<Value, String> {
+    let mut q = vec![("logins", login.to_string())];
+    if check {
+        q.push(("check", "1".into()));
+    }
+    let r = web
+        .get(std::env::var("GOODBOY_TWITCH_VIA").unwrap_or_else(|_| TWITCH_VIA.into()))
+        .query(&q)
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .await
+        .map_err(|_| "Basic Ghost Labs didn't answer about Twitch.".to_string())?;
+    if !r.status().is_success() {
+        return Err("Basic Ghost Labs didn't answer about Twitch.".into());
+    }
+    r.json().await.map_err(|_| "Basic Ghost Labs didn't answer about Twitch.".to_string())
+}
+fn has_own_twitch_keys() -> bool {
+    let k = TWITCH.lock().unwrap();
+    !k.0.is_empty() && !k.1.is_empty()
+}
+/// Who is live: asked of basicghostlabs.com first; the bot owner's own Twitch keys, if any, when that doesn't answer.
 async fn twitch_live(web: &reqwest::Client, login: &str) -> Result<Vec<FeedItem>, String> {
+    match twitch_via_site(web, login, false).await {
+        Ok(d) => Ok(twitch_items(&d["streams"], login)),
+        Err(e) if !has_own_twitch_keys() => Err(e),
+        Err(_) => twitch_own(web, login).await,
+    }
+}
+async fn twitch_own(web: &reqwest::Client, login: &str) -> Result<Vec<FeedItem>, String> {
     let (id, token) = twitch_token(web).await?;
     let r = web
         .get("https://api.twitch.tv/helix/streams")
@@ -124,8 +157,11 @@ async fn twitch_live(web: &reqwest::Client, login: &str) -> Result<Vec<FeedItem>
         return Err("Twitch didn't answer.".into());
     }
     let d: Value = r.json().await.map_err(|_| "Twitch didn't answer.".to_string())?;
-    Ok(d["data"]
-        .as_array()
+    Ok(twitch_items(&d["data"], login))
+}
+/// Twitch's live streams as alert items (the same from our site and from Twitch itself).
+fn twitch_items(list: &Value, login: &str) -> Vec<FeedItem> {
+    list.as_array()
         .cloned()
         .unwrap_or_default()
         .iter()
@@ -144,7 +180,7 @@ async fn twitch_live(web: &reqwest::Client, login: &str) -> Result<Vec<FeedItem>
                 .unwrap_or("")
                 .to_string(),
         })
-        .collect())
+        .collect()
 }
 async fn bluesky(web: &reqwest::Client, handle: &str) -> Result<Vec<FeedItem>, String> {
     let r = web
@@ -363,10 +399,18 @@ pub async fn resolve(web: &reqwest::Client, provider: &str, lookup: &str) -> Res
                 .or_else(|| find("channel/"))
                 .ok_or_else(|| "I couldn't find that channel. Try its channel ID instead.".to_string())
         }
-        "twitch" => {
-            twitch_token(web).await?;
-            Ok(lookup.to_string())
-        }
+        "twitch" => match twitch_via_site(web, lookup, true).await {
+            Ok(d) if d["missing"].as_array().is_some_and(|m| !m.is_empty()) => {
+                Err("That Twitch account doesn't exist.".into())
+            }
+            Ok(_) => Ok(lookup.to_string()),
+            // our site is down: the owner's own keys, if they have some, or the alert is kept and tried later
+            Err(_) if has_own_twitch_keys() => {
+                twitch_token(web).await?;
+                Ok(lookup.to_string())
+            }
+            Err(_) => Ok(lookup.to_string()),
+        },
         "bluesky" => {
             bluesky(web, lookup).await?;
             Ok(lookup.to_string())
@@ -389,5 +433,58 @@ pub async fn set_twitch(web: &reqwest::Client, id: &str, secret: &str) -> Result
             *TWITCH.lock().unwrap() = before;
             Err(e)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// A stand-in for basicghostlabs.com that answers every request with `body`, and tells what was asked.
+    async fn site(body: &'static str) -> (String, tokio::sync::mpsc::UnboundedReceiver<String>) {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap();
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = l.accept().await {
+                let mut buf = vec![0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let first = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or("").to_string();
+                let _ = tx.send(first);
+                let reply = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = s.write_all(reply.as_bytes()).await;
+            }
+        });
+        (format!("http://{addr}/v1/twitch/live"), rx)
+    }
+
+    #[tokio::test]
+    async fn twitch_alerts_work_through_our_site_without_owner_keys() {
+        let (url, mut asked) = site(
+            r#"{"streams":[{"id":"42","user_login":"shroud","user_name":"shroud","title":"Ranked","game_name":"Valorant"}],"missing":["nobody_here"]}"#,
+        )
+        .await;
+        std::env::set_var("GOODBOY_TWITCH_VIA", &url);
+        let web = reqwest::Client::new();
+        assert!(!has_own_twitch_keys());
+        let items = twitch_live(&web, "shroud").await.unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].id, "live-42");
+        assert_eq!(items[0].url, "https://twitch.tv/shroud");
+        assert!(items[0].title.contains("shroud is live: Ranked"));
+        assert!(asked.recv().await.unwrap().contains("logins=shroud"));
+        // adding an alert for a name Twitch doesn't know is refused
+        let e = resolve(&web, "twitch", "nobody_here").await.unwrap_err();
+        assert!(e.contains("doesn't exist"), "{e}");
+        assert!(asked.recv().await.unwrap().contains("check=1"));
+        // our site down and no owner keys: a plain reason, and the alert is still kept when added
+        std::env::set_var("GOODBOY_TWITCH_VIA", "http://127.0.0.1:9/v1/twitch/live");
+        assert!(twitch_live(&web, "shroud").await.unwrap_err().contains("Basic Ghost Labs"));
+        assert_eq!(resolve(&web, "twitch", "shroud").await.unwrap(), "shroud");
+        std::env::remove_var("GOODBOY_TWITCH_VIA");
     }
 }

@@ -90,38 +90,13 @@ fn prefs_set(bots: Held, patch: Value) -> Result<Value, String> {
     Ok(out)
 }
 #[tauri::command]
-async fn setup_data(bots: Held<'_>, copy: bool) -> Result<Value, String> {
-    let desk = bots.current();
-    let desk = desk.clone();
-    // copying a large Good Boy 3 database takes a moment, so it is kept off the window's own thread
-    tauri::async_runtime::spawn_blocking(move || desk.setup_data(copy)).await.map_err(|e| e.to_string())?
+fn setup_data(bots: Held) -> Result<Value, String> {
+    bots.current().setup_data()
 }
 #[tauri::command]
 fn health(bots: Held) -> Value {
     let desk = bots.current();
     desk.health()
-}
-#[tauri::command]
-fn v3_folder_set(bots: Held, path: String) -> Result<Value, String> {
-    let desk = bots.current();
-    desk.v3_folder_set(&path)
-}
-#[tauri::command]
-fn v3_status(bots: Held) -> Value {
-    let desk = bots.current();
-    desk.v3_status()
-}
-#[tauri::command]
-async fn v3_recopy(bots: Held<'_>) -> Result<Value, String> {
-    let desk = bots.current();
-    let desk = desk.clone();
-    tauri::async_runtime::spawn_blocking(move || desk.v3_recopy()).await.map_err(|e| e.to_string())?
-}
-#[tauri::command]
-async fn v3_check(bots: Held<'_>) -> Result<Value, String> {
-    let desk = bots.current();
-    let desk = desk.clone();
-    tauri::async_runtime::spawn_blocking(move || desk.v3_check()).await.map_err(|e| e.to_string())?
 }
 #[tauri::command]
 async fn token_test(bots: Held<'_>, token: Option<String>) -> Result<Value, String> {
@@ -549,6 +524,18 @@ fn ticket_transcript(bots: Held, guild: String, number: i64, html: Option<bool>)
     desk.ticket_transcript(&guild, number, html.unwrap_or(true))
 }
 #[tauri::command]
+fn case_by_hand(bots: Held, guild: String, spec: Value) -> Result<Value, String> {
+    bots.current().case_by_hand(&guild, &spec, None)
+}
+#[tauri::command]
+fn ticket_by_hand(bots: Held, guild: String, spec: Value) -> Result<Value, String> {
+    bots.current().ticket_by_hand(&guild, &spec, None)
+}
+#[tauri::command]
+fn ticket_file(bots: Held, guild: String, number: i64, stored: String) -> Result<Value, String> {
+    bots.current().ticket_file(&guild, number, &stored)
+}
+#[tauri::command]
 fn ticket_view(bots: Held, guild: String, number: i64) -> Result<Value, String> {
     let desk = bots.current();
     desk.ticket_view(&guild, number)
@@ -593,6 +580,37 @@ fn automation_delete(bots: Held, guild: String, id: i64) -> Result<(), String> {
 #[tauri::command]
 fn automation_on(bots: Held, guild: String, id: i64, on: bool) -> Result<(), String> {
     bots.current().automation_on(&guild, id, on)
+}
+#[tauri::command]
+fn feeds(bots: Held, guild: String) -> Result<Value, String> {
+    bots.current().feeds(&guild)
+}
+#[tauri::command]
+fn feed_change(
+    bots: Held,
+    guild: String,
+    id: i64,
+    channel: Option<String>,
+    template: Option<String>,
+    paused: Option<bool>,
+) -> Result<Value, String> {
+    bots.current().feed_change(&guild, id, channel.as_deref(), template.as_deref(), paused)
+}
+#[tauri::command]
+fn feed_remove(bots: Held, guild: String, id: i64) -> Result<(), String> {
+    bots.current().feed_remove(&guild, id)
+}
+#[tauri::command]
+fn feed_test(bots: Held, guild: String, id: i64) -> Result<Value, String> {
+    bots.current().feed_test(&guild, id)
+}
+#[tauri::command]
+fn setup_lists(bots: Held, guild: String) -> Result<Value, String> {
+    bots.current().setup_lists(&guild)
+}
+#[tauri::command]
+fn setup_list_change(bots: Held, guild: String, change: Value) -> Result<Value, String> {
+    bots.current().setup_list_change(&guild, &change)
 }
 #[tauri::command]
 fn role_menus(bots: Held, guild: String) -> Result<Value, String> {
@@ -927,15 +945,17 @@ fn main() {
             automation_save,
             automation_delete,
             automation_on,
+            feeds,
+            feed_change,
+            feed_remove,
+            feed_test,
             role_menus,
             role_menu_delete,
             role_menu_save,
+            setup_lists,
+            setup_list_change,
             role_menu_preview,
             health,
-            v3_status,
-            v3_folder_set,
-            v3_recopy,
-            v3_check,
             token_test,
             token_save,
             token_forget,
@@ -954,6 +974,9 @@ fn main() {
             setting_set,
             off_channels_set,
             ticket_view,
+            ticket_file,
+            case_by_hand,
+            ticket_by_hand,
             ticket_transcript,
             commands_view,
             custom_commands,
